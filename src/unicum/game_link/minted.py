@@ -53,6 +53,7 @@ class MintedProof(object):
         if not account or self._proving or self.secret or self._proofs.get(account):
             return
         self._proving = True
+        _logger.info('proving account %s to the site', account)
 
         def answered(response):
             self._proving = False
@@ -73,6 +74,12 @@ class MintedProof(object):
         def minted(token):
             if not token:
                 self._proving = False
+                # Said rather than swallowed: the client mints this token
+                # once every ten seconds through one shared requester, so
+                # losing it to an upload is ordinary and losing it for good
+                # is not, and only a line here tells the two apart.
+                _logger.info('the client minted no token to prove account %s; '
+                             'asking again at the next account change', account)
                 return
             self._session.fetch(
                 PROOF_PATH % config.API_BASE.rstrip('/'), answered,
