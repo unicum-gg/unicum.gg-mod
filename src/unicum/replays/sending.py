@@ -245,7 +245,12 @@ class Sending(object):
             if requester.isInProcess():
                 self._done()
                 return
-            requester.request(timeout=10.0)(with_token)
+            # `allowDelay`, which the client's own clan login also passes for
+            # this token type: WGNI_JWT carries a ten second cooldown
+            # (REQUEST_COOLDOWN.REQUEST_TOKEN), and without it a second
+            # upload inside that window does not wait, it comes back empty
+            # and the batch waits for the next garage instead.
+            requester.request(timeout=10.0, allowDelay=True)(with_token)
         except Exception:
             _logger.exception('could not ask for an account token')
             self._done()
