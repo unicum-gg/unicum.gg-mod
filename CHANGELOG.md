@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.11.0
+
+### Added
+
+- A client keeping the secret the site mints for it
+- The proof of an account saying what it did
+
+### Fixed
+
+- The uploads proving the account with half a browser sign-in
+- An upload burning its token request inside the mint cooldown
+- An upload giving up on a token the other two had just taken
+
 ## 0.10.1
 
 ### Improved
