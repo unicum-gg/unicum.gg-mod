@@ -186,12 +186,26 @@ class Sending(object):
         """Signed with whatever proves this account, and nothing if neither does.
 
         The link's secret when the player has one, because it costs the server
-        no call to Wargaming. Otherwise the client's own WGNI web token, which
-        the game mints without asking the player anything and which unicum.gg
-        has Wargaming confirm. Either way the account is proven rather than
-        claimed: a nickname in the body would let anyone publish a loadout
-        under somebody else's name, and the whole value of this rests on that
-        being impossible.
+        no call to Wargaming. Otherwise the game's own WGNI_JWT, which it
+        mints without asking the player anything and which unicum.gg proves
+        by spending it at Wargaming's clan gateway. Either way the account is
+        proven rather than claimed: a nickname in the body would let anyone
+        publish a loadout under somebody else's name, and the whole value of
+        this rests on that being impossible.
+
+        Not `TOKEN_TYPE.WGNI`, which is what this sent until 2026-11-30 and
+        which never once worked: that token is half of the pair the game
+        hands a BROWSER to sign in with, seven digits, and Wargaming answered
+        `INVALID_ACCESS_TOKEN` to every upload from every player who had not
+        linked their account. Nobody saw it, because a linked client takes
+        the branch above and the author's own account is linked. `WGNI_JWT`
+        is the form Wargaming's own clan gateway accepts, measured end to end
+        the day it was found.
+
+        The JWT is ONE-SHOT and stale within seconds -- the same token spent
+        four minutes after minting earned a 403, and 0.3s after minting a
+        200 -- so it is minted per request, here, and spent at once. A copy
+        kept for a retry is a copy the gateway refuses.
         """
         secret = getattr(self._link, 'secret', None)
         if secret:
@@ -201,24 +215,24 @@ class Sending(object):
 
         def with_token(response):
             if not (response and response.isValid()):
-                _logger.info('no web token; loadouts wait for the next garage')
+                _logger.info('no account token; loadouts wait for the next garage')
                 self._busy = False
                 return
             self._fetch(url, answered, {
-                'X-Wargaming-Token': str(response.getToken()),
+                'X-Wargaming-JWT': str(response.getToken()),
                 'X-Wargaming-Region': config.REGION,
             }, method, post_data)
 
         try:
             from constants import TOKEN_TYPE
             from gui.shared.utils.requesters import getTokenRequester
-            requester = getTokenRequester(TOKEN_TYPE.WGNI)
+            requester = getTokenRequester(TOKEN_TYPE.WGNI_JWT)
             if requester.isInProcess():
                 self._busy = False
                 return
             requester.request(timeout=10.0)(with_token)
         except Exception:
-            _logger.exception('could not ask for a web token')
+            _logger.exception('could not ask for an account token')
             self._busy = False
 
     def _fetch(self, url, answered, headers, method, post_data):

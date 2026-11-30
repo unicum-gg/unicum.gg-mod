@@ -230,24 +230,24 @@ class Sending(object):
 
         def with_token(response):
             if not (response and response.isValid()):
-                _logger.info('no web token; replays wait for the next garage')
+                _logger.info('no account token; replays wait for the next garage')
                 self._done()
                 return
             self._fetch(url, answered, {
-                'X-Wargaming-Token': str(response.getToken()),
+                'X-Wargaming-JWT': str(response.getToken()),
                 'X-Wargaming-Region': config.REGION,
             }, body)
 
         try:
             from constants import TOKEN_TYPE
             from gui.shared.utils.requesters import getTokenRequester
-            requester = getTokenRequester(TOKEN_TYPE.WGNI)
+            requester = getTokenRequester(TOKEN_TYPE.WGNI_JWT)
             if requester.isInProcess():
                 self._done()
                 return
             requester.request(timeout=10.0)(with_token)
         except Exception:
-            _logger.exception('could not ask for a web token')
+            _logger.exception('could not ask for an account token')
             self._done()
 
     def _fetch(self, url, answered, headers, body):
