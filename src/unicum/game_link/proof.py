@@ -16,6 +16,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import random
 import string
 import urllib
@@ -66,6 +67,29 @@ def read_me(response):
     login = payload.get('twitchLogin')
     login = str(login).lower() if isinstance(login, basestring) and login else None
     return payload.get('name'), payload.get('twitch'), login
+
+def read_minted(response):
+    """The secret from POST /api/game/proof, or None when the site minted none.
+
+    None covers a refusal, an unreadable answer and a deployment with no
+    signing key, which answers 200 with `secret: null`: all three mean the
+    same thing to the client, which is to go on proving itself per upload.
+    The shape is checked here because a value that is not one of ours would
+    be sent as a bearer on every upload and refused on every upload.
+    """
+    if getattr(response, 'responseCode', None) != 200:
+        return None
+    try:
+        payload = json.loads(response.body)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    secret = payload.get('secret')
+    if isinstance(secret, basestring) and MINTED.match(secret):
+        return str(secret)
+    return None
+
 
 def read_privacy(response):
     """(supports the site, loadouts hidden, battles hidden) from the same answer as `read_me`.
@@ -124,6 +148,32 @@ def _arena_account_id():
     except Exception:
         return None
     return str(account_id) if account_id else None
+
+#: What a secret minted by the site looks like, against a link's 64 hex
+#: characters: `u1.<claims>.<signature>`, base64url throughout. Shape only,
+#: since only the site can tell a real one from a forgery.
+MINTED = re.compile(r'^u1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$')
+
+#: Where a client trades the game's one-shot token for a secret it can keep.
+PROOF_PATH = '%s/api/game/proof'
+
+
+def read_proofs(raw):
+    """{account id: minted secret} from account.json's content.
+
+    Kept apart from the links on purpose: a link means a player signed in
+    here and the window says so, while this means nothing but "Wargaming
+    confirmed this client plays on this account". Reading them into one dict
+    would make an unlinked player look linked everywhere the secret is read.
+    """
+    proofs = {}
+    if not isinstance(raw, dict):
+        return proofs
+    for account_id, secret in (raw.get('proofs') or {}).items():
+        if isinstance(secret, basestring) and MINTED.match(secret):
+            proofs[str(account_id)] = str(secret)
+    return proofs
+
 
 def read_store(raw):
     """(links {account id: secret}, card hidden for [account ids]) from account.json's content.

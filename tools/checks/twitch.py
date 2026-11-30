@@ -679,6 +679,69 @@ def check_links_per_account(workdir):
           '&account=2002' in connect_url('https://unicum.gg', 'eu', secret_b, '2002', 't').split('#')[0])
 
 
+def check_minted_proof(workdir):
+    """A client nobody signed in for still signs its uploads, with its own secret.
+
+    The uploads are meant to work for every player, not only the ones who
+    created an account here, and proving them costs a round trip to Wargaming
+    that the game only allows every ten seconds. So the proof happens once and
+    the site mints a secret the client keeps, which is what a linked client has
+    had all along. The two must never be confused: a minted secret says only
+    that Wargaming confirmed the account, and the window, the card and the
+    Twitch sender all read `secret`, which still means "this player signed in".
+    """
+    import json
+    import os
+    from unicum.game_link import GameLink
+    from unicum.game_link.proof import read_minted, read_proofs
+
+    class Response(object):
+        def __init__(self, code, body):
+            self.responseCode, self.body = code, body
+
+    class Session(object):
+        def repeat(self, interval, callback):
+            pass
+
+        def callback(self, delay, func):
+            pass
+
+        def fetch(self, *args, **kwargs):
+            pass
+
+    minted = 'u1.eyJyIjoiZXUiLCJhIjoxMDAxfQ.c2lnbmF0dXJlLWhlcmU'
+    link_secret = 'a' * 64
+
+    check('the site answer is read only when it carries one of our secrets',
+          read_minted(Response(200, json.dumps({'secret': minted}))) == minted
+          and read_minted(Response(200, json.dumps({'secret': None}))) is None
+          and read_minted(Response(401, '{}')) is None)
+    # A link's secret arriving here would be sent as a bearer on every upload
+    # and refused on every upload, so the shape is checked rather than trusted.
+    check('and never a secret shaped like a link',
+          read_minted(Response(200, json.dumps({'secret': link_secret}))) is None)
+    check('a minted secret is kept apart from a link',
+          read_proofs({'proofs': {'1001': minted}}) == {'1001': minted}
+          and read_proofs({'proofs': {'1001': link_secret}}) == {})
+
+    store = os.path.join(workdir, 'minted-proofs.json')
+    with open(store, 'w') as handle:
+        json.dump({'links': {'1001': link_secret}, 'proofs': {'2002': minted}}, handle)
+    logged_in = ['1001']
+    link = GameLink(Session(), store=store, account_id=lambda: logged_in[0])
+    link._follow_account()
+    check('a linked account signs its uploads with its link',
+          link.upload_secret == link_secret)
+    logged_in[0] = '2002'
+    link._follow_account()
+    check('an account with no link signs with the secret the site minted for it',
+          link.upload_secret == minted and link.secret is None)
+    link.forget_proof()
+    check('a minted secret the site refuses is forgotten, on disk too',
+          link.upload_secret is None
+          and read_proofs(json.load(open(store))) == {})
+
+
 def check_account_in_battle():
     """Which account the client is logged in with, in a battle it started in.
 

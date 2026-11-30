@@ -15,24 +15,11 @@ import json
 import logging
 import time
 
-from unicum import config
+from unicum import account_token, config
 from unicum.api.http import said
 from unicum.battles.extract import _int
 from unicum.battles.store import (_MAX_SETTLED, read_answer, save_queue,
                                   save_settled, settled)
-
-# How many times a token is asked for before the batch waits for the next
-# garage, and how long between two asks.
-#
-# The client mints WGNI_JWT once every ten seconds
-# (`REQUEST_COOLDOWN.REQUEST_TOKEN`) through ONE shared requester, and the
-# three uploads reach the garage within seconds of each other. Measured on a
-# live client: the loadout sweep took the slot and the battle flush, nine
-# seconds behind it, came back empty and left five battles for the next
-# garage. Asking again a few times beats giving up, and three tries stay well
-# inside the flush deadline that guards against a batch stuck in flight.
-_TOKEN_TRIES = 3
-_TOKEN_RETRY = 12.0
 
 _logger = logging.getLogger('unicum.battles.sending')
 
@@ -252,6 +239,13 @@ class Sending(object):
             if code != 200:
                 # Kept, not dropped: a battle a network refused is one the next
                 # garage sends.
+                if code == 401:
+                    # The only secret we can do anything about is the minted
+                    # one: a link the site has dropped is `refresh`'s to
+                    # notice, and a token proof is already one-shot.
+                    forget = getattr(self._link, 'forget_proof', None)
+                    if forget:
+                        forget()
                 self._done()
                 _logger.warning('battle upload stopped on HTTP %s: %s; %d still waiting',
                                 code, said(getattr(response, 'body', None)),
@@ -335,57 +329,27 @@ class Sending(object):
         200 -- so it is minted per request, here, and spent at once. A copy
         kept for a retry is a copy the gateway refuses.
         """
-        secret = getattr(self._link, 'secret', None)
+        # The link's secret when the player signed in here, otherwise the
+        # one the site minted for this client (`GameLink.prove`). Both are
+        # bearers and the site tells them apart by their shape.
+        secret = (getattr(self._link, 'upload_secret', None)
+                  or getattr(self._link, 'secret', None))
         if secret:
             self._fetch(url, answered, {'Authorization': 'Bearer %s' % secret},
                         method, post_data)
             return
 
-        def with_token(response, attempt=1):
-            if not (response and response.isValid()):
-                if attempt < _TOKEN_TRIES:
-                    self._session.callback(
-                        _TOKEN_RETRY, lambda: ask(attempt + 1))
-                    return
-                _logger.info('no account token after %d tries; battles wait for '
-                             'the next garage', attempt)
+        def with_token(token):
+            if not token:
+                _logger.info('no account token; battles wait for the next garage')
                 self._done()
                 return
             self._fetch(url, answered, {
-                'X-Wargaming-JWT': str(response.getToken()),
+                'X-Wargaming-JWT': token,
                 'X-Wargaming-Region': config.REGION,
             }, method, post_data)
 
-        def ask(attempt=1):
-            """Mint a token for this request, waiting the cooldown out.
-
-            The requester is ONE shared slot and the token carries a ten
-            second cooldown, so the upload that arrives second finds either
-            the slot taken or the window closed. Both are worth waiting for:
-            the queue is on disk and nothing here is urgent.
-            """
-            try:
-                from constants import TOKEN_TYPE
-                from gui.shared.utils.requesters import getTokenRequester
-                requester = getTokenRequester(TOKEN_TYPE.WGNI_JWT)
-                if requester.isInProcess():
-                    if attempt < _TOKEN_TRIES:
-                        self._session.callback(
-                            _TOKEN_RETRY, lambda: ask(attempt + 1))
-                        return
-                    self._done()
-                    return
-                # `allowDelay`, which the client's own clan gateway login also
-                # passes for this very token type: without it the requester
-                # does not wait the cooldown out, it asks anyway and comes
-                # back empty.
-                requester.request(timeout=10.0, allowDelay=True)(
-                    lambda response: with_token(response, attempt))
-            except Exception:
-                _logger.exception('could not ask for an account token')
-                self._done()
-
-        ask()
+        account_token.ask(self._session, with_token)
 
     def _fetch(self, url, answered, headers, method, post_data):
         headers = dict(headers)

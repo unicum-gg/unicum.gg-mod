@@ -845,33 +845,41 @@ def check_battle_squads():
 
 
 def check_uploads_prove_the_account_the_same_way():
-    """The three uploads prove the account with the game's JWT, all three of them.
+    """One place asks the client for a token, and all three uploads use it.
 
-    Until 2026-11-30 they sent `TOKEN_TYPE.WGNI`, whose value is one half of
-    the pair the game hands a BROWSER to sign in with: seven digits, which
-    Wargaming's API answers `INVALID_ACCESS_TOKEN` to. Every upload from every
-    player who had not linked their account was refused, for as long as the
-    uploads had existed, and nobody saw it because a linked client takes the
-    other branch and the author's account is linked.
+    Until 2026-11-30 the three senders each asked for their own, and each
+    asked for `TOKEN_TYPE.WGNI`, whose value is one half of the pair the game
+    hands a BROWSER to sign in with. Wargaming answers `INVALID_ACCESS_TOKEN`
+    to that, so every upload from every player who had not linked their
+    account was refused, for as long as the uploads had existed. Nobody saw
+    it: a linked client signs with its secret and never reaches that branch.
 
-    Read out of the source, because what broke is AGREEMENT between three
-    files. Each sender writes its own request and signs it its own way, so the
-    one that drifts is the one nobody notices until somebody's uploads stop.
+    Three copies of one question is how that survived, so the question lives
+    in `account_token` now and this reads the agreement rather than trusting
+    it.
     """
     import os
     from checks.common import REPO
+
+    asking = open(os.path.join(REPO, 'src/unicum/account_token.py')).read()
+    check('the one place that asks asks for the token the gateway accepts',
+          'TOKEN_TYPE.WGNI_JWT' in asking)
+    check('and never for the browser half again',
+          'TOKEN_TYPE.WGNI)' not in asking)
+    check('and waits the client cooldown out rather than burning the ask',
+          'allowDelay=True' in asking)
 
     senders = {'battles': 'src/unicum/battles/sending.py',
                'loadouts': 'src/unicum/loadouts/sending.py',
                'replays': 'src/unicum/replays/sending.py'}
     for name, rel in sorted(senders.items()):
         text = open(os.path.join(REPO, rel)).read()
-        check('the %s upload asks for the token the gateway accepts' % name,
-              'getTokenRequester(TOKEN_TYPE.WGNI_JWT)' in text)
+        check('the %s upload asks through that one place' % name,
+              'account_token.ask(' in text)
         check('and the %s upload sends it under the header the site reads' % name,
               "'X-Wargaming-JWT'" in text)
-        check('and the %s upload no longer sends the browser half' % name,
-              'TOKEN_TYPE.WGNI)' not in text and 'X-Wargaming-Token' not in text)
+        check('and the %s upload asks for no token of its own' % name,
+              'getTokenRequester' not in text)
 
     # The link is the one place that SHOULD send the browser pair: it opens
     # the player's own browser on Wargaming, which is what consumes it.

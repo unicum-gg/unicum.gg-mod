@@ -11,11 +11,13 @@ import logging
 import os
 import time
 
-from unicum import config
-from unicum.game_link.proof import (ME_PATH, STORE, TWITCH_READY, bearer,
-                                    connect_url, current_account_id,
-                                    new_secret, read_me, read_privacy,
-                                    read_store, secret_hash)
+from unicum import account_token, config
+from unicum.game_link.minted import MintedProof
+from unicum.game_link.proof import (ME_PATH, PROOF_PATH, STORE, TWITCH_READY,
+                                    bearer, connect_url, current_account_id,
+                                    new_secret, read_me, read_minted,
+                                    read_privacy, read_proofs, read_store,
+                                    secret_hash)
 
 _logger = logging.getLogger('unicum.game_link.link')
 
@@ -30,7 +32,7 @@ _RETRY_SECONDS = 30.0
 # How often the account logged in is looked at, to follow a switch.
 _ACCOUNT_SECONDS = 2.0
 
-class GameLink(object):
+class GameLink(MintedProof):
     """The links of this client, one per Wargaming account it has been logged in with.
 
     Everything reads the account logged in now: switching accounts in the
@@ -42,7 +44,11 @@ class GameLink(object):
         self._session = session
         self._store = store
         self._account_id = account_id
-        self._links, self._hidden = self._load()
+        self._links, self._hidden, self._proofs = self._load()
+        # Whether a secret is being minted right now, so an account
+        # switch or a second upload does not ask twice for a token the
+        # client only mints every ten seconds.
+        self._proving = False
         self._attempt = None
         # The account last seen logged in, kept through a battle, where the
         # avatar carries no database id.
@@ -115,6 +121,7 @@ class GameLink(object):
         _logger.info('account %s, %s', account, 'linked' if self.secret else 'not linked')
         self._changed()
         self.refresh()
+        self.prove()
 
     def refresh(self):
         """Ask the account who it is; a link the site no longer knows is forgotten.
@@ -304,9 +311,11 @@ class GameLink(object):
     def _load(self):
         try:
             with open(self._store) as handle:
-                return read_store(json.load(handle))
+                raw = json.load(handle)
         except (IOError, OSError, ValueError):
-            return {}, []
+            return {}, [], {}
+        links, hidden = read_store(raw)
+        return links, hidden, read_proofs(raw)
 
     def _save(self):
         try:
@@ -314,8 +323,10 @@ class GameLink(object):
             if directory and not os.path.isdir(directory):
                 os.makedirs(directory)
             links = dict((account, secret) for account, secret in self._links.items() if account)
+            proofs = dict((account, secret) for account, secret in self._proofs.items() if account)
             with open(self._store, 'w') as handle:
-                json.dump({'links': links, 'cardHidden': self._hidden}, handle)
+                json.dump({'links': links, 'proofs': proofs,
+                           'cardHidden': self._hidden}, handle)
         except (IOError, OSError):
             _logger.exception('could not save the account links')
 
