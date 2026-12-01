@@ -1,0 +1,87 @@
+"""One product of unicum.gg: the entry point the client imports.
+
+`tools/build_products.py` packages this into `scripts/client/gui/mods/` of
+each product's .wotmod, substituting `__PRODUCT__`, `__CORE_API__` and
+`__version__`. The package it drives sits in `scripts/client/unicum/`, split
+across the archives: the core ships `unicum/__init__` and everything shared,
+each product ships its own modules, and ResMgr serves the merged directory
+(measured 2026-12-01, see tools/products.py).
+
+WHY THIS ASKS RATHER THAN ASSUMES
+
+The client's mod loader iterates a `set`, so the order the archives are
+initialised in is not defined: measured on the same day, the client mounted
+two probe archives alphabetically and then ran the second one's `init()`
+first. So this never assumes the core came up before it, and never assumes
+the core is installed at all: a player can unzip one archive and not the
+other, and an mod that treats that as impossible fails every half second in a
+loop nobody reads.
+
+Three refusals, each said ONCE at error level and then dropped:
+
+  no core          the player has this archive and not the core's
+  core too old     an older zip overwrote a newer core at the same path
+  start() raised   the core is there and broken, which is its business
+
+A refusal is not an exception to swallow quietly: without it the client logs
+one caught traceback per surface per tick, which is how a dead mod looks
+exactly like a slow one.
+"""
+import logging
+
+# The released version, written in by the build. Error reporters read it off
+# this module (`__version__`): it is the only thing they can see of a mod.
+__version__ = '0.0.0'
+
+#: Which product this entry drives, written in by the build.
+PRODUCT = '__PRODUCT__'
+
+#: The oldest core this product can run on, written in by the build.
+#:
+#: An integer rather than a version string, because the question is not "which
+#: release is this" but "does the core still offer what I call". The core
+#: raises `unicum.API` when it takes something away or changes its meaning,
+#: never for an addition, so a product keeps working against every later core.
+#: That matters because the core arrives in every product's zip at the same
+#: path, so the LAST zip a player unpacked is the core they have.
+CORE_API = __CORE_API__
+
+_logger = logging.getLogger('unicum.bootstrap.__PRODUCT__')
+
+_started = False
+
+
+def init():
+    """Bring the core up if nobody has yet, then install this product."""
+    global _started
+    try:
+        import unicum
+    except ImportError:
+        _logger.error('%s needs the unicum.gg core, which is not installed: '
+                      'unzip the release again, it carries both archives', PRODUCT)
+        return
+    offered = getattr(unicum, 'API', 0)
+    if offered < CORE_API:
+        _logger.error('%s needs unicum.gg core API %d and the installed core offers %d; '
+                      'install the newest release of any unicum.gg mod to update the core',
+                      PRODUCT, CORE_API, offered)
+        return
+    try:
+        unicum.start(PRODUCT)
+    except Exception:
+        _logger.exception('%s failed to start', PRODUCT)
+        return
+    _started = True
+
+
+def fini():
+    """Take this product's own surfaces back off. The core closes with the last one."""
+    global _started
+    if not _started:
+        return
+    _started = False
+    try:
+        import unicum
+        unicum.stop(PRODUCT)
+    except Exception:
+        _logger.exception('%s failed to stop', PRODUCT)
