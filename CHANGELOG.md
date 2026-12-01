@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.11.1
+
+### Improved
+
+- The release to stop handing versions to a page nobody can publish
+- The product boundaries with what the live client answered
+
+<!-- 2 commit(s) not shown, being invisible to a player:
+     the product boundaries, and a check that refuses to let them blur
+     which product ships each file the build takes from outside src
+-->
+
 ## 0.11.0
 
 ### Added
