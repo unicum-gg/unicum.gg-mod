@@ -1,0 +1,207 @@
+"""Which product each file of the mod belongs to, and what that costs.
+
+The mod ships as one archive today. It is becoming several: a core that every
+product requires, and one archive per product, each with its own page on the
+hub. This file is the boundary, and `tools/checks/products.py` makes the CI
+refuse any edge that crosses it.
+
+WHY A MANIFEST RATHER THAN A FOLDER PER PRODUCT
+
+Because the package stays ONE package. `unicum` is a single Python namespace
+split across archives, which the client itself proves is allowed: `gui.mods`
+is a package whose submodules come from every installed .wotmod, and the
+client's own loader enumerates them through ResMgr's merged view. So the split
+is a build-time fact, not a source-tree fact, and moving 103 files to express
+it would break every import in one commit and prove nothing.
+
+WHY THE CORE IS NOT OPTIONAL
+
+It is the condition of using any of the products: a player who wants the
+reload announcement installs the core too, and the core is what carries the
+account link and the uploads. That is deliberate. It also means the core
+never needs a page of its own: every product's zip ships it alongside, the
+way the vendored Gameface dependency already rides along at the path other
+mods use, so the file is overwritten instead of existing twice.
+
+WHAT THE CLIENT FORCES
+
+An app's service layer holds ONE view: a second view loaded into the same app
+destroys the first. So the two Scaleform movies (`unicum.lobby.swf`,
+`unicum.battle.swf`) and the Gameface layouts belong to the CORE, which owns
+them as a shared canvas, and a product ships what to draw rather than where.
+Without that rule, the second product to draw in the garage would take the
+slot from the first.
+
+And the client's mod loader iterates a `set`, so the order the archives are
+initialised in is not defined. The core must therefore come up on first use,
+idempotently, whichever product asks first.
+"""
+import collections
+import os
+
+#: Where the package lives, relative to the repo root.
+SRC = 'src'
+
+Product = collections.namedtuple('Product', 'key title mod_id entry owns')
+
+#: The core, then the products, in the order they are meant to ship.
+#:
+#: `owns` is a tuple of paths relative to `src`, each matching itself and
+#: everything under it. `entry` is the module the client imports out of
+#: `scripts/client/gui/mods/`, and the loader lowercases and de-duplicates
+#: those names, so two products may never share one.
+PRODUCTS = collections.OrderedDict((product.key, product) for product in (
+    Product(
+        key='core',
+        title='unicum.gg',
+        mod_id='gg.unicum',
+        entry='mod_unicum',
+        owns=(
+            # The wiring, the session and the self-timer.
+            'unicum/__init__.py',
+            'unicum/runtime',
+            'unicum/config.py',
+            'unicum/local_settings.py',
+            'unicum/measuring.py',
+            'unicum/motion.py',
+            'unicum/reporting.py',
+            # The site.
+            'unicum/api',
+            'unicum/build.py',
+            # The canvas: the two Scaleform views and the Gameface layouts.
+            'unicum/views.py',
+            'unicum/layouts.py',
+            'unicum/resources.py',
+            'unicum/textures.py',
+            'unicum/first_run.py',
+            # Drawing primitives every product draws WITH, not surfaces.
+            'unicum/badges.py',
+            'unicum/badge_png.py',
+            'unicum/badge_files.py',
+            'unicum/badge_text.py',
+            'unicum/badge_chips.py',
+            'unicum/badge_glyphs.json',
+            'unicum/figures.py',
+            'unicum/modes.py',
+            # Settings: one window, one native tab, one file on disk.
+            'unicum/settings',
+            'unicum/settings_window',
+            'unicum/settings_tab.py',
+            'unicum/mods_list.py',
+            # The account, and what the core is the condition for.
+            'unicum/game_link',
+            'unicum/account_token.py',
+            'unicum/battles',
+            'unicum/loadouts',
+            'unicum/replays',
+            'unicum/web/results/replay_tab.js',
+            # Opening unicum.gg from the game. In the core because three of
+            # its names are read by two ratings surfaces and by the Twitch
+            # panel, and because the Gameface layout it declares is the one
+            # the Tab and results screens draw into.
+            'unicum/tank_button',
+            'unicum/context_menu.py',
+            'unicum/web/hangar/tank_menu.js',
+            'unicum/web/hangar/tank_menu.css',
+            'unicum/web/hangar/icons',
+        ),
+    ),
+    Product(
+        key='ratings',
+        title='unicum.gg Ratings',
+        mod_id='gg.unicum.ratings',
+        entry='mod_unicum_ratings',
+        owns=(
+            'unicum/battle',
+            'unicum/battle_results',
+            'unicum/lobby',
+            'unicum/tab_screen.py',
+            'unicum/name_markers.py',
+            'unicum/minimap_names.py',
+            'unicum/extended_info.py',
+            'unicum/browser.py',
+            'unicum/browser_scripts.py',
+            'unicum/web/battle',
+            'unicum/web/stronghold',
+            'unicum/web/results/battle_results.js',
+            'unicum/web/results/battle_results.css',
+        ),
+    ),
+    Product(
+        key='twitch',
+        title='unicum.gg Twitch',
+        mod_id='gg.unicum.twitch',
+        entry='mod_unicum_twitch',
+        owns=(
+            'unicum/twitch',
+            'unicum/twitch_window',
+            'unicum/twitch_panel.py',
+            'unicum/twitch_send.py',
+            'unicum/twitch_badges.py',
+            'unicum/web/hangar/twitch_panel.js',
+            'unicum/web/hangar/twitch_panel.css',
+            'unicum/web/hangar/panel_icons',
+            # The account card is the CORE's surface and lives here only
+            # because `twitch_panel` grew it; see DEBTS.
+            'unicum/web/hangar/account_card.js',
+            'unicum/web/hangar/account_card.css',
+        ),
+    ),
+    Product(
+        key='reload',
+        title='unicum.gg Reload Announcer',
+        mod_id='gg.unicum.reload',
+        entry='mod_unicum_reload',
+        owns=('unicum/auto_reload.py',),
+    ),
+    Product(
+        key='skirmish',
+        title='unicum.gg Detachment Sort',
+        mod_id='gg.unicum.skirmish',
+        entry='mod_unicum_skirmish',
+        owns=('unicum/room_sort.py',),
+    ),
+))
+
+#: Files that belong to no product and are not meant to ship.
+#:
+#: `maneuvers_probe` was swept into a commit about badge columns: it asks the
+#: client for a clan-gateway token and writes it to a scratchpad path from
+#: another session. It draws nothing and sends nothing, and it is imported by
+#: `__init__.py` under a TEMPORAIRE comment.
+UNSHIPPED = ('unicum/maneuvers_probe.py',)
+
+#: The edges that cross a boundary today, each with why it is still there.
+#:
+#: The check asserts this list EXACTLY: a new crossing fails the build, and so
+#: does a debt that has been paid and not deleted. That is the point. Each
+#: entry is 'file -> module' as the check spells it.
+DEBTS = {
+    # One entry point installs all 30 features, so it names every product by
+    # construction. It is replaced by one entry module per product, which is
+    # the last step of the split rather than the first.
+    'unicum/__init__.py': 'the single entry point, replaced by one per product',
+    # The core's share-build action reaches into the Twitch panel to say what
+    # it did. It has to be inverted: the panel subscribes to the core.
+    'unicum/tank_button/sharing.py': 'tells the Twitch panel what it shared; the panel should subscribe',
+}
+
+
+def owner(path):
+    """The product a path belongs to, or None when nothing claims it.
+
+    Matching is on whole path components, so `unicum/battle` never claims
+    `unicum/battles` or `unicum/battle_results`.
+    """
+    path = path.replace(os.sep, '/')
+    for product in PRODUCTS.values():
+        for owned in product.owns:
+            if path == owned or path.startswith(owned + '/'):
+                return product.key
+    return None
+
+
+def unshipped(path):
+    """Whether a path is deliberately not part of any product."""
+    path = path.replace(os.sep, '/')
+    return any(path == entry or path.startswith(entry + '/') for entry in UNSHIPPED)

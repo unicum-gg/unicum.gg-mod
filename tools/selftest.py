@@ -20,6 +20,7 @@ from checks.api import (check_browser_scope, check_entries, check_lookup, check_
                         check_scales)
 from checks.battle_options import check_alt_only, check_battle_modes, check_battle_results, check_reload_announcer
 from checks.battles import check_uploads_prove_the_account_the_same_way
+from checks.boundaries import check_products
 from checks.client import install_fake_client
 from checks.common import FLAG_CODES, REPO, check, render_stub
 from checks.engine import FakeBigWorld
@@ -176,6 +177,7 @@ def main():
         check_announced_battles()
         check_file_sizes()
         check_imports()
+        check_products()
         check_replay_answers()
         check_replay_confirmation()
         check_replay_deadlines()
