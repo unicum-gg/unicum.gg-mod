@@ -218,3 +218,72 @@ def unshipped(path):
     """Whether a path is deliberately not part of any product."""
     path = path.replace(os.sep, '/')
     return any(path == entry or path.startswith(entry + '/') for entry in UNSHIPPED)
+
+
+#: What each product ships from OUTSIDE src/, by repo-relative path prefix.
+#:
+#: Kept apart from `owns` because these are a different question: `owns` says
+#: who may import what, and this says which archive a built file goes into.
+#: The paths under `build/` are generated (`tools/build_as3.py`, the npm steps
+#: in `tools/flags` and `tools/badges`), so a missing one is a build that has
+#: not run rather than a file nobody claims.
+SHIPS = {
+    'core': (
+        # The canvas. `unicum.lobby.swf` carries four features in one movie
+        # and `unicum.battle.swf` two, because an app's service layer holds a
+        # single view, so both belong to whoever owns the canvas.
+        'build/as3/unicum.lobby.swf',
+        'build/as3/unicum.battle.swf',
+        'build/as3/unicum.settings.swf',
+        # Both Gameface declarations, including the Twitch window's. They are
+        # one file each and a file may never ship from two archives, so the
+        # core declares every layout; the Twitch entry simply resolves to
+        # nothing until that archive is installed, and the core is mandatory,
+        # so a player never pays for the entries they do not use.
+        'res/gui/gen_resources/unicum.json',
+        'res/mods/configs/res_map/unicum.json',
+        'res/gui/gameface/mods/unicum/TankButton',
+        'build/icon/unicum.png',
+        'build/icon/tankButton',
+    ),
+    'ratings': (
+        # The markers are a patched copy of the CLIENT's own app plus the
+        # mod's classes, and shipping it replaces the client's. It belongs to
+        # the product that draws markers: without this archive the client
+        # draws its own, which is the right fallback.
+        'build/as3/battleVehicleMarkersApp.swf',
+        'build/as3/unicum.markers.swf',
+        'build/as3/unicum.markers.classes.swf',
+        'build/as3/unicum.markers.boot.swf',
+        # 252 flags, drawn only by ratings surfaces. The core's FlagCache is
+        # the service that reads them; the files are this product's data, and
+        # keeping them out of the core keeps the archive everybody downloads
+        # smaller.
+        'build/flags',
+    ),
+    'twitch': (
+        'res/gui/gameface/mods/unicum/TwitchWindow',
+        'build/icon/twitch.png',
+    ),
+    'reload': (),
+    'skirmish': (),
+}
+
+#: Build outputs that are inputs to another build step, never shipped.
+NOT_SHIPPED = ('build/as3/libs', 'build/as3/royale', 'build/as3/royale.zip')
+
+
+def shipper(path):
+    """The product that ships a repo-relative path, or None when none does."""
+    path = path.replace(os.sep, '/')
+    for key, owned in SHIPS.items():
+        for prefix in owned:
+            if path == prefix or path.startswith(prefix + '/'):
+                return key
+    return None
+
+
+def not_shipped(path):
+    """Whether a build file is an input to another step rather than an artefact."""
+    path = path.replace(os.sep, '/')
+    return any(path == prefix or path.startswith(prefix + '/') for prefix in NOT_SHIPPED)

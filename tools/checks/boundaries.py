@@ -85,6 +85,28 @@ def _rel_of(dotted):
     return os.path.relpath(path, os.path.join(REPO, products.SRC)).replace(os.sep, '/')
 
 
+#: The trees the build ships from, beside the package. `build/` is generated,
+#: so an absent one is a build that has not run rather than a failure.
+_SHIPPED_FROM = ('res', 'build/as3', 'build/flags', 'build/icon')
+
+
+def _unclaimed_outside_src():
+    """(files nobody ships, roots that are not built yet)."""
+    unclaimed, absent = [], []
+    for root in _SHIPPED_FROM:
+        base = os.path.join(REPO, *root.split('/'))
+        if not os.path.isdir(base):
+            absent.append(root)
+            continue
+        for folder, _, files in os.walk(base):
+            for name in sorted(files):
+                rel = os.path.relpath(os.path.join(folder, name), REPO).replace(os.sep, '/')
+                if products.not_shipped(rel) or products.shipper(rel):
+                    continue
+                unclaimed.append(rel)
+    return unclaimed, absent
+
+
 def check_products():
     """Every file belongs to one product, and no import crosses a boundary."""
     homeless, crossings = [], {}
@@ -135,6 +157,12 @@ def check_products():
     check('every declared boundary debt still exists%s'
           % ('' if not paid else ', but these are paid and can be deleted from '
              'products.DEBTS: ' + ', '.join(paid)), not paid)
+
+    unclaimed, absent = _unclaimed_outside_src()
+    check('every file the build ships from outside src belongs to a product%s'
+          % ('' if not unclaimed else ': ' + ', '.join(sorted(unclaimed))), not unclaimed)
+    if absent:
+        print('       not built, so not checked: %s' % ', '.join(absent))
 
     counts = {}
     for rel, _ in _modules():
