@@ -2,12 +2,9 @@
 
 ## 0.11.1
 
-### Improved
-
-- The release to stop handing versions to a page nobody can publish
-- The product boundaries with what the live client answered
-
-<!-- 2 commit(s) not shown, being invisible to a player:
+<!-- 4 commit(s) not shown, being invisible to a player:
+     the release to stop handing versions to a page nobody can publish
+     the product boundaries with what the live client answered
      the product boundaries, and a check that refuses to let them blur
      which product ships each file the build takes from outside src
 -->
