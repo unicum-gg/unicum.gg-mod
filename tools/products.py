@@ -8,11 +8,20 @@ refuse any edge that crosses it.
 WHY A MANIFEST RATHER THAN A FOLDER PER PRODUCT
 
 Because the package stays ONE package. `unicum` is a single Python namespace
-split across archives, which the client itself proves is allowed: `gui.mods`
-is a package whose submodules come from every installed .wotmod, and the
-client's own loader enumerates them through ResMgr's merged view. So the split
-is a build-time fact, not a source-tree fact, and moving 103 files to express
-it would break every import in one commit and prove nothing.
+split across archives, and that is MEASURED, not assumed: on 2026-12-01 two
+throwaway archives were installed in the live client, one shipping
+`unicum_probe/__init__.pyc` and the other shipping only
+`unicum_probe/extra.pyc`. The second imported the first's package, read a name
+out of its `__init__`, and `ResMgr.openSection('scripts/client/unicum_probe')`
+listed `['__init__.pyc', 'extra.pyc']`, one file from each archive. So the
+split is a build-time fact, not a source-tree fact, and moving 103 files to
+express it would break every import in one commit and prove nothing.
+
+No other mod installed on that machine relies on this: across 20+ archives
+from several authors, the only directories two of them share are the common
+ancestors `scripts/client`, `scripts/client/gui` and `scripts/client/gui/mods`.
+The client's own loader is the precedent, since `gui.mods` is a package whose
+submodules come from every installed .wotmod.
 
 WHY THE CORE IS NOT OPTIONAL
 
@@ -34,7 +43,11 @@ slot from the first.
 
 And the client's mod loader iterates a `set`, so the order the archives are
 initialised in is not defined. The core must therefore come up on first use,
-idempotently, whichever product asks first.
+idempotently, whichever product asks first. Measured with the same probe: the
+client MOUNTS the archives in alphabetical order (it logs each one) and then
+ran the second archive's `init()` BEFORE the first's. The import worked anyway,
+because a package's availability does not depend on which entry point ran, so
+lazy initialisation is both necessary and sufficient.
 """
 import collections
 import os
