@@ -126,8 +126,16 @@ jobs:
       # release back from GitHub itself; this only names the tag, signed with
       # the secret both sides hold. It answers 202 at once and reports to
       # Discord, including when the session has to be renewed first.
+      #
+      # PAUSED since 2026-12-01, with `WGMODS_PUBLISH_PAUSED`. The mod's page
+      # on the hub is in a state its own staff cannot publish from: every
+      # version since 0.5.0 sits in review, the change log we write is
+      # accepted and then dropped again, and support says they are stuck
+      # too. Until that page is replaced, handing it another release adds a
+      # version to a queue nobody can clear and tells us nothing. Clear the
+      # variable to resume.
       - name: Hand the release to the wgmods publisher
-        if: vars.WGMODS_PUBLISH_URL != '' && (steps.version.outputs.due == 'yes' || github.run_attempt != '1' || github.event_name == 'workflow_dispatch')
+        if: vars.WGMODS_PUBLISH_URL != '' && vars.WGMODS_PUBLISH_PAUSED != 'yes' && (steps.version.outputs.due == 'yes' || github.run_attempt != '1' || github.event_name == 'workflow_dispatch')
         env:
           URL: ${{ vars.WGMODS_PUBLISH_URL }}
           SECRET: ${{ secrets.WGMODS_PUBLISH_SECRET }}
