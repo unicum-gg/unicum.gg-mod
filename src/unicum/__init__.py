@@ -231,13 +231,14 @@ def _start_twitch(session, shared):
     have the core without this archive, in which case neither window is ever
     told about a chat.
     """
-    from unicum import twitch, twitch_panel, twitch_send, twitch_window
+    from unicum import twitch
+    from unicum.twitch import garage, sending, window
     chat = twitch.install(session, shared.settings, shared.link)
     shared.window.follow_twitch(chat)
     shared.tab.follow_twitch(chat)
-    sender = twitch_send.install(session, shared.link, chat)
-    twitch_panel.install(session, shared.settings, chat, shared.link, sender)
-    twitch_window.install(session, shared.settings, chat, shared.link)
+    sender = sending.install(session, shared.link, chat)
+    garage.install(session, shared.settings, chat, shared.link, sender)
+    window.install(session, shared.settings, chat, shared.link)
 
 
 def _start_reload(session, shared):

@@ -134,16 +134,16 @@ PRODUCTS = collections.OrderedDict((product.key, product) for product in (
         mod_id='gg.unicum.twitch',
         entry='mod_unicum_twitch',
         owns=(
+            # The code is one directory. The web assets are not, and that is
+            # the debt below rather than an oversight: the core's hangar
+            # injector names and loads them, so they stay in the tree it
+            # reads until the products register their own with it.
             'unicum/twitch',
-            'unicum/twitch_window',
-            'unicum/twitch_panel.py',
-            'unicum/twitch_send.py',
-            'unicum/twitch_badges.py',
             'unicum/web/hangar/twitch_panel.js',
             'unicum/web/hangar/twitch_panel.css',
             'unicum/web/hangar/panel_icons',
             # The account card is the CORE's surface and lives here only
-            # because `twitch_panel` grew it; see DEBTS.
+            # because the garage panel grew it; see DEBTS.
             'unicum/web/hangar/account_card.js',
             'unicum/web/hangar/account_card.css',
         ),

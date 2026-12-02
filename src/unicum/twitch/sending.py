@@ -25,7 +25,7 @@ import logging
 
 from unicum import config
 
-_logger = logging.getLogger('unicum.twitch_send')
+_logger = logging.getLogger('unicum.twitch.sending')
 
 PREFIX = '!t '
 

@@ -12,13 +12,13 @@ import zlib
 
 from unicum import resources
 from unicum.layouts import layout_id
-from unicum.twitch_window.client import (_main_window, _model_class,
+from unicum.twitch.window.client import (_main_window, _model_class,
                                          _window_class)
-from unicum.twitch_window.placing import (Gestures, battle_place,
+from unicum.twitch.window.placing import (Gestures, battle_place,
                                           window_place, window_state)
-from unicum.twitch_window.where import Watching, _in_battle, _language
+from unicum.twitch.window.where import Watching, _in_battle, _language
 
-_logger = logging.getLogger('unicum.twitch_window.window')
+_logger = logging.getLogger('unicum.twitch.window.window')
 
 FEATURE = 'UnicumTwitchWindow'
 # Where client 2.4.1.0 publishes the same layout. See unicum/layouts.py.
@@ -80,15 +80,15 @@ class TwitchWindowHost(Watching, Gestures):
         g_eventBus.addListener(events.GameEvent.BATTLE_LOADING, self._on_loading, scope=EVENT_BUS_SCOPE.BATTLE)
         self._session.on_close(lambda: g_eventBus.removeListener(
             events.GameEvent.BATTLE_LOADING, self._on_loading, scope=EVENT_BUS_SCOPE.BATTLE))
-        from unicum import twitch_panel
-        twitch_panel.set_report_hook(self._on_panel_report)
+        from unicum.twitch import garage
+        garage.set_report_hook(self._on_panel_report)
         self._session.repeat(_TICK_SECONDS, self._tick)
         self._session.on_close(self._close)
         _logger.info('installed')
 
     def _close(self):
-        from unicum import twitch_panel
-        twitch_panel.set_report_hook(None)
+        from unicum.twitch import garage
+        garage.set_report_hook(None)
         self._follow(None)
         self._destroy()
 
@@ -117,8 +117,8 @@ class TwitchWindowHost(Watching, Gestures):
 
     @staticmethod
     def _cover(covered):
-        from unicum import twitch_panel
-        twitch_panel.set_covered(covered)
+        from unicum.twitch import garage
+        garage.set_covered(covered)
 
     def _destroy(self):
         window, model = self._window, self._model
@@ -149,7 +149,7 @@ class TwitchWindowHost(Watching, Gestures):
         main = _main_window()
         if main is None or self._window is None or self._size is None or self._gesture is not None:
             return
-        from unicum.twitch_panel import panel_rect
+        from unicum.twitch.garage import panel_rect
         rect = panel_rect()
         width, height = self._window.size
         if width <= 0 or height <= 0:
@@ -187,14 +187,14 @@ class TwitchWindowHost(Watching, Gestures):
         return main is not None and parent is not None and parent.uniqueID != main.uniqueID
 
     def _state_text(self):
-        from unicum import twitch_panel
+        from unicum.twitch import garage
         from unicum.twitch.protocol import ICON_RES_PATH
-        from unicum.twitch_badges import drawable
+        from unicum.twitch.badges import drawable
         icon = 'img://%s' % ICON_RES_PATH if drawable(ICON_RES_PATH) else None
-        state = twitch_panel.state(self._settings, self._chat, self._link, icon)
+        state = garage.state(self._settings, self._chat, self._link, icon)
         battle = self._own_place()
         return json.dumps(window_state(
-            state, twitch_panel.panel_rect(), _language(), battle=battle,
+            state, garage.panel_rect(), _language(), battle=battle,
             battle_position=self._settings['twitch']['battlePosition'] if battle else None))
 
     def _check_code(self):

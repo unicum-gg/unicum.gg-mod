@@ -44,7 +44,7 @@ when the files change, as the tank button's) and state (`twitch`, the
 garage's JSON), and its onItemClick brings back what the player does, handed
 to the garage panel's own handler: the window sends, folds, connects and
 closes the way the garage does. Where it goes is the garage panel's last
-report (twitch_panel.panel_rect), in the hangar's pixels, turned into the
+report (garage.panel_rect), in the hangar's pixels, turned into the
 window system's units by the main window's size; how large, the panel's size
 in rem from that report.
 
@@ -64,7 +64,7 @@ exactly like, pixel for pixel. It opens when the server puts the player in
 a queue (onEnqueued), before the lobby even moves to the queue screen, and
 stays while the lobby's visible route is a battle queue. Once the lobby
 leaves it, the window stays on until the garage panel is on screen again,
-which its first report of where it is says (twitch_panel.panel_reports),
+which its first report of where it is says (garage.panel_reports),
 up to a few seconds; the hangar's Gameface takes a second or two to come
 back. A battle found (onArenaCreated) leaves it on the queue screen, which
 stays a moment longer, then closes it as soon as the lobby leaves the queue,
@@ -73,9 +73,9 @@ The lobby's window only in the lobby, the battle's only on its loading screen.
 
 Two panels on top of each other would show darker than one, their veils
 added. So the two hand over: once the window is drawn, the garage panel
-hides under it (twitch_panel.set_covered); once out of the queue, the
+hides under it (garage.set_covered); once out of the queue, the
 garage panel shows again, and its first report closes the window at once
-(twitch_panel.set_report_hook) rather than on the next tick.
+(garage.set_report_hook) rather than on the next tick.
 
 A tick does the rest: the state, the code, the place, and the route again
 should an event be missed.
@@ -87,7 +87,7 @@ creation, reaches it.
 
 from __future__ import absolute_import
 
-from unicum.twitch_window.window import TwitchWindowHost
+from unicum.twitch.window.window import TwitchWindowHost
 
 
 def install(session, settings, chat, link):

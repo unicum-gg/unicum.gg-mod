@@ -12,10 +12,10 @@ from __future__ import absolute_import
 
 import logging
 
-from unicum.twitch_window.client import _main_window
-from unicum.twitch_window.where import _in_battle
+from unicum.twitch.window.client import _main_window
+from unicum.twitch.window.where import _in_battle
 
-_logger = logging.getLogger('unicum.twitch_window.placing')
+_logger = logging.getLogger('unicum.twitch.window.placing')
 
 # What the window's page may ask of the garage panel's handler.
 _PANEL_ITEMS = ('twitchSend', 'twitchCollapse', 'twitchClose', 'twitchConnect', 'twitchMove', 'twitchResize')
@@ -143,7 +143,7 @@ class Gestures(object):
 
     def _rem_size(self):
         """The panel's size in rem, as the window's page was told to draw it (window_state)."""
-        from unicum.twitch_panel import panel_rect
+        from unicum.twitch.garage import panel_rect
         rect = panel_rect()
         if rect is not None:
             return [rect.rem_width, rect.rem_height]
@@ -154,7 +154,7 @@ class Gestures(object):
         main = _main_window()
         if main is None or self._window is None:
             return None
-        from unicum.twitch_panel import panel_rect
+        from unicum.twitch.garage import panel_rect
         return units_per_rem(panel_rect(), main.size, self._window.size, self._rem_size())
 
     @staticmethod
@@ -174,7 +174,7 @@ class Gestures(object):
     def _units(self):
         """(window units per screen pixel, hangar pixels per screen pixel, hangar pixels per rem)."""
         import GUI
-        from unicum.twitch_panel import panel_rect
+        from unicum.twitch.garage import panel_rect
         main = _main_window()
         rect = panel_rect()
         screen_width = float(GUI.screenResolution()[0])
@@ -184,7 +184,7 @@ class Gestures(object):
         return units, hangar, per_rem
 
     def _start_gesture(self, kind):
-        from unicum.twitch_panel import panel_rect
+        from unicum.twitch.garage import panel_rect
         cursor = self._cursor()
         if self._window is None or cursor is None:
             return
@@ -216,20 +216,20 @@ class Gestures(object):
                 self._placed = place
         else:
             import GUI
-            from unicum import twitch_panel
+            from unicum.twitch import garage
             screen = GUI.screenResolution()
             left, top = self._window.position
             room = ((screen[0] - left / units) * hangar / per_rem, (screen[1] - top / units) * hangar / per_rem)
             size = resized(gesture['size'], (dx * hangar / per_rem, dy * hangar / per_rem), room)
             if size != gesture.get('wanted'):
                 gesture['wanted'] = size
-                twitch_panel.update_rect(rem_width=size[0], rem_height=size[1],
+                garage.update_rect(rem_width=size[0], rem_height=size[1],
                                          width=int(round(size[0] * per_rem)), height=int(round(size[1] * per_rem)))
                 self._publish()
         self._session.callback(0.0, self._gesture_step)
 
     def _end_gesture(self):
-        from unicum import twitch_panel
+        from unicum.twitch import garage
         gesture, self._gesture = self._gesture, None
         if gesture is None or self._window is None:
             return
@@ -237,7 +237,7 @@ class Gestures(object):
         if gesture['kind'] == 'move' and not gesture['moved']:
             # A click on the header: fold or unfold, as in the garage.
             collapsed = self._settings['twitch']['garageCollapsed']
-            twitch_panel.on_item({'item': 'twitchCollapse', 'text': '0' if collapsed else '1'})
+            garage.on_item({'item': 'twitchCollapse', 'text': '0' if collapsed else '1'})
         elif gesture['kind'] == 'move':
             left, top = self._window.position
             if self._own_place():
@@ -251,17 +251,17 @@ class Gestures(object):
                                                                          int(round(top / own_per_rem))]}})
             else:
                 left, top = left / units * hangar, top / units * hangar
-                twitch_panel.update_rect(left=int(round(left)), top=int(round(top)))
-                twitch_panel.on_item({'item': 'twitchMove',
+                garage.update_rect(left=int(round(left)), top=int(round(top)))
+                garage.on_item({'item': 'twitchMove',
                                       'text': '%d,%d' % (round(left / per_rem), round(top / per_rem))})
         elif 'wanted' in gesture:
-            twitch_panel.on_item({'item': 'twitchResize', 'text': '%d,%d' % gesture['wanted']})
+            garage.on_item({'item': 'twitchResize', 'text': '%d,%d' % gesture['wanted']})
         self._publish()
 
     def _reset(self):
         """Back where and as the garage panel goes without the player's place and size."""
-        from unicum import twitch_panel
-        rect = twitch_panel.panel_rect()
+        from unicum.twitch import garage
+        rect = garage.panel_rect()
         if rect is None:
             return
         per_rem = rect.width / float(rect.rem_width)
@@ -269,11 +269,11 @@ class Gestures(object):
             # Over a battle only the size is shared with the garage: the
             # place is this window's own, and the arrow cleared it on its way
             # through _on_item.
-            twitch_panel.update_rect(rem_width=_OWN_SIZE[0], rem_height=_OWN_SIZE[1],
+            garage.update_rect(rem_width=_OWN_SIZE[0], rem_height=_OWN_SIZE[1],
                                      width=int(round(_OWN_SIZE[0] * per_rem)),
                                      height=int(round(_OWN_SIZE[1] * per_rem)))
         else:
-            twitch_panel.update_rect(left=rect.own_left, top=rect.own_top, rem_width=_OWN_SIZE[0],
+            garage.update_rect(left=rect.own_left, top=rect.own_top, rem_width=_OWN_SIZE[0],
                                      rem_height=_OWN_SIZE[1], width=int(round(_OWN_SIZE[0] * per_rem)),
                                      height=int(round(_OWN_SIZE[1] * per_rem)))
         self._placed = None
@@ -300,14 +300,14 @@ class Gestures(object):
             elif item == 'twitchMove' and self._own_place():
                 # The window has a place of its own over a battle, so neither
                 # a drag nor the reset arrow may move the garage panel's.
-                from unicum.twitch_panel import parse_position
+                from unicum.twitch.garage import parse_position
                 self._settings.update({'twitch': {'battlePosition': parse_position(text)}})
                 self._placed = None
                 self._publish()
                 self._place()
             elif item in _PANEL_ITEMS:
-                from unicum import twitch_panel
-                twitch_panel.on_item({'item': item, 'text': text})
+                from unicum.twitch import garage
+                garage.on_item({'item': item, 'text': text})
                 if item in ('twitchMove', 'twitchResize') and not text:
                     self._reset()
                 # Answer the page now rather than on the next tick.

@@ -19,7 +19,7 @@ from __future__ import absolute_import
 import logging
 import time
 
-_logger = logging.getLogger('unicum.twitch_window.where')
+_logger = logging.getLogger('unicum.twitch.window.where')
 
 # The lobby state every battle queue sits under (gui/Scaleform/daapi/view/
 # lobby/battle_queue/states.py): the common queue, the strongholds' and the
@@ -148,7 +148,7 @@ class Watching(object):
 
     def _wanted(self):
         """Whether the window should be up: over a battle, in a queue, about to be, or just out of one."""
-        from unicum.twitch_panel import panel_reports
+        from unicum.twitch.garage import panel_reports
         now = time.time()
         if not _in_lobby():
             self._entering_until = 0

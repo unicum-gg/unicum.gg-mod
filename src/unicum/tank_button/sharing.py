@@ -39,8 +39,8 @@ def _on_item(args):
         _logger.info('menu: %s', args.get('text'))
         return
     if isinstance(item, basestring) and item.startswith(('twitch', 'account')):
-        from unicum import twitch_panel
-        twitch_panel.on_item(args)
+        from unicum.twitch import garage
+        garage.on_item(args)
         return
     open_item(item)
 

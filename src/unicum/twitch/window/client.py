@@ -11,7 +11,7 @@ import logging
 
 from unicum.layouts import layout_id
 
-_logger = logging.getLogger('unicum.twitch_window.client')
+_logger = logging.getLogger('unicum.twitch.window.client')
 
 def _model_class():
     from frameworks.wulf import ViewModel

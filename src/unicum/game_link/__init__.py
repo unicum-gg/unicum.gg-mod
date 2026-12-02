@@ -1,7 +1,7 @@
 """The link between this client and the player's unicum.gg account.
 
 It lets the mod act for the player where that needs their account: today,
-writing in their Twitch chat (see twitch_send.py). Nothing is typed.
+writing in their Twitch chat (see twitch/sending.py). Nothing is typed.
 
 Linking opens the player's own browser (BigWorld.wg_openWebBrowser) on
 unicum.gg's /api/connect/game/<hash>#account_id=...&token=..., where the

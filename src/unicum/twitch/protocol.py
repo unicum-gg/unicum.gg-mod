@@ -13,7 +13,7 @@ import logging
 import os
 import re
 
-from unicum.twitch_badges import parse_badges
+from unicum.twitch.badges import parse_badges
 
 _logger = logging.getLogger('unicum.twitch.protocol')
 

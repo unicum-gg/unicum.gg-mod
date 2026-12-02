@@ -14,7 +14,7 @@ import random
 import time
 
 from unicum import config
-from unicum.twitch_badges import ChatBadges, drawable
+from unicum.twitch.badges import ChatBadges, drawable
 from unicum.twitch.protocol import (ICON_RES_PATH, Message, SELF_STORE,
                                     _load_self, appearance_of,
                                     format_message, own_message, parse_line)

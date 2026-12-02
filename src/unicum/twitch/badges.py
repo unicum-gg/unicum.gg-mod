@@ -26,7 +26,7 @@ import urllib
 
 from unicum import config
 
-_logger = logging.getLogger('unicum.twitch_badges')
+_logger = logging.getLogger('unicum.twitch.badges')
 
 RES_PATH = 'gui/maps/icons/unicum/twitch/badges'
 

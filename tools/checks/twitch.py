@@ -98,8 +98,8 @@ def check_battle_choice():
     from unicum.runtime.session import Session
     from unicum.settings import BATTLE_CHAT_CHOICES, Settings
     from unicum.settings_window.labels import BATTLE_CHAT_LABELS
-    from unicum.twitch_panel import PanelRect
-    from unicum.twitch_window.placing import (battle_place, units_per_rem,
+    from unicum.twitch.garage import PanelRect
+    from unicum.twitch.window.placing import (battle_place, units_per_rem,
                                               window_place)
 
     check('every battle choice has a label of its own',
@@ -154,7 +154,7 @@ def check_battle_choice():
           == window_place(None, (1920, 1080), (322, 220)))
 
     def read(name):
-        with open(os.path.join(REPO, 'src', 'unicum', 'twitch_window', name)) as handle:
+        with open(os.path.join(REPO, 'src', 'unicum', 'twitch', 'window', name)) as handle:
             return handle.read()
 
     where, placing, window = read('where.py'), read('placing.py'), read('window.py')
@@ -258,7 +258,7 @@ def check_text_size():
           and panel_css.count('calc(var(--chat-text) + 2rem)') == 2)
     check('and normal is the size the sheet always drew',
           '--chat-text: 14rem;' in panel_css)
-    with open(os.path.join(REPO, 'src', 'unicum', 'twitch_panel.py')) as handle:
+    with open(os.path.join(REPO, 'src', 'unicum', 'twitch', 'garage.py')) as handle:
         check("the panel's state carries the step, or no class is ever composed",
               "'textSize': settings['twitch']['panelText']" in handle.read())
 
@@ -359,7 +359,7 @@ def check_loading_screen_hold():
 
 def check_twitch_badges():
     from unicum.twitch.protocol import Message, format_message, parse_line
-    from unicum.twitch_badges import ChatBadges, badges_url, parse_badges, read_badges, res_path
+    from unicum.twitch.badges import ChatBadges, badges_url, parse_badges, read_badges, res_path
 
     line = '@badges=subscriber/12,moderator/1;display-name=M :m!m@m PRIVMSG #c :hey'
     check('a chat line names its badges', parse_line(line)[1].badges == ('subscriber/12', 'moderator/1'))
@@ -468,7 +468,7 @@ def check_linked_channel():
 def check_twitch_send():
     import hashlib
     from unicum.game_link import connect_url, new_secret, read_me, secret_hash
-    from unicum.twitch_send import command_text, failure_html, failure_of
+    from unicum.twitch.sending import command_text, failure_html, failure_of
 
     check('only a message starting with !t goes to Twitch, without the prefix',
           command_text('!t salut le chat ') == 'salut le chat' and command_text('!T gg') == 'gg'
@@ -512,7 +512,7 @@ def check_regions():
 
 
 def check_twitch_receiver():
-    from unicum.twitch_send import RECEIVER_ID, RECEIVER_ORDER, is_twitch_receiver, receiver_vo
+    from unicum.twitch.sending import RECEIVER_ID, RECEIVER_ORDER, is_twitch_receiver, receiver_vo
 
     vo = receiver_vo()
     check('the Twitch receiver sorts after the client receivers on both sides',
@@ -556,7 +556,7 @@ def check_own_message():
 
 def check_twitch_panel():
     from unicum.twitch.protocol import Message
-    from unicum.twitch_panel import state
+    from unicum.twitch.garage import state
 
     class Settings(object):
         """The twitch settings as validate() makes them, with a few set here.
@@ -600,7 +600,7 @@ def check_twitch_panel():
 
 def check_panel_position():
     from unicum.settings import validate
-    from unicum.twitch_panel import parse_position
+    from unicum.twitch.garage import parse_position
 
     check('a dragged panel position is read in rem, and anything else puts it back in its place',
           parse_position('1200.4,310') == [1200, 310] and parse_position('') is None
@@ -612,7 +612,7 @@ def check_panel_position():
 
 def check_panel_size():
     from unicum.settings import MAX_PANEL, MIN_PANEL, validate
-    from unicum.twitch_panel import parse_size
+    from unicum.twitch.garage import parse_size
 
     check('a panel dragged by its corner is read in rem, and anything else puts its size back',
           parse_size('400.6,301') == [401, 301] and parse_size('') is None
@@ -879,10 +879,10 @@ def check_error_reporting():
 
 def check_twitch_window():
     """The Twitch window on the queue screen: the garage panel's state, place and size."""
-    from unicum.twitch_panel import PanelRect, parse_rect
-    from unicum.twitch_window.placing import (parse_size, resized,
+    from unicum.twitch.garage import PanelRect, parse_rect
+    from unicum.twitch.window.placing import (parse_size, resized,
                                               window_place, window_state)
-    from unicum.twitch_window.where import is_queue_route
+    from unicum.twitch.window.where import is_queue_route
 
     rect = parse_rect('1500,600,322,220,1920,1080,0,322,220,1552,700')
     check('the garage panel reports its box, the screen, the fold, its size in rem and its own place',
@@ -925,7 +925,7 @@ def check_account_card_link():
     broken rather than as decoration.
     """
     import unicum.tank_button as tank_button
-    from unicum.twitch_panel import TwitchPanel
+    from unicum.twitch.garage import TwitchPanel
 
     opened = []
 

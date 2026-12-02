@@ -22,7 +22,7 @@ import json
 import logging
 import weakref
 
-_logger = logging.getLogger('unicum.twitch_panel')
+_logger = logging.getLogger('unicum.twitch.garage')
 
 _PUBLISH_SECONDS = 0.5
 
@@ -96,7 +96,7 @@ class TwitchPanel(object):
         if not models:
             return
         from unicum.twitch.protocol import ICON_RES_PATH
-        from unicum.twitch_badges import drawable
+        from unicum.twitch.badges import drawable
         icon = 'img://%s' % ICON_RES_PATH if drawable(ICON_RES_PATH) else None
         text = json.dumps(state(self._settings, self._chat, self._link, icon))
         for model in models:
@@ -192,7 +192,7 @@ def parse_position(text):
 
 # Where the garage panel last was: a PanelRect, or None until it has said.
 # The battle queue screen, which replaces the hangar, opens the Twitch window
-# at the same place and size (twitch_window/placing.py).
+# at the same place and size (window/placing.py).
 _rect = None
 
 # How many reports the garage panel has sent: a new one is the sign a garage
@@ -202,7 +202,7 @@ _reports = 0
 # Called on every report, for the Twitch window to hand the screen back at once.
 _report_hook = None
 
-# Whether the Twitch window covers the panel (twitch_window/window.py).
+# Whether the Twitch window covers the panel (window/window.py).
 _covered = False
 
 PanelRect = collections.namedtuple('PanelRect', 'left top width height screen_width screen_height folded '

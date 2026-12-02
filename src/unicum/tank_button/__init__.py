@@ -29,7 +29,7 @@ page has a Markdown twin at <path>.md, and the model is handed that, with the
 setup too, which the twin renders.
 
 The same loader runs the garage's Twitch chat panel and the unicum.gg
-account card above it (twitch_panel.py): their scripts and styles are put in
+account card above it (twitch/garage.py): their scripts and styles are put in
 the model after the menu's, each script wrapped in a function of its own, and
 their state rides in the model's `twitch` string.
 
