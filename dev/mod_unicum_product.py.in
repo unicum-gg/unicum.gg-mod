@@ -75,7 +75,15 @@ def init():
 
 
 def fini():
-    """Take this product's own surfaces back off. The core closes with the last one."""
+    """Take this product's own surfaces back off, and only those.
+
+    The core is not closed here, and deliberately: the entries run in an
+    undefined order, so a product cannot know it is the last, and tearing the
+    core down to rebuild it for the next product would throw away the
+    settings, the account link and the lookup cache. The core archive always
+    has its own entry, since every product's zip carries it, and that one
+    closes everything.
+    """
     global _started
     if not _started:
         return

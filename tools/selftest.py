@@ -20,7 +20,7 @@ from checks.api import (check_browser_scope, check_entries, check_lookup, check_
                         check_scales)
 from checks.battle_options import check_alt_only, check_battle_modes, check_battle_results, check_reload_announcer
 from checks.battles import check_uploads_prove_the_account_the_same_way
-from checks.boundaries import check_products
+from checks.boundaries import check_one_product, check_products
 from checks.client import install_fake_client
 from checks.common import FLAG_CODES, REPO, check, render_stub
 from checks.engine import FakeBigWorld
@@ -117,6 +117,8 @@ def main():
         check('load installed the hook', hooked())
         check('hook delegates to the original', delegates())
         check('watcher armed', bool(bigworld.pending))
+
+        check_one_product(bigworld)
 
         check_contacts_redraw(bigworld)
         check_skirmish_room(bigworld)

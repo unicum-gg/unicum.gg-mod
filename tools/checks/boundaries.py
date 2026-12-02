@@ -148,15 +148,15 @@ def check_products():
     check('every asset of the package belongs to a product%s'
           % ('' if not assets else ': ' + ', '.join(sorted(assets))), not assets)
 
-    declared = set(products.DEBTS)
+    declared = set(products.SEAMS) | set(products.DEBTS)
     found = set(crossings)
     surprises = sorted(crossings[rel][0] for rel in found - declared)
     paid = sorted(declared - found)
     check('no import crosses a product boundary undeclared%s'
           % ('' if not surprises else ': ' + '; '.join(surprises)), not surprises)
-    check('every declared boundary debt still exists%s'
-          % ('' if not paid else ', but these are paid and can be deleted from '
-             'products.DEBTS: ' + ', '.join(paid)), not paid)
+    check('every declared seam and debt still exists%s'
+          % ('' if not paid else ', but these are gone and can be deleted from '
+             'products.SEAMS or products.DEBTS: ' + ', '.join(paid)), not paid)
 
     unclaimed, absent = _unclaimed_outside_src()
     check('every file the build ships from outside src belongs to a product%s'
@@ -171,3 +171,36 @@ def check_products():
             counts[key] = counts.get(key, 0) + 1
     print('       ' + ', '.join('%s %d' % (key, counts.get(key, 0))
                                 for key in products.PRODUCTS))
+
+
+def check_one_product(bigworld):
+    """A product installs on its own, and comes back off without the others.
+
+    The capability the whole split rests on, exercised rather than reasoned
+    about: a player who unzipped one product has the core and that product
+    and nothing else, and the client calls `fini` on each archive in an order
+    nobody controls.
+    """
+    import unicum
+
+    # What stays queued with the mod down belongs to the bootstrap, not to it:
+    # the source watcher outlives every load, which is the point of it. So the
+    # question is never "is anything scheduled" but "is anything of the mod's
+    # still scheduled", and this is the baseline that answers it.
+    unicum.stop()
+    outside = len(bigworld.scheduled)
+
+    unicum.start(product='twitch')
+    check('one product brings the core up with it', unicum._core is not None)
+    check('and installs itself and nothing else', list(unicum._products) == ['twitch'])
+
+    unicum.stop('twitch')
+    check('stopping a product leaves the core standing',
+          unicum._core is not None and not unicum._products)
+    unicum.stop()
+    check('and stop() then closes the core, leaving nothing of its own queued',
+          unicum._core is None and len(bigworld.scheduled) == outside)
+
+    # Back to the whole mod: every check after this one expects it installed.
+    unicum.start()
+    check('every product is installed again', len(unicum._products) == len(unicum._PRODUCTS))

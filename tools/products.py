@@ -184,16 +184,25 @@ PRODUCTS = collections.OrderedDict((product.key, product) for product in (
 #: `__init__.py` under a TEMPORAIRE comment.
 UNSHIPPED = ('unicum/maneuvers_probe.py',)
 
-#: The edges that cross a boundary today, each with why it is still there.
+#: Crossings that are DELIBERATE and must not be "fixed" away.
 #:
-#: The check asserts this list EXACTLY: a new crossing fails the build, and so
-#: does a debt that has been paid and not deleted. That is the point. Each
-#: entry is 'file -> module' as the check spells it.
+#: There is exactly one, and it is the seam the whole split turns on: the core
+#: enumerates the products and imports each one INSIDE its own installer, so a
+#: module that is not in this install raises ImportError exactly where that
+#: means "that archive is not installed" rather than taking the core down.
+#: Something has to enumerate the products for the single-tree developer
+#: install and for a one-archive build, and the core is the only thing that
+#: sees them all.
+SEAMS = {
+    'unicum/__init__.py': 'the core names the products and imports each inside its own installer',
+}
+
+#: Crossings that are a debt, each with why it is still there and what pays it.
+#:
+#: The check asserts SEAMS and DEBTS together, EXACTLY: a new crossing fails
+#: the build, and so does a debt that has been paid and not deleted. That is
+#: the point. Each entry is keyed by the file the check names.
 DEBTS = {
-    # One entry point installs all 30 features, so it names every product by
-    # construction. It is replaced by one entry module per product, which is
-    # the last step of the split rather than the first.
-    'unicum/__init__.py': 'the single entry point, replaced by one per product',
     # The core's share-build action reaches into the Twitch panel to say what
     # it did. It has to be inverted: the panel subscribes to the core.
     'unicum/tank_button/sharing.py': 'tells the Twitch panel what it shared; the panel should subscribe',

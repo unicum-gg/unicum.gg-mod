@@ -1,20 +1,37 @@
-"""Entry point for the reloadable half of the mod.
+"""Entry point for the reloadable half of the mod, product by product.
 
-The client only ever loads `mod_unicum_dev.py` from its res_mods folder.
-That stub calls start() and stop() here and reimports this package whenever
-a source file under src/ changes, which is what lets the game stay running
-across edits.
+The dev bootstrap calls `start(generation)` and `stop()`, and reimports this
+package whenever a source file under src/ changes, which is what lets the game
+stay running across edits. A released archive's entry calls
+`start(product=...)` and `stop(product=...)` for the one product it carries
+(dev/mod_unicum_product.py.in).
 
-Both functions must be safe to call at any time and in any order: a reload
-is nothing more than stop() followed by a fresh start().
+Both functions must be safe to call at any time and in any order: a reload is
+nothing more than stop() followed by a fresh start().
+
+WHY THE CORE AND THE PRODUCTS ARE SEPARATE FUNCTIONS
+
+The mod ships as a core plus one archive per product (tools/products.py). The
+core owns what the client only gives once -- the two Scaleform views, the
+Gameface layouts, the settings window, the session -- and a product adds its
+own surfaces on top. So the core is brought up first and only once, and each
+product gets its OWN session, which is what lets one be taken back off
+without touching the others.
+
+NOTHING A PRODUCT OWNS IS IMPORTED AT THE TOP OF THIS FILE
+
+It used to import all five, which is what `products.DEBTS` recorded: in a
+split install those modules are in archives this one does not carry, so a
+top-level import of them would take the whole core down on a player who
+unzipped one product and not another. Each product's imports sit inside its
+own function instead, and an ImportError there means that archive is simply
+not installed.
 """
 import logging
 
-from unicum import (auto_reload, battle, battle_results, battles, browser, config, context_menu, first_run,
-                    loadouts, lobby, maneuvers_probe, measuring, minimap_names, mods_list, motion, replays, reporting,
-                    room_sort, settings_tab, tab_screen,
-                    settings_window,
-                    tank_button, twitch, twitch_panel, twitch_send, twitch_window, views)
+from unicum import (config, first_run, loadouts, measuring, mods_list, motion, replays,
+                    reporting, settings_tab, settings_window, tank_button, context_menu,
+                    battles, views)
 from unicum.badges import Badges
 from unicum.game_link import GameLink
 from unicum.api.resolve import Lookup
@@ -25,81 +42,143 @@ from unicum.textures import FlagCache
 
 VERSION = '0.1.0-dev'
 
+#: What this core offers the products installed beside it.
+#:
+#: Raised only when something is taken away or changes meaning, never for an
+#: addition, so a product keeps working against every later core. Each
+#: product's entry point refuses politely when its own minimum is higher,
+#: because the core arrives in every product's zip at the same path and the
+#: last zip a player unpacked is the core they have.
+API = 1
+
 _logger = logging.getLogger('unicum')
 
-_session = None
+#: The core's session, and one per product installed on top of it.
+_core = None
+_products = {}
+#: What the core built, handed to every product. None while the core is down.
+_shared = None
 
 
-def start(generation=0):
-    """Install everything the mod owns. Idempotent by way of stop()."""
-    global _session
-    if _session is not None:
+class _Shared(object):
+    """The one of each that every surface draws on.
+
+    Each feature used to build its own lookup, and every one of them loaded
+    languages.json and wrote it back: whichever saved last dropped what the
+    others had learned that session.
+    """
+
+    __slots__ = ('settings', 'link', 'window', 'tab', 'lookup', 'scales', 'flags', 'badges')
+
+
+def start(generation=0, product=None):
+    """Install the core, and the product asked for or every one present.
+
+    `generation` stays the first argument because the dev bootstrap passes it
+    positionally, from a stub already installed in the client.
+    """
+    if product is None:
         stop()
-    _session = Session(generation)
-    _logger.info('start: version=%s generation=%s', VERSION, generation)
+        _start_core(generation)
+        try:
+            for key in _PRODUCTS:
+                _start_product(key, generation)
+        except Exception:
+            # Rolled back for the reason `_start_core` rolls itself back, and
+            # it is easy to miss here: a product's modules are imported inside
+            # its own install function, so a module that does not compile no
+            # longer breaks the package import, it breaks AFTER the core is
+            # up. Leaving the core installed while the loader forgets the
+            # module orphans the session: nothing can call stop() on it again,
+            # the package is purged under it, and its callbacks outlive it.
+            stop()
+            raise
+        return
+    if product == 'core':
+        if _core is None:
+            _start_core(generation)
+        return
+    if product not in _PRODUCTS:
+        raise ValueError('no such product: %s' % product)
+    if _core is None:
+        _start_core(generation)
+    _start_product(product, generation)
+
+
+def stop(product=None):
+    """Release the product asked for, or every product and then the core."""
+    global _core, _shared
+    if product is not None and product != 'core':
+        session = _products.pop(product, None)
+        if session is None:
+            return
+        _logger.info('stop %s: generation=%s', product, session.generation)
+        session.close()
+        return
+    for key in list(_products):
+        stop(key)
+    if _core is None:
+        return
+    _logger.info('stop: generation=%s', _core.generation)
+    try:
+        _core.close()
+    finally:
+        _core = None
+        _shared = None
+
+
+def _start_core(generation):
+    """Everything the client only gives once, built before any product."""
+    global _core, _shared
+    if _core is not None:
+        stop()
+    _core = Session(generation)
+    _shared = _Shared()
+    _logger.info('start: version=%s api=%s generation=%s', VERSION, API, generation)
     # Before anything else installs: a feature that fails on the way up is
     # exactly what an author never hears about otherwise.
-    reporting.install(_session, VERSION)
+    reporting.install(_core, VERSION)
     # Before any feature that draws: a folder made now is not in the client's
     # index, so nothing written into it can be drawn until the client starts
     # again. Asking for that restart is the whole point.
     _restart_after_first_run(first_run.prepare())
     try:
-        # One of each, shared by every surface. Each feature used to build
-        # its own lookup, and every one of them loaded languages.json and
-        # wrote it back: whichever saved last dropped what the others had
-        # learned that session.
-        settings = Settings(_session)
-        settings.install()
+        shared = _shared
+        shared.settings = Settings(_core)
+        shared.settings.install()
         # Right after the settings and before anything that hooks: the meter
         # measures whatever is installed after it, and the box that turns it
         # on has to be readable from the first frame.
-        measuring.install(_session, settings)
-        link = GameLink(_session)
-        link.install()
-        window = settings_window.install(_session, settings, link)
-        tab = settings_tab.install(_session, settings, link)
-        mods_list.install(_session)
-        # TEMPORAIRE: sonde des Manoeuvres, a retirer apres validation.
-        maneuvers_probe.install(_session)
-        lookup = Lookup(_session, config.REGION)
-        scales = RatingScales(_session)
-        flags = FlagCache(_session)
-        badges = Badges(scales)
-        # Both settings windows draw their preview with these: the same
-        # badges and the same flag files the battle itself draws with.
-        window.follow_badges(badges, flags)
-        tab.follow_badges(badges, flags)
-        # One reader of the extended info key for every surface that can wait
-        # for it: the battle screens, the skirmish room and the stronghold.
-        from unicum.extended_info import ExtendedInfo
-        alt = ExtendedInfo(_session)
-        alt.install()
-        browser.install(_session, lookup, flags, scales, settings, alt)
-        battle.install(_session, lookup, flags, badges, settings, alt)
-        battle_results.install(_session, lookup, flags, badges, scales, settings)
-        tab_screen.install(_session, lookup, flags, badges, scales, settings, alt)
-        views.install(_session)
-        lobby.install(_session, lookup, flags, badges, settings, alt)
-        room_sort.install(_session, settings)
-        tank_button.install(_session, settings)
-        context_menu.install(_session, settings)
-        loadouts.install(_session, settings, link)
+        measuring.install(_core, shared.settings)
+        shared.link = GameLink(_core)
+        shared.link.install()
+        shared.window = settings_window.install(_core, shared.settings, shared.link)
+        shared.tab = settings_tab.install(_core, shared.settings, shared.link)
+        mods_list.install(_core)
+        _install_probe(_core)
+        shared.lookup = Lookup(_core, config.REGION)
+        shared.scales = RatingScales(_core)
+        shared.flags = FlagCache(_core)
+        shared.badges = Badges(shared.scales)
+        # Both settings windows draw their preview with these: the same badges
+        # and the same flag files the battle itself draws with.
+        shared.window.follow_badges(shared.badges, shared.flags)
+        shared.tab.follow_badges(shared.badges, shared.flags)
+        # The canvas. Its two views are module constants that register
+        # themselves, so this depends on no surface having run: the position
+        # it held in the old single sequence, between the battle screens and
+        # the lobby, was incidental.
+        views.install(_core)
+        tank_button.install(_core, shared.settings)
+        context_menu.install(_core, shared.settings)
+        loadouts.install(_core, shared.settings, shared.link)
         # Before the reporter: it hands the samples over when a battle ends.
-        tracks = motion.install(_session)
+        tracks = motion.install(_core)
         # Also before it, and for the same reason: the reporter tells it which
         # battles were written down, and it looks for their files at the
         # garage. It must exist by then.
-        files = replays.install(_session, settings, link)
-        battles.install(_session, settings, link, tracks, files)
-        auto_reload.install(_session, settings)
-        minimap_names.install(_session, settings, alt)
-        chat = twitch.install(_session, settings, link)
-        window.follow_twitch(chat)
-        tab.follow_twitch(chat)
-        sender = twitch_send.install(_session, link, chat)
-        twitch_panel.install(_session, settings, chat, link, sender)
-        twitch_window.install(_session, settings, chat, link)
+        files = replays.install(_core, shared.settings, shared.link)
+        battles.install(_core, shared.settings, shared.link, tracks, files)
     except Exception:
         # A feature that fails halfway leaves the ones before it installed.
         # Without this the session is orphaned: the loader sees start() fail
@@ -109,6 +188,103 @@ def start(generation=0):
         _logger.exception('start failed, rolling back')
         stop()
         raise
+
+
+def _install_probe(session):
+    """A developer's own probe, if this checkout has one.
+
+    Read like `config.py` reads `local_settings`: present on one machine and
+    absent everywhere else, the released archives included, because
+    `tools/products.py` ships it with no product. Its absence is the case this
+    is written for, not a break.
+    """
+    try:
+        from unicum import maneuvers_probe
+    except ImportError:
+        return
+    maneuvers_probe.install(session)
+
+
+def _start_ratings(session, shared):
+    """Ratings and language flags, wherever a player's name is drawn."""
+    from unicum import battle, battle_results, browser, lobby, minimap_names, tab_screen
+    from unicum.extended_info import ExtendedInfo
+    # One reader of the extended info key for every surface that can wait for
+    # it: the battle screens, the skirmish room and the stronghold.
+    alt = ExtendedInfo(session)
+    alt.install()
+    browser.install(session, shared.lookup, shared.flags, shared.scales, shared.settings, alt)
+    battle.install(session, shared.lookup, shared.flags, shared.badges, shared.settings, alt)
+    battle_results.install(session, shared.lookup, shared.flags, shared.badges, shared.scales,
+                           shared.settings)
+    tab_screen.install(session, shared.lookup, shared.flags, shared.badges, shared.scales,
+                       shared.settings, alt)
+    lobby.install(session, shared.lookup, shared.flags, shared.badges, shared.settings, alt)
+    minimap_names.install(session, shared.settings, alt)
+
+
+def _start_twitch(session, shared):
+    """The Twitch chat, in the garage panel and over the battle.
+
+    This wires itself INTO the core's two settings surfaces rather than the
+    core reaching for it: the core must not name a product, and a player can
+    have the core without this archive, in which case neither window is ever
+    told about a chat.
+    """
+    from unicum import twitch, twitch_panel, twitch_send, twitch_window
+    chat = twitch.install(session, shared.settings, shared.link)
+    shared.window.follow_twitch(chat)
+    shared.tab.follow_twitch(chat)
+    sender = twitch_send.install(session, shared.link, chat)
+    twitch_panel.install(session, shared.settings, chat, shared.link, sender)
+    twitch_window.install(session, shared.settings, chat, shared.link)
+
+
+def _start_reload(session, shared):
+    """Announcing your own reload in the team chat."""
+    from unicum import auto_reload
+    auto_reload.install(session, shared.settings)
+
+
+def _start_skirmish(session, shared):
+    """The detachment member list's own sort, kept across its refreshes."""
+    from unicum import room_sort
+    room_sort.install(session, shared.settings)
+
+
+#: Every product, in the order they are installed. Ratings first, because it is
+#: the one a player is most likely to be looking at while the rest come up.
+_ORDERED = (
+    ('ratings', _start_ratings),
+    ('twitch', _start_twitch),
+    ('reload', _start_reload),
+    ('skirmish', _start_skirmish),
+)
+_PRODUCTS = tuple(key for key, _ in _ORDERED)
+_INSTALLERS = dict(_ORDERED)
+
+
+def _start_product(key, generation):
+    """Install one product in a session of its own, or say why it did not."""
+    if key in _products:
+        stop(key)
+    session = Session(generation)
+    try:
+        _INSTALLERS[key](session, _shared)
+    except ImportError:
+        session.close()
+        # Either the archive is not installed beside the core, which is the
+        # normal case for a player who unzipped one product and not another,
+        # or one of its modules does not import, which is a bug. The two look
+        # identical from here, so the traceback is logged rather than dropped.
+        _logger.info('%s not started: its modules are not importable', key, exc_info=True)
+        return
+    except Exception:
+        session.close()
+        _logger.exception('%s failed to start', key)
+        raise
+    _products[key] = session
+    _logger.info('%s installed', key)
 
 
 def _restart_after_first_run(made):
@@ -124,15 +300,3 @@ def _restart_after_first_run(made):
         return
     _logger.info('image folders created; restarting so the client indexes them')
     first_run.restart_if_idle()
-
-
-def stop():
-    """Release everything the current session owns."""
-    global _session
-    if _session is None:
-        return
-    _logger.info('stop: generation=%s', _session.generation)
-    try:
-        _session.close()
-    finally:
-        _session = None
