@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.12.0
+
+### Added
+
+- Building one archive per product, and the contract their entries keep
+- The settings showing only the products that are installed
+- The product descriptions to the ignore list, except the core's
+- One settings entry per product, named for the sidebar that lists them
+
+### Improved
+
+- The log to name the settings entries where they are registered
+- The third-party settings page with the sections the game's tab has
+- The core's settings sections: General rather than Garage
+- Build for the game client 2.4.2.1
+
+### Fixed
+
+- A product's entry starting the whole mod, and its page never appearing
+- Applying settings from another tab jumping to the unicum.gg one
+- The account card belonging to the Twitch product
+- The account card drawing empty, its state published to nobody
+
+### Removed
+
+- The two boxes that could stop an upload
+
+<!-- 10 commit(s) not shown, being invisible to a player:
+     the convention with which commits stay out of the player notes
+     the entry point into a core and one installer per product
+     the check that a core with no product on disk still starts
+     the ratings product into a package of its own
+     the Twitch product into a package of its own
+     the core into a package of its own, and the tree is the architecture
+     each product's web assets in with its code, and the last debt with them
+     the ratings product to statistics
+     the icon generator writing outside any product's folder
+     the release check reading the package as it was before the split
+-->
+
 ## 0.11.1
 
 <!-- 4 commit(s) not shown, being invisible to a player:
