@@ -29,7 +29,7 @@ _logger = logging.getLogger('unicum.core.settings_window.window')
 #: together instead of scattering through the other authors' mods.
 PRODUCT_ENTRIES = (
     ('core', LINKAGE, u'unicum.gg [Main]'),
-    ('ratings', LINKAGE + '.ratings', u'unicum.gg [Ratings]'),
+    ('statistics', LINKAGE + '.statistics', u'unicum.gg [Statistics]'),
     ('twitch', LINKAGE + '.twitch', u'unicum.gg [Twitch]'),
     ('reload', LINKAGE + '.reload', u'unicum.gg [Reload]'),
     ('skirmish', LINKAGE + '.skirmish', u'unicum.gg [Skirmish]'),

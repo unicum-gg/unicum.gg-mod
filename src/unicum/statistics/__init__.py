@@ -5,7 +5,7 @@ Tab and loading screens, the markers above vehicles, the battle results, the
 contacts list, profile windows, skirmish rooms and the Stronghold detachment
 list.
 
-Installed by `unicum.start(product='ratings')`, in a session of its own, on
+Installed by `unicum.start(product='statistics')`, in a session of its own, on
 top of a core that is already up. Nothing here is imported by the core at
 module level: a player can have the core and not this archive.
 """

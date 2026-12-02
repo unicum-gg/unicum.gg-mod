@@ -154,7 +154,7 @@ def template(values, channel=u'', linked=False, card_shown=True,
     # The core's own items, collected apart so the column can take them at the
     # place they already held, whether or not this page is the core's.
     core_garage = []
-    if has('ratings'):
+    if has('statistics'):
         garage.extend([
             choice('Rating', 'metric', [metric.upper() for metric in METRICS],
                    tooltip='{HEADER}Rating{/HEADER}{BODY}WN7, WN8 and WNX are unicum.gg\'s own, computed '
@@ -270,7 +270,7 @@ def template(values, channel=u'', linked=False, card_shown=True,
 
 
     battle = []
-    if has('ratings'):
+    if has('statistics'):
         battle.extend([
             show('battle'),
             choice(FIGURES_LABEL, _figures_key('battle'), list(FIGURE_LABELS),
@@ -304,7 +304,7 @@ def template(values, channel=u'', linked=False, card_shown=True,
                            'magazine is empty, which is far less talking. Reloads shorter than the 5-second limit '
                            'of the chat are never announced.{/BODY}'),
         ])
-    if has('ratings'):
+    if has('statistics'):
         battle.extend([
             choice('Minimap labels', 'minimapNames', MINIMAP_NAME_LABELS,
                    tooltip='{HEADER}Minimap labels{/HEADER}{BODY}What is written beside a vehicle on the minimap. '

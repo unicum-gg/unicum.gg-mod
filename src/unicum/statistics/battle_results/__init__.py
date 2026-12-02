@@ -43,20 +43,20 @@ from gui.impl.pub.view_component import ViewComponent
 
 from unicum.core import config, resources
 from unicum.core.api.entry import PLAYERS
-from unicum.ratings.battle_results.rows import (SURFACE, averages, decorations,
+from unicum.statistics.battle_results.rows import (SURFACE, averages, decorations,
                                         mode_of, players_of)
 from unicum.core.layouts import layout_id
 from unicum.core.tank_button import FEATURE, LAYOUT, compose
 
-_logger = logging.getLogger('unicum.ratings.battle_results')
+_logger = logging.getLogger('unicum.statistics.battle_results')
 
 _MODULE = 'coui://gui/gameface/mods/unicum/TankButton/TankButton.js'
-_SCRIPT = 'ratings/web/results/battle_results.js'
+_SCRIPT = 'statistics/web/results/battle_results.js'
 # The replay tab, a second script rather than more of the first: the two share
 # this screen and nothing else, and `compose` already runs several parts side
 # by side, each stopped on its own. One failing leaves the other standing.
 _REPLAY_SCRIPT = 'core/web/results/replay_tab.js'
-_STYLE = 'ratings/web/results/battle_results.css'
+_STYLE = 'statistics/web/results/battle_results.css'
 _CHECK_SECONDS = 1.0
 
 # Where live models are kept across reloads of this package.

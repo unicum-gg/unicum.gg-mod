@@ -37,14 +37,14 @@ import weakref
 from helpers import dependency
 from skeletons.gui.game_control import IBrowserController
 
-from unicum.ratings.browser_scripts import (NEED_PREFIX, PLAYER_PREFIX, PROBE_PREFIX,
+from unicum.statistics.browser_scripts import (NEED_PREFIX, PLAYER_PREFIX, PROBE_PREFIX,
                                     UNIT_PREFIX, answers_script, content_script,
                                     is_stronghold_page, parse_need,
                                     parse_players, parse_unit, players_script,
                                     units_script)
 from unicum.core.api.entry import CLANS, PLAYERS
 
-_logger = logging.getLogger('unicum.ratings.browser')
+_logger = logging.getLogger('unicum.statistics.browser')
 
 # Every Stronghold page observed so far is served from a wgsh-* host, e.g.
 # https://wgsh-woteu-static.wgcdn.co/auth/entry?...next=/#/battlerooms
@@ -95,7 +95,7 @@ class BrowserBridge(object):
 
     def _script_state(self):
         """Everything the page's script is built from, as one value."""
-        from unicum.ratings.extended_info import waits
+        from unicum.statistics.extended_info import waits
         return (self._settings.shows('stronghold'),
                 waits(self._alt, self._settings, 'stronghold'),
                 self._settings.label('stronghold') or '',
@@ -162,7 +162,7 @@ class BrowserBridge(object):
     def _inject(self, ref, url):
         # Checked again on every load: a browser that started on a Stronghold
         # page can navigate somewhere else.
-        from unicum.ratings.extended_info import waits
+        from unicum.statistics.extended_info import waits
         if not is_stronghold_page(url) or not self._settings.shows('stronghold'):
             return
         if waits(self._alt, self._settings, 'stronghold'):

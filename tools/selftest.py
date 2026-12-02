@@ -223,7 +223,7 @@ def main():
         # Touch a source file the way an editor would. This one because it
         # holds the hook the checks below look at; any source file triggers
         # the same reload.
-        edited = os.path.join(src_root, 'unicum', 'ratings', 'battle', 'drawing.py')
+        edited = os.path.join(src_root, 'unicum', 'statistics', 'battle', 'drawing.py')
         os.utime(edited, (os.path.getatime(edited), os.path.getmtime(edited) + 10))
 
         bigworld.run_pending()

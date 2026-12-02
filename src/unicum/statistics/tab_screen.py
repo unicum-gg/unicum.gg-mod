@@ -48,12 +48,12 @@ from gui.impl.pub.view_component import ViewComponent
 
 from unicum.core import badges, figures, modes, resources
 
-from unicum.ratings import extended_info
+from unicum.statistics import extended_info
 from unicum.core.api.entry import PLAYERS
 from unicum.core.layouts import layout_id
 from unicum.core.tank_button import FEATURE, LAYOUT, compose
 
-_logger = logging.getLogger('unicum.ratings.tab_screen')
+_logger = logging.getLogger('unicum.statistics.tab_screen')
 
 # The settings surface this screen reads. `battle` is the one the ratings and
 # the flags are configured under, as the players panel reads them; `tab` is
@@ -64,8 +64,8 @@ SURFACE = 'battle'
 SCREEN = 'tab'
 
 _MODULE = 'coui://gui/gameface/mods/unicum/TankButton/TankButton.js'
-_SCRIPT = 'ratings/web/battle/tab_screen.js'
-_STYLE = 'ratings/web/battle/tab_screen.css'
+_SCRIPT = 'statistics/web/battle/tab_screen.js'
+_STYLE = 'statistics/web/battle/tab_screen.css'
 _CHECK_SECONDS = 1.0
 
 # Where live models are kept across reloads of this package: on the host
@@ -88,11 +88,11 @@ def _report(args):
     would keep running yesterday's code. `tank_button` explains the same
     trick at length.
     """
-    logging.getLogger('unicum.ratings.tab_screen').info('page: %s', args)
+    logging.getLogger('unicum.statistics.tab_screen').info('page: %s', args)
 
 
 _ON_ITEM = functools.partial(
-    eval, "__import__('unicum.ratings.tab_screen', None, None, ['_report'])._report(locals())", {})
+    eval, "__import__('unicum.statistics.tab_screen', None, None, ['_report'])._report(locals())", {})
 
 
 class TabModel(ViewModel):

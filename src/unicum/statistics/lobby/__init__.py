@@ -22,7 +22,7 @@ client batches.
 
 from __future__ import absolute_import
 
-from unicum.ratings.lobby.flags import LobbyFlags
+from unicum.statistics.lobby.flags import LobbyFlags
 
 
 def install(session, lookup, flags, badges, settings, alt=None):

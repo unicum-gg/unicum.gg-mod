@@ -19,7 +19,7 @@ for it: the skirmish room, whose ratings can wait for the key the same way.
 """
 import logging
 
-_logger = logging.getLogger('unicum.ratings.extended_info')
+_logger = logging.getLogger('unicum.statistics.extended_info')
 
 
 def _command_fired(key):

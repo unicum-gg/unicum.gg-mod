@@ -396,7 +396,7 @@ def check_settings_window():
                         if line.startswith(u'tab\t')]
     check('the settings tab draws one sub-tab per product it knows',
           [line[1] for line in lines if line[0] == u'tab']
-          == [u'Main', u'Ratings', u'Twitch', u'Reload'])
+          == [u'Main', u'Statistics', u'Twitch', u'Reload'])
     # The point of the split, and what a player with one archive sees: the
     # core's own sub-tab and that product's, and not the three others' options.
     alone = native_page(values, installed={'core', 'reload'})
@@ -514,7 +514,7 @@ def check_settings_registration(workdir):
         from unicum.core.settings_window.window import PRODUCT_ENTRIES
         check('and the sidebar names them so they sit together in it',
               [title for _key, _linkage, title in PRODUCT_ENTRIES]
-              == [u'unicum.gg [Main]', u'unicum.gg [Ratings]', u'unicum.gg [Twitch]',
+              == [u'unicum.gg [Main]', u'unicum.gg [Statistics]', u'unicum.gg [Twitch]',
                   u'unicum.gg [Reload]', u'unicum.gg [Skirmish]'])
         check('and draws it before the link has answered, as its seed says',
               drawn[-1][:2] == (False, None))

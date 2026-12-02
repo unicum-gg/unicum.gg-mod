@@ -18,7 +18,7 @@ import logging
 from unicum.core import badges, modes, views
 from unicum.core.api.entry import PLAYERS
 
-_logger = logging.getLogger('unicum.ratings.battle.teams')
+_logger = logging.getLogger('unicum.statistics.battle.teams')
 
 # The battle screens that show a team average: the players panel does not.
 # Read by `_mark_teams`, which puts nothing in a team name while all of them

@@ -304,7 +304,7 @@ def _refuse(account_id, tank_id):
 
 def check_battle_results():
     """Who the post-battle results decorate, and with what."""
-    from unicum.ratings.battle_results import averages, decorations
+    from unicum.statistics.battle_results import averages, decorations
 
     class Entry(object):
         def __init__(self, flags, value):

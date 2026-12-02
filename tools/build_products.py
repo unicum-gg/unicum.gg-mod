@@ -5,7 +5,7 @@
 Writes, for the products declared in tools/products.py:
 
   dist/gg.unicum_<version>.wotmod            the core: every product needs it
-  dist/gg.unicum.ratings_<version>.wotmod    one per product
+  dist/gg.unicum.statistics_<version>.wotmod    one per product
   ...
   dist/<product>_<version>_wot_<client>.zip  one per hub page, laid out as the
                                              game folder and carrying THREE

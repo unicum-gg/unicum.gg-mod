@@ -13,8 +13,8 @@ from __future__ import absolute_import
 import logging
 
 from unicum.core import badges, modes, views
-from unicum.ratings.battle.markup import icon_markers, markup_width, padded, row_width
-from unicum.ratings.battle.teams import TeamNames, tank_of
+from unicum.statistics.battle.markup import icon_markers, markup_width, padded, row_width
+from unicum.statistics.battle.teams import TeamNames, tank_of
 from unicum.core.api.entry import PLAYERS
 
 
@@ -23,7 +23,7 @@ def _widen(widest, column, value):
     from unicum.core import badge_png
     widest[column] = max(widest.get(column, 0), badge_png.width_of(value))
 
-_logger = logging.getLogger('unicum.ratings.battle.drawing')
+_logger = logging.getLogger('unicum.statistics.battle.drawing')
 
 # The battle view's surfaces that can wait for Alt, in the order of its
 # panelHidden, tabHidden and loadingHidden properties.

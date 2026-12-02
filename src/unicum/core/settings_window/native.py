@@ -99,8 +99,8 @@ def native_page(values, channel=u'', linked=False, card_shown=True,
         lines.append(u'button	%s	%s	%s' % (var, text, word))
     lines.append(u'button	%s	%s	%s' % (RESET_VAR, RESET_LABEL, RESET_BUTTON))
 
-    if has('ratings'):
-        tab(u'Ratings')
+    if has('statistics'):
+        tab(u'Statistics')
         group(0, u'What is shown')
         dropdown(u'Rating', 'metric', [metric.upper() for metric in METRICS])
         dropdown(u'Period', 'window', [_WINDOW_LABELS[w] for w in WINDOWS])

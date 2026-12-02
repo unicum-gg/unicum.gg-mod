@@ -78,13 +78,13 @@ PRODUCTS = collections.OrderedDict((product.key, product) for product in (
         ),
     ),
     Product(
-        key='ratings',
+        key='statistics',
         title='unicum.gg Ratings',
-        mod_id='gg.unicum.ratings',
+        mod_id='gg.unicum.statistics',
         entry='mod_unicum_ratings',
         # One directory, code and assets together, which is what the move
         # bought: the folder says who owns what, so this does not have to.
-        owns=('unicum/ratings',),
+        owns=('unicum/statistics',),
     ),
     Product(
         key='twitch',

@@ -48,7 +48,7 @@ def _resolve(rel, node):
         if node.module and node.module.split('.')[0] == 'unicum':
             return node.module
         return None
-    # rel is like 'unicum/battle/flags.py'; its package is 'unicum.ratings.battle'.
+    # rel is like 'unicum/battle/flags.py'; its package is 'unicum.statistics.battle'.
     parts = rel[:-len('.py')].split('/')
     if parts[-1] == '__init__':
         parts.pop()
@@ -233,7 +233,7 @@ import unicum
 unicum.start(product='core')
 assert unicum._core is not None and not unicum._products, unicum._products
 print('core alone started')
-unicum.start(product='ratings')
+unicum.start(product='statistics')
 assert not unicum._products, unicum._products
 print('absent product skipped')
 unicum.stop()

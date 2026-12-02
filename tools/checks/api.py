@@ -10,7 +10,7 @@ def check_browser_scope(src_root):
     """Script goes into Stronghold pages and nowhere else."""
     if src_root not in sys.path:
         sys.path.insert(0, src_root)
-    from unicum.ratings.browser import (answers_script, content_script, is_stronghold_page,
+    from unicum.statistics.browser import (answers_script, content_script, is_stronghold_page,
                                 parse_need, parse_players, players_script)
 
     check('the page asking for tags is understood',
@@ -35,7 +35,7 @@ def check_browser_scope(src_root):
 
     # javascript: URLs are percent-decoded, and '#' would start a fragment.
     import base64
-    from unicum.ratings.browser import NEED_PREFIX
+    from unicum.statistics.browser import NEED_PREFIX
     script = content_script(7, '30d WN8', False)
     check('the content script survives being a URL',
           '%' not in script and '#' not in script)
@@ -56,7 +56,7 @@ def check_browser_scope(src_root):
     check('the players script survives being a URL too',
           '%' not in sent and '#' not in sent and 'setPlayers' in sent)
 
-    from unicum.ratings.browser import PLAYER_PREFIX, UNIT_PREFIX, parse_unit, units_script
+    from unicum.statistics.browser import PLAYER_PREFIX, UNIT_PREFIX, parse_unit, units_script
     check('the page and python agree on how players are asked for',
           ("'%s'" % PLAYER_PREFIX) in decoded)
 

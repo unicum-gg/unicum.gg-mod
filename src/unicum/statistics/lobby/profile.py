@@ -14,7 +14,7 @@ import logging
 from unicum.core import views
 from unicum.core.api.entry import PLAYERS
 
-_logger = logging.getLogger('unicum.ratings.lobby.profile')
+_logger = logging.getLogger('unicum.statistics.lobby.profile')
 
 # The profile window title's font is taller than the lists' the markup is made
 # for: with the lists' vspace="-3" the images sat below the name's middle, and
@@ -149,5 +149,5 @@ class Profile(object):
         self._redraw_rooms()
 
     def _waits_for_alt(self, surface):
-        from unicum.ratings.extended_info import waits
+        from unicum.statistics.extended_info import waits
         return waits(self._alt, self._settings, surface)

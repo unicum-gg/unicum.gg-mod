@@ -215,10 +215,10 @@ def _install_probe(session):
     maneuvers_probe.install(session)
 
 
-def _start_ratings(session, shared):
+def _start_statistics(session, shared):
     """Ratings and language flags, wherever a player's name is drawn."""
-    from unicum.ratings import battle, battle_results, browser, lobby, minimap_names, tab_screen
-    from unicum.ratings.extended_info import ExtendedInfo
+    from unicum.statistics import battle, battle_results, browser, lobby, minimap_names, tab_screen
+    from unicum.statistics.extended_info import ExtendedInfo
     # One reader of the extended info key for every surface that can wait for
     # it: the battle screens, the skirmish room and the stronghold.
     alt = ExtendedInfo(session)
@@ -266,7 +266,7 @@ def _start_skirmish(session, shared):
 #: Every product, in the order they are installed. Ratings first, because it is
 #: the one a player is most likely to be looking at while the rest come up.
 _ORDERED = (
-    ('ratings', _start_ratings),
+    ('statistics', _start_statistics),
     ('twitch', _start_twitch),
     ('reload', _start_reload),
     ('skirmish', _start_skirmish),
