@@ -235,7 +235,7 @@ def check_text_size():
           and plain in wrapped)
 
     def read(name):
-        with open(os.path.join(REPO, 'src', 'unicum', 'web', 'hangar', name)) as handle:
+        with open(os.path.join(REPO, 'src', 'unicum', 'twitch', 'web', 'hangar', name)) as handle:
             return handle.read()
 
     panel_css, panel_js = read('twitch_panel.css'), read('twitch_panel.js')
@@ -931,14 +931,14 @@ def check_borrowed_decor():
     import re
     from checks.common import REPO
 
-    hangar = os.path.join(REPO, 'src', 'unicum', 'web', 'hangar')
-
-    def read(name):
-        with open(os.path.join(hangar, name)) as handle:
+    # One file from each product: the card is the core's and the panel is
+    # Twitch's, and they wear the same borrowed hangar classes.
+    def read(product, name):
+        with open(os.path.join(REPO, 'src', 'unicum', product, 'web', 'hangar', name)) as handle:
             return handle.read()
 
-    card_js, card_css = read('account_card.js'), read('account_card.css')
-    panel_js, panel_css = read('twitch_panel.js'), read('twitch_panel.css')
+    card_js, card_css = read('core', 'account_card.js'), read('core', 'account_card.css')
+    panel_js, panel_css = read('twitch', 'twitch_panel.js'), read('twitch', 'twitch_panel.css')
 
     # A hashed class name, as opposed to the documenting comments, which spell
     # the hash `<h>`, and to the stable halves the code looks the classes up by.
@@ -1015,7 +1015,9 @@ def check_borrowed_decor():
     check('and only in the window, the garage having the hangar to borrow from',
           'windowed && PANEL_ICONS.card_noise' in panel_js)
     # Only the ring a slice of 1 samples: the whole texture is 66 KB.
-    ring = os.path.join(hangar, 'panel_icons', 'card_noise.png')
+    # The panel's own image, so it lives with the panel.
+    ring = os.path.join(REPO, 'src', 'unicum', 'twitch', 'web', 'hangar',
+                        'panel_icons', 'card_noise.png')
     check('the texture it carries is the ring alone',
           os.path.exists(ring) and os.path.getsize(ring) < 8000)
 

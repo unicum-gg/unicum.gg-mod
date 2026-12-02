@@ -218,7 +218,8 @@ def check_account_card_is_the_core_s():
     from unicum.core.account_card import PREFIX
     from unicum.core.tank_button import button
 
-    for asset in ('unicum/web/hangar/account_card.js', 'unicum/web/hangar/account_card.css'):
+    for asset in ('unicum/core/web/hangar/account_card.js',
+                  'unicum/core/web/hangar/account_card.css'):
         check('%s ships with the core' % asset.split('/')[-1],
               products.owner(asset) == 'core')
 

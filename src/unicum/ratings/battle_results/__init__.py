@@ -55,7 +55,7 @@ _SCRIPT = 'ratings/web/results/battle_results.js'
 # The replay tab, a second script rather than more of the first: the two share
 # this screen and nothing else, and `compose` already runs several parts side
 # by side, each stopped on its own. One failing leaves the other standing.
-_REPLAY_SCRIPT = 'web/results/replay_tab.js'
+_REPLAY_SCRIPT = 'core/web/results/replay_tab.js'
 _STYLE = 'ratings/web/results/battle_results.css'
 _CHECK_SECONDS = 1.0
 

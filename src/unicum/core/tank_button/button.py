@@ -29,19 +29,79 @@ FEATURE = 'UnicumTankButton'
 LAYOUT = 'R.mods.unicum.TankButton.views.UnicumTankButton'
 _MODULE = 'coui://gui/gameface/mods/unicum/TankButton/TankButton.js'
 
-# Package resources (resources.py): beside the code in development, inside the .wotmod once released.
-_SOURCES = 'web/hangar'
-_SCRIPT = _SOURCES + '/tank_menu.js'
-_STYLE = _SOURCES + '/tank_menu.css'
-_PANEL_SCRIPT = _SOURCES + '/twitch_panel.js'
-_PANEL_STYLE = _SOURCES + '/twitch_panel.css'
-_CARD_SCRIPT = _SOURCES + '/account_card.js'
-_CARD_STYLE = _SOURCES + '/account_card.css'
-_ICONS = _SOURCES + '/icons'
+# What a script asks for its images by. Both are replaced with the same
+# dictionary: every registered folder merged, keyed by file name. The two
+# marks are kept because the scripts that read them are, and no two icons
+# across the hangar share a name.
 _ICONS_MARK = '__MENU_ICONS__'
-_PANEL_ICONS = _SOURCES + '/panel_icons'
 _PANEL_ICONS_MARK = '__PANEL_ICONS__'
 _CHECK_SECONDS = 1.0
+
+#: What each product puts into the hangar, in the order it registered.
+#:
+#: The hangar takes ONE script and ONE stylesheet, so they are composed from
+#: whatever is installed. This was six constants naming the tank menu, the
+#: account card and the Twitch panel, which is why the core still named a
+#: product, and why `web/` had to stay at the package root while every product
+#: moved into a folder of its own. A product registers its own paths now, and
+#: an archive that is not installed registers nothing.
+_assets = []
+
+
+def follow_assets(name, script, style, icons=None):
+    """Put one product's script, style and images into the hangar.
+
+    Paths are package-relative, as `resources.py` takes them, so each product
+    names files inside its own folder. Registering the same name twice
+    replaces it, which is what a reload does.
+    """
+    entry = (name, script, style, icons)
+    for i, (known, _s, _t, _i) in enumerate(_assets):
+        if known == name:
+            _assets[i] = entry
+            return
+    _assets.append(entry)
+
+
+def asset_sources(only=None):
+    """Every file the hangar's code is made of, to tell when one changed."""
+    paths = []
+    for name, script, style, icons in _assets:
+        if only is not None and name != only:
+            continue
+        paths += [script, style] + (_pngs(icons) if icons else [])
+    return paths
+
+
+def _icon_uris():
+    """Every registered image, keyed by its name, as data URIs.
+
+    One dictionary for the whole hangar rather than one per product: the
+    account card draws three images out of the folder the Twitch panel also
+    reads, and `close` is drawn by both. Split per product, the panel would
+    lose the one it shares.
+    """
+    paths = []
+    for _name, _script, _style, icons in _assets:
+        if icons:
+            paths += _pngs(icons)
+    return json.dumps(_data_uris(paths))
+
+
+def asset_code(only=None):
+    """(script, style) for the hangar, or for one product alone."""
+    uris = _icon_uris()
+    parts, styles = [], []
+    for name, script, style, icons in _assets:
+        if only is not None and name != only:
+            continue
+        text = _read(script)
+        if text:
+            parts.append((name, text.replace(_ICONS_MARK, uris).replace(_PANEL_ICONS_MARK, uris)))
+        sheet = _read(style)
+        if sheet:
+            styles.append(sheet)
+    return compose(parts), u'\n'.join(styles)
 
 # Where live button models are kept across reloads of this package.
 _REGISTRY = '_unicumTankButtonModels'
@@ -124,14 +184,7 @@ def live_models():
     models = getattr(VehicleMenuPresenter, _REGISTRY, None)
     return list(models) if models is not None else []
 
-def panel_sources():
-    """The files the Twitch panel is made of, to tell when it changed."""
-    return [_PANEL_SCRIPT, _PANEL_STYLE] + _pngs(_PANEL_ICONS)
 
-def panel_code():
-    """The Twitch panel alone, as a loader runs it: (script, style)."""
-    panel = _read(_PANEL_SCRIPT).replace(_PANEL_ICONS_MARK, json.dumps(_data_uris(_pngs(_PANEL_ICONS))))
-    return compose([('twitch panel', panel)]), _read(_PANEL_STYLE)
 
 class TankButtonModel(ViewModel):
     __slots__ = ('onItemClick', )
@@ -160,6 +213,8 @@ class TankButton(object):
         self._script = self._style = ''
 
     def install(self):
+        follow_assets('tank menu', 'core/web/hangar/tank_menu.js',
+                      'core/web/hangar/tank_menu.css', 'core/web/hangar/icons')
         try:
             import openwg_gameface  # the injector TankButtonModel needs
         except ImportError:
@@ -185,22 +240,17 @@ class TankButton(object):
         return models
 
     def _check_sources(self):
-        """Put the menu's code in every button when it or its icons change on disk."""
-        icons = _pngs(_ICONS)
-        panel_icons = _pngs(_PANEL_ICONS)
-        paths = [_SCRIPT, _STYLE, _PANEL_SCRIPT, _PANEL_STYLE, _CARD_SCRIPT, _CARD_STYLE] + icons + panel_icons
+        """Put the hangar's code in every button when any part changes on disk.
+
+        Every registered product at once: a product installed later, or a file
+        edited in development, both land here.
+        """
         # Inside a release every stamp is None, and the code is read once.
-        stamps = tuple((path, resources.stamp(path)) for path in paths)
+        stamps = tuple((path, resources.stamp(path)) for path in asset_sources())
         if stamps == self._stamps:
             return
         self._stamps = stamps
-        menu = _read(_SCRIPT).replace(_ICONS_MARK, json.dumps(_data_uris(icons)))
-        uris = json.dumps(_data_uris(panel_icons))
-        panel = _read(_PANEL_SCRIPT).replace(_PANEL_ICONS_MARK, uris)
-        card = _read(_CARD_SCRIPT).replace(_PANEL_ICONS_MARK, uris)
-        self._script = compose([('tank menu', menu)] + [(name, script) for name, script in
-                                                        (('account card', card), ('twitch panel', panel)) if script])
-        self._style = u'\n'.join((_read(_STYLE), _read(_CARD_STYLE), _read(_PANEL_STYLE)))
+        self._script, self._style = asset_code()
         # From the content, not the files' times: the icons can change what
         # the script says while its own file stays untouched.
         self._revision = zlib.crc32((self._script + self._style).encode('utf-8')) & 0x3fffffff

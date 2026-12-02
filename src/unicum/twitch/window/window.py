@@ -200,11 +200,11 @@ class TwitchWindowHost(Watching, Gestures):
     def _check_code(self):
         """The panel's code, again when its files change on disk."""
         from unicum.core import tank_button
-        stamps = tuple((path, resources.stamp(path)) for path in tank_button.panel_sources())
+        stamps = tuple((path, resources.stamp(path)) for path in tank_button.asset_sources('twitch panel'))
         if stamps == self._stamps:
             return
         self._stamps = stamps
-        script, style = tank_button.panel_code()
+        script, style = tank_button.asset_code('twitch panel')
         revision = zlib.crc32((script + style).encode('utf-8')) & 0x3fffffff
         self._code = (revision, script, style)
         if self._model is not None and self._ready:

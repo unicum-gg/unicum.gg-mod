@@ -84,6 +84,9 @@ class TwitchPanel(object):
             return
         _panel = self
         from unicum.core import tank_button
+        tank_button.follow_assets('twitch panel', 'twitch/web/hangar/twitch_panel.js',
+                                  'twitch/web/hangar/twitch_panel.css',
+                                  'twitch/web/hangar/panel_icons')
         tank_button.follow_items('twitch', self.on_item)
         self._session.repeat(_PUBLISH_SECONDS, self._publish)
         _logger.info('installed')

@@ -72,30 +72,9 @@ PRODUCTS = collections.OrderedDict((product.key, product) for product in (
         owns=(
             # The seam: it brings the core up and installs each product.
             'unicum/__init__.py',
-            # Everything the client only gives once: the session, the settings
-            # window, the account, the uploads, the canvas, the API client,
-            # and the badges and flags a product draws WITH.
+            # Everything the client only gives once, code and assets together.
             'unicum/core',
-            # The hangar's asset tree, which is NOT under core/ and that is
-            # the debt below: the core's own injector loads every product's
-            # files from one place, so they stay in the tree it reads until
-            # the products register their own with it.
-            'unicum/web/hangar/tank_menu.js',
-            'unicum/web/hangar/tank_menu.css',
-            'unicum/web/hangar/icons',
-            # The card is the core's: it says which account this game is
-            # linked to, which is the core's whole job. It shipped in the
-            # Twitch archive until 2026-12-02, so a player without that
-            # product had no way to link an account at all.
-            'unicum/web/hangar/account_card.js',
-            'unicum/web/hangar/account_card.css',
-            # The three images the card draws, out of the folder the Twitch
-            # panel also reads. `close` is used by both, and it ships here
-            # because the core is the archive every player has.
-            'unicum/web/hangar/panel_icons/unicum.png',
-            'unicum/web/hangar/panel_icons/settings.png',
-            'unicum/web/hangar/panel_icons/close.png',
-            'unicum/web/results/replay_tab.js',
+            # A developer's own overrides, never shipped.
         ),
     ),
     Product(
@@ -112,22 +91,7 @@ PRODUCTS = collections.OrderedDict((product.key, product) for product in (
         title='unicum.gg Twitch',
         mod_id='gg.unicum.twitch',
         entry='mod_unicum_twitch',
-        owns=(
-            # The code is one directory. The web assets are not, and that is
-            # the debt below rather than an oversight: the core's hangar
-            # injector names and loads them, so they stay in the tree it
-            # reads until the products register their own with it.
-            'unicum/twitch',
-            'unicum/web/hangar/twitch_panel.js',
-            'unicum/web/hangar/twitch_panel.css',
-            # The rest of that folder: what only the panel draws. ResMgr
-            # merges the two archives' halves into one directory, which is
-            # what lets the folder be split at all.
-            'unicum/web/hangar/panel_icons/card_noise.png',
-            'unicum/web/hangar/panel_icons/collapse.png',
-            'unicum/web/hangar/panel_icons/expand.png',
-            'unicum/web/hangar/panel_icons/reset.png',
-        ),
+        owns=('unicum/twitch',),
     ),
     Product(
         key='reload',

@@ -40,6 +40,9 @@ class AccountCard(object):
         self._link = link
 
     def install(self):
+        tank_button.follow_assets('account card', 'core/web/hangar/account_card.js',
+                                  'core/web/hangar/account_card.css',
+                                  'core/web/hangar/panel_icons')
         tank_button.follow_items(PREFIX, self.on_item)
         self._session.repeat(_PUBLISH_SECONDS, self._publish)
         self._publish()
