@@ -193,20 +193,30 @@ def send(product, page, session, csrf):
     if status != 200:
         raise SystemExit('owner view: HTTP %d. Log in again on wgmods.net.' % status)
     owner = json.loads(raw)
-    localizations = owner.get('localizations') or []
-    touched = []
-    for entry in localizations:
-        code = entry['lang']['code'] if isinstance(entry.get('lang'), dict) else entry.get('lang')
-        if code not in files:
-            continue
-        ours = rendered(files[code], client)
-        if all(entry.get(f) == ours[f] for f in FIELDS):
-            continue
-        entry.update(ours)
-        touched.append(code)
+    touched, payload = [], []
+    for entry in owner.get('localizations') or []:
+        lang = entry.get('lang')
+        code = lang['code'] if isinstance(lang, dict) else lang
+        # READ gives `lang` as {id, code, title}; WRITE wants the id alone.
+        # Echoing back what the read returned is refused outright:
+        #   400 {"localizations": [{"lang": ["Incorrect type. Expected pk
+        #   value, received dict."]}]}
+        # Measured on 2026-12-02. Every language is sent, not only the changed
+        # ones, because this is a PATCH of the whole array: a localisation left
+        # out of it is a localisation deleted.
+        kept = {'lang': lang['id'] if isinstance(lang, dict) else lang,
+                'title': entry.get('title') or '',
+                'description': entry.get('description') or '',
+                'installation_guide': entry.get('installation_guide') or ''}
+        if code in files:
+            ours = rendered(files[code], client)
+            if any(kept[f] != ours[f] for f in FIELDS):
+                touched.append(code)
+            kept.update(ours)
+        payload.append(kept)
     if not touched:
         return []
-    body = json.dumps({'localizations': localizations}).encode('utf-8')
+    body = json.dumps({'localizations': payload}).encode('utf-8')
     status, raw = call('%s/api/mods/%s/' % (BASE, product.hub), 'PATCH', body, session, csrf)
     if status not in (200, 202):
         raise SystemExit('PATCH: HTTP %d\n%s' % (status, raw[:500].decode('utf-8', 'replace')))
