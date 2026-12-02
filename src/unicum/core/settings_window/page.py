@@ -197,6 +197,7 @@ def template(values, channel=u'', linked=False, card_shown=True,
             choice('Battle results: when', _alt_key('results'), WHEN_CHOICES),
             templates.createEmpty(_SPACER),
         ])
+    core_garage.append(_heading(templates, 'Garage'))
     core_garage.extend([
         checkbox('Tank menu button', 'tankButton',
                  tooltip='{HEADER}Tank menu button{/HEADER}{BODY}A unicum.gg button beside the vehicle menu, '
@@ -210,33 +211,42 @@ def template(values, channel=u'', linked=False, card_shown=True,
                  tooltip='{HEADER}Right-click a tank{/HEADER}{BODY}The same on the menu the game opens on a '
                          'vehicle: the carousel, the tech tree, the shop and the comparison.{/BODY}'),
     ])
+    core_account = [_heading(templates, 'Your account')]
     # Only for the accounts that may use it. A box drawn greyed out for
     # everybody else would be advertising the subscription rather than
     # describing a setting, and this list is a list of settings.
     if supporter:
-        core_garage.append(checkbox(
+        core_account.append(checkbox(
             HIDE_LABEL, HIDE_VAR,
             tooltip='{HEADER}' + HIDE_LABEL + '{/HEADER}{BODY}Keeps sending your loadouts, so they still count '
                     'towards what the site can say about a tank, but takes them off your own public page. '
                     'Your loadouts are sent whenever this mod is installed, as your battles are; this is '
                     'what decides whether the page that names you shows them.{/BODY}'))
     if battles_hidden is not None:
-        core_garage.append(checkbox(HIDE_BATTLES_LABEL, HIDE_BATTLES_VAR, tooltip=HIDE_BATTLES_TOOLTIP))
-    core_garage.extend([
+        core_account.append(checkbox(HIDE_BATTLES_LABEL, HIDE_BATTLES_VAR, tooltip=HIDE_BATTLES_TOOLTIP))
+    core_account.extend([
         checkbox(CARD_LABEL, CARD_VAR,
                  tooltip='{HEADER}' + CARD_LABEL + '{/HEADER}{BODY}The card under the mission cards that '
                          'links this game to your unicum.gg account, or says which one it is linked to. Its '
                          'cross hides it for the account logged in; tick this to bring it back.{/BODY}'),
+    ])
+    core_links = [
+        _heading(templates, 'unicum.gg'),
         checkbox(MEASURE_LABEL, 'measurePerformance',
                  tooltip='{HEADER}' + MEASURE_LABEL + '{/HEADER}{BODY}Times everything this mod does on the '
                          'thread that draws the game and writes a table to python.log every ten seconds, '
                          'worst first. Turn it on only to answer a question about frame rate, and send the '
                          'table with the report. It measures this mod alone, not the game and not the other '
                          'mods installed.{/BODY}'),
-    ])
+    ]
     if has('core'):
+        # Account first, then the garage, then the links: the order the game's
+        # own tab draws them in (native.py), so the two windows read alike.
+        garage.extend(core_account)
         garage.extend(core_garage)
+        garage.extend(core_links)
     if has('twitch'):
+        garage.append(_heading(templates, 'Twitch'))
         garage.extend([
             checkbox(GARAGE_CHAT_LABEL, 'twitchGarage'),
             choice(PANEL_TEXT_LABEL, 'twitchPanelText', TEXT_SIZE_LABELS,
@@ -254,6 +264,7 @@ def template(values, channel=u'', linked=False, card_shown=True,
         garage.extend(_button_line(templates, text, var, word, _LINK_TOOLTIPS[var])
                       for var, text, word in LINKS)
         garage.append(_button_line(templates, RESET_LABEL, RESET_VAR, RESET_BUTTON, _RESET_TOOLTIP))
+
 
     battle = []
     if has('ratings'):
@@ -298,12 +309,9 @@ def template(values, channel=u'', linked=False, card_shown=True,
                            'changes a label the game was already going to write, so it stays off entirely while '
                            'the game\'s own minimap names are turned off.{/BODY}'),
         ])
-    # A heading names a column, so a column with nothing in it has no name
-    # either: the reload announcer's page is one line, and a bare GARAGE rule
-    # over an empty column reads as something that failed to load.
-    if garage:
-        garage.insert(0, _heading(templates, 'Garage'))
-    if battle:
-        battle.insert(0, _heading(templates, 'Battle'))
+    # No heading for the column itself: every chunk names its own section, as
+    # the sub-tabs do in the game's own window, and one GARAGE rule over the
+    # account boxes and the links alike was wrong the moment the tab grew
+    # sections and this page did not.
     return {'modDisplayName': title, 'enabled': values['enabled'],
             'column1': garage, 'column2': battle}

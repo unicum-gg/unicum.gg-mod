@@ -668,6 +668,30 @@ def check_api_page_follows_products():
               vars_of(pages['reload']) == {'autoReload'})
         check('the detachment sort has no setting, so it has no page at all',
               not (pages['skirmish']['column1'] or pages['skirmish']['column2']))
+        # The two windows are written separately and drift: the tab grew
+        # sections while this page kept one GARAGE heading over everything,
+        # and a setting removed from one survived in the other. What must hold
+        # is that a player can reach the SAME settings either way.
+        #
+        # Not product by product: the shapes differ on purpose. The tab is one
+        # window whose core sub-tab is always there, since the core always is;
+        # this page is one entry per product, so the core's settings belong to
+        # the Main entry alone. The union is what compares.
+        from unicum.core.settings_window.native import native_page
+
+        def tab_vars(page):
+            found = set()
+            for line in page.split(u'\n'):
+                parts = line.split(u'\t')
+                if parts[0] in (u'checkbox', u'dropdown', u'button'):
+                    found.add(parts[1])
+            return found
+
+        reachable = set()
+        for key, _linkage, _title in PRODUCT_ENTRIES:
+            reachable |= vars_of(pages[key])
+        check('both windows reach the same settings, taken together',
+              reachable == tab_vars(native_page(values)))
         check('and each page is named for its own line in the sidebar',
               [pages[key]['modDisplayName'] for key, _l, _t in PRODUCT_ENTRIES]
               == [title for _k, _l, title in PRODUCT_ENTRIES])
