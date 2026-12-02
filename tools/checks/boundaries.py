@@ -324,3 +324,24 @@ def check_package_assets():
                     missing.append('%s names %s' % (rel.replace(os.sep, '/'), value))
     check('every asset path the code names exists (%d checked)%s'
           % (seen, '' if not missing else ': ' + '; '.join(sorted(missing))), not missing)
+
+
+def check_product_entry():
+    """The entry a product ships asks for ITS product, by keyword.
+
+    `start` takes the generation first, because the dev bootstrap already
+    installed in a client passes it positionally. So a product entry that
+    sends its name positionally puts it in the generation and leaves `product`
+    None, which makes start() do the FULL start: every archive's entry then
+    tears the others down and rebuilds them, and the log says
+    `generation=reload`. That shipped, and the only sign of it was that one
+    line.
+    """
+    path = os.path.join(REPO, 'dev', 'mod_unicum_product.py.in')
+    with open(path) as handle:
+        text = handle.read()
+    check('the product entry starts its own product by keyword',
+          'unicum.start(product=PRODUCT)' in text
+          and 'unicum.start(PRODUCT)' not in text)
+    check('and stops it by name, which stop() takes first',
+          'unicum.stop(PRODUCT)' in text)

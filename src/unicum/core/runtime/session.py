@@ -98,14 +98,20 @@ class Session(object):
 
         def guarded():
             self._callbacks.discard(box.get('id'))
-            if not self.alive:
+            # `perf` is a module global, and a reload purges this module out
+            # from under a callback the engine has already queued: Python 2
+            # sets a dead module's globals to None, so everything below would
+            # fail, the logging of the failure included. A callback whose
+            # module is gone has nothing left to run.
+            if not self.alive or perf is None:
                 return
             # Logged here with what failed, rather than left to the engine's
             # callback runner, which reports a bare traceback.
             try:
                 timed()
             except Exception:
-                _logger.exception('scheduled %s failed', getattr(func, '__name__', func))
+                if _logger is not None:
+                    _logger.exception('scheduled %s failed', getattr(func, '__name__', func))
 
         box['id'] = BigWorld.callback(delay, guarded)
         self._callbacks.add(box['id'])

@@ -67,7 +67,12 @@ def init():
                       PRODUCT, CORE_API, offered)
         return
     try:
-        unicum.start(PRODUCT)
+        # By keyword: `start` takes the generation first, because the dev
+        # bootstrap already in the client passes that positionally. Sent
+        # positionally from here the product lands in the generation and
+        # start() does the FULL start instead of this one product, which
+        # is what it did: every entry tore the others down and rebuilt them.
+        unicum.start(product=PRODUCT)
     except Exception:
         _logger.exception('%s failed to start', PRODUCT)
         return

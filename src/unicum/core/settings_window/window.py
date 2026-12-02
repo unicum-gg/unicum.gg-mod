@@ -107,6 +107,11 @@ class SettingsWindow(object):
             return
         self._api = g_modsSettingsApi
         self._register()
+        # The window's own refresh, and it has to be the window's: it used to
+        # be armed inside follow_twitch, which only the Twitch product calls.
+        # A player without that archive got no poll at all, so the entries of
+        # the products installed after the core never appeared.
+        self._session.repeat(2.0, self._check_state)
         self._session.on_close(self._remove)
         self._settings.on_change(self._on_settings)
         _logger.info('registered in modsSettingsApi as %s',
@@ -131,7 +136,7 @@ class SettingsWindow(object):
         """Show the channel `chat` follows, and the account link, as they change."""
         self._chat = chat
         if self._api is not None:
-            self._session.repeat(2.0, self._check_state)
+            self._check_state()
 
     def _check_state(self):
         link = self._link
