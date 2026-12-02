@@ -38,13 +38,6 @@ Player ratings and language flags across the game, straight from unicum.gg, and 
 
 Public statistics and your own reload only: nothing about enemy positions, reload timers or anything the game hides.
 
-**More from unicum.gg**
-
-- [Statistics](https://wgmods.net/8265/): player ratings and language flags across the game
-- [Twitch](https://wgmods.net/8266/): your Twitch chat in battle and in the garage
-- [Reload Announcer](https://wgmods.net/8264/): tells your team you are reloading, as F8 does
-- [Detachment Sort](https://wgmods.net/8267/): order the skirmish room member list
-
 Links
 [Website](https://unicum.gg)
 [Discord](https://discord.gg/Hqbfb8YPbU)
