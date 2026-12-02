@@ -21,6 +21,21 @@ from unicum.core.settings_window.page import (channel_label,
 
 _logger = logging.getLogger('unicum.core.settings_window.window')
 
+#: One entry per product, as (product key, linkage, the name its line shows).
+#:
+#: The linkage is the mod id its archive carries (tools/products.py), so the
+#: window's own store keys a product's page to the archive that brought it.
+#: The names share a prefix on purpose: the sidebar sorts by name, so they sit
+#: together instead of scattering through the other authors' mods.
+PRODUCT_ENTRIES = (
+    ('core', LINKAGE, u'unicum.gg [Main]'),
+    ('ratings', LINKAGE + '.ratings', u'unicum.gg [Ratings]'),
+    ('twitch', LINKAGE + '.twitch', u'unicum.gg [Twitch]'),
+    ('reload', LINKAGE + '.reload', u'unicum.gg [Reload]'),
+    ('skirmish', LINKAGE + '.skirmish', u'unicum.gg [Skirmish]'),
+)
+LINKAGES = frozenset(linkage for _key, linkage, _title in PRODUCT_ENTRIES)
+
 def reset_defaults(settings):
     """Every setting back to its default, and a system message saying so."""
     from unicum.core.settings import DEFAULTS
@@ -73,7 +88,12 @@ class SettingsWindow(object):
         # what `_check_state` builds: `install` registers off this one, before
         # the link has answered anything. A field added to two of the three
         # and not to the seed took the whole mod down at every start.
-        self._state = (u'', False, False, None, True, False, False, None, (), ())
+        self._state = (u'', False, False, None, True, False, False, None, (), (), None)
+        #: How many templates are registered, so exactly that many event
+        #: handlers come off again. setModTemplate adds both of its handlers
+        #: on every call and the API never removes them, so five entries put
+        #: five of each on, where `-=` takes one off at a time.
+        self._registered = 0
         self._alive = True
         self._api = None
         # (badges, flag textures, settings) once the mod has built them.
@@ -89,7 +109,8 @@ class SettingsWindow(object):
         self._register()
         self._session.on_close(self._remove)
         self._settings.on_change(self._on_settings)
-        _logger.info('registered in modsSettingsApi as %s', LINKAGE)
+        _logger.info('registered in modsSettingsApi as %s',
+                     ', '.join(linkage for linkage, _t, _k in self._entries()))
 
     def follow_badges(self, badges, textures):
         """Hand over what the preview draws with, once the mod has built it.
@@ -120,7 +141,11 @@ class SettingsWindow(object):
                  self._card_shown(), self._supporter(), self._hidden(),
                  self._battles_hidden(), tuple(preview_lines(self._drawing)),
                  tuple(tuple(surface_preview_lines(self._drawing, surface))
-                       for surface in _GARAGE_SURFACES))
+                       for surface in _GARAGE_SURFACES),
+                 # The products the player has. They install AFTER the core, so
+                 # the first registration is the core's alone and this is what
+                 # brings the others in, one poll later.
+                 self._installed_key())
         if state == self._state:
             return
         self._state = state
@@ -159,29 +184,51 @@ class SettingsWindow(object):
             _logger.exception('could not read which products are installed')
             return None
 
+    def _installed_key(self):
+        """The installed products as something a state tuple can compare."""
+        installed = self._installed()
+        return None if installed is None else tuple(sorted(installed))
+
+    def _entries(self):
+        """(linkage, title, product) for each product that has settings to show.
+
+        The window lists a line per registered mod in its own sidebar, so a
+        player who installed two archives sees two lines rather than one page
+        holding the settings of three they do not have. A product with nothing
+        to configure registers nothing: an entry that opens on an empty page
+        is worse than no entry.
+        """
+        installed = self._installed()
+        return [(linkage, title, key) for key, linkage, title in PRODUCT_ENTRIES
+                if installed is None or key in installed]
+
     def _register(self):
         (channel, writable, linked, name, card_shown, supporter, hidden,
-         battles_hidden, _drawn, _garage_drawn) = self._state
-        self._api.setModTemplate(LINKAGE, template(self._settings.values(), channel, writable, card_shown,
-                                                   supporter, hidden, battles_hidden,
-                                                   drawing=self._drawing,
-                                                   installed=self._installed()),
-                                 self._on_window, self._on_button)
-        # The API keeps its own copy of every value and sends it back as the
-        # player's choice. For the card that copy can be stale (the card's
-        # cross changes the truth without going through the window), and an
-        # old "shown" coming back would undo the cross: so it is set to the
-        # truth first.
-        self._api.updateModSettings(LINKAGE, to_window(self._settings.values(), card_shown, hidden,
-                                                       battles_hidden))
+         battles_hidden, _drawn, _garage_drawn, _products) = self._state
+        values = self._settings.values()
+        pushed = to_window(values, card_shown, hidden, battles_hidden)
+        for linkage, title, key in self._entries():
+            page = template(values, channel, writable, card_shown, supporter, hidden,
+                            battles_hidden, drawing=self._drawing, installed={key}, title=title)
+            if not (page['column1'] or page['column2']):
+                continue
+            self._api.setModTemplate(linkage, page, self._on_window, self._on_button)
+            self._registered += 1
+            # The API keeps its own copy of every value and sends it back as
+            # the player's choice. For the card that copy can be stale (the
+            # card's cross changes the truth without going through the
+            # window), and an old "shown" coming back would undo the cross: so
+            # it is set to the truth first. Every entry is given the whole
+            # set; the API reads from it the variables its own page declares.
+            self._api.updateModSettings(linkage, pushed)
 
     def _on_window(self, linkage, raw):
-        if not self._alive or linkage != LINKAGE or not isinstance(raw, dict):
+        if not self._alive or linkage not in LINKAGES or not isinstance(raw, dict):
             return
         apply_window(raw, self._settings, self._link)
 
     def _on_button(self, linkage, var_name, value=None):
-        if not self._alive or linkage != LINKAGE:
+        if not self._alive or linkage not in LINKAGES:
             return
         if handle_button(var_name, self._settings, 'mods-list'):
             return
@@ -195,8 +242,10 @@ class SettingsWindow(object):
         # goes out at its truth. Left to their defaults, the two hiding boxes
         # went out unticked and that answer read as a player asking for what
         # they had hidden to be shown again.
-        self._api.updateModSettings(LINKAGE, to_window(self._settings.values(), self._card_shown(),
-                                                       self._hidden(), self._battles_hidden()))
+        pushed = to_window(self._settings.values(), self._card_shown(),
+                           self._hidden(), self._battles_hidden())
+        for linkage, _title, _key in self._entries():
+            self._api.updateModSettings(linkage, pushed)
 
     def _remove(self):
         self._alive = False
@@ -206,7 +255,10 @@ class SettingsWindow(object):
         instance = getattr(self._api, '_ModsSettingsApi__instance', None)
         for name, handler in (('onSettingsChanged', self._on_window), ('onButtonClicked', self._on_button)):
             event = getattr(instance, name, None)
-            try:
-                event -= handler
-            except Exception:
-                _logger.debug('could not unregister %s', name, exc_info=True)
+            for _ in range(self._registered):
+                try:
+                    event -= handler
+                except Exception:
+                    _logger.debug('could not unregister %s', name, exc_info=True)
+                    break
+        self._registered = 0

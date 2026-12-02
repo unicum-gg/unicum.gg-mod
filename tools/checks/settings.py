@@ -481,10 +481,12 @@ def check_settings_registration(workdir):
 
     def fake_template(values, channel=u'', linked=False, card_shown=True,
                       supporter=False, loadouts_hidden=False, battles_hidden=None,
-                      drawing=None, installed=None):
+                      drawing=None, installed=None, title=u'unicum.gg'):
         """Stands in for `page.template`, which needs the client's own builders."""
-        drawn.append((loadouts_hidden, battles_hidden, installed))
-        return {'linkage': LINKAGE}
+        drawn.append((loadouts_hidden, battles_hidden, installed, title))
+        # A page with nothing in it registers nothing, so the stand-in has to
+        # answer with something in it or the window would skip every entry.
+        return {'linkage': LINKAGE, 'column1': [{'varName': 'x'}], 'column2': []}
 
     api, link = FakeApi(), FakeLink()
     module = types.ModuleType('gui.modsSettingsApi')
@@ -497,8 +499,13 @@ def check_settings_registration(workdir):
         settings = Settings(Session(generation=0), store=os.path.join(workdir, 'registration.json'))
         page = window_module.SettingsWindow(Session(generation=0), settings, link)
         page.install()
-        check('the window registers its page with the API',
-              len(api.templates) == 1 and len(api.pushed) == 1)
+        check('the window registers one entry per installed product',
+              len(api.templates) == len(api.pushed) and len(api.templates) >= 1)
+        from unicum.core.settings_window.window import PRODUCT_ENTRIES
+        check('and the sidebar names them so they sit together in it',
+              [title for _key, _linkage, title in PRODUCT_ENTRIES]
+              == [u'unicum.gg [Main]', u'unicum.gg [Ratings]', u'unicum.gg [Twitch]',
+                  u'unicum.gg [Reload]', u'unicum.gg [Skirmish]'])
         check('and draws it before the link has answered, as its seed says',
               drawn[-1][:2] == (False, None))
 
@@ -625,8 +632,10 @@ def check_api_page_follows_products():
         alone = template(values, installed={'core', 'reload'})
 
         def vars_of(page):
-            return set(item.get('varName') for column in ('column1', 'column2')
-                       for item in page[column] if isinstance(item, dict))
+            # Headings and spacers carry no varName; only settings do.
+            return set(item['varName'] for column in ('column1', 'column2')
+                       for item in page[column]
+                       if isinstance(item, dict) and item.get('varName'))
 
         every, few = vars_of(whole), vars_of(alone)
         check('the third-party page draws everything when it is told nothing',
@@ -639,6 +648,19 @@ def check_api_page_follows_products():
               not ({'twitchGarage', 'twitchBattle', 'twitchPanelText'} & few))
         check('and the page is smaller for it, not merely reordered',
               len(few) < len(every))
+        # The two edges: the smallest product that still has a page, and the
+        # one that has none. An entry opening on nothing is worse than no
+        # entry, so the window skips a product whose page is empty.
+        from unicum.core.settings_window.window import PRODUCT_ENTRIES
+        pages = dict((key, template(values, installed={key}, title=title))
+                     for key, _linkage, title in PRODUCT_ENTRIES)
+        check('the reload announcer is a page of exactly its one setting',
+              vars_of(pages['reload']) == {'autoReload'})
+        check('the detachment sort has no setting, so it has no page at all',
+              not (pages['skirmish']['column1'] or pages['skirmish']['column2']))
+        check('and each page is named for its own line in the sidebar',
+              [pages[key]['modDisplayName'] for key, _l, _t in PRODUCT_ENTRIES]
+              == [title for _k, _l, title in PRODUCT_ENTRIES])
     finally:
         if held is None:
             sys.modules.pop('gui.modsSettingsApi', None)

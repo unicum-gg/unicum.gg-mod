@@ -121,7 +121,7 @@ def _button_line(templates, text, var, button, tooltip=None):
 
 def template(values, channel=u'', linked=False, card_shown=True,
              supporter=False, loadouts_hidden=False, battles_hidden=None,
-             drawing=None, installed=None):
+             drawing=None, installed=None, title=u'unicum.gg'):
     """The API's page for these settings, showing `values` and the Twitch channel followed.
 
     `linked` is whether the Twitch chat can be written to, `card_shown` whether
@@ -142,14 +142,19 @@ def template(values, channel=u'', linked=False, card_shown=True,
     def show(surface):
         return choice(_SURFACE_LABELS[surface], _show_key(surface), [c[0] for c in SHOW_CHOICES])
 
-    # One page, but only the products the player has. The native tab does the
-    # same with sub-tabs (native_page); this window has two columns, so a
-    # product that is not installed simply contributes nothing to them.
+    # One page per product, because the window's own sidebar lists a line per
+    # registered mod: five archives are five lines there, not one page holding
+    # everybody's settings. `installed` of a single key asks for that product
+    # alone; None asks for the lot, which is what the checks want.
+    #
+    # The native tab does the same thing with sub-tabs (native.py): it has one
+    # window to fill, so there it is tabs, and here it is entries.
     has = (lambda key: True) if installed is None else (lambda key: key in installed)
 
-    garage = [
-        _heading(templates, 'Garage'),
-    ]
+    garage = []
+    # The core's own items, collected apart so the column can take them at the
+    # place they already held, whether or not this page is the core's.
+    core_garage = []
     if has('ratings'):
         garage.extend([
             choice('Rating', 'metric', [metric.upper() for metric in METRICS],
@@ -193,7 +198,7 @@ def template(values, channel=u'', linked=False, card_shown=True,
             choice('Battle results: when', _alt_key('results'), WHEN_CHOICES),
             templates.createEmpty(_SPACER),
         ])
-    garage.extend([
+    core_garage.extend([
         checkbox('Tank menu button', 'tankButton',
                  tooltip='{HEADER}Tank menu button{/HEADER}{BODY}A unicum.gg button beside the vehicle menu, '
                          'with links for the selected tank: its unicum.gg tabs, AI assistants and its '
@@ -212,15 +217,15 @@ def template(values, channel=u'', linked=False, card_shown=True,
     # everybody else would be advertising the subscription rather than
     # describing a setting, and this list is a list of settings.
     if supporter:
-        garage.append(checkbox(
+        core_garage.append(checkbox(
             HIDE_LABEL, HIDE_VAR,
             tooltip='{HEADER}' + HIDE_LABEL + '{/HEADER}{BODY}Keeps sending your loadouts, so they still count '
                     'towards what the site can say about a tank, but takes them off your own public page. To '
                     'stop sending them altogether, and delete the ones already sent, untick Share my loadouts '
                     'instead.{/BODY}'))
     if battles_hidden is not None:
-        garage.append(checkbox(HIDE_BATTLES_LABEL, HIDE_BATTLES_VAR, tooltip=HIDE_BATTLES_TOOLTIP))
-    garage.extend([
+        core_garage.append(checkbox(HIDE_BATTLES_LABEL, HIDE_BATTLES_VAR, tooltip=HIDE_BATTLES_TOOLTIP))
+    core_garage.extend([
         checkbox(REPLAYS_LABEL, 'sendReplays', tooltip=REPLAYS_TOOLTIP),
         checkbox(CARD_LABEL, CARD_VAR,
                  tooltip='{HEADER}' + CARD_LABEL + '{/HEADER}{BODY}The card under the mission cards that '
@@ -233,6 +238,8 @@ def template(values, channel=u'', linked=False, card_shown=True,
                          'table with the report. It measures this mod alone, not the game and not the other '
                          'mods installed.{/BODY}'),
     ])
+    if has('core'):
+        garage.extend(core_garage)
     if has('twitch'):
         garage.extend([
             checkbox(GARAGE_CHAT_LABEL, 'twitchGarage'),
@@ -247,12 +254,12 @@ def template(values, channel=u'', linked=False, card_shown=True,
              _button_line(templates, channel_label(channel, linked), CONNECT_VAR, 'Connect', _CONNECT_TOOLTIP)),
             templates.createEmpty(_SPACER),
         ])
-    garage.extend(_button_line(templates, text, var, word, _LINK_TOOLTIPS[var]) for var, text, word in LINKS)
-    garage.append(_button_line(templates, RESET_LABEL, RESET_VAR, RESET_BUTTON, _RESET_TOOLTIP))
+    if has('core'):
+        garage.extend(_button_line(templates, text, var, word, _LINK_TOOLTIPS[var])
+                      for var, text, word in LINKS)
+        garage.append(_button_line(templates, RESET_LABEL, RESET_VAR, RESET_BUTTON, _RESET_TOOLTIP))
 
-    battle = [
-        _heading(templates, 'Battle'),
-    ]
+    battle = []
     if has('ratings'):
         battle.extend([
             show('battle'),
@@ -295,5 +302,12 @@ def template(values, channel=u'', linked=False, card_shown=True,
                            'changes a label the game was already going to write, so it stays off entirely while '
                            'the game\'s own minimap names are turned off.{/BODY}'),
         ])
-    return {'modDisplayName': 'unicum.gg', 'enabled': values['enabled'],
+    # A heading names a column, so a column with nothing in it has no name
+    # either: the reload announcer's page is one line, and a bare GARAGE rule
+    # over an empty column reads as something that failed to load.
+    if garage:
+        garage.insert(0, _heading(templates, 'Garage'))
+    if battle:
+        battle.insert(0, _heading(templates, 'Battle'))
+    return {'modDisplayName': title, 'enabled': values['enabled'],
             'column1': garage, 'column2': battle}
