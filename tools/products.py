@@ -55,7 +55,7 @@ import os
 #: Where the package lives, relative to the repo root.
 SRC = 'src'
 
-Product = collections.namedtuple('Product', 'key title mod_id entry owns')
+Product = collections.namedtuple('Product', 'key title mod_id entry owns hub')
 
 #: The core, then the products, in the order they are meant to ship.
 #:
@@ -63,12 +63,21 @@ Product = collections.namedtuple('Product', 'key title mod_id entry owns')
 #: everything under it. `entry` is the module the client imports out of
 #: `scripts/client/gui/mods/`, and the loader lowercases and de-duplicates
 #: those names, so two products may never share one.
+#:
+#: `hub` is the mod id of the product's page on wgmods, or None while it has
+#: none. It is here rather than in the publisher so that one file answers both
+#: "what is this product" and "where is it published": the page's own text
+#: lives beside its code as README.md and README.ru.md, and `tools/hub_pages.py`
+#: needs the pairing to know which README belongs to which page. 7928 is the
+#: pack, which is the core's page: it ships every product, so the core has no
+#: separate page of its own.
 PRODUCTS = collections.OrderedDict((product.key, product) for product in (
     Product(
         key='core',
         title='unicum.gg',
         mod_id='gg.unicum',
         entry='mod_unicum',
+        hub=7928,
         owns=(
             # The seam: it brings the core up and installs each product.
             'unicum/__init__.py',
@@ -82,6 +91,7 @@ PRODUCTS = collections.OrderedDict((product.key, product) for product in (
         title='unicum.gg Statistics',
         mod_id='gg.unicum.statistics',
         entry='mod_unicum_ratings',
+        hub=None,
         # One directory, code and assets together, which is what the move
         # bought: the folder says who owns what, so this does not have to.
         owns=('unicum/statistics',),
@@ -91,6 +101,7 @@ PRODUCTS = collections.OrderedDict((product.key, product) for product in (
         title='unicum.gg Twitch',
         mod_id='gg.unicum.twitch',
         entry='mod_unicum_twitch',
+        hub=None,
         owns=('unicum/twitch',),
     ),
     Product(
@@ -98,6 +109,7 @@ PRODUCTS = collections.OrderedDict((product.key, product) for product in (
         title='unicum.gg Reload Announcer',
         mod_id='gg.unicum.reload',
         entry='mod_unicum_reload',
+        hub=None,
         owns=('unicum/reload',),
     ),
     Product(
@@ -105,6 +117,7 @@ PRODUCTS = collections.OrderedDict((product.key, product) for product in (
         title='unicum.gg Detachment Sort',
         mod_id='gg.unicum.skirmish',
         entry='mod_unicum_skirmish',
+        hub=None,
         owns=('unicum/skirmish',),
     ),
 ))

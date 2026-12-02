@@ -92,6 +92,16 @@ jobs:
           tools/ci/python27 tools/selftest.py
           tools/ci/python27 tools/release_check.py dist/gg.unicum_0.0.0.wotmod
 
+      # Read-only and unauthenticated: the hub serves a mod's page to anyone
+      # with the X-Requested-With header, so this needs no secret and can run
+      # on every push. Writing back needs a session that lasts hours, so that
+      # half stays a local command (tools/hub_pages.py --send). CI can always
+      # tell the page has drifted; only a person can fix it. That is the most
+      # this hub allows, and it is the half that matters: the install guide was
+      # wrong for three client versions because nothing was watching.
+      - name: Check the hub pages still match their READMEs
+        run: python tools/hub_pages.py --check
+
       - name: Keep it as an artifact, clearly not a release
         uses: actions/upload-artifact@v4
         with:

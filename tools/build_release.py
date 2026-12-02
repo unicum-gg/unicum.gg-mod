@@ -176,7 +176,11 @@ def members(stage: Path) -> list[tuple[Path, str]]:
     out.append((stage / 'mod_unicum.pyc', 'res/scripts/client/gui/mods/mod_unicum.pyc'))
     package = stage / 'unicum'
     for path in sorted(package.rglob('*')):
-        if not path.is_file() or path.suffix == '.py':
+        # .py because the sources are compiled and never shipped; .md because a
+        # product's README is its hub page's text (tools/hub_pages.py), written
+        # for players reading the portal, not a runtime asset. Everything else
+        # under the package IS an asset and ships.
+        if not path.is_file() or path.suffix in ('.py', '.md'):
             continue
         out.append((path, 'res/scripts/client/unicum/' + path.relative_to(package).as_posix()))
 

@@ -21,5 +21,3 @@ node_modules/
 
 # Product descriptions are public text their author writes.
 # A placeholder lets a local build run without inventing one.
-dev/descriptions/*.txt
-!dev/descriptions/core.txt
