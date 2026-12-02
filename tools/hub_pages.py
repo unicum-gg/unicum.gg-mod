@@ -99,10 +99,16 @@ def client_of(page):
     serves, and a guide that describes an unapproved file tells players to
     expect a folder they will not get.
     """
-    published = [v for v in page.get('versions', []) if v.get('status') == 1]
-    if not published:
+    versions = page.get('versions') or []
+    published = [v for v in versions if v.get('status') == 1]
+    # A page that has nothing approved yet still has to render: a draft being
+    # written, or a new product whose first version is in review. Then the
+    # newest version of any status is the file it will serve, and saying so is
+    # better than refusing to render the page at all. A page with no version
+    # whatsoever has nothing to install and `rendered` says so.
+    newest = max(published or versions, key=lambda v: v.get('created_at') or '', default=None)
+    if newest is None:
         return None
-    newest = max(published, key=lambda v: v.get('created_at') or '')
     game = newest.get('game_version')
     return game.get('version') if isinstance(game, dict) else game
 

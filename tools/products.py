@@ -212,7 +212,7 @@ SHIPS = {
         'build/icon/unicum.png',
         'build/icon/tankButton',
     ),
-    'ratings': (
+    'statistics': (
         # The markers are a patched copy of the CLIENT's own app plus the
         # mod's classes, and shipping it replaces the client's. It belongs to
         # the product that draws markers: without this archive the client
@@ -237,6 +237,21 @@ SHIPS = {
 
 #: Build outputs that are inputs to another build step, never shipped.
 NOT_SHIPPED = ('build/as3/libs', 'build/as3/royale', 'build/as3/royale.zip')
+
+
+#: The rename of `ratings` to `statistics` reached PRODUCTS and left this
+#: behind, and nothing noticed: `shipper()` matches a key against PRODUCTS, so
+#: a SHIPS key naming no product silently ships nothing. A built statistics
+#: archive would have carried neither the 252 flags nor the patched markers
+#: movie -- an archive that installs and quietly draws less than it promises,
+#: which is worse than one that fails. One line of arithmetic says so instead.
+_MISSPELT = set(SHIPS) - set(PRODUCTS)
+if _MISSPELT:
+    raise AssertionError('SHIPS names no such product: %s' % ', '.join(sorted(_MISSPELT)))
+_UNDECLARED = set(PRODUCTS) - set(SHIPS)
+if _UNDECLARED:
+    raise AssertionError('no SHIPS entry for %s; use () to say it ships nothing'
+                         % ', '.join(sorted(_UNDECLARED)))
 
 
 def shipper(path):

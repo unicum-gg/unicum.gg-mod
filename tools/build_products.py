@@ -61,12 +61,13 @@ SRC = REPO / 'src'
 DIST = REPO / 'dist' / 'products'
 TEMPLATE = REPO / 'dev' / 'mod_unicum_product.py.in'
 
-#: Where a product's own description for its hub page and its meta.xml lives.
+#: A product's description comes from its README, which is also its hub page.
 #:
-#: One file per product, written by hand, because it is public text a player
-#: and a reviewer read: it is not the build's to invent. The build refuses a
-#: product that has none rather than shipping a placeholder.
-DESCRIPTIONS = REPO / 'dev' / 'descriptions'
+#: It used to be a second file under dev/descriptions, written by hand beside
+#: the page text it duplicated. Two files holding the same sentence is how one
+#: of them goes stale, and the stale one is always the one nobody reads. The
+#: README's opening paragraph is the summary a player gets on the portal, so it
+#: is the summary the archive's meta.xml gets too. See tools/hub_pages.py.
 
 #: What the core offers its products, raised only when something is taken away
 #: or changes meaning, never for an addition. The entry points compare against
@@ -82,14 +83,31 @@ ICONS = {
 
 
 def description(product) -> str:
-    path = DESCRIPTIONS / f'{product.key}.txt'
+    """The product's one-paragraph summary, read from its English README.
+
+    Its first paragraph, not the whole page: meta.xml's <description> is one
+    line in a mod manager's list, and the page it now shares a source with is
+    several screens long. splitlines() so a README saved with CRLF reads the
+    same, and the paragraph is rejoined with spaces because a README writes a
+    <br>-joined block as several source lines.
+    """
+    path = REPO / products.SRC / 'unicum' / product.key / 'README.md'
     if not path.is_file():
-        raise SystemExit(f'{path} is missing: write {product.key}\'s description, '
-                         'it is the text its hub page and its meta.xml show')
-    text = path.read_text(encoding='utf-8').strip()
-    if not text:
-        raise SystemExit(f'{path} is empty')
-    return text
+        raise SystemExit(str(path) + " is missing: write " + product.key
+                         + "'s README, it is the text its hub page and its meta.xml show")
+    lines = path.read_text(encoding='utf-8').splitlines()
+    if not lines or not lines[0].startswith('# '):
+        raise SystemExit(str(path) + ' must open with "# " and the page title')
+    summary = []
+    for line in lines[1:]:
+        if line.strip():
+            summary.append(line.strip())
+        elif summary:
+            break
+    if not summary:
+        raise SystemExit(str(path) + ' has a title but no opening paragraph')
+    return ' '.join(summary)
+
 
 
 def stage(product, scratch: Path, version: str) -> Path:
