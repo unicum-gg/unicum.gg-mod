@@ -4,7 +4,7 @@ from checks.common import check
 
 
 def check_perf_meter():
-    from unicum.runtime import perf
+    from unicum.core.runtime import perf
 
     was_on = perf.enabled()
     try:
@@ -64,7 +64,7 @@ def check_perf_meter():
 
 def check_perf_naming():
     """A table is only useful if each line names somewhere to go and look."""
-    from unicum.runtime.session import _where
+    from unicum.core.runtime.session import _where
 
     class Thing(object):
         def method(self):
@@ -86,8 +86,8 @@ def check_perf_naming():
 def check_perf_setting():
     import os
     import tempfile
-    from unicum.runtime.session import Session
-    from unicum.settings import Settings, validate
+    from unicum.core.runtime.session import Session
+    from unicum.core.settings import Settings, validate
 
     check('measuring is off until asked for', validate({})['measurePerformance'] is False)
     check('and survives a round trip', validate({'measurePerformance': True})['measurePerformance'] is True)

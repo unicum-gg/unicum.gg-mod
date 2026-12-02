@@ -13,7 +13,7 @@ import logging
 import random
 import time
 
-from unicum import config
+from unicum.core import config
 from unicum.twitch.badges import ChatBadges, drawable
 from unicum.twitch.protocol import (ICON_RES_PATH, Message, SELF_STORE,
                                     _load_self, appearance_of,
@@ -130,7 +130,7 @@ class TwitchChat(object):
         self._open(wanted)
 
     def _linked_channel(self):
-        from unicum import config
+        from unicum.core import config
         if config.PREVIEW_SIGNED_OUT:
             return ''
         if self._link is not None and self._link.twitch_login:

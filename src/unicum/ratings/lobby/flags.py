@@ -15,7 +15,7 @@ from gui.Scaleform.daapi.view.lobby.profile.ProfileWindow import ProfileWindow
 from gui.Scaleform.daapi.view.lobby.rally.rally_dps import SortieCandidatesLegionariesDP
 from messenger.gui.Scaleform.data.contacts_data_provider import ContactsDataProvider
 from messenger.gui.Scaleform.data.contacts_vo_converter import ContactConverter
-from unicum.api.entry import PLAYERS
+from unicum.core.api.entry import PLAYERS
 from unicum.ratings.lobby.profile import Profile
 from unicum.ratings.lobby.rooms import Rooms
 

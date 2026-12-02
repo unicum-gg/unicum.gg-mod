@@ -11,8 +11,8 @@ from __future__ import absolute_import
 
 import logging
 
-from unicum import views
-from unicum.api.entry import PLAYERS
+from unicum.core import views
+from unicum.core.api.entry import PLAYERS
 
 _logger = logging.getLogger('unicum.ratings.lobby.profile')
 

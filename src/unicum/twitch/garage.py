@@ -91,7 +91,7 @@ class TwitchPanel(object):
         _logger.info('installed')
 
     def _publish(self):
-        from unicum import tank_button
+        from unicum.core import tank_button
         models = tank_button.live_models()
         if not models:
             return
@@ -129,19 +129,19 @@ class TwitchPanel(object):
             # has not answered yet, and a URL built on that would be a 404.
             name = getattr(self._link, 'name', None)
             if name:
-                from unicum.tank_button import open_url, player_url
+                from unicum.core.tank_button import open_url, player_url
                 open_url(player_url(name, content='account-card'))
         elif item == 'accountSettings':
-            from unicum import mods_list
+            from unicum.core import mods_list
             mods_list.open_settings()
         elif item == 'accountHide':
             self._link.hide_card()
             _card_hidden_notice()
         elif item == 'accountConnect':
-            from unicum.settings_window.labels import linked_notice
+            from unicum.core.settings_window.labels import linked_notice
             self._link.connect(linked_notice, twitch=False)
         elif item == 'twitchConnect':
-            from unicum.settings_window.labels import linked_notice
+            from unicum.core.settings_window.labels import linked_notice
             self._link.connect(linked_notice)
         elif item == 'twitchCollapse':
             self._settings.update({'twitch': {'garageCollapsed': args.get('text') == '1'}})
@@ -168,7 +168,7 @@ def _notice(text):
 
 
 def _closed_notice():
-    from unicum.settings_window.labels import GARAGE_CHAT_LABEL
+    from unicum.core.settings_window.labels import GARAGE_CHAT_LABEL
     _notice(u'unicum.gg: the Twitch chat panel is off. Turn it back on with "%s" in the unicum.gg '
             u'settings.' % GARAGE_CHAT_LABEL)
 
@@ -176,7 +176,7 @@ def _closed_notice():
 def _card_hidden_notice():
     """Where the card went, as the Twitch panel says where it went: closing
     something with no word on how to get it back reads as losing it."""
-    from unicum.settings_window.labels import CARD_LABEL
+    from unicum.core.settings_window.labels import CARD_LABEL
     _notice(u'unicum.gg: the account card is hidden. Bring it back with "%s" in the unicum.gg '
             u'settings.' % CARD_LABEL)
 
@@ -265,7 +265,7 @@ def parse_size(text):
     The bounds are the settings' own (settings.panel_size), so a size typed
     into settings.json and one dragged in the garage answer to the same limits.
     """
-    from unicum.settings import panel_size
+    from unicum.core.settings import panel_size
     try:
         width, height = [int(round(float(part))) for part in text.split(',')]
     except (AttributeError, ValueError):

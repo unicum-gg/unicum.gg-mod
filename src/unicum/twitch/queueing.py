@@ -14,7 +14,7 @@ import logging
 import time
 import urllib
 
-from unicum import config
+from unicum.core import config
 
 _logger = logging.getLogger('unicum.twitch.queueing')
 
@@ -132,7 +132,7 @@ def linked_url(api_base, region, nickname):
 
 def linked_channel(payload):
     """The Twitch login in a player's answer, or '' when they linked none."""
-    from unicum.settings import twitch_channel
+    from unicum.core.settings import twitch_channel
     return twitch_channel(payload.get('twitchLogin')) if isinstance(payload, dict) else ''
 
 class LinkedChannel(object):
@@ -166,8 +166,8 @@ class LinkedChannel(object):
 
     def _fetch(self, nickname):
         import BigWorld
-        from unicum import config
-        from unicum.api.http import parse
+        from unicum.core import config
+        from unicum.core.api.http import parse
         self._in_flight = True
 
         def done(response):

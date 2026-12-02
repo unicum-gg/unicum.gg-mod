@@ -29,16 +29,14 @@ not installed.
 """
 import logging
 
-from unicum import (config, first_run, loadouts, measuring, mods_list, motion, replays,
-                    reporting, settings_tab, settings_window, tank_button, context_menu,
-                    battles, views)
-from unicum.badges import Badges
-from unicum.game_link import GameLink
-from unicum.api.resolve import Lookup
-from unicum.api.scales import RatingScales
-from unicum.runtime.session import Session
-from unicum.settings import Settings
-from unicum.textures import FlagCache
+from unicum.core import config, first_run, loadouts, measuring, mods_list, motion, replays, reporting, settings_tab, settings_window, tank_button, context_menu, battles, views
+from unicum.core.badges import Badges
+from unicum.core.game_link import GameLink
+from unicum.core.api.resolve import Lookup
+from unicum.core.api.scales import RatingScales
+from unicum.core.runtime.session import Session
+from unicum.core.settings import Settings
+from unicum.core.textures import FlagCache
 
 VERSION = '0.1.0-dev'
 
@@ -243,14 +241,14 @@ def _start_twitch(session, shared):
 
 def _start_reload(session, shared):
     """Announcing your own reload in the team chat."""
-    from unicum import auto_reload
-    auto_reload.install(session, shared.settings)
+    from unicum.reload import announcer
+    announcer.install(session, shared.settings)
 
 
 def _start_skirmish(session, shared):
     """The detachment member list's own sort, kept across its refreshes."""
-    from unicum import room_sort
-    room_sort.install(session, shared.settings)
+    from unicum.skirmish import sorting
+    sorting.install(session, shared.settings)
 
 
 #: Every product, in the order they are installed. Ratings first, because it is

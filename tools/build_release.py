@@ -49,6 +49,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+import products
 from install_dev import AS3_BUILD, FLAGS_BUILD, ICON_BUILD, PYTHON27_CANDIDATES, RES
 
 REPO = Path(__file__).resolve().parent.parent
@@ -71,8 +72,12 @@ NAME = 'unicum.gg'
 DESCRIPTION = ('Player ratings and language flags across the game, the unicum.gg tank menu in the '
                'garage, and your Twitch chat in battle and in the garage.')
 
-# Never shipped: a developer's own settings, compiled leftovers.
-EXCLUDED = {'local_settings.py'}
+# Never shipped, read from the manifest so one list serves both builds: a
+# developer's own settings and anything else declared product-less. This used
+# to be the literal {'local_settings.py'}, which is how every release up to
+# 0.11.1 shipped maneuvers_probe.pyc, a probe that asks the client for a clan
+# gateway token and writes it to a path only its author has.
+EXCLUDED = {path.split('/')[-1] for path in products.UNSHIPPED}
 
 # The two folders the rating and Twitch badges are written into used to be
 # shipped here, each holding a 1x1 marker, because the client indexes its

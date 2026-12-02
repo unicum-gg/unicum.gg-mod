@@ -10,8 +10,8 @@ import json
 import logging
 import zlib
 
-from unicum import resources
-from unicum.layouts import layout_id
+from unicum.core import resources
+from unicum.core.layouts import layout_id
 from unicum.twitch.window.client import (_main_window, _model_class,
                                          _window_class)
 from unicum.twitch.window.placing import (Gestures, battle_place,
@@ -199,7 +199,7 @@ class TwitchWindowHost(Watching, Gestures):
 
     def _check_code(self):
         """The panel's code, again when its files change on disk."""
-        from unicum import tank_button
+        from unicum.core import tank_button
         stamps = tuple((path, resources.stamp(path)) for path in tank_button.panel_sources())
         if stamps == self._stamps:
             return

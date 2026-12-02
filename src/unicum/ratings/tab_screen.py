@@ -46,12 +46,12 @@ import zlib
 from frameworks.wulf import ViewModel
 from gui.impl.pub.view_component import ViewComponent
 
-from unicum import badges, figures, modes, resources
+from unicum.core import badges, figures, modes, resources
 
 from unicum.ratings import extended_info
-from unicum.api.entry import PLAYERS
-from unicum.layouts import layout_id
-from unicum.tank_button import FEATURE, LAYOUT, compose
+from unicum.core.api.entry import PLAYERS
+from unicum.core.layouts import layout_id
+from unicum.core.tank_button import FEATURE, LAYOUT, compose
 
 _logger = logging.getLogger('unicum.ratings.tab_screen')
 

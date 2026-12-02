@@ -150,7 +150,7 @@ def install_fake_client(bigworld):
     _attach('gui.Scaleform.daapi.view.lobby.profile',
             'gui.Scaleform.daapi.view.lobby.profile.ProfileWindow', profile)
 
-    # room_sort.py: the client's translations of its sort orders.
+    # skirmish/sorting.py: the client's translations of its sort orders.
     _package('gui.impl')
     # tank_button.py, which stands down without openwg_gameface.
     current_vehicle = types.ModuleType('CurrentVehicle')

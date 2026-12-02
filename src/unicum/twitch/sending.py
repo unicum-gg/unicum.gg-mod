@@ -23,7 +23,7 @@ and the copy Twitch sends back is left out; a failure adds a line under it.
 import json
 import logging
 
-from unicum import config
+from unicum.core import config
 
 _logger = logging.getLogger('unicum.twitch.sending')
 

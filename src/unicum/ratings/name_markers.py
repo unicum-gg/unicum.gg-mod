@@ -31,7 +31,7 @@ import weakref
 
 from gui.Scaleform.daapi.view.battle.shared.markers2d.manager import MarkersManager
 
-from unicum import config
+from unicum.core import config
 
 _logger = logging.getLogger('unicum.ratings.name_markers')
 
@@ -150,7 +150,7 @@ class NameMarkers(object):
         from unicum.ratings.battle.drawing import _arena
         arena = _arena()
         sent = _sent(manager)
-        from unicum import modes
+        from unicum.core import modes
         shows = modes.team_filter(self._flags._settings)
         alt = self._flags.alt
         waits_for_nothing = not self._flags._settings.alt_only('markers') or (alt is not None and alt.down)
@@ -177,7 +177,7 @@ class NameMarkers(object):
 
     def _entry(self, account_id):
         """The player's answer when the battle shows anything of theirs, else None."""
-        from unicum.api.entry import PLAYERS
+        from unicum.core.api.entry import PLAYERS
         if not account_id or not self._flags._settings.shows('battle'):
             return None
         return self._flags._lookup.get(PLAYERS, account_id)

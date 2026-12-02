@@ -13,7 +13,7 @@ from __future__ import absolute_import
 import logging
 import time
 
-from unicum import views
+from unicum.core import views
 
 _logger = logging.getLogger('unicum.ratings.lobby.rooms')
 

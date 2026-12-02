@@ -4,8 +4,8 @@ from checks.common import check
 
 
 def check_loadouts():
-    from unicum.loadouts.reading import fingerprint
-    from unicum.loadouts.store import changed
+    from unicum.core.loadouts.reading import fingerprint
+    from unicum.core.loadouts.store import changed
 
     first = {'tankId': 7169, 'crew': [{'role': 'commander', 'skills': ['repair']}]}
     same = {'crew': [{'role': 'commander', 'skills': ['repair']}], 'tankId': 7169}
@@ -37,7 +37,7 @@ def check_loadout_store():
     import json
     import os
     import tempfile
-    from unicum.loadouts import store as loadouts
+    from unicum.core.loadouts import store as loadouts
 
     folder = tempfile.mkdtemp()
     path = os.path.join(folder, 'loadouts.json')
@@ -101,8 +101,8 @@ def _with_devices(tank, names, extra=None):
 
 def check_demounting():
     """A vehicle stripped to equip another must not lose its build on the page."""
-    from unicum.loadouts.reading import fingerprint, mounted
-    from unicum.loadouts.store import changed
+    from unicum.core.loadouts.reading import fingerprint, mounted
+    from unicum.core.loadouts.store import changed
 
     full = _with_devices(7169, ['rammer', 'vents', 'stabilizer'])
     stripped = _with_devices(7169, ['rammer', 'vents', None])
@@ -169,7 +169,7 @@ class _CrewVehicle(object):
 
 def check_crew_from_last_battle():
     """A crew off driving another vehicle still describes the one it left."""
-    from unicum.loadouts.reading import _crew
+    from unicum.core.loadouts.reading import _crew
 
     roles = (('commander',), ('gunner',), ('driver',))
     away = [_Tankman('commander', ['brotherhood']),
@@ -202,8 +202,8 @@ def check_crew_from_last_battle():
 
 def check_crew_away():
     """One crew driving several vehicles must not empty the ones it left."""
-    from unicum.loadouts.reading import crewed, fingerprint
-    from unicum.loadouts.store import changed, uncrewed
+    from unicum.core.loadouts.reading import crewed, fingerprint
+    from unicum.core.loadouts.store import changed, uncrewed
 
     full = _with_crew(7169, 5)
     gone = _with_crew(7169, 0)
@@ -273,8 +273,8 @@ def check_withdrawal():
     """Unticking the box has to take the player off the site, not freeze them there."""
     import os
     import tempfile
-    from unicum.loadouts import store as loadouts
-    from unicum.loadouts.uploader import Uploader
+    from unicum.core.loadouts import store as loadouts
+    from unicum.core.loadouts.uploader import Uploader
 
     folder = tempfile.mkdtemp()
     store, loadouts.STORE = loadouts.STORE, os.path.join(folder, 'loadouts.json')
@@ -319,8 +319,8 @@ def check_withdrawal():
 def check_loadout_setting():
     import os
     import tempfile
-    from unicum.runtime.session import Session
-    from unicum.settings import Settings, validate
+    from unicum.core.runtime.session import Session
+    from unicum.core.settings import Settings, validate
 
     check('loadouts are sent unless the player says otherwise',
           validate({})['sendLoadouts'] is True)
@@ -365,8 +365,8 @@ def check_garage_statement():
     """
     import os
     import tempfile
-    from unicum.loadouts import store as loadouts
-    from unicum.loadouts.reading import fleet_garage
+    from unicum.core.loadouts import store as loadouts
+    from unicum.core.loadouts.reading import fleet_garage
 
     held = _Vehicle(7169)
     rented = _Vehicle(7170, isRented=True)

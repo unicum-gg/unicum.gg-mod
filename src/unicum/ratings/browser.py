@@ -42,7 +42,7 @@ from unicum.ratings.browser_scripts import (NEED_PREFIX, PLAYER_PREFIX, PROBE_PR
                                     is_stronghold_page, parse_need,
                                     parse_players, parse_unit, players_script,
                                     units_script)
-from unicum.api.entry import CLANS, PLAYERS
+from unicum.core.api.entry import CLANS, PLAYERS
 
 _logger = logging.getLogger('unicum.ratings.browser')
 
@@ -253,7 +253,7 @@ class BrowserBridge(object):
             return None
         score = {'value': value, 'color': color}
         try:
-            from unicum import badge_png
+            from unicum.core import badge_png
             whole = int(round(value))
             data = badge_png.png(whole, color)
             score['image'] = 'data:image/png;base64,' + base64.b64encode(data)

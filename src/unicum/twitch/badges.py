@@ -24,7 +24,7 @@ import os
 import re
 import urllib
 
-from unicum import config
+from unicum.core import config
 
 _logger = logging.getLogger('unicum.twitch.badges')
 
@@ -134,7 +134,7 @@ class ChatBadges(object):
         return None
 
     def _ask(self, login):
-        from unicum.api.http import parse
+        from unicum.core.api.http import parse
 
         def answered(response):
             if login != self._login:

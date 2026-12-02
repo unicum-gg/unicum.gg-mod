@@ -45,7 +45,7 @@ def _vehicle():
 
 def _dress(vehicle):
     """The vehicle wearing a winter 2D style, with two marks shown."""
-    import unicum.build as build
+    import unicum.core.build as build
     summer = object()
     style = _Item(is3D=False, tags={'c11n2D'}, isHiddenInUI=lambda: False, modelsSet='',
                   outfits={2: summer, 1: object(), 4: summer})
@@ -58,7 +58,7 @@ def _dress(vehicle):
 def check_tank_menu():
     # The garage's season and the player's marks come from client services
     # the fake client does not have; each check sets what it needs.
-    import unicum.build as build_module
+    import unicum.core.build as build_module
     real = build_module.active_season, build_module.marks_on_gun
     build_module.active_season = lambda vehicle: 2
     build_module.marks_on_gun = lambda vehicle: 0
@@ -69,8 +69,8 @@ def check_tank_menu():
 
 
 def _check_tank_menu(build_module):
-    from unicum.build import crew_member_indexes, setup_token
-    from unicum.tank_button import item_url, tank_url
+    from unicum.core.build import crew_member_indexes, setup_token
+    from unicum.core.tank_button import item_url, tank_url
 
     check('crew members are numbered with same-role members grouped',
           crew_member_indexes((('commander',), ('radioman',), ('gunner',), ('radioman',)))

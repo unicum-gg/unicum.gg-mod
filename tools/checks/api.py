@@ -140,10 +140,10 @@ def check_lookup(bigworld, src_root, api_base, label):
     """Drive the resolve client against a real server."""
     if src_root not in sys.path:
         sys.path.insert(0, src_root)
-    from unicum import config
-    from unicum.api.entry import CLANS, PLAYERS
-    from unicum.api.resolve import Lookup
-    from unicum.runtime.session import Session
+    from unicum.core import config
+    from unicum.core.api.entry import CLANS, PLAYERS
+    from unicum.core.api.resolve import Lookup
+    from unicum.core.runtime.session import Session
 
     print('\n-- %s against %s' % (label, api_base))
     session = Session(generation=0)
@@ -274,7 +274,7 @@ def check_lookup(bigworld, src_root, api_base, label):
 
 
 def check_entries(src_root):
-    from unicum.api.entry import Entry
+    from unicum.core.api.entry import Entry
 
     many = Entry(known=True, languages=['en', 'en-us', 'eo', 'pl', 'uk', 'de'],
                  countries=['GB-UKM', 'GB-UKM', None, 'PL', 'UA', 'DE'])
@@ -289,8 +289,8 @@ def check_entries(src_root):
 
 
 def check_scales(bigworld, src_root, api_base):
-    from unicum.api.scales import RatingScales
-    from unicum.runtime.session import Session
+    from unicum.core.api.scales import RatingScales
+    from unicum.core.runtime.session import Session
 
     session = Session(generation=0)
     scales = RatingScales(session, store=os.path.join(src_root, 'scales.json'),
@@ -311,7 +311,7 @@ def check_scales(bigworld, src_root, api_base):
 
 def check_request_pacing():
     """A roster is asked for a few requests at a time, not all at once."""
-    from unicum.api.resolve import Lookup, _MAX_IN_FLIGHT
+    from unicum.core.api.resolve import Lookup, _MAX_IN_FLIGHT
 
     class FakeSession(object):
         alive = True

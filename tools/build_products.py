@@ -54,7 +54,11 @@ from install_dev import AS3_BUILD, FLAGS_BUILD, ICON_BUILD, RES
 
 REPO = Path(__file__).resolve().parent.parent
 SRC = REPO / 'src'
-DIST = REPO / 'dist'
+# A subfolder of its own: the CORE's archive is named from its mod id, which
+# is the mod's, so it would overwrite the single archive build_release.py
+# still writes beside it. It did, once, and sent me looking for a missing
+# product in the wrong file.
+DIST = REPO / 'dist' / 'products'
 TEMPLATE = REPO / 'dev' / 'mod_unicum_product.py.in'
 
 #: Where a product's own description for its hub page and its meta.xml lives.

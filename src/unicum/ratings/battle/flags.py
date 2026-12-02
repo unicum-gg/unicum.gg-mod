@@ -11,8 +11,8 @@ import weakref
 
 from gui.Scaleform.daapi.view.battle.shared.stats_exchange.stats_ctrl import BattleStatisticsDataController
 from gui.Scaleform.daapi.view.battle.shared.stats_exchange.vehicle import VehicleInfoComponent
-from unicum import config
-from unicum.api.entry import PLAYERS
+from unicum.core import config
+from unicum.core.api.entry import PLAYERS
 from unicum.ratings.battle.drawing import Drawing, _ORDERED, _UNASKED
 
 _logger = logging.getLogger('unicum.ratings.battle.flags')

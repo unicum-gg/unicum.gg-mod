@@ -70,53 +70,20 @@ PRODUCTS = collections.OrderedDict((product.key, product) for product in (
         mod_id='gg.unicum',
         entry='mod_unicum',
         owns=(
-            # The wiring, the session and the self-timer.
+            # The seam: it brings the core up and installs each product.
             'unicum/__init__.py',
-            'unicum/runtime',
-            'unicum/config.py',
-            'unicum/local_settings.py',
-            'unicum/measuring.py',
-            'unicum/motion.py',
-            'unicum/reporting.py',
-            # The site.
-            'unicum/api',
-            'unicum/build.py',
-            # The canvas: the two Scaleform views and the Gameface layouts.
-            'unicum/views.py',
-            'unicum/layouts.py',
-            'unicum/resources.py',
-            'unicum/textures.py',
-            'unicum/first_run.py',
-            # Drawing primitives every product draws WITH, not surfaces.
-            'unicum/badges.py',
-            'unicum/badge_png.py',
-            'unicum/badge_files.py',
-            'unicum/badge_text.py',
-            'unicum/badge_chips.py',
-            'unicum/badge_glyphs.json',
-            'unicum/figures.py',
-            'unicum/modes.py',
-            # Settings: one window, one native tab, one file on disk.
-            'unicum/settings',
-            'unicum/settings_window',
-            'unicum/settings_tab.py',
-            'unicum/mods_list.py',
-            # The account, and what the core is the condition for.
-            'unicum/game_link',
-            'unicum/account_token.py',
-            'unicum/battles',
-            'unicum/loadouts',
-            'unicum/replays',
-            'unicum/web/results/replay_tab.js',
-            # Opening unicum.gg from the game. In the core because three of
-            # its names are read by two ratings surfaces and by the Twitch
-            # panel, and because the Gameface layout it declares is the one
-            # the Tab and results screens draw into.
-            'unicum/tank_button',
-            'unicum/context_menu.py',
+            # Everything the client only gives once: the session, the settings
+            # window, the account, the uploads, the canvas, the API client,
+            # and the badges and flags a product draws WITH.
+            'unicum/core',
+            # The hangar's asset tree, which is NOT under core/ and that is
+            # the debt below: the core's own injector loads every product's
+            # files from one place, so they stay in the tree it reads until
+            # the products register their own with it.
             'unicum/web/hangar/tank_menu.js',
             'unicum/web/hangar/tank_menu.css',
             'unicum/web/hangar/icons',
+            'unicum/web/results/replay_tab.js',
         ),
     ),
     Product(
@@ -153,24 +120,30 @@ PRODUCTS = collections.OrderedDict((product.key, product) for product in (
         title='unicum.gg Reload Announcer',
         mod_id='gg.unicum.reload',
         entry='mod_unicum_reload',
-        owns=('unicum/auto_reload.py',),
+        owns=('unicum/reload',),
     ),
     Product(
         key='skirmish',
         title='unicum.gg Detachment Sort',
         mod_id='gg.unicum.skirmish',
         entry='mod_unicum_skirmish',
-        owns=('unicum/room_sort.py',),
+        owns=('unicum/skirmish',),
     ),
 ))
 
 #: Files that belong to no product and are not meant to ship.
 #:
+#: `local_settings.py` is a developer's own overrides, gitignored, read the way
+#: `config.py` reads a missing module. It is here rather than on the core
+#: because owning it would ship it: the per-product build stages what a
+#: product owns, so a dev file owned by the core lands in the core's archive.
+#: Measured, before this: `local_settings.pyc` in a built core archive.
+#:
 #: `maneuvers_probe` was swept into a commit about badge columns: it asks the
 #: client for a clan-gateway token and writes it to a scratchpad path from
 #: another session. It draws nothing and sends nothing, and it is imported by
 #: `__init__.py` under a TEMPORAIRE comment.
-UNSHIPPED = ('unicum/maneuvers_probe.py',)
+UNSHIPPED = ('unicum/maneuvers_probe.py', 'unicum/local_settings.py')
 
 #: Crossings that are DELIBERATE and must not be "fixed" away.
 #:
@@ -193,7 +166,9 @@ SEAMS = {
 DEBTS = {
     # The core's share-build action reaches into the Twitch panel to say what
     # it did. It has to be inverted: the panel subscribes to the core.
-    'unicum/tank_button/sharing.py': 'tells the Twitch panel what it shared; the panel should subscribe',
+    'unicum/core/tank_button/sharing.py':
+        'the core calls into the Twitch panel, and its injector loads the hangar assets '
+        'of every product; both have to be inverted, so a product registers with it',
 }
 
 

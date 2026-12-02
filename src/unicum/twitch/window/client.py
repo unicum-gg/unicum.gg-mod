@@ -9,7 +9,7 @@ from __future__ import absolute_import
 
 import logging
 
-from unicum.layouts import layout_id
+from unicum.core.layouts import layout_id
 
 _logger = logging.getLogger('unicum.twitch.window.client')
 

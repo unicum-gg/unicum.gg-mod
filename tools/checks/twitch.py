@@ -4,8 +4,8 @@ from checks.common import check
 
 
 def check_twitch():
-    from unicum.settings import validate
-    from unicum.settings_window.codec import from_window, to_window
+    from unicum.core.settings import validate
+    from unicum.core.settings_window.codec import from_window, to_window
     from unicum.twitch.protocol import Message, format_message, parse_line
     from unicum.twitch.queueing import ChatQueue, linked_channel, linked_url
 
@@ -53,7 +53,7 @@ def check_twitch():
           [validate({'twitch': {'channel': value}})['twitch']['channel'] for value in
            ('Unicum_GG', '#unicum_gg', 'https://www.twitch.tv/unicum_gg/', 'no spaces!', 42)] ==
           ['unicum_gg', 'unicum_gg', 'unicum_gg', '', ''])
-    from unicum.settings import BATTLE_CHAT_CHOICES
+    from unicum.core.settings import BATTLE_CHAT_CHOICES
     values = validate({'twitch': {'channel': 'unicum_gg', 'battle': 'window'}})
     window = to_window(values)
     check('the channel and the battle choice go to the window and back',
@@ -77,8 +77,8 @@ def check_twitch():
           and linked_channel([]) == '')
     check('the player is asked for by an escaped nickname',
           linked_url('https://unicum.gg/', 'eu', 'a b/c') == 'https://unicum.gg/api/eu/players/a%20b%2Fc')
-    from unicum.runtime.session import Session
-    from unicum.settings import Settings
+    from unicum.core.runtime.session import Session
+    from unicum.core.settings import Settings
     import os, tempfile
     settings = Settings(Session(generation=0), store=os.path.join(tempfile.mkdtemp(), 'settings.json'))
     check('without a typed channel, the linked one is followed',
@@ -95,9 +95,9 @@ def check_battle_choice():
     import os
     import tempfile
     from checks.common import REPO
-    from unicum.runtime.session import Session
-    from unicum.settings import BATTLE_CHAT_CHOICES, Settings
-    from unicum.settings_window.labels import BATTLE_CHAT_LABELS
+    from unicum.core.runtime.session import Session
+    from unicum.core.settings import BATTLE_CHAT_CHOICES, Settings
+    from unicum.core.settings_window.labels import BATTLE_CHAT_LABELS
     from unicum.twitch.garage import PanelRect
     from unicum.twitch.window.placing import (battle_place, units_per_rem,
                                               window_place)
@@ -198,9 +198,9 @@ def check_text_size():
     """
     import os
     from checks.common import REPO
-    from unicum.settings import TEXT_SIZE_CHOICES, validate
-    from unicum.settings_window.codec import from_window, to_window
-    from unicum.settings_window.labels import TEXT_SIZE_LABELS
+    from unicum.core.settings import TEXT_SIZE_CHOICES, validate
+    from unicum.core.settings_window.codec import from_window, to_window
+    from unicum.core.settings_window.labels import TEXT_SIZE_LABELS
     from unicum.twitch.protocol import Message, format_message
 
     check('every text size step has a label of its own',
@@ -316,8 +316,8 @@ def check_loading_screen_hold():
     import os
     import tempfile
     from unicum.twitch import chat as twitch
-    from unicum.runtime.session import Session
-    from unicum.settings import Settings
+    from unicum.core.runtime.session import Session
+    from unicum.core.settings import Settings
     from unicum.twitch.chat import _LOADING_HOLD, TwitchChat
     from unicum.twitch.protocol import Message
 
@@ -467,7 +467,7 @@ def check_linked_channel():
 
 def check_twitch_send():
     import hashlib
-    from unicum.game_link import connect_url, new_secret, read_me, secret_hash
+    from unicum.core.game_link import connect_url, new_secret, read_me, secret_hash
     from unicum.twitch.sending import command_text, failure_html, failure_of
 
     check('only a message starting with !t goes to Twitch, without the prefix',
@@ -506,7 +506,7 @@ def check_twitch_send():
 
 
 def check_regions():
-    from unicum.config import region_of
+    from unicum.core.config import region_of
     check('the region follows the client realm, EU for any other',
           [region_of(r) for r in ('EU', 'NA', 'ASIA', 'CT', None)] == ['eu', 'na', 'asia', 'eu', 'eu'])
 
@@ -568,7 +568,7 @@ def check_twitch_panel():
         """
 
         def __getitem__(self, key):
-            from unicum.settings import validate
+            from unicum.core.settings import validate
             return dict(validate({})['twitch'], garageCollapsed=True, garagePosition=None,
                         garageSize=[400, 300], panelText='large')
 
@@ -599,7 +599,7 @@ def check_twitch_panel():
 
 
 def check_panel_position():
-    from unicum.settings import validate
+    from unicum.core.settings import validate
     from unicum.twitch.garage import parse_position
 
     check('a dragged panel position is read in rem, and anything else puts it back in its place',
@@ -611,7 +611,7 @@ def check_panel_position():
 
 
 def check_panel_size():
-    from unicum.settings import MAX_PANEL, MIN_PANEL, validate
+    from unicum.core.settings import MAX_PANEL, MIN_PANEL, validate
     from unicum.twitch.garage import parse_size
 
     check('a panel dragged by its corner is read in rem, and anything else puts its size back',
@@ -625,7 +625,7 @@ def check_panel_size():
 
 
 def check_channel_label():
-    from unicum.settings_window.page import channel_label
+    from unicum.core.settings_window.page import channel_label
 
     check('the Twitch section names the channel followed, and says when writing needs Connect',
           channel_label(u'license__', True) == u'Channel: license__'
@@ -637,7 +637,7 @@ def check_channel_label():
 def check_links_per_account(workdir):
     import json
     import os
-    from unicum.game_link import GameLink, connect_url, read_store
+    from unicum.core.game_link import GameLink, connect_url, read_store
 
     class Session(object):
         def repeat(self, interval, callback):
@@ -692,8 +692,8 @@ def check_minted_proof(workdir):
     """
     import json
     import os
-    from unicum.game_link import GameLink
-    from unicum.game_link.proof import read_minted, read_proofs
+    from unicum.core.game_link import GameLink
+    from unicum.core.game_link.proof import read_minted, read_proofs
 
     class Response(object):
         def __init__(self, code, body):
@@ -755,7 +755,7 @@ def check_account_in_battle():
     import sys
     import types
     from checks.fakes import FakeVInfo
-    from unicum.game_link import proof
+    from unicum.core.game_link import proof
 
     class FakeArenaDP(object):
         def getVehicleInfo(self, vID=None):
@@ -810,8 +810,8 @@ def check_error_reporting():
     """The mod hands its logged exceptions to an error reporter, when one is installed."""
     import logging
     import sys
-    from unicum import reporting
-    from unicum.runtime.session import Session
+    from unicum.core import reporting
+    from unicum.core.runtime.session import Session
 
     class FakeReporter(object):
         def __init__(self):
@@ -924,7 +924,7 @@ def check_account_card_link():
     nothing: a card that says "Connected as X" and ignores a click reads as
     broken rather than as decoration.
     """
-    import unicum.tank_button as tank_button
+    import unicum.core.tank_button as tank_button
     from unicum.twitch.garage import TwitchPanel
 
     opened = []

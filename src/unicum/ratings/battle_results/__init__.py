@@ -41,12 +41,12 @@ import zlib
 from frameworks.wulf import ViewModel
 from gui.impl.pub.view_component import ViewComponent
 
-from unicum import config, resources
-from unicum.api.entry import PLAYERS
+from unicum.core import config, resources
+from unicum.core.api.entry import PLAYERS
 from unicum.ratings.battle_results.rows import (SURFACE, averages, decorations,
                                         mode_of, players_of)
-from unicum.layouts import layout_id
-from unicum.tank_button import FEATURE, LAYOUT, compose
+from unicum.core.layouts import layout_id
+from unicum.core.tank_button import FEATURE, LAYOUT, compose
 
 _logger = logging.getLogger('unicum.ratings.battle_results')
 
@@ -87,7 +87,7 @@ _REPLAY_TRIES = 12
 
 # The loader's log lines, as the hangar's.
 _ON_ITEM = functools.partial(
-    eval, "__import__('unicum.tank_button', None, None, ['on_item']).on_item(locals())", {})
+    eval, "__import__('unicum.core.tank_button', None, None, ['on_item']).on_item(locals())", {})
 
 
 class ResultsModel(ViewModel):

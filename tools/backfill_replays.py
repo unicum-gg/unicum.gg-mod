@@ -150,7 +150,7 @@ def mod_module(name: str):
     the game, so the two cannot drift apart.
 
     Every package along the way is created first, and given a `__path__`, so
-    that a module's own `from unicum.battles.naming import cluster` resolves
+    that a module's own `from unicum.core.battles.naming import cluster` resolves
     the same way it does in the client.
     """
     parts = name.split(".")

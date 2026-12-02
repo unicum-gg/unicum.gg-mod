@@ -72,7 +72,7 @@ def _targets(rel, tree):
                 if alias.name == '*':
                     yield node.lineno, dotted
                     continue
-                # `from unicum.api import entry` names the submodule, not a
+                # `from unicum.core.api import entry` names the submodule, not a
                 # name inside the package.
                 deeper = dotted + '.' + alias.name
                 yield node.lineno, deeper if _module_file(deeper) else dotted

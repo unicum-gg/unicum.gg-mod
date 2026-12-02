@@ -73,7 +73,7 @@ def check_skirmish_room(bigworld):
     check('the room is redrawn with a flag once the language arrives',
           'img://gui/maps/icons/unicum/flags/' in room.member_region())
     check('and its volunteers are rebuilt too', room.candidate_rebuilds == 1)
-    from unicum import views
+    from unicum.core import views
     view = type('LobbyView', (object,), {'averageHtml': '', 'ratingByPlayer': ''})()
     real_view, views.lobby_view = views.lobby_view, lambda: view
     try:
@@ -108,7 +108,7 @@ def check_room_carries_no_extras():
     were renamed, and the point is that they are not there.
     """
     from unicum.ratings.lobby.flags import LobbyFlags
-    from unicum.api.entry import Entry
+    from unicum.core.api.entry import Entry
 
     entry = Entry(known=True, countries=['FR'],
                   ratings={'recent': {'wnx': 2442, 'winrate': 59.9, 'battles': 714}})
@@ -248,7 +248,7 @@ def check_profile_title():
 def check_badges(workdir):
     """A rating becomes the one image of its badge, or nothing it cannot draw."""
     import os
-    from unicum.badges import MAX_VALUE, Badges
+    from unicum.core.badges import MAX_VALUE, Badges
 
     class Scales(object):
         def color(self, scale, value, unit=None):
@@ -288,9 +288,10 @@ def check_room_sort(workdir):
     """The members order is saved, and written back to a freshly loaded view."""
     import os
     import json
-    from unicum import room_sort, views
-    from unicum.runtime.session import Session
-    from unicum.settings import Settings
+    from unicum.core import views
+    from unicum.skirmish import sorting
+    from unicum.core.runtime.session import Session
+    from unicum.core.settings import Settings
 
     view = type('LobbyView', (object,), {'sortMode': '', 'sortLabels': ''})()
     real_view, views.lobby_view = views.lobby_view, lambda: view
@@ -299,7 +300,7 @@ def check_room_sort(workdir):
     try:
         # Closed below: its repeating poll must not outlive the check.
         session = Session(generation=0)
-        sort = room_sort.RoomSort(session, settings, store=store)
+        sort = sorting.RoomSort(session, settings, store=store)
         sort.install()
         sort._poll()
         check('a fresh view gets the client order while nothing is saved',
@@ -318,11 +319,11 @@ def check_room_sort(workdir):
         view.sortMode = 'score'
         sort._poll()
         check('a picked order is saved',
-              room_sort.RoomSort(Session(generation=0), settings, store=store)._mode == 'score')
+              sorting.RoomSort(Session(generation=0), settings, store=store)._mode == 'score')
         with open(store, 'wb') as handle:
             json.dump({'mode': 'wnx'}, handle)
         check('an order saved under its old name is still read',
-              room_sort.RoomSort(Session(generation=0), settings, store=store)._mode == 'score')
+              sorting.RoomSort(Session(generation=0), settings, store=store)._mode == 'score')
     finally:
         session.close()
         views.lobby_view = real_view

@@ -6,7 +6,7 @@ from checks.common import check
 
 def check_battle_count():
     """The label a battle count badge carries, and why it is rounded."""
-    from unicum.badges import count
+    from unicum.core.badges import count
 
     check('a small count is written out', count(844) == '844')
     check('and grouped below ten thousand', count(9999) == '9 999')
@@ -29,7 +29,7 @@ def check_battle_count():
 
 
 def check_winrate_label():
-    from unicum.badges import winrate
+    from unicum.core.badges import winrate
 
     check('a win rate is a whole percent by default', winrate(58.7) == '59%')
     check('rounded, not truncated', winrate(58.4) == '58%' and winrate(58.5) == '59%')
@@ -84,7 +84,7 @@ class _Scales(object):
 
 def _badges(tmp, scales=None):
     """A Badges that really draws, into a throwaway folder."""
-    from unicum.badges import Badges
+    from unicum.core.badges import Badges
     return Badges(scales=scales, directory=tmp, res_path='gui/maps/icons/unicum/badges',
                   drawable=lambda path: True)
 
@@ -211,7 +211,7 @@ def check_page_figures():
     this is the second one.
     """
     import tempfile
-    from unicum import figures
+    from unicum.core import figures
 
     badges = _badges(tempfile.mkdtemp(), _VehicleScales())
 
@@ -242,7 +242,7 @@ def check_page_figures():
     # measured first, and every pill of a column is drawn to the widest
     # figure that column has to hold. The page then holds the place open on
     # the rows that have no figure for it (tab_screen.js).
-    from unicum import badge_png
+    from unicum.core import badge_png
 
     rows = [(1687.0, None),
             (787.4, _Record(wnx=303.0, battles=70)),
@@ -346,7 +346,7 @@ def check_alt_swaps_to_the_tank():
     narrowest place these numbers fit, and the career figure and the figure
     on one tank cannot both be in it.
     """
-    from unicum import modes
+    from unicum.core import modes
     from unicum.ratings.battle.flags import BattleFlags
 
     class Alt(object):
@@ -514,7 +514,7 @@ def check_alt_swaps_to_the_tank():
     drawing.alt = Alt(False)
     check('and it rests on the career too', not drawing._on_tank())
 
-    from unicum.settings.defaults import DEFAULTS, FIGURE_CHOICES, FIGURED
+    from unicum.core.settings.defaults import DEFAULTS, FIGURE_CHOICES, FIGURED
     check('the choice lives on the surfaces that know which tank a row is about',
           FIGURED == ('battle', 'battleResults'))
     # The battle keeps what it shipped with. A surface that gains the choice
@@ -582,7 +582,7 @@ def check_a_tank_is_asked_for_before_alt():
     where it hurts: the site answers these in twenty to thirty seconds under
     load, which turns a key held for a moment into a key held for nothing.
     """
-    from unicum import modes
+    from unicum.core import modes
     from unicum.ratings.battle.flags import BattleFlags
 
     class Alt(object):
@@ -669,7 +669,7 @@ def check_a_tank_is_asked_for_before_alt():
 
 def check_extras_fallbacks():
     import tempfile
-    from unicum.badges import Badges
+    from unicum.core.badges import Badges
 
     entry = _Entry({'total': {'battles': 161762, 'winrate': 58.7}})
     plain = _badges(tempfile.mkdtemp(), _Scales())
@@ -712,7 +712,7 @@ def check_columns_hold_their_place():
     import struct
     import tempfile
     import zlib
-    from unicum import badge_png
+    from unicum.core import badge_png
     from unicum.ratings.battle.markup import markup_width, padded, row_width
 
     def unpacked(png):
@@ -797,7 +797,7 @@ def check_columns_hold_their_place():
 
 def check_badge_glyphs():
     """The masks a badge is laid out from, and the ones the new labels need."""
-    from unicum import badge_png
+    from unicum.core import badge_png
 
     for label in ('59%', '58.7%', '161k', '9 999'):
         width = badge_png.width_of(label)
@@ -848,7 +848,7 @@ def check_badge_glyphs():
 
 def check_entry_stat():
     """Unlike a rating, these never fall back to the other window."""
-    from unicum.api.entry import Entry
+    from unicum.core.api.entry import Entry
 
     entry = Entry(known=True, ratings={'total': {'battles': 22565, 'winrate': 59.5},
                                        'recent': {'battles': None, 'winrate': None}})
@@ -866,8 +866,8 @@ def check_entry_stat():
 def check_extras_setting():
     import os
     import tempfile
-    from unicum.runtime.session import Session
-    from unicum.settings import Settings, validate
+    from unicum.core.runtime.session import Session
+    from unicum.core.settings import Settings, validate
 
     check('battles are shown over a whole career by default', validate({})['battles'] == 'total')
     check('so is the win rate', validate({})['winrate'] == 'total')

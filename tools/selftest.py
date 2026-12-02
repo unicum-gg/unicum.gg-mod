@@ -269,7 +269,7 @@ def main():
         check_browser_scope(src_root)
         check_entries(src_root)
 
-        from unicum import config
+        from unicum.core import config
         check_lookup(bigworld, src_root, config.API_BASE, 'resolve')
         check_scales(bigworld, src_root, config.API_BASE)
 

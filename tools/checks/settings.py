@@ -9,8 +9,8 @@ from checks.fakes import FakeContact, FakeContactConverter
 
 def check_settings(workdir):
     """settings.json is created, validated and saved; changes are announced."""
-    from unicum.runtime.session import Session
-    from unicum.settings import DEFAULTS, Settings, validate
+    from unicum.core.runtime.session import Session
+    from unicum.core.settings import DEFAULTS, Settings, validate
 
     check('anything missing or wrong falls back to its default',
           validate({'maxFlags': 7, 'metric': 'wn9', 'window': 'total',
@@ -41,7 +41,7 @@ def check_settings(workdir):
 
     # Wargaming's two are career figures: the 30-day choice stands, since it
     # is still what a WN rating uses, and it does not reach these.
-    from unicum.api.entry import Entry
+    from unicum.core.api.entry import Entry
     settings.update({'metric': 'wtr'})
     check('a career rating is not labelled as 30 days', settings.label('battle') == 'WTR')
     check('and is read over the career, whatever the period says',
@@ -96,12 +96,12 @@ def check_settings_preview(workdir):
     """
     import tempfile
 
-    from unicum.runtime.session import Session
-    from unicum.settings import METRICS, Settings, validate
-    from unicum.settings.validating import _merge
-    from unicum.settings_window import preview
-    from unicum.settings_window.codec import from_window
-    from unicum.settings_window.page import preview_lines
+    from unicum.core.runtime.session import Session
+    from unicum.core.settings import METRICS, Settings, validate
+    from unicum.core.settings.validating import _merge
+    from unicum.core.settings_window import preview
+    from unicum.core.settings_window.codec import from_window
+    from unicum.core.settings_window.page import preview_lines
 
     from checks.extras import _VehicleScales, _badges
 
@@ -147,7 +147,7 @@ def check_settings_preview(workdir):
                      # stands up gives no band under 56 and the career one
                      # is 54.6: a badge with no band is not drawn at all.
                      'winrate': 'recent', 'battles': 'total'})
-    from unicum import badge_png
+    from unicum.core import badge_png
 
     named = preview.lines(badges, textures, settings)[0][1]
     check('each badge carries what it is, in the badge and not beside it',
@@ -221,7 +221,7 @@ def check_settings_preview(workdir):
           and not [row for row in rows if u'	' in row])
 
     # -------------------------------------------- each screen's own row
-    from unicum.settings_window.page import surface_preview_lines
+    from unicum.core.settings_window.page import surface_preview_lines
 
     settings.update({'contacts': {'rating': True, 'flags': True},
                      'profile': {'rating': False, 'flags': True},
@@ -242,7 +242,7 @@ def check_settings_preview(workdir):
     # is the count of files, not the width of a column. The window's tooltip
     # said otherwise for a while, and this is here so it cannot say it again
     # without something going red.
-    from unicum.badges import count
+    from unicum.core.badges import count
     check('a battle count reads the same in the garage as in the battle',
           count(23184) == '23k' and count(9999) == '9 999')
     settings.update({'battle': {'rating': True, 'flags': False, 'figures': 'career'}})
@@ -261,7 +261,7 @@ def check_settings_preview(workdir):
     # The tab holds a change until Apply, like the client's own settings do.
     # So the preview was showing what was already saved, which is the one
     # thing nobody opens a preview to find out.
-    from unicum.settings_window.codec import read_native, read_peek
+    from unicum.core.settings_window.codec import read_native, read_peek
 
     sent = u'peek\tmetric\td\t1\nbattleShow\td\t2\npeek\twinrateDecimal\tc\t1'
     peeked = read_peek(sent)
@@ -293,15 +293,15 @@ def check_settings_preview(workdir):
 
 def check_res_mods_version():
     """The newest res_mods folder is picked by version, not by spelling."""
-    from unicum.config import _version_key
+    from unicum.core.config import _version_key
     check('2.10 is newer than 2.9', max(['2.9.0.0', '2.10.0.0', '2.4.0.0'], key=_version_key) == '2.10.0.0')
 
 
 def check_settings_window():
     """The window's values and settings.json's translate both ways."""
-    from unicum.settings import DEFAULTS, validate
-    from unicum.settings_window.codec import from_window, to_window
-    from unicum.settings_window.labels import CARD_VAR, SHOW_CHOICES
+    from unicum.core.settings import DEFAULTS, validate
+    from unicum.core.settings_window.codec import from_window, to_window
+    from unicum.core.settings_window.labels import CARD_VAR, SHOW_CHOICES
 
     values = validate(dict(DEFAULTS, metric='wn7', window='total', maxFlags=2,
                            battle={'flags': False, 'rating': True, 'average': True}))
@@ -321,8 +321,8 @@ def check_settings_window():
     # validate() reads every surface key with the same reader, which used to
     # be the boolean one and would have turned 'tank' back into its default
     # without a word. Either one alone makes a setting that resets itself.
-    from unicum.settings import FIGURE_CHOICES, FIGURED
-    from unicum.settings_window.labels import FIGURE_LABELS
+    from unicum.core.settings import FIGURE_CHOICES, FIGURED
+    from unicum.core.settings_window.labels import FIGURE_LABELS
     check('the figures dropdown has a label for each of its values',
           len(FIGURE_LABELS) == len(FIGURE_CHOICES))
     for index, name in enumerate(FIGURE_CHOICES):
@@ -352,15 +352,15 @@ def check_settings_window():
           to_window(values)[CARD_VAR] is True and to_window(values, False)[CARD_VAR] is False)
     check('the account card box is not a settings.json value', CARD_VAR not in from_window({CARD_VAR: False}))
 
-    from unicum.settings_window.labels import HIDE_LABEL, HIDE_VAR
+    from unicum.core.settings_window.labels import HIDE_LABEL, HIDE_VAR
     check('the hiding box follows the site rather than settings.json',
           to_window(values)[HIDE_VAR] is False
           and to_window(values, True, True)[HIDE_VAR] is True
           and HIDE_VAR not in from_window({HIDE_VAR: True}))
 
-    from unicum.settings_window.codec import read_native
-    from unicum.settings_window.labels import CONNECT_VAR
-    from unicum.settings_window.page import native_page
+    from unicum.core.settings_window.codec import read_native
+    from unicum.core.settings_window.labels import CONNECT_VAR
+    from unicum.core.settings_window.page import native_page
     lines = [line.split(u'\t') for line in native_page(values, u'license__', True).split(u'\n')]
     check('the hiding box is not offered to somebody who cannot use it',
           not any(line[2] == HIDE_LABEL for line in lines if line[0] == u'checkbox'))
@@ -372,7 +372,7 @@ def check_settings_window():
           len(hiding) == 1 and hiding[0][3] == u'1')
     check('right after the box that shares them',
           boxes.index(HIDE_LABEL) == boxes.index(u'Share my loadouts') + 1)
-    from unicum.settings_window.labels import HIDE_BATTLES_LABEL
+    from unicum.core.settings_window.labels import HIDE_BATTLES_LABEL
     check('the battle-hiding box is left out when no account is linked',
           HIDE_BATTLES_LABEL not in [line[2] for line in lines if line[0] == u'checkbox'])
     linked = [line.split(u'\t') for line
@@ -391,9 +391,9 @@ def check_settings_window():
           [u'text', u'Channel: license__'] in lines
           and [u'button', CONNECT_VAR, u'Channel: not linked', u'Connect'] in
           [line.split(u'\t') for line in native_page(values, u'', False).split(u'\n')])
-    from unicum.settings_window.labels import (DISCORD_VAR, LINKS, SOURCE_VAR,
+    from unicum.core.settings_window.labels import (DISCORD_VAR, LINKS, SOURCE_VAR,
                                                SUPPORT_VAR)
-    from unicum.settings_window.window import link_url
+    from unicum.core.settings_window.window import link_url
     unlinked = [line.split(u'\t') for line in native_page(values, u'', False).split(u'\n')]
     check('the settings tab has the link buttons, whatever the Twitch state',
           all([u'button', var, text, word] in lines and [u'button', var, text, word] in unlinked
@@ -422,10 +422,10 @@ def check_settings_registration(workdir):
     """
     import sys
     import types
-    from unicum.runtime.session import Session
-    from unicum.settings import Settings
-    from unicum.settings_window import window as window_module
-    from unicum.settings_window.labels import HIDE_BATTLES_VAR, HIDE_VAR, LINKAGE
+    from unicum.core.runtime.session import Session
+    from unicum.core.settings import Settings
+    from unicum.core.settings_window import window as window_module
+    from unicum.core.settings_window.labels import HIDE_BATTLES_VAR, HIDE_VAR, LINKAGE
 
     class FakeApi(object):
         """The surface the window uses, and what it was handed."""
@@ -514,7 +514,7 @@ def check_live_settings(bigworld):
     Uses the first sample player, whose language check_contacts_redraw
     already resolved.
     """
-    from unicum.settings import STORE
+    from unicum.core.settings import STORE
 
     def contact_region():
         return FakeContactConverter.makeBaseUserProps(FakeContact(SAMPLE_PLAYERS[0]))['region']

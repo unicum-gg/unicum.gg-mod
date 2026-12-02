@@ -47,7 +47,7 @@ class SourceFinder(object):
     """Imports one package straight off the real filesystem.
 
     Implements the Python 2 finder/loader protocol so that ordinary imports
-    inside the package -- `from unicum.runtime.session import Session` --
+    inside the package -- `from unicum.core.runtime.session import Session` --
     keep working, without the sources having to know they are being loaded
     unusually.
     """

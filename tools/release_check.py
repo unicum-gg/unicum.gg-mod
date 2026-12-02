@@ -107,7 +107,7 @@ def main():
               os.path.dirname(unicum.__file__) == os.path.join(res, 'scripts', 'client', 'unicum'))
         check('the entry point started the mod', entry._loaded is unicum and unicum._session is not None)
 
-        from unicum import badge_png, resources
+        from unicum.core import badge_png, resources
         # As in the client, where the package is no directory on disk.
         resources._ROOT = os.path.join(workdir, 'nowhere')
         del badge_png._masks[:]
@@ -121,8 +121,8 @@ def main():
               'settings.png' in resources.listdir('web/hangar/panel_icons')
               and resources.listdir('web/hangar/icons'))
         check('a badge is drawn from the packaged masks', badge_png.png(3323, '#7A4FB2')[1:4] == b'PNG')
-        from unicum.runtime.session import Session
-        from unicum.textures import FlagCache
+        from unicum.core.runtime.session import Session
+        from unicum.core.textures import FlagCache
         flags = FlagCache(Session(generation=0))
         check('a packaged flag is drawn though the disk holds none',
               flags.source('FR') == 'img://gui/maps/icons/unicum/flags/FR.png'

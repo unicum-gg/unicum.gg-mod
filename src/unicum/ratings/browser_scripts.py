@@ -13,7 +13,7 @@ from __future__ import absolute_import
 import base64
 import json
 
-from unicum import resources
+from unicum.core import resources
 
 _STRONGHOLD_HOST_MARK = '://wgsh-'
 

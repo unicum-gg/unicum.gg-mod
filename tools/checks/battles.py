@@ -54,8 +54,8 @@ ARENA = ('59_asia_great_wall', 'ctf')
 
 
 def check_battles():
-    from unicum.battles.extract import SURVIVED, payload
-    from unicum.battles.naming import client_version, cluster
+    from unicum.core.battles.extract import SURVIVED, payload
+    from unicum.core.battles.naming import client_version, cluster
 
     check('the cluster comes out of the results\' own replayURL',
           cluster(RESULTS['personal']['avatar']['replayURL']) == 'EU-202')
@@ -139,7 +139,7 @@ def check_battles():
 
 def check_battle_lives():
     """A vehicle that respawned did all of it, and the battle ended on one life."""
-    from unicum.battles.extract import SURVIVED, payload
+    from unicum.core.battles.extract import SURVIVED, payload
 
     base = RESULTS['vehicles']['13089212'][0]
     # Two deaths, the longer of them carrying a killer.
@@ -223,7 +223,7 @@ def check_battle_lives():
 
 def check_battle_tanks():
     """A Frontline vehicle names every tank it fought in, and earns for all of them."""
-    from unicum.battles.extract import SURVIVED, payload
+    from unicum.core.battles.extract import SURVIVED, payload
 
     # The shape the client hands over for a player who respawned in two other
     # tanks: one record per tank under the same vehicle id.
@@ -284,7 +284,7 @@ def check_battle_claims():
     way in one afternoon. The arena id is therefore written down when the battle
     starts and the results are asked for at the garage.
     """
-    from unicum.battles.store import (_CLAIM_DEADLINE, _MAX_CLAIMS, claimable,
+    from unicum.core.battles.store import (_CLAIM_DEADLINE, _MAX_CLAIMS, claimable,
                                       spent)
 
     now = 1000000.0
@@ -330,7 +330,7 @@ def check_battle_answer():
     stored" and the whole queue -- the only copy of those battles -- was
     deleted in one flush.
     """
-    from unicum.battles.store import read_answer, settled
+    from unicum.core.battles.store import read_answer, settled
 
     check('an answer naming what it did is read',
           read_answer('{"stored": ["1", "2"], "known": ["3"], "rejected":'
@@ -364,7 +364,7 @@ def check_battle_answer():
 
 def check_battle_queue():
     """The file on disk: appended a line at a time, never rewritten on the event."""
-    from unicum.battles.store import (QUEUE, _MAX_QUEUED, append_queued,
+    from unicum.core.battles.store import (QUEUE, _MAX_QUEUED, append_queued,
                                       load_queue, queued, save_queue)
 
     workdir = tempfile.mkdtemp(prefix='unicum-battles-')
@@ -520,8 +520,8 @@ def check_announced_battles():
     screen (issue #5), and the announcement lands about when that screen opens
     by itself.
     """
-    from unicum.battles.claiming import _ANNOUNCED_DELAY, _is_battle_results
-    from unicum.battles.reporter import Reporter
+    from unicum.core.battles.claiming import _ANNOUNCED_DELAY, _is_battle_results
+    from unicum.core.battles.reporter import Reporter
 
     # Random is 2; every other mode registers past the base enum while the
     # client starts, so 157 is as real a battle result type as 2 is.
@@ -564,7 +564,7 @@ def check_announced_battles():
         # `_client_has` because the real one needs the client's dependency
         # container, and what is under test is what the reporter does with
         # the answer rather than how it is obtained.
-        import unicum.battles.claiming as module
+        import unicum.core.battles.claiming as module
         held = module._client_has
         module._client_has = lambda arena_id: True
         try:
@@ -596,8 +596,8 @@ def check_announced_battles():
 
 def check_battle_reporter():
     """The patch on the client's own results, and the in-flight guard."""
-    from unicum.battles.reporter import Reporter
-    from unicum.battles.sending import _BUSY_DEADLINE, _seconds
+    from unicum.core.battles.reporter import Reporter
+    from unicum.core.battles.sending import _BUSY_DEADLINE, _seconds
 
     workdir = tempfile.mkdtemp(prefix='unicum-reporter-')
     original = os.getcwd()
@@ -673,8 +673,8 @@ def check_battle_blame():
     battles sat behind it for a day, and the only clue was a warning that did
     not even carry the server's reason.
     """
-    from unicum.battles.reporter import Reporter
-    from unicum.battles.sending import _BATCH, _PAYLOAD_FAULTS
+    from unicum.core.battles.reporter import Reporter
+    from unicum.core.battles.sending import _BATCH, _PAYLOAD_FAULTS
 
     workdir = tempfile.mkdtemp(prefix='unicum-blame-')
     original = os.getcwd()
@@ -737,9 +737,9 @@ def check_battle_blame():
 
 def check_battle_setting():
     """There is no box that stops the uploads, and the hiding box stops nothing."""
-    from unicum.settings import DEFAULTS, validate
-    from unicum.settings_window.codec import from_window, to_window
-    from unicum.settings_window.labels import HIDE_BATTLES_VAR
+    from unicum.core.settings import DEFAULTS, validate
+    from unicum.core.settings_window.codec import from_window, to_window
+    from unicum.core.settings_window.labels import HIDE_BATTLES_VAR
 
     # The battles are what the site is built on, so the mod offers no way to
     # stop sending them, its own master switch included. A player who turned the old
@@ -768,7 +768,7 @@ def check_battle_setting():
 
 def _sends(values):
     """`sends_battles` read off a validated dictionary, without a session."""
-    from unicum.settings import Settings
+    from unicum.core.settings import Settings
     settings = Settings.__new__(Settings)
     settings._values = values
     return settings.sends_battles()
@@ -800,8 +800,8 @@ class _TeamScopeFinder(object):
 
 def check_battle_squads():
     """Platoons are numbered by the client's own finder, and never guessed."""
-    from unicum.battles.extract import payload
-    from unicum.battles.squads import finder_for, squads
+    from unicum.core.battles.extract import payload
+    from unicum.core.battles.squads import finder_for, squads
 
     def vehicle(account, team):
         return [dict(RESULTS['vehicles']['13089208'][0], accountDBID=account,
@@ -861,7 +861,7 @@ def check_uploads_prove_the_account_the_same_way():
     import os
     from checks.common import REPO
 
-    asking = open(os.path.join(REPO, 'src/unicum/account_token.py')).read()
+    asking = open(os.path.join(REPO, 'src/unicum/core/account_token.py')).read()
     check('the one place that asks asks for the token the gateway accepts',
           'TOKEN_TYPE.WGNI_JWT' in asking)
     check('and never for the browser half again',
@@ -869,9 +869,9 @@ def check_uploads_prove_the_account_the_same_way():
     check('and waits the client cooldown out rather than burning the ask',
           'allowDelay=True' in asking)
 
-    senders = {'battles': 'src/unicum/battles/sending.py',
-               'loadouts': 'src/unicum/loadouts/sending.py',
-               'replays': 'src/unicum/replays/sending.py'}
+    senders = {'battles': 'src/unicum/core/battles/sending.py',
+               'loadouts': 'src/unicum/core/loadouts/sending.py',
+               'replays': 'src/unicum/core/replays/sending.py'}
     for name, rel in sorted(senders.items()):
         text = open(os.path.join(REPO, rel)).read()
         check('the %s upload asks through that one place' % name,
@@ -883,6 +883,6 @@ def check_uploads_prove_the_account_the_same_way():
 
     # The link is the one place that SHOULD send the browser pair: it opens
     # the player's own browser on Wargaming, which is what consumes it.
-    link = open(os.path.join(REPO, 'src/unicum/game_link/link.py')).read()
+    link = open(os.path.join(REPO, 'src/unicum/core/game_link/link.py')).read()
     check('the account link still sends both halves, which is what they are for',
           'getDatabaseID()' in link and 'getToken()' in link)
