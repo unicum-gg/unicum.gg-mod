@@ -79,7 +79,7 @@ PRODUCTS = collections.OrderedDict((product.key, product) for product in (
     ),
     Product(
         key='statistics',
-        title='unicum.gg Ratings',
+        title='unicum.gg Statistics',
         mod_id='gg.unicum.statistics',
         entry='mod_unicum_ratings',
         # One directory, code and assets together, which is what the move
