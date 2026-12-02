@@ -115,36 +115,28 @@ DEFAULTS = dict({
     # use for the tank ones, and the tank menus reach into the tech tree and
     # the shop where a player menu never goes.
     'contextMenu': {'players': True, 'vehicles': True},
-    # Whether this client tells unicum.gg how the player has set their
-    # vehicles up, which is what puts a loadout on their own player page. On
-    # by default and stated in the mod's description: Wargaming publishes none
-    # of this, so nothing is here that the player's own client did not send,
-    # and the pages are the poorer for every client that stays quiet.
-    'sendLoadouts': True,
-    # The battles this client played are always sent, whether the mod is on
-    # or off: there is no box for them, and `enabled` turns off what the mod
-    # draws, not this. They are what the site is built on (Wargaming
-    # publishes none of them, and a battle exists on unicum.gg only because
-    # somebody who was in it sent it), and a player who wants them out of
-    # sight has a switch that does that without taking them away from
-    # everybody else: hiding the battle list on their own page, which the
-    # site owns (`hideBattles` in the settings window, not a value here).
-    # It was a ticked box first, and a box that turns the uploads off is a
-    # box that empties the site one cautious player at a time.
-
-    # The `.wotreplay` the client already writes, on top of the result.
+    # NONE OF THE THREE UPLOADS IS A KEY HERE, AND THAT IS THE DECISION.
     #
-    # Kept apart from the battles because it is not the same promise: a
-    # result is numbers those thirty players each read on their own results
-    # screen, while the file is everything this client saw, the battle chat
-    # included. Folding it into the battles would break what they carry: the
-    # numbers alone, no chat and no replay.
+    # The battles this client played, how the player has set their vehicles
+    # up, and the `.wotreplay` the client already wrote: all three are sent
+    # whether the mod is on or off. `enabled` turns off what the mod DRAWS,
+    # and an upload is not something it draws, so it does not reach them
+    # either. `settings/store.py` is where each says so.
     #
-    # On, for the reason the battles are sent: a box nobody ticks collects
-    # nothing, and one client sending is enough for all thirty. What that
-    # costs in candour is paid in the tooltip, which says plainly that the
-    # chat goes too.
-    'sendReplays': True,
+    # They are what the site is built on. Wargaming publishes none of it: a
+    # battle exists on unicum.gg only because somebody who was in it sent it,
+    # and a tank's loadouts are only as complete as the clients that shared
+    # them. The loadouts and the replay were ticked boxes first, as the
+    # battles were before them, and a box that turns an upload off is a box
+    # that empties the site one cautious player at a time.
+    #
+    # What a player who wants their own page quieter has instead is owned by
+    # the SITE, not by this file: Hide my battles from my page and Hide my
+    # loadouts from my page, which keep both counting towards what the site
+    # can say while taking them off the page that names them. The replay has
+    # no such switch, which is why what it carries -- everything this client
+    # saw, the battle chat of all thirty included -- belongs in the mod's own
+    # description rather than behind a tick nobody reads.
     # Off, and meant to be turned on only to answer a question. It times what
     # the mod does on the thread that draws the game and writes a table to the
     # log every few seconds, so "the mod costs me frames" can be measured

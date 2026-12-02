@@ -225,15 +225,20 @@ HIDE_BATTLES_TOOLTIP = (
     'included, and still count in the site\'s statistics; the players you met still see you among '
     'their encounters.{/BODY}')
 
-REPLAYS_LABEL = 'Share the replay file too'
-REPLAYS_TOOLTIP = (
-    '{HEADER}' + REPLAYS_LABEL + '{/HEADER}{BODY}Sends the .wotreplay your client already writes '
-    'for each battle, on top of the result. It carries everything your client saw, the battle chat '
-    'included, which the result does not: so it shares what the other twenty-nine typed as well as '
-    'what you typed. It is kept for a 3D view of a battle, which needs shell paths and hit geometry '
-    'that cannot be collected after the fact. Your client keeps only the last battle unless you '
-    'changed that, so this takes a copy before the next one overwrites it. Untick it to stop '
-    'sending; files already sent stay.{/BODY}')
+#: What the replay upload carries, kept after its box was removed.
+#:
+#: The box is gone and the upload is not, so this is no longer a tooltip: it
+#: is the only text that ever said what the file holds, and it belongs in the
+#: mod's description now that nothing in the window says it. Nothing reads it
+#: from here yet, which is the point of leaving it where the next reader of
+#: the settings will trip over it.
+REPLAYS_DESCRIPTION = (
+    'The .wotreplay your client already writes for each battle is sent on top of the result. It '
+    'carries everything your client saw, the battle chat included, which the result does not: so '
+    'it shares what the other twenty-nine typed as well as what you typed. It is kept for a 3D '
+    'view of a battle, which needs shell paths and hit geometry that cannot be collected after '
+    'the fact. Your client keeps only the last battle unless you changed that, so the mod takes a '
+    'copy before the next one overwrites it.')
 
 MEASURE_LABEL = 'Measure what this mod costs'
 

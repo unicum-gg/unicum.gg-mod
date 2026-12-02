@@ -22,8 +22,7 @@ from unicum.core.settings_window.labels import (_ALT_SCREENS, _CHOICE_WIDTH,
                                            DISCORD_VAR, HIDE_BATTLES_VAR,
                                            HIDE_VAR, LINKS,
                                            MEASURE_LABEL, MINIMAP_NAME_LABELS,
-                                           RELOAD_LABELS, REPLAYS_LABEL,
-                                           RESET_BUTTON, RESET_LABEL,
+                                           RELOAD_LABELS, RESET_BUTTON, RESET_LABEL,
                                            FIGURE_LABELS, FIGURES_LABEL,
                                            RESULTS_FIGURES_LABEL,
                                            _FIGURES_TOOLTIP,
@@ -35,7 +34,7 @@ from unicum.core.settings_window.labels import (_ALT_SCREENS, _CHOICE_WIDTH,
                                            _SPACER, HIDE_BATTLES_TOOLTIP,
                                            GARAGE_CHAT_LABEL, HIDE_LABEL,
                                            PANEL_TEXT_LABEL, BATTLE_TEXT_LABEL,
-                                           TEXT_SIZE_LABELS, REPLAYS_TOOLTIP)
+                                           TEXT_SIZE_LABELS)
 from unicum.core.settings_window.codec import (_alt_key, _figures_key, _menu_key,
                                           _mode_key, _show_key, to_window)
 from unicum.core.settings_window import preview
@@ -210,8 +209,6 @@ def template(values, channel=u'', linked=False, card_shown=True,
         checkbox('Right-click a tank', _menu_key('vehicles'),
                  tooltip='{HEADER}Right-click a tank{/HEADER}{BODY}The same on the menu the game opens on a '
                          'vehicle: the carousel, the tech tree, the shop and the comparison.{/BODY}'),
-        checkbox('Share my loadouts', 'sendLoadouts',
-                 tooltip='{HEADER}Share my loadouts{/HEADER}{BODY}Sends how you have set your tanks up, so your own unicum.gg page shows them: equipment, crew skills, field modifications, ammunition. Nothing about anyone else, and Wargaming publishes none of it, so a page is only as complete as the players who share. Untick it to stop, and to have everything already sent deleted.{/BODY}'),
     ])
     # Only for the accounts that may use it. A box drawn greyed out for
     # everybody else would be advertising the subscription rather than
@@ -220,13 +217,12 @@ def template(values, channel=u'', linked=False, card_shown=True,
         core_garage.append(checkbox(
             HIDE_LABEL, HIDE_VAR,
             tooltip='{HEADER}' + HIDE_LABEL + '{/HEADER}{BODY}Keeps sending your loadouts, so they still count '
-                    'towards what the site can say about a tank, but takes them off your own public page. To '
-                    'stop sending them altogether, and delete the ones already sent, untick Share my loadouts '
-                    'instead.{/BODY}'))
+                    'towards what the site can say about a tank, but takes them off your own public page. '
+                    'Your loadouts are sent whenever this mod is installed, as your battles are; this is '
+                    'what decides whether the page that names you shows them.{/BODY}'))
     if battles_hidden is not None:
         core_garage.append(checkbox(HIDE_BATTLES_LABEL, HIDE_BATTLES_VAR, tooltip=HIDE_BATTLES_TOOLTIP))
     core_garage.extend([
-        checkbox(REPLAYS_LABEL, 'sendReplays', tooltip=REPLAYS_TOOLTIP),
         checkbox(CARD_LABEL, CARD_VAR,
                  tooltip='{HEADER}' + CARD_LABEL + '{/HEADER}{BODY}The card under the mission cards that '
                          'links this game to your unicum.gg account, or says which one it is linked to. Its '

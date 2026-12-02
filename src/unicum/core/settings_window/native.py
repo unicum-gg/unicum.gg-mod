@@ -15,7 +15,7 @@ from unicum.core.settings_window.labels import (BATTLE_CHAT_LABEL, BATTLE_CHAT_L
                                                 CONNECT_VAR, FIGURES_LABEL, GARAGE_CHAT_LABEL,
                                                 HIDE_BATTLES_LABEL, HIDE_BATTLES_VAR, HIDE_LABEL,
                                                 HIDE_VAR, LINKS, MEASURE_LABEL, PANEL_TEXT_LABEL,
-                                                REPLAYS_LABEL, RESET_BUTTON, RESET_LABEL,
+                                                RESET_BUTTON, RESET_LABEL,
                                                 RESET_VAR, RESULTS_FIGURES_LABEL, TEXT_SIZE_LABELS)
 from unicum.core.settings_window.page import (EXTRAS, FIGURE_LABELS, MAX_FLAGS, METRICS,
                                               MINIMAP_NAME_LABELS, MODES, RELOAD_LABELS,
@@ -79,14 +79,12 @@ def native_page(values, channel=u'', linked=False, card_shown=True,
     # what the checks ask for.
     has = (lambda key: True) if installed is None else (lambda key: key in installed)
 
-    tab(u'unicum.gg')
+    tab(u'Main')
     group(0, u'Your account')
-    checkbox(u'Share my loadouts', 'sendLoadouts')
     if supporter:
         checkbox(HIDE_LABEL, HIDE_VAR)
     if battles_hidden is not None:
         checkbox(HIDE_BATTLES_LABEL, HIDE_BATTLES_VAR)
-    checkbox(REPLAYS_LABEL, 'sendReplays')
     checkbox(CARD_LABEL, CARD_VAR)
     group(0, u'Garage')
     checkbox(u'Tank menu button', 'tankButton')
@@ -140,7 +138,7 @@ def native_page(values, channel=u'', linked=False, card_shown=True,
         dropdown(BATTLE_TEXT_LABEL, 'twitchBattleText', TEXT_SIZE_LABELS)
 
     if has('reload'):
-        tab(u'Reloading')
+        tab(u'Reload')
         group(0, u'Announce your reload')
         dropdown(u'Announce reloading', 'autoReload', RELOAD_LABELS)
 

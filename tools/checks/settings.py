@@ -370,8 +370,8 @@ def check_settings_window():
     hiding = [line for line in supporter if line[0] == u'checkbox' and line[2] == HIDE_LABEL]
     check('and is offered, ticked, to a supporter who has hidden theirs',
           len(hiding) == 1 and hiding[0][3] == u'1')
-    check('right after the box that shares them',
-          boxes.index(HIDE_LABEL) == boxes.index(u'Share my loadouts') + 1)
+    check('as the first box of the account group, which no longer shares anything',
+          boxes.index(HIDE_LABEL) == 0)
     from unicum.core.settings_window.labels import HIDE_BATTLES_LABEL
     check('the battle-hiding box is left out when no account is linked',
           HIDE_BATTLES_LABEL not in [line[2] for line in lines if line[0] == u'checkbox'])
@@ -380,18 +380,28 @@ def check_settings_window():
     battles = [line for line in linked if line[0] == u'checkbox' and line[2] == HIDE_BATTLES_LABEL]
     check('and offered, ticked, to any linked account that has hidden its battles',
           len(battles) == 1 and battles[0][3] == u'1')
-    check('there is no box that stops sending battles',
-          not any(line[1] == u'sendBattles' for line in linked if line[0] == u'checkbox'))
+    # None of the three uploads has a box. The battles never had one; the
+    # loadouts and the replay file did, and losing it is the decision these
+    # assertions hold: hiding is the site's, stopping is nobody's.
+    boxed = [line[1] for line in linked if line[0] == u'checkbox']
+    check('there is no box that stops sending battles', u'sendBattles' not in boxed)
+    check('nor one that stops sending loadouts', u'sendLoadouts' not in boxed)
+    check('nor one that stops sending the replay file', u'sendReplays' not in boxed)
+    from unicum.core.settings import Settings
+    forced = Settings.__new__(Settings)
+    forced._values = validate({'enabled': False, 'sendLoadouts': False, 'sendReplays': False})
+    check('and a settings file that still says otherwise is not obeyed',
+          forced.sends_loadouts() and forced.sends_replays() and forced.sends_battles())
     tabs = lambda page: [line.split(u'\t')[1] for line in page.split(u'\n')
                         if line.startswith(u'tab\t')]
     check('the settings tab draws one sub-tab per product it knows',
           [line[1] for line in lines if line[0] == u'tab']
-          == [u'unicum.gg', u'Ratings', u'Twitch', u'Reloading'])
+          == [u'Main', u'Ratings', u'Twitch', u'Reload'])
     # The point of the split, and what a player with one archive sees: the
     # core's own sub-tab and that product's, and not the three others' options.
     alone = native_page(values, installed={'core', 'reload'})
     check('and only the ones installed, when it is told which',
-          tabs(alone) == [u'unicum.gg', u'Reloading'])
+          tabs(alone) == [u'Main', u'Reload'])
     check('so no rating or Twitch setting is offered without its archive',
           not any(line.split(u'\t')[1] in (u'metric', u'twitchGarage', u'minimapNames')
                   for line in alone.split(u'\n')
@@ -400,7 +410,7 @@ def check_settings_window():
           any(line.startswith(u'dropdown\tautoReload\t') for line in alone.split(u'\n')))
     check('and the core keeps what belongs to it, whatever else is installed',
           any(line.startswith(u'checkbox\ttankButton\t') for line in alone.split(u'\n'))
-          and any(line.startswith(u'checkbox\tsendLoadouts\t') for line in alone.split(u'\n')))
+          and any(line.startswith(u'checkbox\taccountCard\t') for line in alone.split(u'\n')))
     flags = [line for line in lines if line[0] == u'dropdown' and line[1] == u'maxFlags'][0]
     check('a dropdown carries its index, its offset and its options',
           flags[3:] == [u'1', u'1', u'1|2|3'] and len([l for l in lines if l[0] == u'dropdown']) == 33)
@@ -641,7 +651,7 @@ def check_api_page_follows_products():
         check('the third-party page draws everything when it is told nothing',
               {'metric', 'twitchGarage', 'autoReload', 'tankButton'} <= every)
         check('and only the installed products when it is told which',
-              'autoReload' in few and 'tankButton' in few and 'sendLoadouts' in few)
+              'autoReload' in few and 'tankButton' in few and 'accountCard' in few)
         check('so no rating setting is offered without that archive',
               not ({'metric', 'window', 'maxFlags', 'minimapNames'} & few))
         check('and no Twitch setting without that one',

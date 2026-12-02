@@ -76,8 +76,6 @@ def validate(raw):
     context_menu = raw.get('contextMenu') if isinstance(raw.get('contextMenu'), dict) else {}
     values['contextMenu'] = dict((key, _bool(context_menu.get(key), default))
                                  for key, default in DEFAULTS['contextMenu'].items())
-    values['sendLoadouts'] = _bool(raw.get('sendLoadouts'), DEFAULTS['sendLoadouts'])
-    values['sendReplays'] = _bool(raw.get('sendReplays'), DEFAULTS['sendReplays'])
     values['measurePerformance'] = _bool(raw.get('measurePerformance'),
                                          DEFAULTS['measurePerformance'])
     twitch = raw.get('twitch') if isinstance(raw.get('twitch'), dict) else {}

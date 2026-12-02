@@ -109,8 +109,6 @@ def to_window(values, card_shown=True, loadouts_hidden=False, battles_hidden=Fal
     window = {CARD_VAR: card_shown, HIDE_VAR: loadouts_hidden,
               HIDE_BATTLES_VAR: bool(battles_hidden),
               'enabled': values['enabled'], 'maxFlags': values['maxFlags'], 'tankButton': values['tankButton'],
-              'sendLoadouts': values['sendLoadouts'],
-              'sendReplays': values['sendReplays'],
               'measurePerformance': values['measurePerformance'],
               'autoReload': RELOAD_CHOICES.index(values['autoReload']),
               'minimapNames': MINIMAP_NAME_CHOICES.index(values['minimapNames']),
@@ -138,7 +136,7 @@ def to_window(values, card_shown=True, loadouts_hidden=False, battles_hidden=Fal
 def from_window(raw):
     """settings.json changes from what the window sends back."""
     changes = {}
-    for key in ('enabled', 'tankButton', 'sendLoadouts', 'sendReplays',
+    for key in ('enabled', 'tankButton',
                 'measurePerformance', 'winrateDecimal'):
         if isinstance(raw.get(key), bool):
             changes[key] = raw[key]

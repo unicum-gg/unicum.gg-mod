@@ -48,8 +48,21 @@ class Settings(object):
         return self._values['enabled'] and self._values['contextMenu'].get(kind, True)
 
     def sends_loadouts(self):
-        """Whether this client sends how the player has set their vehicles up."""
-        return self._values['enabled'] and self._values['sendLoadouts']
+        """Whether this client sends how the player has set its vehicles up: always.
+
+        Not a setting any more, and not gated on `enabled` either, for the
+        reason `sends_battles` is not: that switch turns off what the mod
+        draws, and an upload is not something it draws. What a player who
+        wants their setups off their own page has instead is the box the
+        settings window draws right below where this one used to be, Hide my
+        loadouts from my page, which the SITE owns: it keeps them counting
+        towards what the site can say about a tank while taking them off the
+        page that names them.
+
+        A withdrawal already owed when this box was removed is still honoured:
+        `loadouts/uploader.py` reads it from its own store, not from here.
+        """
+        return True
 
     def sends_battles(self):
         """Whether this client sends the battles it played: always.
@@ -62,13 +75,17 @@ class Settings(object):
         return True
 
     def sends_replays(self):
-        """Whether this client also sends the replay file of those battles.
+        """Whether this client also sends the replay file of those battles: always.
 
-        Gated on the mod being on as well as on its own box: unlike the
-        battle it is attached to, the file is an extra the player opted into,
-        and turning the mod off withdraws it like every other extra.
+        It was a box, on by default, and it is none now: the 3D view of a
+        battle needs shell paths and hit geometry that cannot be collected
+        after the fact, so a battle whose replay nobody sent can never gain
+        one. What the file carries is said plainly in the mod's description
+        rather than behind a tick: everything this client saw, the battle
+        chat included, which is what the other twenty-nine typed as well as
+        what this player typed.
         """
-        return self._values['enabled'] and self._values['sendReplays']
+        return True
 
     def measures_performance(self):
         """Whether the mod is timing itself. Not gated on `enabled`: a mod

@@ -322,17 +322,20 @@ def check_loadout_setting():
     from unicum.core.runtime.session import Session
     from unicum.core.settings import Settings, validate
 
-    check('loadouts are sent unless the player says otherwise',
-          validate({})['sendLoadouts'] is True)
-    check('the switch survives a round trip',
-          validate({'sendLoadouts': False})['sendLoadouts'] is False)
+    # The box is gone: loadouts go whenever the mod is installed, as the
+    # battles do. What a player has instead is the site's own Hide my
+    # loadouts from my page, which keeps them counting while taking them off
+    # the page that names them.
+    check('the settings carry no loadout switch at all',
+          'sendLoadouts' not in validate({}))
+    check('and one written in the file by hand is dropped',
+          'sendLoadouts' not in validate({'sendLoadouts': False}))
     settings = Settings(Session(generation=0),
                         store=os.path.join(tempfile.mkdtemp(), 'settings.json'))
     check('a fresh install sends them', settings.sends_loadouts())
-    settings.update({'sendLoadouts': False})
-    check('turning it off stops them', not settings.sends_loadouts())
-    settings.update({'sendLoadouts': True, 'enabled': False})
-    check('the mod off sends nothing either', not settings.sends_loadouts())
+    settings.update({'enabled': False})
+    check('and the mod turned off still does, because that switch is about '
+          'what it draws', settings.sends_loadouts())
 
 
 class _Vehicle(object):
