@@ -125,6 +125,17 @@ def stop(product=None):
         _shared = None
 
 
+def installed():
+    """Which products are up, the core included, as a set of their keys.
+
+    Read at render time rather than passed once, because the settings window
+    draws whatever is installed WHEN it draws: a player who has the core and
+    the reload announcer is shown two sub-tabs, not the five the mod knows
+    how to draw.
+    """
+    return set(_products) | ({'core'} if _core is not None else set())
+
+
 def _start_core(generation):
     """Everything the client only gives once, built before any product."""
     global _core, _shared

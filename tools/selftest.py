@@ -46,7 +46,8 @@ from checks.surfaces import (
     check_skirmish_room)
 from checks.imports import check_imports
 from checks.sizes import check_file_sizes
-from checks.settings import (check_live_settings, check_res_mods_version, check_settings,
+from checks.settings import (check_api_page_follows_products, check_live_settings,
+                             check_res_mods_version, check_settings,
                              check_settings_preview, check_settings_registration,
                              check_settings_window)
 from checks.loadouts import (check_crew_away, check_crew_from_last_battle, check_demounting,
@@ -130,6 +131,7 @@ def main():
         check_room_sort(workdir)
         check_settings(workdir)
         check_settings_window()
+        check_api_page_follows_products()
         check_settings_registration(workdir)
         check_settings_preview(workdir)
         check_battle_modes(workdir)

@@ -1,12 +1,13 @@
 """The unicum.gg tab of the game's own settings window, in the garage and in battle.
 
 The tab is drawn by the mod's AS3 views (as3/src/unicum/SettingsTab.as, added
-to the window by SettingsTabs.as), with the game's own controls, in sub-tabs:
-Garage, Battle and Twitch. It holds the very settings of the modsSettingsApi
+to the window by SettingsTabs.as), with the game's own controls, in one
+sub-tab per installed product: unicum.gg for the core, then Ratings, Twitch
+and Reloading if their archives are there. It holds the very settings of the modsSettingsApi
 page (settings_window/page.py), the same variables with the same choices, and both
 write settings.json, so either shows what the other changed.
 
-The views are handed the page as text (settings_window.page.native_page) in their
+The views are handed the page as text (settings_window.native.native_page) in their
 `settingsTab` property, again whenever the settings or the Twitch link change.
 What the player changes waits in the tab until Apply or OK, as the window's
 own settings do, then comes back in `settingsTabOut` (settings_window.codec.read_native),
@@ -19,7 +20,7 @@ import logging
 from unicum.core import views
 from unicum.core.settings import Settings, validate
 from unicum.core.settings.validating import _merge
-from unicum.core.settings_window import codec, labels, page, window
+from unicum.core.settings_window import codec, labels, native, window
 
 _logger = logging.getLogger('unicum.core.settings_tab')
 
@@ -78,17 +79,27 @@ class SettingsTab(object):
             _logger.exception('could not preview the pending settings')
             return self._drawing
 
+    def _installed(self):
+        """The products that are up. Asked of the package root, late and in a
+        try: the tab is core, so it must draw even if that answer is missing."""
+        try:
+            from unicum import installed
+            return installed()
+        except Exception:
+            _logger.exception('could not read which products are installed')
+            return None
+
     def _page(self):
         link = self._link
         linked = bool(link is not None and link.secret)
         channel = self._chat.channel if self._chat is not None else u''
         card_shown = not (link is not None and link.card_hidden)
-        return page.native_page(
+        return native.native_page(
             self._settings.values(), channel, linked and link.twitch == 'ready', card_shown,
             supporter=bool(link is not None and link.supporter),
             loadouts_hidden=bool(link is not None and link.loadouts_hidden),
             battles_hidden=link.battles_hidden if linked else None,
-            drawing=self._previewing())
+            drawing=self._previewing(), installed=self._installed())
 
     def _tick(self):
         try:

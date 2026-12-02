@@ -121,7 +121,7 @@ def _button_line(templates, text, var, button, tooltip=None):
 
 def template(values, channel=u'', linked=False, card_shown=True,
              supporter=False, loadouts_hidden=False, battles_hidden=None,
-             drawing=None):
+             drawing=None, installed=None):
     """The API's page for these settings, showing `values` and the Twitch channel followed.
 
     `linked` is whether the Twitch chat can be written to, `card_shown` whether
@@ -142,48 +142,58 @@ def template(values, channel=u'', linked=False, card_shown=True,
     def show(surface):
         return choice(_SURFACE_LABELS[surface], _show_key(surface), [c[0] for c in SHOW_CHOICES])
 
+    # One page, but only the products the player has. The native tab does the
+    # same with sub-tabs (native_page); this window has two columns, so a
+    # product that is not installed simply contributes nothing to them.
+    has = (lambda key: True) if installed is None else (lambda key: key in installed)
+
     garage = [
         _heading(templates, 'Garage'),
-        choice('Rating', 'metric', [metric.upper() for metric in METRICS],
-               tooltip='{HEADER}Rating{/HEADER}{BODY}WN7, WN8 and WNX are unicum.gg\'s own, computed '
-                       'from a player\'s per-vehicle records. PR and WTR are Wargaming\'s own: one '
-                       'figure for a whole career, the second being the rating the client itself '
-                       'shows.{/BODY}'),
-        choice('Period', 'window', [_WINDOW_LABELS[w] for w in WINDOWS],
-               tooltip='{HEADER}Rating period{/HEADER}{BODY}Last 30 days falls back to overall while the '
-                       '30-day value is not computed yet. PR and WTR have no 30-day value at all, so '
-                       'they stay career figures whatever is chosen here.{/BODY}'),
-        choice('Win rate', 'winrate', [_EXTRA_LABELS[e] for e in EXTRAS],
-               tooltip='{HEADER}Win rate{/HEADER}{BODY}Drawn beside the rating, wherever the rating is '
-                       'drawn, in grey so the badge stays what you read first. Its period is its own: a '
-                       'rating reads as form, a win rate is usually wanted over a whole career.{/BODY}'),
-        checkbox('Win rate to a tenth', 'winrateDecimal',
-                 tooltip='{HEADER}Win rate to a tenth{/HEADER}{BODY}Draws 58.7% instead of 59%. Off by '
-                         'default: the rating badge beside it is a whole number too, and a tenth of a '
-                         'point is not something you read at a glance.{/BODY}'),
-        choice('Battles', 'battles', [_EXTRA_LABELS[e] for e in EXTRAS],
-               tooltip='{HEADER}Battles{/HEADER}{BODY}How many battles the player has, beside the rating. '
-                       'Shortened past ten thousand everywhere it is drawn: 23k rather than 23 184. The '
-                       'badge is an image and each distinct number is a file, so counting to the unit '
-                       'past ten thousand would write thousands of them into your game folder.{/BODY}'),
-        templates.createNumericStepper('Flags per player or clan', 'maxFlags', window['maxFlags'], 1, MAX_FLAGS, 1),
-        templates.createEmpty(_SPACER),
     ]
-    for surface in _GARAGE_SURFACES:
-        garage.append(show(surface))
-        if _API_PREVIEW:
-            garage.extend(templates.createLabel(row)
-                          for row in surface_preview_lines(drawing, surface))
-    garage.append(choice(RESULTS_FIGURES_LABEL, _figures_key('battleResults'),
-                         list(FIGURE_LABELS), tooltip=_RESULTS_FIGURES_TOOLTIP))
+    if has('ratings'):
+        garage.extend([
+            choice('Rating', 'metric', [metric.upper() for metric in METRICS],
+                   tooltip='{HEADER}Rating{/HEADER}{BODY}WN7, WN8 and WNX are unicum.gg\'s own, computed '
+                           'from a player\'s per-vehicle records. PR and WTR are Wargaming\'s own: one '
+                           'figure for a whole career, the second being the rating the client itself '
+                           'shows.{/BODY}'),
+            choice('Period', 'window', [_WINDOW_LABELS[w] for w in WINDOWS],
+                   tooltip='{HEADER}Rating period{/HEADER}{BODY}Last 30 days falls back to overall while the '
+                           '30-day value is not computed yet. PR and WTR have no 30-day value at all, so '
+                           'they stay career figures whatever is chosen here.{/BODY}'),
+            choice('Win rate', 'winrate', [_EXTRA_LABELS[e] for e in EXTRAS],
+                   tooltip='{HEADER}Win rate{/HEADER}{BODY}Drawn beside the rating, wherever the rating is '
+                           'drawn, in grey so the badge stays what you read first. Its period is its own: a '
+                           'rating reads as form, a win rate is usually wanted over a whole career.{/BODY}'),
+            checkbox('Win rate to a tenth', 'winrateDecimal',
+                     tooltip='{HEADER}Win rate to a tenth{/HEADER}{BODY}Draws 58.7% instead of 59%. Off by '
+                             'default: the rating badge beside it is a whole number too, and a tenth of a '
+                             'point is not something you read at a glance.{/BODY}'),
+            choice('Battles', 'battles', [_EXTRA_LABELS[e] for e in EXTRAS],
+                   tooltip='{HEADER}Battles{/HEADER}{BODY}How many battles the player has, beside the rating. '
+                           'Shortened past ten thousand everywhere it is drawn: 23k rather than 23 184. The '
+                           'badge is an image and each distinct number is a file, so counting to the unit '
+                           'past ten thousand would write thousands of them into your game folder.{/BODY}'),
+            templates.createNumericStepper('Flags per player or clan', 'maxFlags', window['maxFlags'], 1, MAX_FLAGS, 1),
+            templates.createEmpty(_SPACER),
+        ])
+        for surface in _GARAGE_SURFACES:
+            garage.append(show(surface))
+            if _API_PREVIEW:
+                garage.extend(templates.createLabel(row)
+                              for row in surface_preview_lines(drawing, surface))
+        garage.append(choice(RESULTS_FIGURES_LABEL, _figures_key('battleResults'),
+                             list(FIGURE_LABELS), tooltip=_RESULTS_FIGURES_TOOLTIP))
+        garage.extend([
+            choice('Skirmish room: when', _alt_key('skirmishRoom'), WHEN_CHOICES,
+                   tooltip='{HEADER}Skirmish room{/HEADER}{BODY}While Alt is held, the members ratings and '
+                           'flags show, and the average of the detachment with them. The order they are '
+                           'sorted in stays whatever you chose.{/BODY}'),
+            choice('Stronghold: when', _alt_key('stronghold'), WHEN_CHOICES),
+            choice('Battle results: when', _alt_key('results'), WHEN_CHOICES),
+            templates.createEmpty(_SPACER),
+        ])
     garage.extend([
-        choice('Skirmish room: when', _alt_key('skirmishRoom'), WHEN_CHOICES,
-               tooltip='{HEADER}Skirmish room{/HEADER}{BODY}While Alt is held, the members ratings and '
-                       'flags show, and the average of the detachment with them. The order they are '
-                       'sorted in stays whatever you chose.{/BODY}'),
-        choice('Stronghold: when', _alt_key('stronghold'), WHEN_CHOICES),
-        choice('Battle results: when', _alt_key('results'), WHEN_CHOICES),
-        templates.createEmpty(_SPACER),
         checkbox('Tank menu button', 'tankButton',
                  tooltip='{HEADER}Tank menu button{/HEADER}{BODY}A unicum.gg button beside the vehicle menu, '
                          'with links for the selected tank: its unicum.gg tabs, AI assistants and its '
@@ -222,157 +232,68 @@ def template(values, channel=u'', linked=False, card_shown=True,
                          'worst first. Turn it on only to answer a question about frame rate, and send the '
                          'table with the report. It measures this mod alone, not the game and not the other '
                          'mods installed.{/BODY}'),
-        checkbox(GARAGE_CHAT_LABEL, 'twitchGarage'),
-        choice(PANEL_TEXT_LABEL, 'twitchPanelText', TEXT_SIZE_LABELS,
-               tooltip="{HEADER}" + PANEL_TEXT_LABEL + "{/HEADER}{BODY}How big the chat lines are "
-                       "drawn in the panel, in the garage and in the window over a battle, which are "
-                       "the same panel. The panel keeps the size you gave it, so a larger text shows "
-                       "fewer lines at once: drag the panel's corner for more room.{/BODY}"),
-        # Connect only while it has something to do: once the chat can be
-        # written to, the line only says which channel it is.
-        (templates.createLabel(channel_label(channel, linked), tooltip=_CONNECT_TOOLTIP) if linked else
-         _button_line(templates, channel_label(channel, linked), CONNECT_VAR, 'Connect', _CONNECT_TOOLTIP)),
-        templates.createEmpty(_SPACER),
     ])
+    if has('twitch'):
+        garage.extend([
+            checkbox(GARAGE_CHAT_LABEL, 'twitchGarage'),
+            choice(PANEL_TEXT_LABEL, 'twitchPanelText', TEXT_SIZE_LABELS,
+                   tooltip="{HEADER}" + PANEL_TEXT_LABEL + "{/HEADER}{BODY}How big the chat lines are "
+                           "drawn in the panel, in the garage and in the window over a battle, which are "
+                           "the same panel. The panel keeps the size you gave it, so a larger text shows "
+                           "fewer lines at once: drag the panel's corner for more room.{/BODY}"),
+            # Connect only while it has something to do: once the chat can be
+            # written to, the line only says which channel it is.
+            (templates.createLabel(channel_label(channel, linked), tooltip=_CONNECT_TOOLTIP) if linked else
+             _button_line(templates, channel_label(channel, linked), CONNECT_VAR, 'Connect', _CONNECT_TOOLTIP)),
+            templates.createEmpty(_SPACER),
+        ])
     garage.extend(_button_line(templates, text, var, word, _LINK_TOOLTIPS[var]) for var, text, word in LINKS)
     garage.append(_button_line(templates, RESET_LABEL, RESET_VAR, RESET_BUTTON, _RESET_TOOLTIP))
 
     battle = [
         _heading(templates, 'Battle'),
-        show('battle'),
-        choice(FIGURES_LABEL, _figures_key('battle'), list(FIGURE_LABELS),
-               tooltip=_FIGURES_TOOLTIP),
     ]
-    if _API_PREVIEW:
-        battle.extend(templates.createLabel(row) for row in preview_lines(drawing))
-    battle.append(templates.createEmpty(_SPACER))
-    battle.extend(choice(_MODE_LABELS[mode], _mode_key(mode), [c[0] for c in TEAM_CHOICES],
-                         tooltip=_MODES_TOOLTIP if mode == MODES[0] else None) for mode in MODES)
-    battle.append(templates.createEmpty(_SPACER))
-    battle.extend(choice(label, _alt_key(key), WHEN_CHOICES, tooltip=_TAB_TOOLTIP if key == 'tab' else None)
-                  for key, label in _ALT_SCREENS)
-    battle.extend([
-        templates.createEmpty(_SPACER),
-        choice(BATTLE_CHAT_LABEL, 'twitchBattle', BATTLE_CHAT_LABELS,
-               tooltip='{HEADER}' + BATTLE_CHAT_LABEL + '{/HEADER}{BODY}Where your Twitch chat shows once the battle has started. In the battle chat puts each message in the game\'s own chat, which is what this setting did when it was a tick box. In a window keeps the chat window of the queue screen up over the battle, drawn like the panel in the garage and draggable to a place of its own, which is remembered apart from the garage\'s. While you are aiming the game keeps the mouse to itself, so that window is there to read, not to type in.{/BODY}'),
-        choice(BATTLE_TEXT_LABEL, 'twitchBattleText', TEXT_SIZE_LABELS,
-               tooltip="{HEADER}" + BATTLE_TEXT_LABEL + "{/HEADER}{BODY}How big the Twitch lines are "
-                       "drawn in the game's own battle chat. Asked as a step up or down from the size "
-                       "the game draws with, so it follows your interface scale instead of fighting "
-                       "it. The Glitch and the viewer badges are images and keep their own size."
-                       "{/BODY}"),
-        choice('Announce reloading', 'autoReload', RELOAD_LABELS,
-               tooltip='{HEADER}Announce reloading{/HEADER}{BODY}Sends the "Reloading!" message to your team '
-                       'by itself, as F8 does. Every gun announces after each shot; autoloaders only, once a '
-                       'magazine is empty, which is far less talking. Reloads shorter than the 5-second limit '
-                       'of the chat are never announced.{/BODY}'),
-        choice('Minimap labels', 'minimapNames', MINIMAP_NAME_LABELS,
-               tooltip='{HEADER}Minimap labels{/HEADER}{BODY}What is written beside a vehicle on the minimap. '
-                       'The game writes the vehicle; calling out a flank usually wants the player. This only '
-                       'changes a label the game was already going to write, so it stays off entirely while '
-                       'the game\'s own minimap names are turned off.{/BODY}'),
-    ])
+    if has('ratings'):
+        battle.extend([
+            show('battle'),
+            choice(FIGURES_LABEL, _figures_key('battle'), list(FIGURE_LABELS),
+                   tooltip=_FIGURES_TOOLTIP),
+        ])
+        if _API_PREVIEW:
+            battle.extend(templates.createLabel(row) for row in preview_lines(drawing))
+        battle.append(templates.createEmpty(_SPACER))
+        battle.extend(choice(_MODE_LABELS[mode], _mode_key(mode), [c[0] for c in TEAM_CHOICES],
+                             tooltip=_MODES_TOOLTIP if mode == MODES[0] else None) for mode in MODES)
+        battle.append(templates.createEmpty(_SPACER))
+        battle.extend(choice(label, _alt_key(key), WHEN_CHOICES, tooltip=_TAB_TOOLTIP if key == 'tab' else None)
+                      for key, label in _ALT_SCREENS)
+    if has('twitch'):
+        battle.extend([
+            templates.createEmpty(_SPACER),
+            choice(BATTLE_CHAT_LABEL, 'twitchBattle', BATTLE_CHAT_LABELS,
+                   tooltip='{HEADER}' + BATTLE_CHAT_LABEL + '{/HEADER}{BODY}Where your Twitch chat shows once the battle has started. In the battle chat puts each message in the game\'s own chat, which is what this setting did when it was a tick box. In a window keeps the chat window of the queue screen up over the battle, drawn like the panel in the garage and draggable to a place of its own, which is remembered apart from the garage\'s. While you are aiming the game keeps the mouse to itself, so that window is there to read, not to type in.{/BODY}'),
+            choice(BATTLE_TEXT_LABEL, 'twitchBattleText', TEXT_SIZE_LABELS,
+                   tooltip="{HEADER}" + BATTLE_TEXT_LABEL + "{/HEADER}{BODY}How big the Twitch lines are "
+                           "drawn in the game's own battle chat. Asked as a step up or down from the size "
+                           "the game draws with, so it follows your interface scale instead of fighting "
+                           "it. The Glitch and the viewer badges are images and keep their own size."
+                           "{/BODY}"),
+        ])
+    if has('reload'):
+        battle.extend([
+            choice('Announce reloading', 'autoReload', RELOAD_LABELS,
+                   tooltip='{HEADER}Announce reloading{/HEADER}{BODY}Sends the "Reloading!" message to your team '
+                           'by itself, as F8 does. Every gun announces after each shot; autoloaders only, once a '
+                           'magazine is empty, which is far less talking. Reloads shorter than the 5-second limit '
+                           'of the chat are never announced.{/BODY}'),
+        ])
+    if has('ratings'):
+        battle.extend([
+            choice('Minimap labels', 'minimapNames', MINIMAP_NAME_LABELS,
+                   tooltip='{HEADER}Minimap labels{/HEADER}{BODY}What is written beside a vehicle on the minimap. '
+                           'The game writes the vehicle; calling out a flank usually wants the player. This only '
+                           'changes a label the game was already going to write, so it stays off entirely while '
+                           'the game\'s own minimap names are turned off.{/BODY}'),
+        ])
     return {'modDisplayName': 'unicum.gg', 'enabled': values['enabled'],
             'column1': garage, 'column2': battle}
-
-def native_page(values, channel=u'', linked=False, card_shown=True,
-                supporter=False, loadouts_hidden=False, battles_hidden=None,
-                drawing=None):
-    """The same settings for the unicum.gg tab of the game's settings window (settings_tab.py).
-
-    The same variables and the same choices as template(), laid out for a
-    window this mod draws itself: sub-tabs, framed groups in two columns, a
-    line a setting. As text the AS3 side reads without a JSON parser, a line
-    an item, its fields apart by tabs:
-
-      tab       label
-      group     column (0 or 1), title
-      dropdown  var, label, selected index, offset, options apart by "|"
-      checkbox  var, label, 1 or 0
-      text      label, drawn as plain text with its markup escaped
-      preview   markup, drawn as markup: the mod's own badges, nothing else
-      button    var, label, button text
-
-    A dropdown sends back its index plus its offset: maxFlags counts from 1.
-    """
-    window = to_window(values, card_shown, loadouts_hidden, battles_hidden)
-    lines = []
-
-    def tab(label):
-        lines.append(u'tab\t' + label)
-
-    def group(column, title):
-        lines.append(u'group\t%d\t%s' % (column, title))
-
-    def dropdown(label, var, options, offset=0):
-        lines.append(u'dropdown\t%s\t%s\t%d\t%d\t%s' % (var, label, window[var] - offset, offset,
-                                                         u'|'.join(options)))
-
-    def show(surface):
-        dropdown(_SURFACE_LABELS[surface], _show_key(surface), [c[0] for c in SHOW_CHOICES])
-
-    def checkbox(label, var):
-        lines.append(u'checkbox\t%s\t%s\t%d' % (var, label, 1 if window[var] else 0))
-
-    def preview_rows(rows):
-        for row in rows:
-            lines.append(u'preview\t' + row)
-
-    tab(u'Garage')
-    group(0, u'Stats')
-    dropdown(u'Rating', 'metric', [metric.upper() for metric in METRICS])
-    dropdown(u'Period', 'window', [_WINDOW_LABELS[w] for w in WINDOWS])
-    dropdown(u'Win rate', 'winrate', [_EXTRA_LABELS[e] for e in EXTRAS])
-    checkbox(u'Win rate to a tenth', 'winrateDecimal')
-    dropdown(u'Battles', 'battles', [_EXTRA_LABELS[e] for e in EXTRAS])
-    dropdown(u'Flags per player or clan', 'maxFlags', [str(n) for n in range(1, MAX_FLAGS + 1)], offset=1)
-    group(0, u'Garage')
-    checkbox(u'Tank menu button', 'tankButton')
-    checkbox(u'Right-click a player', _menu_key('players'))
-    checkbox(u'Right-click a tank', _menu_key('vehicles'))
-    checkbox(u'Share my loadouts', 'sendLoadouts')
-    if supporter:
-        checkbox(HIDE_LABEL, HIDE_VAR)
-    if battles_hidden is not None:
-        checkbox(HIDE_BATTLES_LABEL, HIDE_BATTLES_VAR)
-    checkbox(REPLAYS_LABEL, 'sendReplays')
-    checkbox(CARD_LABEL, CARD_VAR)
-    checkbox(MEASURE_LABEL, 'measurePerformance')
-    group(1, u'Screens')
-    for surface in _GARAGE_SURFACES:
-        show(surface)
-        preview_rows(surface_preview_lines(drawing, surface))
-    dropdown(u'Skirmish room: when', _alt_key('skirmishRoom'), WHEN_CHOICES)
-    dropdown(u'Stronghold: when', _alt_key('stronghold'), WHEN_CHOICES)
-    dropdown(u'Battle results: when', _alt_key('results'), WHEN_CHOICES)
-    dropdown(RESULTS_FIGURES_LABEL, _figures_key('battleResults'), list(FIGURE_LABELS))
-    group(1, u'unicum.gg')
-    for var, text, word in LINKS:
-        lines.append(u'button	%s	%s	%s' % (var, text, word))
-    lines.append(u'button	%s	%s	%s' % (RESET_VAR, RESET_LABEL, RESET_BUTTON))
-
-    tab(u'Battle')
-    group(0, u'What and when')
-    show('battle')
-    dropdown(FIGURES_LABEL, _figures_key('battle'), list(FIGURE_LABELS))
-    preview_rows(preview_lines(drawing))
-    for key, label in _ALT_SCREENS:
-        dropdown(label, _alt_key(key), WHEN_CHOICES)
-    group(0, u'Tools')
-    dropdown(u'Announce reloading', 'autoReload', RELOAD_LABELS)
-    dropdown(u'Minimap labels', 'minimapNames', MINIMAP_NAME_LABELS)
-    group(1, u'Whose stats, per mode')
-    for mode in MODES:
-        dropdown(_MODE_LABELS[mode], _mode_key(mode), [c[0] for c in TEAM_CHOICES])
-
-    tab(u'Twitch')
-    group(0, u'Twitch')
-    if linked:
-        lines.append(u'text\t' + channel_label(channel, linked))
-    else:
-        lines.append(u'button\t%s\t%s\tConnect' % (CONNECT_VAR, channel_label(channel, linked)))
-    checkbox(GARAGE_CHAT_LABEL, 'twitchGarage')
-    dropdown(PANEL_TEXT_LABEL, 'twitchPanelText', TEXT_SIZE_LABELS)
-    dropdown(BATTLE_CHAT_LABEL, 'twitchBattle', BATTLE_CHAT_LABELS)
-    dropdown(BATTLE_TEXT_LABEL, 'twitchBattleText', TEXT_SIZE_LABELS)
-    return u'\n'.join(line.replace(u'\n', u' ') for line in lines)

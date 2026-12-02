@@ -1,0 +1,147 @@
+"""The unicum.gg tab of the game's own settings window, as text.
+
+The same settings as the page izeberg's modsSettingsApi draws (page.py), the
+same variables with the same choices, laid out instead for a window this mod
+draws itself: one sub-tab per installed product, framed groups in two columns,
+a line a setting. Split from page.py when the two renderers together grew past
+the four hundred lines a module is kept under.
+
+The AS3 side reads this without a JSON parser, a line an item, its fields
+apart by tabs. `page.py` holds everything both renderers share: the encoding
+of the values, the keys, the previews and the labels.
+"""
+from unicum.core.settings_window.labels import (BATTLE_CHAT_LABEL, BATTLE_CHAT_LABELS,
+                                                BATTLE_TEXT_LABEL, CARD_LABEL, CARD_VAR,
+                                                CONNECT_VAR, FIGURES_LABEL, GARAGE_CHAT_LABEL,
+                                                HIDE_BATTLES_LABEL, HIDE_BATTLES_VAR, HIDE_LABEL,
+                                                HIDE_VAR, LINKS, MEASURE_LABEL, PANEL_TEXT_LABEL,
+                                                REPLAYS_LABEL, RESET_BUTTON, RESET_LABEL,
+                                                RESET_VAR, RESULTS_FIGURES_LABEL, TEXT_SIZE_LABELS)
+from unicum.core.settings_window.page import (EXTRAS, FIGURE_LABELS, MAX_FLAGS, METRICS,
+                                              MINIMAP_NAME_LABELS, MODES, RELOAD_LABELS,
+                                              SHOW_CHOICES, TEAM_CHOICES, WHEN_CHOICES, WINDOWS,
+                                              _ALT_SCREENS, _EXTRA_LABELS, _GARAGE_SURFACES,
+                                              _MODE_LABELS, _SURFACE_LABELS, _WINDOW_LABELS,
+                                              _alt_key, _figures_key, _menu_key, _mode_key,
+                                              _show_key, channel_label, preview_lines,
+                                              surface_preview_lines, to_window)
+
+
+def native_page(values, channel=u'', linked=False, card_shown=True,
+                supporter=False, loadouts_hidden=False, battles_hidden=None,
+                drawing=None, installed=None):
+    """The same settings for the unicum.gg tab of the game's settings window (settings_tab.py).
+
+    The same variables and the same choices as template(), laid out for a
+    window this mod draws itself: sub-tabs, framed groups in two columns, a
+    line a setting. As text the AS3 side reads without a JSON parser, a line
+    an item, its fields apart by tabs:
+
+      tab       label
+      group     column (0 or 1), title
+      dropdown  var, label, selected index, offset, options apart by "|"
+      checkbox  var, label, 1 or 0
+      text      label, drawn as plain text with its markup escaped
+      preview   markup, drawn as markup: the mod's own badges, nothing else
+      button    var, label, button text
+
+    A dropdown sends back its index plus its offset: maxFlags counts from 1.
+    """
+    window = to_window(values, card_shown, loadouts_hidden, battles_hidden)
+    lines = []
+
+    def tab(label):
+        lines.append(u'tab\t' + label)
+
+    def group(column, title):
+        lines.append(u'group\t%d\t%s' % (column, title))
+
+    def dropdown(label, var, options, offset=0):
+        lines.append(u'dropdown\t%s\t%s\t%d\t%d\t%s' % (var, label, window[var] - offset, offset,
+                                                         u'|'.join(options)))
+
+    def show(surface):
+        dropdown(_SURFACE_LABELS[surface], _show_key(surface), [c[0] for c in SHOW_CHOICES])
+
+    def checkbox(label, var):
+        lines.append(u'checkbox\t%s\t%s\t%d' % (var, label, 1 if window[var] else 0))
+
+    def preview_rows(rows):
+        for row in rows:
+            lines.append(u'preview\t' + row)
+
+    # One sub-tab per product the player has, where there were three that mixed
+    # a place in the game with a product: Garage, Battle, Twitch. A player who
+    # installed the reload announcer and nothing else was shown every rating
+    # option in the mod and a Twitch tab with no chat behind it.
+    #
+    # `installed` is None only for a caller that wants the whole page, which is
+    # what the checks ask for.
+    has = (lambda key: True) if installed is None else (lambda key: key in installed)
+
+    tab(u'unicum.gg')
+    group(0, u'Your account')
+    checkbox(u'Share my loadouts', 'sendLoadouts')
+    if supporter:
+        checkbox(HIDE_LABEL, HIDE_VAR)
+    if battles_hidden is not None:
+        checkbox(HIDE_BATTLES_LABEL, HIDE_BATTLES_VAR)
+    checkbox(REPLAYS_LABEL, 'sendReplays')
+    checkbox(CARD_LABEL, CARD_VAR)
+    group(0, u'Garage')
+    checkbox(u'Tank menu button', 'tankButton')
+    checkbox(u'Right-click a player', _menu_key('players'))
+    checkbox(u'Right-click a tank', _menu_key('vehicles'))
+    group(1, u'unicum.gg')
+    for var, text, word in LINKS:
+        lines.append(u'button	%s	%s	%s' % (var, text, word))
+    lines.append(u'button	%s	%s	%s' % (RESET_VAR, RESET_LABEL, RESET_BUTTON))
+    checkbox(MEASURE_LABEL, 'measurePerformance')
+
+    if has('ratings'):
+        tab(u'Ratings')
+        group(0, u'What is shown')
+        dropdown(u'Rating', 'metric', [metric.upper() for metric in METRICS])
+        dropdown(u'Period', 'window', [_WINDOW_LABELS[w] for w in WINDOWS])
+        dropdown(u'Win rate', 'winrate', [_EXTRA_LABELS[e] for e in EXTRAS])
+        checkbox(u'Win rate to a tenth', 'winrateDecimal')
+        dropdown(u'Battles', 'battles', [_EXTRA_LABELS[e] for e in EXTRAS])
+        dropdown(u'Flags per player or clan', 'maxFlags',
+                 [str(n) for n in range(1, MAX_FLAGS + 1)], offset=1)
+        group(0, u'In battle')
+        show('battle')
+        dropdown(FIGURES_LABEL, _figures_key('battle'), list(FIGURE_LABELS))
+        preview_rows(preview_lines(drawing))
+        for key, label in _ALT_SCREENS:
+            dropdown(label, _alt_key(key), WHEN_CHOICES)
+        dropdown(u'Minimap labels', 'minimapNames', MINIMAP_NAME_LABELS)
+        group(1, u'In the garage')
+        for surface in _GARAGE_SURFACES:
+            show(surface)
+            preview_rows(surface_preview_lines(drawing, surface))
+        dropdown(u'Skirmish room: when', _alt_key('skirmishRoom'), WHEN_CHOICES)
+        dropdown(u'Stronghold: when', _alt_key('stronghold'), WHEN_CHOICES)
+        dropdown(u'Battle results: when', _alt_key('results'), WHEN_CHOICES)
+        dropdown(RESULTS_FIGURES_LABEL, _figures_key('battleResults'), list(FIGURE_LABELS))
+        group(1, u'Whose stats, per mode')
+        for mode in MODES:
+            dropdown(_MODE_LABELS[mode], _mode_key(mode), [c[0] for c in TEAM_CHOICES])
+
+    if has('twitch'):
+        tab(u'Twitch')
+        group(0, u'Twitch')
+        if linked:
+            lines.append(u'text	' + channel_label(channel, linked))
+        else:
+            lines.append(u'button	%s	%s	Connect' % (CONNECT_VAR, channel_label(channel, linked)))
+        checkbox(GARAGE_CHAT_LABEL, 'twitchGarage')
+        dropdown(PANEL_TEXT_LABEL, 'twitchPanelText', TEXT_SIZE_LABELS)
+        dropdown(BATTLE_CHAT_LABEL, 'twitchBattle', BATTLE_CHAT_LABELS)
+        dropdown(BATTLE_TEXT_LABEL, 'twitchBattleText', TEXT_SIZE_LABELS)
+
+    if has('reload'):
+        tab(u'Reloading')
+        group(0, u'Announce your reload')
+        dropdown(u'Announce reloading', 'autoReload', RELOAD_LABELS)
+
+    return u'\n'.join(line.replace(u'\n', u' ') for line in lines)

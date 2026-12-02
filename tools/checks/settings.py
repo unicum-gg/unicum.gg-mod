@@ -360,7 +360,7 @@ def check_settings_window():
 
     from unicum.core.settings_window.codec import read_native
     from unicum.core.settings_window.labels import CONNECT_VAR
-    from unicum.core.settings_window.page import native_page
+    from unicum.core.settings_window.native import native_page
     lines = [line.split(u'\t') for line in native_page(values, u'license__', True).split(u'\n')]
     check('the hiding box is not offered to somebody who cannot use it',
           not any(line[2] == HIDE_LABEL for line in lines if line[0] == u'checkbox'))
@@ -382,8 +382,25 @@ def check_settings_window():
           len(battles) == 1 and battles[0][3] == u'1')
     check('there is no box that stops sending battles',
           not any(line[1] == u'sendBattles' for line in linked if line[0] == u'checkbox'))
-    check('the settings tab has the Garage, Battle and Twitch sub-tabs',
-          [line[1] for line in lines if line[0] == u'tab'] == [u'Garage', u'Battle', u'Twitch'])
+    tabs = lambda page: [line.split(u'\t')[1] for line in page.split(u'\n')
+                        if line.startswith(u'tab\t')]
+    check('the settings tab draws one sub-tab per product it knows',
+          [line[1] for line in lines if line[0] == u'tab']
+          == [u'unicum.gg', u'Ratings', u'Twitch', u'Reloading'])
+    # The point of the split, and what a player with one archive sees: the
+    # core's own sub-tab and that product's, and not the three others' options.
+    alone = native_page(values, installed={'core', 'reload'})
+    check('and only the ones installed, when it is told which',
+          tabs(alone) == [u'unicum.gg', u'Reloading'])
+    check('so no rating or Twitch setting is offered without its archive',
+          not any(line.split(u'\t')[1] in (u'metric', u'twitchGarage', u'minimapNames')
+                  for line in alone.split(u'\n')
+                  if line.startswith((u'dropdown\t', u'checkbox\t'))))
+    check('while the reload announcer it does have is',
+          any(line.startswith(u'dropdown\tautoReload\t') for line in alone.split(u'\n')))
+    check('and the core keeps what belongs to it, whatever else is installed',
+          any(line.startswith(u'checkbox\ttankButton\t') for line in alone.split(u'\n'))
+          and any(line.startswith(u'checkbox\tsendLoadouts\t') for line in alone.split(u'\n')))
     flags = [line for line in lines if line[0] == u'dropdown' and line[1] == u'maxFlags'][0]
     check('a dropdown carries its index, its offset and its options',
           flags[3:] == [u'1', u'1', u'1|2|3'] and len([l for l in lines if l[0] == u'dropdown']) == 33)
@@ -464,9 +481,9 @@ def check_settings_registration(workdir):
 
     def fake_template(values, channel=u'', linked=False, card_shown=True,
                       supporter=False, loadouts_hidden=False, battles_hidden=None,
-                      drawing=None):
+                      drawing=None, installed=None):
         """Stands in for `page.template`, which needs the client's own builders."""
-        drawn.append((loadouts_hidden, battles_hidden))
+        drawn.append((loadouts_hidden, battles_hidden, installed))
         return {'linkage': LINKAGE}
 
     api, link = FakeApi(), FakeLink()
@@ -483,10 +500,14 @@ def check_settings_registration(workdir):
         check('the window registers its page with the API',
               len(api.templates) == 1 and len(api.pushed) == 1)
         check('and draws it before the link has answered, as its seed says',
-              drawn[-1] == (False, None))
+              drawn[-1][:2] == (False, None))
 
         page._check_state()
-        check('a link that hides both draws both boxes ticked', drawn[-1] == (True, True))
+        check('a link that hides both draws both boxes ticked', drawn[-1][:2] == (True, True))
+        # The page is told which products are installed, so it leaves out the
+        # settings of archives the player does not have, as the native tab does.
+        check('and the page is told which products are installed',
+              drawn[-1][2] is None or isinstance(drawn[-1][2], set))
         # The API keeps its own copy of every value it is given and hands that
         # back as the player's choice, so what is pushed has to say the same as
         # what was drawn. Left at their defaults, the two hiding boxes went out
@@ -544,3 +565,82 @@ def _write(path, values):
     # A later mtime than the last check saw, however fast the test runs.
     stamp = os.path.getmtime(path) + 10 + len(json.dumps(values))
     os.utime(path, (stamp, stamp))
+
+
+class _FakeTemplates(object):
+    """The six builders `page.template` calls, answering dicts it can read back.
+
+    The real ones come from izeberg's modsSettingsApi and are not here, which
+    is why the registration check stubs `template` out entirely. That leaves
+    the page itself unexercised, and the page is the thing a player opens: so
+    this stands in for the builders instead, and lets the real page run.
+    """
+
+    @staticmethod
+    def createLabel(text, tooltip=None):
+        return {'type': 'Label', 'text': text}
+
+    @staticmethod
+    def createEmpty(height=0):
+        return {'type': 'Empty'}
+
+    @staticmethod
+    def createButton(width=0, height=0, text=u''):
+        return {'type': 'Button', 'text': text}
+
+    @staticmethod
+    def createCheckbox(label, var, value, tooltip=None):
+        return {'type': 'CheckBox', 'text': label, 'varName': var, 'value': value}
+
+    @staticmethod
+    def createDropdown(label, var, options, value, tooltip=None, width=0):
+        return {'type': 'Dropdown', 'text': label, 'varName': var, 'options': options}
+
+    @staticmethod
+    def createNumericStepper(label, var, value, low, high, step):
+        return {'type': 'NumericStepper', 'text': label, 'varName': var}
+
+
+def check_api_page_follows_products():
+    """The page another author's window draws leaves out the archives absent.
+
+    The same promise as the native tab, on the other of the two settings
+    surfaces. It is checked by running the real page against stand-in builders
+    rather than by stubbing the page away, because the bug this catches is
+    inside it: a player with the core and the reload announcer was shown every
+    rating option in the mod and a Twitch section with no chat behind it.
+    """
+    import sys
+    import types
+    from unicum.core.settings_window.page import template
+    from unicum.core.settings import validate
+
+    module = types.ModuleType('gui.modsSettingsApi')
+    module.templates = _FakeTemplates
+    held = sys.modules.get('gui.modsSettingsApi')
+    sys.modules['gui.modsSettingsApi'] = module
+    try:
+        values = validate({})
+        whole = template(values)
+        alone = template(values, installed={'core', 'reload'})
+
+        def vars_of(page):
+            return set(item.get('varName') for column in ('column1', 'column2')
+                       for item in page[column] if isinstance(item, dict))
+
+        every, few = vars_of(whole), vars_of(alone)
+        check('the third-party page draws everything when it is told nothing',
+              {'metric', 'twitchGarage', 'autoReload', 'tankButton'} <= every)
+        check('and only the installed products when it is told which',
+              'autoReload' in few and 'tankButton' in few and 'sendLoadouts' in few)
+        check('so no rating setting is offered without that archive',
+              not ({'metric', 'window', 'maxFlags', 'minimapNames'} & few))
+        check('and no Twitch setting without that one',
+              not ({'twitchGarage', 'twitchBattle', 'twitchPanelText'} & few))
+        check('and the page is smaller for it, not merely reordered',
+              len(few) < len(every))
+    finally:
+        if held is None:
+            sys.modules.pop('gui.modsSettingsApi', None)
+        else:
+            sys.modules['gui.modsSettingsApi'] = held

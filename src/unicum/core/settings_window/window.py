@@ -14,7 +14,8 @@ from unicum.core.settings_window.labels import (_GARAGE_SURFACES, linked_notice,
                                            DISCORD_URL, DISCORD_VAR, LINKAGE,
                                            LINKS, RESET_VAR, SOURCE_URL,
                                            SOURCE_VAR, SUPPORT_VAR)
-from unicum.core.settings_window.page import (channel_label, native_page,
+from unicum.core.settings_window.native import native_page
+from unicum.core.settings_window.page import (channel_label,
                                          preview_lines, surface_preview_lines,
                                          template)
 
@@ -143,12 +144,28 @@ class SettingsWindow(object):
             return None
         return bool(self._link.battles_hidden)
 
+    def _installed(self):
+        """Which products are up, or None when the package root cannot say.
+
+        Asked late and in a try for the reason settings_tab asks the same way:
+        this window belongs to the core, and the core must draw even when that
+        answer is missing. None means "show everything", which is what the page
+        did before any of this.
+        """
+        try:
+            from unicum import installed
+            return installed()
+        except Exception:
+            _logger.exception('could not read which products are installed')
+            return None
+
     def _register(self):
         (channel, writable, linked, name, card_shown, supporter, hidden,
          battles_hidden, _drawn, _garage_drawn) = self._state
         self._api.setModTemplate(LINKAGE, template(self._settings.values(), channel, writable, card_shown,
                                                    supporter, hidden, battles_hidden,
-                                                   drawing=self._drawing),
+                                                   drawing=self._drawing,
+                                                   installed=self._installed()),
                                  self._on_window, self._on_button)
         # The API keeps its own copy of every value and sends it back as the
         # player's choice. For the card that copy can be stale (the card's

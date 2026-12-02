@@ -1,0 +1,1 @@
+Announces your own reload in the team chat after your shot, as F8 does. Placeholder text for a local build; not for publishing.
