@@ -46,8 +46,8 @@ finds the buttons already on screen and gives them the current code.
 from __future__ import absolute_import
 
 from unicum.core.tank_button.button import FEATURE, LAYOUT, TankButton
-from unicum.core.tank_button.button import (live_models, panel_code,
-                                       panel_sources, set_twitch)
+from unicum.core.tank_button.button import (follow_items, item_handler, live_models,
+                                       panel_code, panel_sources, set_state, set_twitch)
 from unicum.core.tank_button.sharing import compose, on_item, open_url
 from unicum.core.tank_button.urls import (SITE_BASE, TABS, item_url,
                                      markdown_url, player_ai_url, player_url,

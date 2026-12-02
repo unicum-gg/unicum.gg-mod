@@ -38,9 +38,15 @@ def _on_item(args):
     if item == 'log':
         _logger.info('menu: %s', args.get('text'))
         return
-    if isinstance(item, basestring) and item.startswith(('twitch', 'account')):
-        from unicum.twitch import garage
-        garage.on_item(args)
+    if isinstance(item, basestring):
+        # Whoever registered for this prefix (button.follow_items): the core's
+        # account card, the Twitch panel, or nobody when that archive is not
+        # installed. The core used to call into the Twitch product here, which
+        # is the one place it named one.
+        from unicum.core.tank_button.button import item_handler
+        handler = item_handler(item)
+        if handler is not None:
+            handler(args)
         return
     open_item(item)
 

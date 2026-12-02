@@ -59,9 +59,6 @@ def state(settings, chat, link, icon=None):
         # Told apart in the panel's empty chat: joining, or joined and quiet.
         'joined': chat.joined,
         'linked': bool(link.secret),
-        # The account card above the panel (account_card.js) reads this too.
-        'account': {'linked': bool(link.secret), 'name': getattr(link, 'name', None),
-                    'hidden': bool(getattr(link, 'card_hidden', False))},
         'icon': icon,
         'messages': messages,
     }
@@ -80,30 +77,27 @@ class TwitchPanel(object):
         self._chat = chat
         self._link = link
         self._sender = sender
-        self._published = weakref.WeakKeyDictionary()  # model -> JSON it last got
 
     def install(self):
         global _panel
         if self._chat is None:
             return
         _panel = self
+        from unicum.core import tank_button
+        tank_button.follow_items('twitch', self.on_item)
         self._session.repeat(_PUBLISH_SECONDS, self._publish)
         _logger.info('installed')
 
     def _publish(self):
         from unicum.core import tank_button
-        models = tank_button.live_models()
-        if not models:
+        if not tank_button.live_models():
             return
         from unicum.twitch.protocol import ICON_RES_PATH
         from unicum.twitch.badges import drawable
         icon = 'img://%s' % ICON_RES_PATH if drawable(ICON_RES_PATH) else None
-        text = json.dumps(state(self._settings, self._chat, self._link, icon))
-        for model in models:
-            if self._published.get(model) == text:
-                continue
-            if tank_button.set_twitch(model, text):
-                self._published[model] = text
+        # One part of the hangar's state, merged with whatever else is
+        # installed. The account card owns `account`; this owns the rest.
+        tank_button.set_state('twitch', state(self._settings, self._chat, self._link, icon))
 
     def on_item(self, args):
         self._act(args)
@@ -122,24 +116,6 @@ class TwitchPanel(object):
             text = args.get('text')
             if isinstance(text, basestring) and text.strip() and self._sender is not None:
                 self._sender.send(text.strip()[:500])
-        elif item == 'accountProfile':
-            # The name the site answered with, which is the Wargaming nickname:
-            # the account was created by the Wargaming sign-in, so the page is
-            # addressed by the same word the card shows. No name means the site
-            # has not answered yet, and a URL built on that would be a 404.
-            name = getattr(self._link, 'name', None)
-            if name:
-                from unicum.core.tank_button import open_url, player_url
-                open_url(player_url(name, content='account-card'))
-        elif item == 'accountSettings':
-            from unicum.core import mods_list
-            mods_list.open_settings()
-        elif item == 'accountHide':
-            self._link.hide_card()
-            _card_hidden_notice()
-        elif item == 'accountConnect':
-            from unicum.core.settings_window.labels import linked_notice
-            self._link.connect(linked_notice, twitch=False)
         elif item == 'twitchConnect':
             from unicum.core.settings_window.labels import linked_notice
             self._link.connect(linked_notice)
@@ -172,13 +148,6 @@ def _closed_notice():
     _notice(u'unicum.gg: the Twitch chat panel is off. Turn it back on with "%s" in the unicum.gg '
             u'settings.' % GARAGE_CHAT_LABEL)
 
-
-def _card_hidden_notice():
-    """Where the card went, as the Twitch panel says where it went: closing
-    something with no word on how to get it back reads as losing it."""
-    from unicum.core.settings_window.labels import CARD_LABEL
-    _notice(u'unicum.gg: the account card is hidden. Bring it back with "%s" in the unicum.gg '
-            u'settings.' % CARD_LABEL)
 
 
 def parse_position(text):

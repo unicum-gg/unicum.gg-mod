@@ -29,7 +29,7 @@ not installed.
 """
 import logging
 
-from unicum.core import config, first_run, loadouts, measuring, mods_list, motion, replays, reporting, settings_tab, settings_window, tank_button, context_menu, battles, views
+from unicum.core import account_card, config, first_run, loadouts, measuring, mods_list, motion, replays, reporting, settings_tab, settings_window, tank_button, context_menu, battles, views
 from unicum.core.badges import Badges
 from unicum.core.game_link import GameLink
 from unicum.core.api.resolve import Lookup
@@ -161,6 +161,7 @@ def _start_core(generation):
         measuring.install(_core, shared.settings)
         shared.link = GameLink(_core)
         shared.link.install()
+        account_card.install(_core, shared.link)
         shared.window = settings_window.install(_core, shared.settings, shared.link)
         shared.tab = settings_tab.install(_core, shared.settings, shared.link)
         mods_list.install(_core)

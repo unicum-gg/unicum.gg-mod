@@ -83,6 +83,18 @@ PRODUCTS = collections.OrderedDict((product.key, product) for product in (
             'unicum/web/hangar/tank_menu.js',
             'unicum/web/hangar/tank_menu.css',
             'unicum/web/hangar/icons',
+            # The card is the core's: it says which account this game is
+            # linked to, which is the core's whole job. It shipped in the
+            # Twitch archive until 2026-12-02, so a player without that
+            # product had no way to link an account at all.
+            'unicum/web/hangar/account_card.js',
+            'unicum/web/hangar/account_card.css',
+            # The three images the card draws, out of the folder the Twitch
+            # panel also reads. `close` is used by both, and it ships here
+            # because the core is the archive every player has.
+            'unicum/web/hangar/panel_icons/unicum.png',
+            'unicum/web/hangar/panel_icons/settings.png',
+            'unicum/web/hangar/panel_icons/close.png',
             'unicum/web/results/replay_tab.js',
         ),
     ),
@@ -108,11 +120,13 @@ PRODUCTS = collections.OrderedDict((product.key, product) for product in (
             'unicum/twitch',
             'unicum/web/hangar/twitch_panel.js',
             'unicum/web/hangar/twitch_panel.css',
-            'unicum/web/hangar/panel_icons',
-            # The account card is the CORE's surface and lives here only
-            # because the garage panel grew it; see DEBTS.
-            'unicum/web/hangar/account_card.js',
-            'unicum/web/hangar/account_card.css',
+            # The rest of that folder: what only the panel draws. ResMgr
+            # merges the two archives' halves into one directory, which is
+            # what lets the folder be split at all.
+            'unicum/web/hangar/panel_icons/card_noise.png',
+            'unicum/web/hangar/panel_icons/collapse.png',
+            'unicum/web/hangar/panel_icons/expand.png',
+            'unicum/web/hangar/panel_icons/reset.png',
         ),
     ),
     Product(
@@ -158,18 +172,21 @@ SEAMS = {
     'unicum/__init__.py': 'the core names the products and imports each inside its own installer',
 }
 
-#: Crossings that are a debt, each with why it is still there and what pays it.
+#: Crossings that are a debt, each with why it is still there.
 #:
-#: The check asserts SEAMS and DEBTS together, EXACTLY: a new crossing fails
-#: the build, and so does a debt that has been paid and not deleted. That is
-#: the point. Each entry is keyed by the file the check names.
-DEBTS = {
-    # The core's share-build action reaches into the Twitch panel to say what
-    # it did. It has to be inverted: the panel subscribes to the core.
-    'unicum/core/tank_button/sharing.py':
-        'the core calls into the Twitch panel, and its injector loads the hangar assets '
-        'of every product; both have to be inverted, so a product registers with it',
-}
+#: Empty, and it was not. The core used to call into the Twitch product from
+#: `tank_button/sharing.py`, to route every hangar message whose item began
+#: with `account` or `twitch`. That is a registry now (`button.follow_items`):
+#: each product claims its own prefix, and the core names none of them.
+#:
+#: WHAT NO CHECK HERE CAN SEE, AND IS STILL OWED: the hangar injector names
+#: the Twitch panel's own files by path (`_PANEL_SCRIPT`, `_PANEL_STYLE`,
+#: `_PANEL_ICONS` in `tank_button/button.py`), because it composes one script
+#: for the whole hangar. Those are strings, not imports, so the boundary check
+#: is blind to them; what saves it today is that the composition already drops
+#: a part whose file is not there. Until a product registers its own assets
+#: with the injector, that tree stays where the core reads it.
+DEBTS = {}
 
 
 def owner(path):

@@ -57,8 +57,61 @@ _SCRIPT_TEXT = 3
 _STYLE_TEXT = 4
 _TWITCH = 5
 
+#: What each contributor last handed over, merged into the one blob the
+#: hangar reads. The hangar has a single state property, and it used to be
+#: written straight from the Twitch panel -- which is how the account card,
+#: a core surface, came to live inside the Twitch product and vanish with it.
+_parts = {}
+
+#: The models each merged blob has already reached, so a tick that changes
+#: nothing costs one comparison rather than a property write per model.
+_pushed = weakref.WeakKeyDictionary()
+
+
+def set_state(name, part):
+    """Put one contributor's share of the hangar's state on every model.
+
+    `part` is merged at the top level, so a contributor owns the keys it
+    names and nothing else: the account card owns `account`, the Twitch panel
+    owns the rest. Called again with an equal part, this does nothing.
+    """
+    if _parts.get(name) == part:
+        return
+    _parts[name] = part
+    merged = {}
+    for share in _parts.values():
+        merged.update(share)
+    text = json.dumps(merged)
+    for model in live_models():
+        if _pushed.get(model) == text:
+            continue
+        if set_twitch(model, text):
+            _pushed[model] = text
+
+
+#: Who answers the messages the hangar sends back, by the prefix of the item.
+#:
+#: A registry rather than a branch, so the core names no product: the Twitch
+#: panel registers `twitch`, the account card registers `account`, and a
+#: player without one of those archives simply has no handler for it.
+_handlers = {}
+
+
+def follow_items(prefix, handler):
+    """Answer the hangar's messages whose item starts with `prefix`."""
+    _handlers[prefix] = handler
+
+
+def item_handler(item):
+    """The handler for one message, or None when nothing claims it."""
+    for prefix, handler in _handlers.items():
+        if item.startswith(prefix):
+            return handler
+    return None
+
+
 def set_twitch(model, text):
-    """Hand the Twitch panel its state; False on a model older than the property."""
+    """Hand the hangar its state; False on a model older than the property."""
     try:
         model._setString(_TWITCH, text)
         return True

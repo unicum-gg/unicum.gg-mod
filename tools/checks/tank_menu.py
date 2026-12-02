@@ -3,7 +3,9 @@
 import base64
 import urlparse
 
-from checks.common import check
+import os
+
+from checks.common import check, REPO
 
 
 class _Item(object):
@@ -148,3 +150,90 @@ def _check_tank_menu(build_module):
     check('share build links the same setup, tagged as shared',
           item_url('share', _vehicle()) == build.replace('utm_content=build', 'utm_content=share-build'))
     check('an unknown entry opens nothing', item_url('nope', _vehicle()) is None)
+
+
+def check_account_card_link():
+    """The account card opens the player's own page, and only when it can.
+
+    The hangar's own cards are clickable, and this one sat among them doing
+    nothing: a card that says "Connected as X" and ignores a click reads as
+    broken rather than as decoration.
+
+    Checked here rather than with the Twitch panel, where it used to live
+    along with the card itself: the card is the CORE's, and a player with no
+    Twitch archive had no card at all until 2026-12-02.
+    """
+    import unicum.core.tank_button as tank_button
+    from unicum.core.account_card import AccountCard
+
+    opened = []
+
+    class Link(object):
+        secret = 'a-secret'
+        name = '_Winnie'
+
+    link = Link()
+    card = AccountCard.__new__(AccountCard)
+    card._link = link
+    card._publish = lambda: None
+
+    original, tank_button.open_url = tank_button.open_url, opened.append
+    try:
+        card.on_item({'item': 'accountProfile', 'text': ''})
+        check('the card opens the page of the account it names',
+              len(opened) == 1 and '/eu/players/_Winnie' in opened[0])
+        # Told apart from the garage menu's own link, which the site reads to
+        # know where a visit came from.
+        check('and says it came from the card',
+              'utm_content=account-card' in opened[0])
+
+        # A nickname is not always a URL: the site is addressed by the client's
+        # own word for a player, so it has to survive the round trip.
+        link.name = u'Sgt. Pepper'
+        card.on_item({'item': 'accountProfile', 'text': ''})
+        check('a nickname that needs escaping still addresses the right page',
+              'Sgt.%20Pepper' in opened[1] or 'Sgt.+Pepper' in opened[1])
+
+        # Before the site has answered there is no name, and a page built on
+        # nothing is a 404 served to someone who clicked a card that worked a
+        # moment ago.
+        link.name = None
+        card.on_item({'item': 'accountProfile', 'text': ''})
+        check('with no name yet, nothing is opened', len(opened) == 2)
+    finally:
+        tank_button.open_url = original
+
+
+def check_account_card_is_the_core_s():
+    """The card draws and acts without the Twitch archive installed.
+
+    The bug this closes, stated as the two halves it had: its script and
+    stylesheet shipped in the Twitch product, and its state and buttons lived
+    in the Twitch garage panel. So the one product whose whole job is the
+    account could not show the card that links one.
+    """
+    import sys
+    sys.path.insert(0, os.path.join(REPO, 'tools'))
+    import products
+    from unicum.core.account_card import PREFIX
+    from unicum.core.tank_button import button
+
+    for asset in ('unicum/web/hangar/account_card.js', 'unicum/web/hangar/account_card.css'):
+        check('%s ships with the core' % asset.split('/')[-1],
+              products.owner(asset) == 'core')
+
+    button._handlers = {}
+    button.follow_items(PREFIX, lambda args: None)
+    check('the card claims its own messages',
+          button.item_handler('accountProfile') is not None)
+    check('and claims nothing of another product',
+          button.item_handler('twitchSend') is None)
+
+    button._parts = {}
+    button.set_state('account', {'account': {'linked': True}})
+    button.set_state('twitch', {'shown': False})
+    merged = {}
+    for share in button._parts.values():
+        merged.update(share)
+    check('each contributor owns its own keys of the hangar state',
+          merged == {'account': {'linked': True}, 'shown': False})
