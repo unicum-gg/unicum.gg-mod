@@ -318,6 +318,16 @@ package unicum.settings
          }
          this.memory.pending = {};
          this.unpeek();
+         // Only when this tab is the one on screen. The listener is on the
+         // WINDOW's buttons, not on this tab, and it is taken off when this
+         // view stops rather than when the player leaves the tab: so it fires
+         // for an Apply pressed on ANY tab, and holding then dragged the
+         // player off Graphics and onto this one. What they changed here
+         // still goes, which is why the sending above is not guarded.
+         if(this.stage == null || !this.visible)
+         {
+            return;
+         }
          // The window shows its own tab again once the settings come back.
          // A shell of an older build has no hold: the window's own handler
          // must still run after this one.
