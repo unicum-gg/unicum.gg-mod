@@ -25,6 +25,10 @@ from __future__ import absolute_import
 
 import ast
 import os
+import shutil
+import subprocess
+import sys
+import tempfile
 
 from checks.common import check, REPO
 from checks.imports import _module_file, _modules
@@ -204,3 +208,82 @@ def check_one_product(bigworld):
     # Back to the whole mod: every check after this one expects it installed.
     unicum.start()
     check('every product is installed again', len(unicum._products) == len(unicum._PRODUCTS))
+
+
+#: What the core-alone child prints when it has done each thing asked of it.
+_ALONE = ('core alone started', 'absent product skipped', 'core alone stopped clean')
+
+_CHILD = '''"""Run by check_core_alone in a tree stripped to the core archive."""
+import os, sys
+sys.path.insert(0, sys.argv[1])
+from checks.client import install_fake_client
+from checks.common import FLAG_CODES
+from checks.engine import FakeBigWorld
+work, src = sys.argv[2], sys.argv[3]
+os.chdir(work)
+flags = os.path.join(work, 'res_mods', '2.4.0.0', 'gui', 'maps', 'icons', 'unicum', 'flags')
+os.makedirs(flags)
+for code in FLAG_CODES:
+    open(os.path.join(flags, code + '.png'), 'wb').close()
+bigworld = FakeBigWorld()
+install_fake_client(bigworld)
+sys.path.insert(0, src)
+import unicum
+unicum.start(product='core')
+assert unicum._core is not None and not unicum._products, unicum._products
+print('core alone started')
+unicum.start(product='ratings')
+assert not unicum._products, unicum._products
+print('absent product skipped')
+unicum.stop()
+assert unicum._core is None and not bigworld.scheduled, bigworld.scheduled
+print('core alone stopped clean')
+'''
+
+
+def check_core_alone():
+    """The core starts with no product module on disk, which is the whole point.
+
+    The property every other piece of the split rests on, and the one a test
+    inside this process cannot ask: `unicum` is already imported here, from
+    the whole tree. So the tree is copied, everything a product owns is
+    deleted, and the question is put to a child interpreter.
+
+    What it must survive is a player who unzipped the core and nothing else:
+    the core comes up, asking for a product that is not installed leaves it
+    uninstalled rather than raising, and stopping leaves nothing queued.
+    """
+    work = tempfile.mkdtemp(prefix='unicum-core-alone-')
+    try:
+        src = os.path.join(work, 'src')
+        shutil.copytree(os.path.join(REPO, 'src'), src)
+        kept, dropped = 0, 0
+        for folder, _, files in os.walk(os.path.join(src, 'unicum'), topdown=False):
+            for name in files:
+                path = os.path.join(folder, name)
+                rel = os.path.relpath(path, src).replace(os.sep, '/')
+                if rel.endswith('.pyc'):
+                    os.remove(path)
+                    continue
+                if products.owner(rel) in (None, 'core'):
+                    kept += 1
+                else:
+                    os.remove(path)
+                    dropped += 1
+            if not os.listdir(folder):
+                os.rmdir(folder)
+        child = os.path.join(work, 'core_alone.py')
+        with open(child, 'w') as handle:
+            handle.write(_CHILD)
+        done = subprocess.Popen(
+            [sys.executable, child, os.path.join(REPO, 'tools'), work, src],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        out = done.communicate()[0]
+        said = [line.strip() for line in out.splitlines()]
+        missing = [want for want in _ALONE if want not in said]
+        check('the core starts with no product module on disk (%d core files, %d removed)%s'
+              % (kept, dropped,
+                 '' if not missing else ': ' + out[-600:].decode('utf-8', 'replace')),
+              done.returncode == 0 and not missing)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
