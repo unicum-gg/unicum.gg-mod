@@ -105,7 +105,15 @@ def main():
         import unicum
         check('the package is the compiled one from the package',
               os.path.dirname(unicum.__file__) == os.path.join(res, 'scripts', 'client', 'unicum'))
-        check('the entry point started the mod', entry._loaded is unicum and unicum._session is not None)
+        # Not "a session exists" any more: since the split, `installed()` names
+        # every product that came up, so this asserts the entry point brought up
+        # the whole package rather than merely reaching the core. The expected
+        # set comes from the manifest, so a product added later is covered
+        # without touching this line.
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import products
+        check('the entry point started the mod, and every product it ships',
+              entry._loaded is unicum and unicum.installed() == set(products.PRODUCTS))
 
         from unicum.core import badge_png, resources
         # As in the client, where the package is no directory on disk.
@@ -117,7 +125,7 @@ def main():
                     'twitch/web/hangar/twitch_panel.js', 'twitch/web/hangar/twitch_panel.css',
                     'statistics/web/stronghold/core.js', 'statistics/web/results/battle_results.js',
                     'statistics/web/results/battle_results.css',
-                    'badge_glyphs.json'):
+                    'core/badge_glyphs.json'):
             check('the package holds %s, read through ResMgr' % rel, bool(resources.read(rel)))
         check('the hangar icons are listed through ResMgr',
               'settings.png' in resources.listdir('core/web/hangar/panel_icons')
