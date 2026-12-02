@@ -76,14 +76,23 @@ import urllib.request
 import uuid
 from pathlib import Path
 
+import products
+
 REPO = Path(__file__).resolve().parent.parent
 DIST = REPO / 'dist'
 
-MOD_ID = 7928
 BASE = 'https://wgmods.net'
-# The owner's own view of the mod: the same fields the edit page draws from.
-OWNER = f'{BASE}/api/mods/{MOD_ID}/owner/'
-MOD = f'{BASE}/api/mods/{MOD_ID}/'
+
+#: Which page a product is published on lives in the manifest, so this script
+#: does not hold a second copy of a number that would drift from it. 7928 is
+#: the pack, which is the core's page.
+def owner_url(mod_id):
+    """The owner's own view: the same fields the edit page draws from."""
+    return f'{BASE}/api/mods/{mod_id}/owner/'
+
+
+def mod_url(mod_id):
+    return f'{BASE}/api/mods/{mod_id}/'
 UPLOAD = f'{BASE}/api/mods/mod_file_upload'
 # Where a version is created. Not a nested route under the mod and not a
 # write on the mod itself: a PATCH carrying `versions` answers 200 and adds
@@ -96,7 +105,8 @@ VERSIONS = f'{BASE}/api/mods/versions/'
 #     \u0022gameVersions\u0022: [{\u0022version\u0022: \u00222.4.0.2\u0022, ...
 #
 # Both spellings are accepted here, in case the page is ever served plainly.
-EDIT = f'{BASE}/{MOD_ID}/edit/'
+def edit_url(mod_id):
+    return f'{BASE}/{mod_id}/edit/'
 GAME_VERSIONS = re.compile(r'(?:\\u0022|")gameVersions(?:\\u0022|")\s*:\s*(\[.*?\])', re.S)
 
 # How the edit page spells a quote inside its JS string literal. Built from
@@ -147,14 +157,14 @@ def multipart(path: Path) -> tuple[bytes, str]:
     return head + path.read_bytes() + tail, f'multipart/form-data; boundary={boundary}'
 
 
-def game_version_id(session: str, csrf: str, wanted: str) -> int:
+def game_version_id(session: str, csrf: str, wanted: str, mod_id: int) -> int:
     """The hub's own id for a client version, read off the edit page."""
-    status, body = call(EDIT, session, csrf)
+    status, body = call(edit_url(mod_id), session, csrf)
     if status != 200:
-        raise SystemExit(f'{EDIT}: HTTP {status}; is the session still good?')
+        raise SystemExit(f'{edit_url(mod_id)}: HTTP {status}; is the session still good?')
     found = GAME_VERSIONS.search(body.decode('utf-8', 'replace'))
     if not found:
-        raise SystemExit(f'no gameVersions on {EDIT}')
+        raise SystemExit(f'no gameVersions on {edit_url(mod_id)}')
     versions = json.loads(found.group(1).replace(ESCAPED_QUOTE, '"'))
     for entry in versions:
         if entry.get('version') == wanted:
@@ -186,6 +196,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--version', required=True, help='the mod version, x.y.z')
+    parser.add_argument('--product', default='core',
+                        help='which product to publish; default core, which is the pack')
     parser.add_argument('--zip', type=Path, help='the archive; dist/unicum.gg_<version>_wot_<client>.zip by default')
     parser.add_argument('--send', action='store_true',
                         help='actually add the version; without it nothing is written')
@@ -193,25 +205,42 @@ def main() -> None:
     if not VERSION.match(args.version):
         raise SystemExit('--version must be x.y.z')
 
-    pattern = f'unicum.gg_{args.version}_wot_*.zip'
-    archive = args.zip or next(DIST.glob(pattern), DIST / pattern)
+    product = products.PRODUCTS.get(args.product)
+    if product is None:
+        raise SystemExit(f'no product {args.product!r}; one of '
+                         + ', '.join(products.PRODUCTS))
+    if not product.hub:
+        raise SystemExit(f'{product.key} has no hub page yet '
+                         '(products.py carries the id once it has one)')
+    mod_id = product.hub
+
+    # The pack's zip sits in dist/, a product's in dist/products/, and each is
+    # named for the archive it installs rather than for the product key.
+    if product.key == 'core':
+        folder, stem = DIST, 'unicum.gg'
+    else:
+        folder, stem = DIST / 'products', product.mod_id
+    pattern = f'{stem}_{args.version}_wot_*.zip'
+    archive = args.zip or next(folder.glob(pattern), folder / pattern)
     if not archive.is_file():
         raise SystemExit(f'{archive} is not there; build it first')
+    print(f'product  {product.key}, hub page {mod_id}')
     session, csrf = credentials()
 
     client = client_of(archive)
     print(f'archive  {archive.name} ({archive.stat().st_size / 1024:.0f} KB), for client {client}')
 
-    status, body = call(OWNER, session, csrf)
+    owner = owner_url(mod_id)
+    status, body = call(owner, session, csrf)
     if status != 200:
-        raise SystemExit(f'{OWNER}: HTTP {status}; is the session still good?')
+        raise SystemExit(f'{owner}: HTTP {status}; is the session still good?')
     mod = json.loads(body)
     have = [str(v.get('version')) for v in mod.get('versions') or []]
     print(f'hub      status={mod.get("status")}, versions {", ".join(have) or "none"}')
     if args.version in have:
         raise SystemExit(f'{args.version} is already on the hub')
 
-    client_id = game_version_id(session, csrf, client)
+    client_id = game_version_id(session, csrf, client, mod_id)
     notes = changelog_of(args.version)
     print(f'client   {client} is id {client_id} on the hub')
     print(f'notes    {len(notes)} characters from CHANGELOG.md'
@@ -236,7 +265,7 @@ def main() -> None:
     # One POST creates the version. The fields are the ones the edit page
     # sends, and `mod` is in the body rather than the path.
     created = {
-        'mod': MOD_ID,
+        'mod': mod_id,
         'game_version': client_id,
         'version': args.version,
         'is_visible': True,
