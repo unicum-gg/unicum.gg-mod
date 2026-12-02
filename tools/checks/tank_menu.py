@@ -238,3 +238,55 @@ def check_account_card_is_the_core_s():
         merged.update(share)
     check('each contributor owns its own keys of the hangar state',
           merged == {'account': {'linked': True}, 'shown': False})
+
+
+def check_state_reaches_a_later_model():
+    """State published before the hangar exists still reaches it.
+
+    The order is not ours to choose: the account card installs with the core,
+    which is before the tank button, which is long before the garage draws a
+    single menu. So the first thing it publishes is published to nobody, and
+    what must not happen is for that to count as done.
+
+    It did: the merge kept the part, found it unchanged on every tick after,
+    and returned. The card drew its shell and never got its account, which is
+    what a player saw as no card at all.
+    """
+    import weakref
+    from unicum.core.tank_button import button
+
+    class Model(object):
+        def __init__(self):
+            self.got = []
+
+        def _setString(self, prop, text):
+            self.got.append(text)
+
+    held = button.live_models
+    try:
+        button._parts = {}
+        button._pushed = weakref.WeakKeyDictionary()
+        button.live_models = lambda: []
+        part = {'account': {'linked': True, 'name': '_Winnie'}}
+        button.set_state('account', part)
+        check('publishing with nothing on screen keeps the part', button._parts['account'] == part)
+
+        model = Model()
+        button.live_models = lambda: [model]
+        # The same part again: this is the tick a second later, and the only
+        # thing that changed is that the hangar now has a model.
+        button.set_state('account', part)
+        check('and the next tick hands it to a model that has appeared since',
+              len(model.got) == 1 and '_Winnie' in model.got[0])
+
+        button.set_state('account', part)
+        check('while a model that already has it is not written to again',
+              len(model.got) == 1)
+
+        button.set_state('twitch', {'shown': True})
+        check('and another product changing its part reaches it too',
+              len(model.got) == 2 and '_Winnie' in model.got[1] and 'shown' in model.got[1])
+    finally:
+        button.live_models = held
+        button._parts = {}
+        button._pushed = weakref.WeakKeyDictionary()

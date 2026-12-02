@@ -133,10 +133,15 @@ def set_state(name, part):
 
     `part` is merged at the top level, so a contributor owns the keys it
     names and nothing else: the account card owns `account`, the Twitch panel
-    owns the rest. Called again with an equal part, this does nothing.
+    owns the rest.
+
+    An unchanged part is NOT a reason to stop here, and that cost an hour: the
+    account card publishes once as it installs, before the hangar exists, so
+    the part was remembered with nobody to give it to and every tick after
+    found it unchanged and did nothing. The card drew its shell and never got
+    its account. What makes a repeat cheap is `_pushed`, which is per MODEL,
+    so a model that appears later still gets the state.
     """
-    if _parts.get(name) == part:
-        return
     _parts[name] = part
     merged = {}
     for share in _parts.values():
