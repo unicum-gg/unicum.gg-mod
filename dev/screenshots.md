@@ -1,0 +1,132 @@
+# Screenshots to take, by where you are in the game
+
+Ordered by game location, not by hub page: one pass through the garage, one
+battle, one post-battle, one detachment room. A shot usually serves more than
+one page, and which page it lands on is sorted out afterwards.
+
+## Before starting
+
+- **Native resolution**, windowed or not. 2560x1440 is ideal; the hub serves a
+  screenshot at 1600px wide, so anything smaller loses the badge digits.
+- **The hub crops the thumbnail to 412x218**, which is about 1.9:1 and almost
+  always the middle of the image. Put the thing being shown near the centre
+  where you can, or say so and it gets cropped by hand.
+- **Never use the Escape menu to frame a shot**: it dims the whole screen.
+- **Pick a battle with mixed clans** so the language flags actually appear, and
+  one where the teams are not all one rating colour.
+- A quick settings pass first, so the shots show the features switched on:
+  Figures shown = **Both**, Win rate = **Overall**, Battles = **Overall**,
+  Contacts list = **Ratings and flags**, Minimap labels = **Vehicle and
+  player**. Put them back afterwards if you prefer them otherwise.
+
+Mark each one done here as you go.
+
+## In the garage
+
+- [ ] **G1. The garage, whole screen.** The unicum.gg account card under the
+      mission cards, linked, and the Twitch panel below it. The wide shot that
+      says what the mod looks like.
+- [ ] **G2. The account card alone**, close in. Linked, showing the name.
+- [ ] **G3. The vehicle menu button.** The row of hexagon buttons above the
+      crew, with the unicum.gg one among the game's own.
+- [ ] **G4. The tank menu open**, all its entries readable: Specifications,
+      Performances, Marks, History, Videos, Community, the three AI entries,
+      Open build, Share build.
+- [ ] **G5. Right-click on a tank in the carousel**, with "Open on unicum.gg"
+      and "Ask an AI" visible under the game's own entries.
+- [ ] **G6. The contacts list open**, flags and figures pinned on the right of
+      each row. Scroll to a part of the list with several different flags.
+- [ ] **G7. A player's profile window**, flags and the rating after the name in
+      the title.
+- [ ] **G8. The Twitch panel with real chat in it**, several messages, badges
+      visible. Needs the channel live or recently active.
+- [ ] **G9. The Twitch panel folded to its header**, and **G10** the panel
+      being resized, if you can catch it. Nice to have, not essential.
+- [ ] **G11. The Twitch card unlinked**, the small state that says "Link your
+      Twitch to see your chat here". Only if you can get back to it easily.
+
+## The settings window
+
+- [ ] **S1. The unicum.gg tab, Main sub-tab**, showing the sub-tab row with
+      every mod installed.
+- [ ] **S2. The Statistics sub-tab**, with the **live preview row** visible
+      under a dropdown. That preview is the single most convincing shot in the
+      whole mod: it shows the player exactly what they will get.
+- [ ] **S3. The Twitch sub-tab**, with the channel line and Connect.
+- [ ] **S4. The Reload sub-tab**, the dropdown open on its three choices:
+      Never, Every gun, Autoloaders only.
+- [ ] **S5. The third-party settings window**, the sidebar showing the
+      unicum.gg entries, one per installed mod.
+
+## Loading into a battle
+
+- [ ] **B1. The loading screen**, both team lists with badges and flags, and
+      each team's average after its name. Take it early, it does not last.
+
+## In battle
+
+- [ ] **B2. The players panel, both sides**, badges and flags, with the vehicle
+      icons. The core shot of the whole mod.
+- [ ] **B3. The same panel with Alt held**, if you have a screen set to show on
+      Alt, so the difference is visible.
+- [ ] **B4. Names above vehicles**, several tanks in view, badge and flags
+      beside each name. Needs enemies visible, so a spotting moment.
+- [ ] **B5. The Tab screen of a random battle**, the modern one, with the
+      columns, the chips naming them, and the team averages on the header.
+- [ ] **B6. The minimap**, close in, with player names beside the vehicles.
+- [ ] **B7. The battle chat with Twitch messages in it**: the Twitch logo,
+      viewer badges, names in their own colours.
+- [ ] **B8. The chat receiver selector showing TO TWITCH**, next to TO TEAM and
+      TO ALL.
+- [ ] **B9. The Twitch chat window over the battle**, if you run it in window
+      mode.
+- [ ] **B10. The team chat right after a reload announcement**, showing the
+      game's own "Reloading!" line. Switch Announce reloading to Every gun
+      first, and take it with a slow gun so the line stays legible.
+- [ ] **B11. The same with a clip gun**, where the line names the shells in the
+      magazine. Nice to have.
+
+## After the battle
+
+- [ ] **A1. The battle results screen**, both teams, the two rating columns
+      beside the tables and the averages on the header lines.
+- [ ] **A2. The REPLAY tab**, with the map, the dots and the clock running.
+      Wait the minute it takes to arrive.
+- [ ] **A3. The REPLAY tab while it waits**, showing the "Waiting for the
+      battle to reach unicum.gg" line. Honest and reassuring; nice to have.
+
+## Detachment room and Stronghold
+
+- [ ] **D1. The detachment member list**, the Rating column carrying our rating
+      with its chip header, the flags column beside it, and the detachment
+      average next to the title.
+- [ ] **D2. The sort dropdown open**, all six orders visible, including the one
+      named after your rating, e.g. "By 30d WNX".
+- [ ] **D3. The same list before and after sorting by rating**, two shots, so
+      the pair can be shown side by side.
+- [ ] **D4. The volunteers panel** with flags and ratings on the names.
+- [ ] **D5. The Stronghold window**, the detachment list on the left with the
+      rewritten Rating column and the clan flags.
+- [ ] **D6. The Stronghold rating column sorted**, the arrow visible on the
+      header.
+
+## What each page gets
+
+| page | shots |
+|---|---|
+| The pack, 7928 | G1, G4, S1, B2, B5, A1, G8, D1 |
+| Statistics, 8265 | B2, B5, B1, B4, A1, A2, G6, D1, D5, S2 |
+| Twitch, 8266 | G8, B7, B8, B9, S3, G11 |
+| Reload Announcer, 8264 | B10, S4, B11 |
+| Detachment Sort, 8267 | D2, D3, D1 |
+
+The hub takes up to five per page in the gallery, so the first two in each row
+are the ones that have to be right.
+
+## What I make from them
+
+- A cover per page, 1600px wide and about 2:1, in the site's own colours, with
+  the mod's name. The pack already has one; the four others have none.
+- Crops to the thumbnail ratio where the subject is off centre.
+- Nothing is invented: no mocked-up interface, no numbers that are not really
+  on your screen.
