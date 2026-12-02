@@ -91,7 +91,7 @@ PRODUCTS = collections.OrderedDict((product.key, product) for product in (
         title='unicum.gg Statistics',
         mod_id='gg.unicum.statistics',
         entry='mod_unicum_ratings',
-        hub=None,
+        hub=8265,
         # One directory, code and assets together, which is what the move
         # bought: the folder says who owns what, so this does not have to.
         owns=('unicum/statistics',),
@@ -101,7 +101,7 @@ PRODUCTS = collections.OrderedDict((product.key, product) for product in (
         title='unicum.gg Twitch',
         mod_id='gg.unicum.twitch',
         entry='mod_unicum_twitch',
-        hub=None,
+        hub=8266,
         owns=('unicum/twitch',),
     ),
     Product(
@@ -109,7 +109,7 @@ PRODUCTS = collections.OrderedDict((product.key, product) for product in (
         title='unicum.gg Reload Announcer',
         mod_id='gg.unicum.reload',
         entry='mod_unicum_reload',
-        hub=None,
+        hub=8264,
         owns=('unicum/reload',),
     ),
     Product(
@@ -117,7 +117,7 @@ PRODUCTS = collections.OrderedDict((product.key, product) for product in (
         title='unicum.gg Detachment Sort',
         mod_id='gg.unicum.skirmish',
         entry='mod_unicum_skirmish',
-        hub=None,
+        hub=8267,
         owns=('unicum/skirmish',),
     ),
 ))

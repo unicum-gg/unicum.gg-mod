@@ -52,6 +52,13 @@ Every player's rating and the languages their clan speaks, from unicum.gg, on th
 
 Public statistics only: nothing about enemy positions, reload timers, or anything the game hides from you.
 
+**More from unicum.gg**
+
+- [The full pack](https://wgmods.net/7928/): every unicum.gg product in a single install
+- [Twitch](https://wgmods.net/8266/): your Twitch chat in battle and in the garage
+- [Reload Announcer](https://wgmods.net/8264/): tells your team you are reloading, as F8 does
+- [Detachment Sort](https://wgmods.net/8267/): order the skirmish room member list
+
 Links
 [Website](https://unicum.gg)
 [Discord](https://discord.gg/Hqbfb8YPbU)

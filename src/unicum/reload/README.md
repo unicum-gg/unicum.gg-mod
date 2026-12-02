@@ -36,6 +36,13 @@ It is set to **Never** when you install it. Nothing is ever written in your team
 
 It presses a button the game already gives you, on your own vehicle, with the game's own message. It reads nothing the game hides.
 
+**More from unicum.gg**
+
+- [The full pack](https://wgmods.net/7928/): every unicum.gg product in a single install
+- [Statistics](https://wgmods.net/8265/): player ratings and language flags across the game
+- [Twitch](https://wgmods.net/8266/): your Twitch chat in battle and in the garage
+- [Detachment Sort](https://wgmods.net/8267/): order the skirmish room member list
+
 Links
 [Website](https://unicum.gg)
 [Discord](https://discord.gg/Hqbfb8YPbU)

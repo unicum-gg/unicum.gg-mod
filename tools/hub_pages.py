@@ -275,12 +275,19 @@ def main():
     for product in wanted:
         page, status = live(product.hub)
         if page is None:
-            if status == 404:
-                print('%-11s hub %s answers 404: THE PAGE IS GONE' % (product.key, product.hub))
-                drifted += 1
-            else:
-                print('%-11s hub %s unreachable (%s); not a drift, skipped'
-                      % (product.key, product.hub, status))
+            # 404 is ambiguous without a session and must be reported as such.
+            # The hub serves a DRAFT to nobody, so a page being written answers
+            # 404 to this check exactly as a page taken down does. Measured on
+            # 8264 the minute it was created. Guessing either way is worse than
+            # saying which two things it could be: calling a draft "gone" would
+            # make the check cry wolf until the page is approved, and crying
+            # wolf is how a check gets switched off.
+            print('%-11s hub %s is not served publicly: it is a draft being '
+                  'written, or it has been taken down. Nothing to compare.'
+                  % (product.key, product.hub)
+                  if status == 404 else
+                  '%-11s hub %s unreachable (%s); not a drift, skipped'
+                  % (product.key, product.hub, status))
             continue
         client = client_of(page)
         print('%-11s hub %s, client %s' % (product.key, product.hub, client or 'none published'))

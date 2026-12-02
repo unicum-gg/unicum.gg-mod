@@ -55,6 +55,13 @@ Subscriber, moderator, VIP, broadcaster and the rest are drawn as images, both T
 
 It reads your own Twitch chat and shows it to you. It reads nothing from the game that the game does not already show you, and it never writes in the game's own chat.
 
+**More from unicum.gg**
+
+- [The full pack](https://wgmods.net/7928/): every unicum.gg product in a single install
+- [Statistics](https://wgmods.net/8265/): player ratings and language flags across the game
+- [Reload Announcer](https://wgmods.net/8264/): tells your team you are reloading, as F8 does
+- [Detachment Sort](https://wgmods.net/8267/): order the skirmish room member list
+
 Links
 [Website](https://unicum.gg)
 [Discord](https://discord.gg/Hqbfb8YPbU)

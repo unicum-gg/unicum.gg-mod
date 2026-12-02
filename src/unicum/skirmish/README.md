@@ -36,6 +36,13 @@ Sorting moves what you see on screen and nothing else. Each seat keeps its own n
 
 It reorders a list the game already shows you, on your own screen. It reveals nothing that was not already on it.
 
+**More from unicum.gg**
+
+- [The full pack](https://wgmods.net/7928/): every unicum.gg product in a single install
+- [Statistics](https://wgmods.net/8265/): player ratings and language flags across the game
+- [Twitch](https://wgmods.net/8266/): your Twitch chat in battle and in the garage
+- [Reload Announcer](https://wgmods.net/8264/): tells your team you are reloading, as F8 does
+
 Links
 [Website](https://unicum.gg)
 [Discord](https://discord.gg/Hqbfb8YPbU)
