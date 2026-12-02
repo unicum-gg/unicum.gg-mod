@@ -41,7 +41,7 @@ def _on_item(args):
     if isinstance(item, basestring):
         # Whoever registered for this prefix (button.follow_items): the core's
         # account card, the Twitch panel, or nobody when that archive is not
-        # installed. The core used to call into the Twitch product here, which
+        # installed. The core used to call into the Twitch mod here, which
         # is the one place it named one.
         from unicum.core.tank_button.button import item_handler
         handler = item_handler(item)

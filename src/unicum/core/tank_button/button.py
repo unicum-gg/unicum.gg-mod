@@ -37,21 +37,21 @@ _ICONS_MARK = '__MENU_ICONS__'
 _PANEL_ICONS_MARK = '__PANEL_ICONS__'
 _CHECK_SECONDS = 1.0
 
-#: What each product puts into the hangar, in the order it registered.
+#: What each mod puts into the hangar, in the order it registered.
 #:
 #: The hangar takes ONE script and ONE stylesheet, so they are composed from
 #: whatever is installed. This was six constants naming the tank menu, the
 #: account card and the Twitch panel, which is why the core still named a
-#: product, and why `web/` had to stay at the package root while every product
-#: moved into a folder of its own. A product registers its own paths now, and
+#: mod, and why `web/` had to stay at the package root while every mod
+#: moved into a folder of its own. A mod registers its own paths now, and
 #: an archive that is not installed registers nothing.
 _assets = []
 
 
 def follow_assets(name, script, style, icons=None):
-    """Put one product's script, style and images into the hangar.
+    """Put one mod's script, style and images into the hangar.
 
-    Paths are package-relative, as `resources.py` takes them, so each product
+    Paths are package-relative, as `resources.py` takes them, so each mod
     names files inside its own folder. Registering the same name twice
     replaces it, which is what a reload does.
     """
@@ -76,9 +76,9 @@ def asset_sources(only=None):
 def _icon_uris():
     """Every registered image, keyed by its name, as data URIs.
 
-    One dictionary for the whole hangar rather than one per product: the
+    One dictionary for the whole hangar rather than one per mod: the
     account card draws three images out of the folder the Twitch panel also
-    reads, and `close` is drawn by both. Split per product, the panel would
+    reads, and `close` is drawn by both. Split per mod, the panel would
     lose the one it shares.
     """
     paths = []
@@ -89,7 +89,7 @@ def _icon_uris():
 
 
 def asset_code(only=None):
-    """(script, style) for the hangar, or for one product alone."""
+    """(script, style) for the hangar, or for one mod alone."""
     uris = _icon_uris()
     parts, styles = [], []
     for name, script, style, icons in _assets:
@@ -120,7 +120,7 @@ _TWITCH = 5
 #: What each contributor last handed over, merged into the one blob the
 #: hangar reads. The hangar has a single state property, and it used to be
 #: written straight from the Twitch panel -- which is how the account card,
-#: a core surface, came to live inside the Twitch product and vanish with it.
+#: a core surface, came to live inside the Twitch mod and vanish with it.
 _parts = {}
 
 #: The models each merged blob has already reached, so a tick that changes
@@ -156,7 +156,7 @@ def set_state(name, part):
 
 #: Who answers the messages the hangar sends back, by the prefix of the item.
 #:
-#: A registry rather than a branch, so the core names no product: the Twitch
+#: A registry rather than a branch, so the core names no mod: the Twitch
 #: panel registers `twitch`, the account card registers `account`, and a
 #: player without one of those archives simply has no handler for it.
 _handlers = {}
@@ -247,7 +247,7 @@ class TankButton(object):
     def _check_sources(self):
         """Put the hangar's code in every button when any part changes on disk.
 
-        Every registered product at once: a product installed later, or a file
+        Every registered mod at once: a mod installed later, or a file
         edited in development, both land here.
         """
         # Inside a release every stamp is None, and the code is read once.

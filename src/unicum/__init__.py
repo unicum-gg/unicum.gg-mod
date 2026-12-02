@@ -1,29 +1,29 @@
-"""Entry point for the reloadable half of the mod, product by product.
+"""Entry point for the reloadable half of the pack, mod by mod.
 
 The dev bootstrap calls `start(generation)` and `stop()`, and reimports this
 package whenever a source file under src/ changes, which is what lets the game
 stay running across edits. A released archive's entry calls
-`start(product=...)` and `stop(product=...)` for the one product it carries
-(dev/mod_unicum_product.py.in).
+`start(mod=...)` and `stop(mod=...)` for the one mod it carries
+(dev/mod_unicum_entry.py.in).
 
 Both functions must be safe to call at any time and in any order: a reload is
 nothing more than stop() followed by a fresh start().
 
-WHY THE CORE AND THE PRODUCTS ARE SEPARATE FUNCTIONS
+WHY THE CORE AND THE MODS ARE SEPARATE FUNCTIONS
 
-The mod ships as a core plus one archive per product (tools/products.py). The
+The pack ships as a core plus one archive per mod (tools/mods.py). The
 core owns what the client only gives once -- the two Scaleform views, the
-Gameface layouts, the settings window, the session -- and a product adds its
+Gameface layouts, the settings window, the session -- and a mod adds its
 own surfaces on top. So the core is brought up first and only once, and each
-product gets its OWN session, which is what lets one be taken back off
+mod gets its OWN session, which is what lets one be taken back off
 without touching the others.
 
-NOTHING A PRODUCT OWNS IS IMPORTED AT THE TOP OF THIS FILE
+NOTHING A MOD OWNS IS IMPORTED AT THE TOP OF THIS FILE
 
-It used to import all five, which is what `products.DEBTS` recorded: in a
+It used to import all five, which is what `mods.DEBTS` recorded: in a
 split install those modules are in archives this one does not carry, so a
 top-level import of them would take the whole core down on a player who
-unzipped one product and not another. Each product's imports sit inside its
+unzipped one mod and not another. Each mod's imports sit inside its
 own function instead, and an ImportError there means that archive is simply
 not installed.
 """
@@ -40,21 +40,21 @@ from unicum.core.textures import FlagCache
 
 VERSION = '0.1.0-dev'
 
-#: What this core offers the products installed beside it.
+#: What this core offers the mods installed beside it.
 #:
 #: Raised only when something is taken away or changes meaning, never for an
-#: addition, so a product keeps working against every later core. Each
-#: product's entry point refuses politely when its own minimum is higher,
-#: because the core arrives in every product's zip at the same path and the
+#: addition, so a mod keeps working against every later core. Each
+#: mod's entry point refuses politely when its own minimum is higher,
+#: because the core arrives in every mod's zip at the same path and the
 #: last zip a player unpacked is the core they have.
 API = 1
 
 _logger = logging.getLogger('unicum')
 
-#: The core's session, and one per product installed on top of it.
+#: The core's session, and one per mod installed on top of it.
 _core = None
 _products = {}
-#: What the core built, handed to every product. None while the core is down.
+#: What the core built, handed to every mod. None while the core is down.
 _shared = None
 
 
@@ -69,13 +69,13 @@ class _Shared(object):
     __slots__ = ('settings', 'link', 'window', 'tab', 'lookup', 'scales', 'flags', 'badges')
 
 
-def start(generation=0, product=None):
-    """Install the core, and the product asked for or every one present.
+def start(generation=0, mod=None):
+    """Install the core, and the mod asked for or every one present.
 
     `generation` stays the first argument because the dev bootstrap passes it
     positionally, from a stub already installed in the client.
     """
-    if product is None:
+    if mod is None:
         stop()
         _start_core(generation)
         try:
@@ -83,7 +83,7 @@ def start(generation=0, product=None):
                 _start_product(key, generation)
         except Exception:
             # Rolled back for the reason `_start_core` rolls itself back, and
-            # it is easy to miss here: a product's modules are imported inside
+            # it is easy to miss here: a mod's modules are imported inside
             # its own install function, so a module that does not compile no
             # longer breaks the package import, it breaks AFTER the core is
             # up. Leaving the core installed while the loader forgets the
@@ -92,25 +92,25 @@ def start(generation=0, product=None):
             stop()
             raise
         return
-    if product == 'core':
+    if mod == 'core':
         if _core is None:
             _start_core(generation)
         return
-    if product not in _PRODUCTS:
-        raise ValueError('no such product: %s' % product)
+    if mod not in _PRODUCTS:
+        raise ValueError('no such mod: %s' % mod)
     if _core is None:
         _start_core(generation)
-    _start_product(product, generation)
+    _start_product(mod, generation)
 
 
-def stop(product=None):
-    """Release the product asked for, or every product and then the core."""
+def stop(mod=None):
+    """Release the mod asked for, or every mod and then the core."""
     global _core, _shared
-    if product is not None and product != 'core':
-        session = _products.pop(product, None)
+    if mod is not None and mod != 'core':
+        session = _products.pop(mod, None)
         if session is None:
             return
-        _logger.info('stop %s: generation=%s', product, session.generation)
+        _logger.info('stop %s: generation=%s', mod, session.generation)
         session.close()
         return
     for key in list(_products):
@@ -126,7 +126,7 @@ def stop(product=None):
 
 
 def installed():
-    """Which products are up, the core included, as a set of their keys.
+    """Which mods are up, the core included, as a set of their keys.
 
     Read at render time rather than passed once, because the settings window
     draws whatever is installed WHEN it draws: a player who has the core and
@@ -137,7 +137,7 @@ def installed():
 
 
 def _start_core(generation):
-    """Everything the client only gives once, built before any product."""
+    """Everything the client only gives once, built before any mod."""
     global _core, _shared
     if _core is not None:
         stop()
@@ -205,7 +205,7 @@ def _install_probe(session):
 
     Read like `config.py` reads `local_settings`: present on one machine and
     absent everywhere else, the released archives included, because
-    `tools/products.py` ships it with no product. Its absence is the case this
+    `tools/mods.py` ships it with no mod. Its absence is the case this
     is written for, not a break.
     """
     try:
@@ -237,7 +237,7 @@ def _start_twitch(session, shared):
     """The Twitch chat, in the garage panel and over the battle.
 
     This wires itself INTO the core's two settings surfaces rather than the
-    core reaching for it: the core must not name a product, and a player can
+    core reaching for it: the core must not name a mod, and a player can
     have the core without this archive, in which case neither window is ever
     told about a chat.
     """
@@ -263,7 +263,7 @@ def _start_skirmish(session, shared):
     sorting.install(session, shared.settings)
 
 
-#: Every product, in the order they are installed. Ratings first, because it is
+#: Every mod, in the order they are installed. Ratings first, because it is
 #: the one a player is most likely to be looking at while the rest come up.
 _ORDERED = (
     ('statistics', _start_statistics),
@@ -276,7 +276,7 @@ _INSTALLERS = dict(_ORDERED)
 
 
 def _start_product(key, generation):
-    """Install one product in a session of its own, or say why it did not."""
+    """Install one mod in a session of its own, or say why it did not."""
     if key in _products:
         stop(key)
     session = Session(generation)
@@ -285,7 +285,7 @@ def _start_product(key, generation):
     except ImportError:
         session.close()
         # Either the archive is not installed beside the core, which is the
-        # normal case for a player who unzipped one product and not another,
+        # normal case for a player who unzipped one mod and not another,
         # or one of its modules does not import, which is a bug. The two look
         # identical from here, so the traceback is logged rather than dropped.
         _logger.info('%s not started: its modules are not importable', key, exc_info=True)

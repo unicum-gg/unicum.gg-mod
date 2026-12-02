@@ -2,7 +2,7 @@
 
 The same settings as the page izeberg's modsSettingsApi draws (page.py), the
 same variables with the same choices, laid out instead for a window this mod
-draws itself: one sub-tab per installed product, framed groups in two columns,
+draws itself: one sub-tab per installed mod, framed groups in two columns,
 a line a setting. Split from page.py when the two renderers together grew past
 the four hundred lines a module is kept under.
 
@@ -70,8 +70,8 @@ def native_page(values, channel=u'', linked=False, card_shown=True,
         for row in rows:
             lines.append(u'preview\t' + row)
 
-    # One sub-tab per product the player has, where there were three that mixed
-    # a place in the game with a product: Garage, Battle, Twitch. A player who
+    # One sub-tab per mod the player has, where there were three that mixed
+    # a place in the game with a mod: Garage, Battle, Twitch. A player who
     # installed the reload announcer and nothing else was shown every rating
     # option in the mod and a Twitch tab with no chat behind it.
     #

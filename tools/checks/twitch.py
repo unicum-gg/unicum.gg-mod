@@ -931,10 +931,10 @@ def check_borrowed_decor():
     import re
     from checks.common import REPO
 
-    # One file from each product: the card is the core's and the panel is
+    # One file from each mod: the card is the core's and the panel is
     # Twitch's, and they wear the same borrowed hangar classes.
-    def read(product, name):
-        with open(os.path.join(REPO, 'src', 'unicum', product, 'web', 'hangar', name)) as handle:
+    def read(mod, name):
+        with open(os.path.join(REPO, 'src', 'unicum', mod, 'web', 'hangar', name)) as handle:
             return handle.read()
 
     card_js, card_css = read('core', 'account_card.js'), read('core', 'account_card.css')

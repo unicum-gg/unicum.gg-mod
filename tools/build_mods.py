@@ -1,37 +1,37 @@
-"""Build one .wotmod per product, and one zip per hub page.
+"""Build one .wotmod per mod, and one zip per hub page.
 
-    python tools/build_products.py --version 1.0.0
+    python tools/build_mods.py --version 1.0.0
 
-Writes, for the products declared in tools/products.py:
+Writes, for the mods declared in tools/mods.py:
 
-  dist/gg.unicum_<version>.wotmod            the core: every product needs it
-  dist/gg.unicum.statistics_<version>.wotmod    one per product
+  dist/gg.unicum_<version>.wotmod            the core: every mod needs it
+  dist/gg.unicum.statistics_<version>.wotmod    one per mod
   ...
-  dist/<product>_<version>_wot_<client>.zip  one per hub page, laid out as the
+  dist/<mod>_<version>_wot_<client>.zip  one per hub page, laid out as the
                                              game folder and carrying THREE
-                                             archives: the product, the core,
+                                             archives: the mod, the core,
                                              and openwg_gameface
 
 WHY THE CORE RIDES IN EVERY ZIP AND HAS NO PAGE OF ITS OWN
 
-Using the core is the condition of using a product: it carries the account
+Using the core is the condition of using a mod: it carries the account
 link, the uploads, the settings window and the shared canvas. Giving it a hub
 page of its own would make the mandatory archive the one that has to clear a
 review, and a page that asks for an account link and sends data is the page a
 reviewer stops on. So it rides along instead, exactly as openwg_gameface
-already does, at a fixed path so a copy from another product's zip is
+already does, at a fixed path so a copy from another mod's zip is
 overwritten rather than loaded twice.
 
 That makes the LAST zip a player unpacked the core they have, which is why
 the entry points check `unicum.API` rather than trusting the core to be the
-one they shipped with (dev/mod_unicum_product.py.in says what happens when it
+one they shipped with (dev/mod_unicum_entry.py.in says what happens when it
 is not).
 
 WHAT THIS CANNOT DO YET
 
 The core's `unicum/__init__.py` still installs all 30 features and imports
-every product to do it, which `products.DEBTS` records. Until that is one
-entry per product, a core archive built here imports modules it does not
+every mod to do it, which `mods.DEBTS` records. Until that is one
+entry per mod, a core archive built here imports modules it does not
 ship, so these archives assemble but do not run. The splitting of the
 features is the src/ half of the work; this is the build half, and it is kept
 out of build_release.py so the single-archive path that ships today stays
@@ -48,7 +48,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-import products
+import mods
 from build_release import GAMEFACE, VERSION, compile_all, game_version, python27
 from install_dev import AS3_BUILD, FLAGS_BUILD, ICON_BUILD, RES
 
@@ -57,11 +57,11 @@ SRC = REPO / 'src'
 # A subfolder of its own: the CORE's archive is named from its mod id, which
 # is the mod's, so it would overwrite the single archive build_release.py
 # still writes beside it. It did, once, and sent me looking for a missing
-# product in the wrong file.
-DIST = REPO / 'dist' / 'products'
-TEMPLATE = REPO / 'dev' / 'mod_unicum_product.py.in'
+# mod in the wrong file.
+DIST = REPO / 'dist' / 'mods'
+TEMPLATE = REPO / 'dev' / 'mod_unicum_entry.py.in'
 
-#: A product's description comes from its README, which is also its hub page.
+#: A mod's description comes from its README, which is also its hub page.
 #:
 #: It used to be a second file under dev/descriptions, written by hand beside
 #: the page text it duplicated. Two files holding the same sentence is how one
@@ -69,7 +69,7 @@ TEMPLATE = REPO / 'dev' / 'mod_unicum_product.py.in'
 #: README's opening paragraph is the summary a player gets on the portal, so it
 #: is the summary the archive's meta.xml gets too. See tools/hub_pages.py.
 
-#: What the core offers its products, raised only when something is taken away
+#: What the core offers its mods, raised only when something is taken away
 #: or changes meaning, never for an addition. The entry points compare against
 #: it so an older zip overwriting a newer core is a refusal with a reason
 #: rather than a loop of caught exceptions.
@@ -82,8 +82,8 @@ ICONS = {
 }
 
 
-def description(product) -> str:
-    """The product's one-paragraph summary, read from its English README.
+def description(mod) -> str:
+    """The mod's one-paragraph summary, read from its English README.
 
     Its first paragraph, not the whole page: meta.xml's <description> is one
     line in a mod manager's list, and the page it now shares a source with is
@@ -91,9 +91,9 @@ def description(product) -> str:
     same, and the paragraph is rejoined with spaces because a README writes a
     <br>-joined block as several source lines.
     """
-    path = REPO / products.SRC / 'unicum' / product.key / 'README.md'
+    path = REPO / mods.SRC / 'unicum' / mod.key / 'README.md'
     if not path.is_file():
-        raise SystemExit(str(path) + " is missing: write " + product.key
+        raise SystemExit(str(path) + " is missing: write " + mod.key
                          + "'s README, it is the text its hub page and its meta.xml show")
     lines = path.read_text(encoding='utf-8').splitlines()
     if not lines or not lines[0].startswith('# '):
@@ -110,15 +110,15 @@ def description(product) -> str:
 
 
 
-def stage(product, scratch: Path, version: str) -> Path:
-    """This product's own sources in a scratch tree, with the version in them."""
-    root = scratch / product.key
+def stage(mod, scratch: Path, version: str) -> Path:
+    """This mod's own sources in a scratch tree, with the version in them."""
+    root = scratch / mod.key
     package = root / 'unicum'
     for path in sorted(SRC.rglob('*')):
         if not path.is_file() or path.suffix in ('.pyc', '.pyo'):
             continue
         rel = path.relative_to(SRC).as_posix()
-        if products.owner(rel) != product.key:
+        if mods.owner(rel) != mod.key:
             continue
         target = root / rel
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -132,9 +132,9 @@ def stage(product, scratch: Path, version: str) -> Path:
             raise SystemExit('VERSION not found in src/unicum/__init__.py')
         init.write_text(text, encoding='utf-8')
 
-    entry = root / f'{product.entry}.py'
+    entry = root / f'{mod.entry}.py'
     text = TEMPLATE.read_text(encoding='utf-8')
-    for name, value in (('__PRODUCT__', product.key),
+    for name, value in (('__MOD__', mod.key),
                         ('__CORE_API__', str(CORE_API))):
         if name not in text:
             raise SystemExit(f'{TEMPLATE} has no {name} to substitute')
@@ -146,10 +146,10 @@ def stage(product, scratch: Path, version: str) -> Path:
     return root
 
 
-def members(product, root: Path) -> list[tuple[Path, str]]:
+def members(mod, root: Path) -> list[tuple[Path, str]]:
     """(file on disk, path inside the .wotmod), in a stable order."""
     out: list[tuple[Path, str]] = [
-        (root / f'{product.entry}.pyc', f'res/scripts/client/gui/mods/{product.entry}.pyc')]
+        (root / f'{mod.entry}.pyc', f'res/scripts/client/gui/mods/{mod.entry}.pyc')]
 
     package = root / 'unicum'
     if package.is_dir():
@@ -158,7 +158,7 @@ def members(product, root: Path) -> list[tuple[Path, str]]:
                 out.append((path, 'res/scripts/client/unicum/'
                             + path.relative_to(package).as_posix()))
 
-    mine = lambda rel: products.shipper(rel) == product.key
+    mine = lambda rel: mods.shipper(rel) == mod.key
 
     for swf in sorted(AS3_BUILD.glob('*.swf')):
         if mine(f'build/as3/{swf.name}'):
@@ -188,39 +188,39 @@ def members(product, root: Path) -> list[tuple[Path, str]]:
     return out
 
 
-def meta(product, version: str) -> str:
+def meta(mod, version: str) -> str:
     return ('<root>\n'
-            f'    <id>{product.mod_id}</id>\n'
+            f'    <id>{mod.mod_id}</id>\n'
             f'    <version>{version}</version>\n'
-            f'    <name>{product.title}</name>\n'
-            f'    <description>{description(product)}</description>\n'
+            f'    <name>{mod.title}</name>\n'
+            f'    <description>{description(mod)}</description>\n'
             '</root>\n')
 
 
-def archive(product, root: Path, version: str) -> Path:
-    target = DIST / f'{product.mod_id}_{version}.wotmod'
-    files = members(product, root)
+def archive(mod, root: Path, version: str) -> Path:
+    target = DIST / f'{mod.mod_id}_{version}.wotmod'
+    files = members(mod, root)
     # Stored, never deflated: the client rejected deflated members in 2.3.1.3.
     with zipfile.ZipFile(target, 'w', zipfile.ZIP_STORED) as handle:
-        handle.writestr('meta.xml', meta(product, version))
+        handle.writestr('meta.xml', meta(mod, version))
         for path, inside in files:
             handle.write(path, inside)
     print(f'  {target.name}: {len(files)} files, {target.stat().st_size / 1024:.0f} KB')
     return target
 
 
-def bundle(product, built: dict, version: str, client: str) -> Path:
-    """The zip a player unzips: this product, the core it needs, and openwg."""
+def bundle(mod, built: dict, version: str, client: str) -> Path:
+    """The zip a player unzips: this mod, the core it needs, and openwg."""
     gameface = sorted(GAMEFACE.glob('net.openwg.gameface_*.wotmod'))
     if len(gameface) != 1:
         raise SystemExit(f'expected one net.openwg.gameface_*.wotmod in {GAMEFACE}, '
                          f'found {len(gameface)}')
-    for stale in DIST.glob(f'{product.mod_id}_{version}_wot_*.zip'):
+    for stale in DIST.glob(f'{mod.mod_id}_{version}_wot_*.zip'):
         stale.unlink()
-    target = DIST / f'{product.mod_id}_{version}_wot_{client}.zip'
+    target = DIST / f'{mod.mod_id}_{version}_wot_{client}.zip'
     folder = f'mods/{client}'
     with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as handle:
-        handle.write(built[product.key], f'{folder}/{built[product.key].name}')
+        handle.write(built[mod.key], f'{folder}/{built[mod.key].name}')
         handle.write(built['core'], f'{folder}/{built["core"].name}')
         handle.write(gameface[0], f'{folder}/net.openwg/{gameface[0].name}')
     print(f'  {target.name}: {target.stat().st_size / 1024:.0f} KB')
@@ -228,28 +228,28 @@ def bundle(product, built: dict, version: str, client: str) -> Path:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description='Build one .wotmod per unicum.gg product.')
+    parser = argparse.ArgumentParser(description='Build one .wotmod per unicum.gg mod.')
     parser.add_argument('--version', required=True, help='x.y.z')
     parser.add_argument('--python27', help="path to Python 2.7 (the client's version)")
     parser.add_argument('--game-version', help='the client the zips target, e.g. 2.4.2.0')
     parser.add_argument('--game', default=r'C:/Games/World_of_Tanks_EU',
                         help='an installed client, whose paths.xml names the folder it reads')
-    parser.add_argument('--only', nargs='*', metavar='PRODUCT',
-                        help='build these products and the core (default: all)')
+    parser.add_argument('--only', nargs='*', metavar='MOD',
+                        help='build these mods and the core (default: all)')
     args = parser.parse_args()
     if not VERSION.match(args.version):
         raise SystemExit('--version must be x.y.z')
 
-    wanted = set(args.only or products.PRODUCTS) | {'core'}
-    unknown = wanted - set(products.PRODUCTS)
+    wanted = set(args.only or mods.MODS) | {'core'}
+    unknown = wanted - set(mods.MODS)
     if unknown:
-        raise SystemExit(f'unknown product(s): {", ".join(sorted(unknown))}')
+        raise SystemExit(f'unknown mod(s): {", ".join(sorted(unknown))}')
 
-    # Asked for every product before anything is built: finding out that the
+    # Asked for every mod before anything is built: finding out that the
     # fourth has no description after three archives are on disk is a worse
     # failure than refusing up front.
     for key in sorted(wanted):
-        description(products.PRODUCTS[key])
+        description(mods.MODS[key])
 
     py27 = python27(args.python27)
     client = game_version(args.game_version, Path(args.game) if args.game else None)
@@ -259,19 +259,19 @@ def main() -> None:
     built: dict = {}
     with tempfile.TemporaryDirectory() as scratch:
         roots = {}
-        for key in products.PRODUCTS:
+        for key in mods.MODS:
             if key not in wanted:
                 continue
-            roots[key] = stage(products.PRODUCTS[key], Path(scratch), args.version)
+            roots[key] = stage(mods.MODS[key], Path(scratch), args.version)
         compile_all(py27, Path(scratch))
         print('archives')
         for key, root in roots.items():
-            built[key] = archive(products.PRODUCTS[key], root, args.version)
+            built[key] = archive(mods.MODS[key], root, args.version)
         print('zips')
         for key in roots:
             if key == 'core':
                 continue
-            bundle(products.PRODUCTS[key], built, args.version, client)
+            bundle(mods.MODS[key], built, args.version, client)
 
 
 if __name__ == '__main__':

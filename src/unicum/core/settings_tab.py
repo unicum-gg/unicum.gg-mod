@@ -2,7 +2,7 @@
 
 The tab is drawn by the mod's AS3 views (as3/src/unicum/SettingsTab.as, added
 to the window by SettingsTabs.as), with the game's own controls, in one
-sub-tab per installed product: unicum.gg for the core, then Ratings, Twitch
+sub-tab per installed mod: unicum.gg for the core, then Ratings, Twitch
 and Reloading if their archives are there. It holds the very settings of the modsSettingsApi
 page (settings_window/page.py), the same variables with the same choices, and both
 write settings.json, so either shows what the other changed.
@@ -80,13 +80,13 @@ class SettingsTab(object):
             return self._drawing
 
     def _installed(self):
-        """The products that are up. Asked of the package root, late and in a
+        """The mods that are up. Asked of the package root, late and in a
         try: the tab is core, so it must draw even if that answer is missing."""
         try:
             from unicum import installed
             return installed()
         except Exception:
-            _logger.exception('could not read which products are installed')
+            _logger.exception('could not read which mods are installed')
             return None
 
     def _page(self):

@@ -3,9 +3,9 @@
 A CORE surface, and it had to be made one. It is drawn by the hangar injector
 (tank_button/button.py), which is the core's, but its state and its buttons
 lived in the Twitch garage panel, and its script and stylesheet shipped in the
-Twitch archive. So a player who installed any product WITHOUT Twitch had no
+Twitch archive. So a player who installed any mod WITHOUT Twitch had no
 card at all, which is to say no way to link their account from the garage --
-on the very product whose whole job is the account. Measured on 2026-12-02
+on the very mod whose whole job is the account. Measured on 2026-12-02
 with a core-and-reload install: the card appeared only once the Twitch archive
 was added.
 

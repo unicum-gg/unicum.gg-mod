@@ -141,9 +141,9 @@ def template(values, channel=u'', linked=False, card_shown=True,
     def show(surface):
         return choice(_SURFACE_LABELS[surface], _show_key(surface), [c[0] for c in SHOW_CHOICES])
 
-    # One page per product, because the window's own sidebar lists a line per
+    # One page per mod, because the window's own sidebar lists a line per
     # registered mod: five archives are five lines there, not one page holding
-    # everybody's settings. `installed` of a single key asks for that product
+    # everybody's settings. `installed` of a single key asks for that mod
     # alone; None asks for the lot, which is what the checks want.
     #
     # The native tab does the same thing with sub-tabs (native.py): it has one

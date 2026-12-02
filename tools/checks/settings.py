@@ -394,11 +394,11 @@ def check_settings_window():
           forced.sends_loadouts() and forced.sends_replays() and forced.sends_battles())
     tabs = lambda page: [line.split(u'\t')[1] for line in page.split(u'\n')
                         if line.startswith(u'tab\t')]
-    check('the settings tab draws one sub-tab per product it knows',
+    check('the settings tab draws one sub-tab per mod it knows',
           [line[1] for line in lines if line[0] == u'tab']
           == [u'Main', u'Statistics', u'Twitch', u'Reload'])
     # The point of the split, and what a player with one archive sees: the
-    # core's own sub-tab and that product's, and not the three others' options.
+    # core's own sub-tab and that mod's, and not the three others' options.
     alone = native_page(values, installed={'core', 'reload'})
     check('and only the ones installed, when it is told which',
           tabs(alone) == [u'Main', u'Reload'])
@@ -509,7 +509,7 @@ def check_settings_registration(workdir):
         settings = Settings(Session(generation=0), store=os.path.join(workdir, 'registration.json'))
         page = window_module.SettingsWindow(Session(generation=0), settings, link)
         page.install()
-        check('the window registers one entry per installed product',
+        check('the window registers one entry per installed mod',
               len(api.templates) == len(api.pushed) and len(api.templates) >= 1)
         from unicum.core.settings_window.window import PRODUCT_ENTRIES
         check('and the sidebar names them so they sit together in it',
@@ -521,9 +521,9 @@ def check_settings_registration(workdir):
 
         page._check_state()
         check('a link that hides both draws both boxes ticked', drawn[-1][:2] == (True, True))
-        # The page is told which products are installed, so it leaves out the
+        # The page is told which mods are installed, so it leaves out the
         # settings of archives the player does not have, as the native tab does.
-        check('and the page is told which products are installed',
+        check('and the page is told which mods are installed',
               drawn[-1][2] is None or isinstance(drawn[-1][2], set))
         # The API keeps its own copy of every value it is given and hands that
         # back as the player's choice, so what is pushed has to say the same as
@@ -650,7 +650,7 @@ def check_api_page_follows_products():
         every, few = vars_of(whole), vars_of(alone)
         check('the third-party page draws everything when it is told nothing',
               {'metric', 'twitchGarage', 'autoReload', 'tankButton'} <= every)
-        check('and only the installed products when it is told which',
+        check('and only the installed mods when it is told which',
               'autoReload' in few and 'tankButton' in few and 'accountCard' in few)
         check('so no rating setting is offered without that archive',
               not ({'metric', 'window', 'maxFlags', 'minimapNames'} & few))
@@ -658,9 +658,9 @@ def check_api_page_follows_products():
               not ({'twitchGarage', 'twitchBattle', 'twitchPanelText'} & few))
         check('and the page is smaller for it, not merely reordered',
               len(few) < len(every))
-        # The two edges: the smallest product that still has a page, and the
+        # The two edges: the smallest mod that still has a page, and the
         # one that has none. An entry opening on nothing is worse than no
-        # entry, so the window skips a product whose page is empty.
+        # entry, so the window skips a mod whose page is empty.
         from unicum.core.settings_window.window import PRODUCT_ENTRIES
         pages = dict((key, template(values, installed={key}, title=title))
                      for key, _linkage, title in PRODUCT_ENTRIES)
@@ -673,9 +673,9 @@ def check_api_page_follows_products():
         # and a setting removed from one survived in the other. What must hold
         # is that a player can reach the SAME settings either way.
         #
-        # Not product by product: the shapes differ on purpose. The tab is one
+        # Not mod by mod: the shapes differ on purpose. The tab is one
         # window whose core sub-tab is always there, since the core always is;
-        # this page is one entry per product, so the core's settings belong to
+        # this page is one entry per mod, so the core's settings belong to
         # the Main entry alone. The union is what compares.
         from unicum.core.settings_window.native import native_page
 

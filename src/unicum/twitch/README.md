@@ -57,7 +57,7 @@ It reads your own Twitch chat and shows it to you. It reads nothing from the gam
 
 **More from unicum.gg**
 
-- [The full pack](https://wgmods.net/7928/): every unicum.gg product in a single install
+- [The full pack](https://wgmods.net/7928/): every unicum.gg mod in a single install
 - [Statistics](https://wgmods.net/8265/): player ratings and language flags across the game
 - [Reload Announcer](https://wgmods.net/8264/): tells your team you are reloading, as F8 does
 - [Detachment Sort](https://wgmods.net/8267/): order the skirmish room member list

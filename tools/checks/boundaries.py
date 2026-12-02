@@ -1,16 +1,16 @@
-"""The product boundaries, enforced.
+"""The mod boundaries, enforced.
 
-`tools/products.py` says which product owns each file. This reads every import
-in the tree and fails when one crosses a boundary it may not: a product
-reaching into another product, or the core reaching into any of them.
+`tools/mods.py` says which mod owns each file. This reads every import
+in the tree and fails when one crosses a boundary it may not: a mod
+reaching into another mod, or the core reaching into any of them.
 
-Direction is the whole rule. A product may take anything from the core, which
-is why the core is the condition of installing a product at all. The core may
-take nothing from a product, because a core that needs one is not a core: it
-would ship an archive that does not work on its own and every product's zip
+Direction is the whole rule. A mod may take anything from the core, which
+is why the core is the condition of installing a mod at all. The core may
+take nothing from a mod, because a core that needs one is not a core: it
+would ship an archive that does not work on its own and every mod's zip
 would carry a dependency nobody declared.
 
-Products may not see each other either, and that is the rule the split is
+Mods may not see each other either, and that is the rule the split is
 really about. A player installs Ratings without Twitch, so a deferred import
 of `twitch_panel` from a ratings module is not a style question: it is an
 ImportError on a machine that does not have that archive, caught and retried
@@ -34,7 +34,7 @@ import tempfile
 from checks.common import check, REPO
 from checks.imports import _module_file, _modules
 
-import products
+import mods
 
 
 def _resolve(rel, node):
@@ -87,7 +87,7 @@ def _rel_of(dotted):
     path = _module_file(dotted)
     if not path:
         return None
-    return os.path.relpath(path, os.path.join(REPO, products.SRC)).replace(os.sep, '/')
+    return os.path.relpath(path, os.path.join(REPO, mods.SRC)).replace(os.sep, '/')
 
 
 #: The trees the build ships from, beside the package. `build/` is generated,
@@ -106,19 +106,19 @@ def _unclaimed_outside_src():
         for folder, _, files in os.walk(base):
             for name in sorted(files):
                 rel = os.path.relpath(os.path.join(folder, name), REPO).replace(os.sep, '/')
-                if products.not_shipped(rel) or products.shipper(rel):
+                if mods.not_shipped(rel) or mods.shipper(rel):
                     continue
                 unclaimed.append(rel)
     return unclaimed, absent
 
 
 def check_products():
-    """Every file belongs to one product, and no import crosses a boundary."""
+    """Every file belongs to one mod, and no import crosses a boundary."""
     homeless, crossings = [], {}
 
     for rel, tree in _modules():
-        mine = products.owner(rel)
-        if mine is None and not products.unshipped(rel):
+        mine = mods.owner(rel)
+        if mine is None and not mods.unshipped(rel):
             homeless.append(rel)
             continue
         if mine is None:
@@ -130,59 +130,59 @@ def check_products():
                 # `checks/imports.py` is the one that judges whether a name
                 # exists; a module that does not resolve is its finding.
                 continue
-            theirs = products.owner(target)
+            theirs = mods.owner(target)
             if theirs is None or theirs == mine or theirs == 'core':
                 continue
             crossings.setdefault(rel, []).append('%s:%d -> %s (%s)'
                                                  % (rel, line, dotted, theirs))
 
-    check('every file of the package belongs to a product%s'
+    check('every file of the package belongs to a mod%s'
           % ('' if not homeless else ': ' + ', '.join(sorted(homeless))),
           not homeless)
 
     # The assets are not imported, so they are checked by ownership alone.
     assets = []
-    src = os.path.join(REPO, products.SRC)
+    src = os.path.join(REPO, mods.SRC)
     for folder, _, files in os.walk(src):
         for name in sorted(files):
             if name.endswith('.py') or name.endswith('.pyc'):
                 continue
             rel = os.path.relpath(os.path.join(folder, name), src).replace(os.sep, '/')
-            if products.owner(rel) is None and not products.unshipped(rel):
+            if mods.owner(rel) is None and not mods.unshipped(rel):
                 assets.append(rel)
-    check('every asset of the package belongs to a product%s'
+    check('every asset of the package belongs to a mod%s'
           % ('' if not assets else ': ' + ', '.join(sorted(assets))), not assets)
 
-    declared = set(products.SEAMS) | set(products.DEBTS)
+    declared = set(mods.SEAMS) | set(mods.DEBTS)
     found = set(crossings)
     surprises = sorted(crossings[rel][0] for rel in found - declared)
     paid = sorted(declared - found)
-    check('no import crosses a product boundary undeclared%s'
+    check('no import crosses a mod boundary undeclared%s'
           % ('' if not surprises else ': ' + '; '.join(surprises)), not surprises)
     check('every declared seam and debt still exists%s'
           % ('' if not paid else ', but these are gone and can be deleted from '
-             'products.SEAMS or products.DEBTS: ' + ', '.join(paid)), not paid)
+             'mods.SEAMS or mods.DEBTS: ' + ', '.join(paid)), not paid)
 
     unclaimed, absent = _unclaimed_outside_src()
-    check('every file the build ships from outside src belongs to a product%s'
+    check('every file the build ships from outside src belongs to a mod%s'
           % ('' if not unclaimed else ': ' + ', '.join(sorted(unclaimed))), not unclaimed)
     if absent:
         print('       not built, so not checked: %s' % ', '.join(absent))
 
     counts = {}
     for rel, _ in _modules():
-        key = products.owner(rel)
+        key = mods.owner(rel)
         if key:
             counts[key] = counts.get(key, 0) + 1
     print('       ' + ', '.join('%s %d' % (key, counts.get(key, 0))
-                                for key in products.PRODUCTS))
+                                for key in mods.MODS))
 
 
 def check_one_product(bigworld):
-    """A product installs on its own, and comes back off without the others.
+    """A mod installs on its own, and comes back off without the others.
 
     The capability the whole split rests on, exercised rather than reasoned
-    about: a player who unzipped one product has the core and that product
+    about: a player who unzipped one mod has the core and that mod
     and nothing else, and the client calls `fini` on each archive in an order
     nobody controls.
     """
@@ -195,12 +195,12 @@ def check_one_product(bigworld):
     unicum.stop()
     outside = len(bigworld.scheduled)
 
-    unicum.start(product='twitch')
-    check('one product brings the core up with it', unicum._core is not None)
+    unicum.start(mod='twitch')
+    check('one mod brings the core up with it', unicum._core is not None)
     check('and installs itself and nothing else', list(unicum._products) == ['twitch'])
 
     unicum.stop('twitch')
-    check('stopping a product leaves the core standing',
+    check('stopping a mod leaves the core standing',
           unicum._core is not None and not unicum._products)
     unicum.stop()
     check('and stop() then closes the core, leaving nothing of its own queued',
@@ -208,11 +208,11 @@ def check_one_product(bigworld):
 
     # Back to the whole mod: every check after this one expects it installed.
     unicum.start()
-    check('every product is installed again', len(unicum._products) == len(unicum._PRODUCTS))
+    check('every mod is installed again', len(unicum._products) == len(unicum._PRODUCTS))
 
 
 #: What the core-alone child prints when it has done each thing asked of it.
-_ALONE = ('core alone started', 'absent product skipped', 'core alone stopped clean')
+_ALONE = ('core alone started', 'absent mod skipped', 'core alone stopped clean')
 
 _CHILD = '''"""Run by check_core_alone in a tree stripped to the core archive."""
 import os, sys
@@ -230,12 +230,12 @@ bigworld = FakeBigWorld()
 install_fake_client(bigworld)
 sys.path.insert(0, src)
 import unicum
-unicum.start(product='core')
+unicum.start(mod='core')
 assert unicum._core is not None and not unicum._products, unicum._products
 print('core alone started')
-unicum.start(product='statistics')
+unicum.start(mod='statistics')
 assert not unicum._products, unicum._products
-print('absent product skipped')
+print('absent mod skipped')
 unicum.stop()
 assert unicum._core is None and not bigworld.scheduled, bigworld.scheduled
 print('core alone stopped clean')
@@ -243,15 +243,15 @@ print('core alone stopped clean')
 
 
 def check_core_alone():
-    """The core starts with no product module on disk, which is the whole point.
+    """The core starts with no mod module on disk, which is the whole point.
 
     The property every other piece of the split rests on, and the one a test
     inside this process cannot ask: `unicum` is already imported here, from
-    the whole tree. So the tree is copied, everything a product owns is
+    the whole tree. So the tree is copied, everything a mod owns is
     deleted, and the question is put to a child interpreter.
 
     What it must survive is a player who unzipped the core and nothing else:
-    the core comes up, asking for a product that is not installed leaves it
+    the core comes up, asking for a mod that is not installed leaves it
     uninstalled rather than raising, and stopping leaves nothing queued.
     """
     work = tempfile.mkdtemp(prefix='unicum-core-alone-')
@@ -266,7 +266,7 @@ def check_core_alone():
                 if rel.endswith('.pyc'):
                     os.remove(path)
                     continue
-                if products.owner(rel) in (None, 'core'):
+                if mods.owner(rel) in (None, 'core'):
                     kept += 1
                 else:
                     os.remove(path)
@@ -282,7 +282,7 @@ def check_core_alone():
         out = done.communicate()[0]
         said = [line.strip() for line in out.splitlines()]
         missing = [want for want in _ALONE if want not in said]
-        check('the core starts with no product module on disk (%d core files, %d removed)%s'
+        check('the core starts with no mod module on disk (%d core files, %d removed)%s'
               % (kept, dropped,
                  '' if not missing else ': ' + out[-600:].decode('utf-8', 'replace')),
               done.returncode == 0 and not missing)
@@ -291,7 +291,7 @@ def check_core_alone():
 
 
 #: A package-relative resource path, as `resources.py` takes them: forward
-#: slashes, under a product's own `web/` or the core's.
+#: slashes, under a mod's own `web/` or the core's.
 _ASSET = re.compile(r'^(?:\w+/)?web(?:/[\w.-]+)*$')
 
 
@@ -302,12 +302,12 @@ def check_package_assets():
     a string relative to the package and answers None when the file is
     nowhere, and its callers log what they lost and carry on, so a path that
     moved shows up as a surface that quietly stopped drawing. Moving the
-    products' `web/` trees in with their code is exactly the move that breaks
+    mods' `web/` trees in with their code is exactly the move that breaks
     them, and there is no import to catch it.
     """
-    src = os.path.join(REPO, products.SRC, 'unicum')
+    src = os.path.join(REPO, mods.SRC, 'unicum')
     missing, seen = [], 0
-    for folder, _, files in os.walk(os.path.join(REPO, products.SRC)):
+    for folder, _, files in os.walk(os.path.join(REPO, mods.SRC)):
         for name in sorted(files):
             if not name.endswith('.py'):
                 continue
@@ -320,28 +320,28 @@ def check_package_assets():
                     continue
                 seen += 1
                 if not os.path.exists(os.path.join(src, *value.split('/'))):
-                    rel = os.path.relpath(path, os.path.join(REPO, products.SRC))
+                    rel = os.path.relpath(path, os.path.join(REPO, mods.SRC))
                     missing.append('%s names %s' % (rel.replace(os.sep, '/'), value))
     check('every asset path the code names exists (%d checked)%s'
           % (seen, '' if not missing else ': ' + '; '.join(sorted(missing))), not missing)
 
 
 def check_product_entry():
-    """The entry a product ships asks for ITS product, by keyword.
+    """The entry a mod ships asks for ITS mod, by keyword.
 
     `start` takes the generation first, because the dev bootstrap already
-    installed in a client passes it positionally. So a product entry that
-    sends its name positionally puts it in the generation and leaves `product`
+    installed in a client passes it positionally. So a mod entry that
+    sends its name positionally puts it in the generation and leaves `mod`
     None, which makes start() do the FULL start: every archive's entry then
     tears the others down and rebuilds them, and the log says
     `generation=reload`. That shipped, and the only sign of it was that one
     line.
     """
-    path = os.path.join(REPO, 'dev', 'mod_unicum_product.py.in')
+    path = os.path.join(REPO, 'dev', 'mod_unicum_entry.py.in')
     with open(path) as handle:
         text = handle.read()
-    check('the product entry starts its own product by keyword',
-          'unicum.start(product=PRODUCT)' in text
-          and 'unicum.start(PRODUCT)' not in text)
+    check('the mod entry starts its own mod by keyword',
+          'unicum.start(mod=MOD)' in text
+          and 'unicum.start(MOD)' not in text)
     check('and stops it by name, which stop() takes first',
-          'unicum.stop(PRODUCT)' in text)
+          'unicum.stop(MOD)' in text)

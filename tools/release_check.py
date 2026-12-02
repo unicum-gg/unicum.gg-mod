@@ -106,14 +106,14 @@ def main():
         check('the package is the compiled one from the package',
               os.path.dirname(unicum.__file__) == os.path.join(res, 'scripts', 'client', 'unicum'))
         # Not "a session exists" any more: since the split, `installed()` names
-        # every product that came up, so this asserts the entry point brought up
+        # every mod that came up, so this asserts the entry point brought up
         # the whole package rather than merely reaching the core. The expected
-        # set comes from the manifest, so a product added later is covered
+        # set comes from the manifest, so a mod added later is covered
         # without touching this line.
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-        import products
-        check('the entry point started the mod, and every product it ships',
-              entry._loaded is unicum and unicum.installed() == set(products.PRODUCTS))
+        import mods
+        check('the entry point started the mod, and every mod it ships',
+              entry._loaded is unicum and unicum.installed() == set(mods.MODS))
 
         from unicum.core import badge_png, resources
         # As in the client, where the package is no directory on disk.

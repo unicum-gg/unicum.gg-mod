@@ -19,5 +19,5 @@ node_modules/
 .venv/
 .DS_Store
 
-# Product descriptions are public text their author writes.
+# Mod descriptions are public text their author writes.
 # A placeholder lets a local build run without inventing one.

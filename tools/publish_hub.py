@@ -76,14 +76,14 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-import products
+import mods
 
 REPO = Path(__file__).resolve().parent.parent
 DIST = REPO / 'dist'
 
 BASE = 'https://wgmods.net'
 
-#: Which page a product is published on lives in the manifest, so this script
+#: Which page a mod is published on lives in the manifest, so this script
 #: does not hold a second copy of a number that would drift from it. 7928 is
 #: the pack, which is the core's page.
 def owner_url(mod_id):
@@ -196,8 +196,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--version', required=True, help='the mod version, x.y.z')
-    parser.add_argument('--product', default='core',
-                        help='which product to publish; default core, which is the pack')
+    parser.add_argument('--mod', default='core',
+                        help='which mod to publish; default core, which is the pack')
     parser.add_argument('--zip', type=Path, help='the archive; dist/unicum.gg_<version>_wot_<client>.zip by default')
     parser.add_argument('--send', action='store_true',
                         help='actually add the version; without it nothing is written')
@@ -205,26 +205,26 @@ def main() -> None:
     if not VERSION.match(args.version):
         raise SystemExit('--version must be x.y.z')
 
-    product = products.PRODUCTS.get(args.product)
-    if product is None:
-        raise SystemExit(f'no product {args.product!r}; one of '
-                         + ', '.join(products.PRODUCTS))
-    if not product.hub:
-        raise SystemExit(f'{product.key} has no hub page yet '
-                         '(products.py carries the id once it has one)')
-    mod_id = product.hub
+    mod = mods.MODS.get(args.mod)
+    if mod is None:
+        raise SystemExit(f'no mod {args.mod!r}; one of '
+                         + ', '.join(mods.MODS))
+    if not mod.hub:
+        raise SystemExit(f'{mod.key} has no hub page yet '
+                         '(mods.py carries the id once it has one)')
+    mod_id = mod.hub
 
-    # The pack's zip sits in dist/, a product's in dist/products/, and each is
-    # named for the archive it installs rather than for the product key.
-    if product.key == 'core':
+    # The pack's zip sits in dist/, a mod's in dist/mods/, and each is
+    # named for the archive it installs rather than for the mod key.
+    if mod.key == 'core':
         folder, stem = DIST, 'unicum.gg'
     else:
-        folder, stem = DIST / 'products', product.mod_id
+        folder, stem = DIST / 'mods', mod.mod_id
     pattern = f'{stem}_{args.version}_wot_*.zip'
     archive = args.zip or next(folder.glob(pattern), folder / pattern)
     if not archive.is_file():
         raise SystemExit(f'{archive} is not there; build it first')
-    print(f'product  {product.key}, hub page {mod_id}')
+    print(f'mod  {mod.key}, hub page {mod_id}')
     session, csrf = credentials()
 
     client = client_of(archive)

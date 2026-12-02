@@ -1,11 +1,11 @@
-"""One product of unicum.gg: the entry point the client imports.
+"""One mod of unicum.gg: the entry point the client imports.
 
-`tools/build_products.py` packages this into `scripts/client/gui/mods/` of
-each product's .wotmod, substituting `__PRODUCT__`, `__CORE_API__` and
+`tools/build_mods.py` packages this into `scripts/client/gui/mods/` of
+each mod's .wotmod, substituting `__MOD__`, `__CORE_API__` and
 `__version__`. The package it drives sits in `scripts/client/unicum/`, split
 across the archives: the core ships `unicum/__init__` and everything shared,
-each product ships its own modules, and ResMgr serves the merged directory
-(measured 2026-12-01, see tools/products.py).
+each mod ships its own modules, and ResMgr serves the merged directory
+(measured 2026-12-01, see tools/mods.py).
 
 WHY THIS ASKS RATHER THAN ASSUMES
 
@@ -33,60 +33,60 @@ import logging
 # this module (`__version__`): it is the only thing they can see of a mod.
 __version__ = '0.0.0'
 
-#: Which product this entry drives, written in by the build.
-PRODUCT = '__PRODUCT__'
+#: Which mod this entry drives, written in by the build.
+MOD = '__MOD__'
 
-#: The oldest core this product can run on, written in by the build.
+#: The oldest core this mod can run on, written in by the build.
 #:
 #: An integer rather than a version string, because the question is not "which
 #: release is this" but "does the core still offer what I call". The core
 #: raises `unicum.API` when it takes something away or changes its meaning,
-#: never for an addition, so a product keeps working against every later core.
-#: That matters because the core arrives in every product's zip at the same
+#: never for an addition, so a mod keeps working against every later core.
+#: That matters because the core arrives in every mod's zip at the same
 #: path, so the LAST zip a player unpacked is the core they have.
 CORE_API = __CORE_API__
 
-_logger = logging.getLogger('unicum.bootstrap.__PRODUCT__')
+_logger = logging.getLogger('unicum.bootstrap.__MOD__')
 
 _started = False
 
 
 def init():
-    """Bring the core up if nobody has yet, then install this product."""
+    """Bring the core up if nobody has yet, then install this mod."""
     global _started
     try:
         import unicum
     except ImportError:
         _logger.error('%s needs the unicum.gg core, which is not installed: '
-                      'unzip the release again, it carries both archives', PRODUCT)
+                      'unzip the release again, it carries both archives', MOD)
         return
     offered = getattr(unicum, 'API', 0)
     if offered < CORE_API:
         _logger.error('%s needs unicum.gg core API %d and the installed core offers %d; '
                       'install the newest release of any unicum.gg mod to update the core',
-                      PRODUCT, CORE_API, offered)
+                      MOD, CORE_API, offered)
         return
     try:
         # By keyword: `start` takes the generation first, because the dev
         # bootstrap already in the client passes that positionally. Sent
-        # positionally from here the product lands in the generation and
-        # start() does the FULL start instead of this one product, which
+        # positionally from here the mod lands in the generation and
+        # start() does the FULL start instead of this one mod, which
         # is what it did: every entry tore the others down and rebuilt them.
-        unicum.start(product=PRODUCT)
+        unicum.start(mod=MOD)
     except Exception:
-        _logger.exception('%s failed to start', PRODUCT)
+        _logger.exception('%s failed to start', MOD)
         return
     _started = True
 
 
 def fini():
-    """Take this product's own surfaces back off, and only those.
+    """Take this mod's own surfaces back off, and only those.
 
     The core is not closed here, and deliberately: the entries run in an
-    undefined order, so a product cannot know it is the last, and tearing the
-    core down to rebuild it for the next product would throw away the
+    undefined order, so a mod cannot know it is the last, and tearing the
+    core down to rebuild it for the next mod would throw away the
     settings, the account link and the lookup cache. The core archive always
-    has its own entry, since every product's zip carries it, and that one
+    has its own entry, since every mod's zip carries it, and that one
     closes everything.
     """
     global _started
@@ -95,6 +95,6 @@ def fini():
     _started = False
     try:
         import unicum
-        unicum.stop(PRODUCT)
+        unicum.stop(MOD)
     except Exception:
-        _logger.exception('%s failed to stop', PRODUCT)
+        _logger.exception('%s failed to stop', MOD)

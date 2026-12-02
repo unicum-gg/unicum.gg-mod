@@ -38,7 +38,7 @@ It presses a button the game already gives you, on your own vehicle, with the ga
 
 **More from unicum.gg**
 
-- [The full pack](https://wgmods.net/7928/): every unicum.gg product in a single install
+- [The full pack](https://wgmods.net/7928/): every unicum.gg mod in a single install
 - [Statistics](https://wgmods.net/8265/): player ratings and language flags across the game
 - [Twitch](https://wgmods.net/8266/): your Twitch chat in battle and in the garage
 - [Detachment Sort](https://wgmods.net/8267/): order the skirmish room member list

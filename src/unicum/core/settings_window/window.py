@@ -21,10 +21,10 @@ from unicum.core.settings_window.page import (channel_label,
 
 _logger = logging.getLogger('unicum.core.settings_window.window')
 
-#: One entry per product, as (product key, linkage, the name its line shows).
+#: One entry per mod, as (mod key, linkage, the name its line shows).
 #:
-#: The linkage is the mod id its archive carries (tools/products.py), so the
-#: window's own store keys a product's page to the archive that brought it.
+#: The linkage is the mod id its archive carries (tools/mods.py), so the
+#: window's own store keys a mod's page to the archive that brought it.
 #: The names share a prefix on purpose: the sidebar sorts by name, so they sit
 #: together instead of scattering through the other authors' mods.
 PRODUCT_ENTRIES = (
@@ -110,9 +110,9 @@ class SettingsWindow(object):
         self._api = g_modsSettingsApi
         self._register()
         # The window's own refresh, and it has to be the window's: it used to
-        # be armed inside follow_twitch, which only the Twitch product calls.
+        # be armed inside follow_twitch, which only the Twitch mod calls.
         # A player without that archive got no poll at all, so the entries of
-        # the products installed after the core never appeared.
+        # the mods installed after the core never appeared.
         self._session.repeat(2.0, self._check_state)
         self._session.on_close(self._remove)
         self._settings.on_change(self._on_settings)
@@ -147,7 +147,7 @@ class SettingsWindow(object):
                  self._battles_hidden(), tuple(preview_lines(self._drawing)),
                  tuple(tuple(surface_preview_lines(self._drawing, surface))
                        for surface in _GARAGE_SURFACES),
-                 # The products the player has. They install AFTER the core, so
+                 # The mods the player has. They install AFTER the core, so
                  # the first registration is the core's alone and this is what
                  # brings the others in, one poll later.
                  self._installed_key())
@@ -175,7 +175,7 @@ class SettingsWindow(object):
         return bool(self._link.battles_hidden)
 
     def _installed(self):
-        """Which products are up, or None when the package root cannot say.
+        """Which mods are up, or None when the package root cannot say.
 
         Asked late and in a try for the reason settings_tab asks the same way:
         this window belongs to the core, and the core must draw even when that
@@ -186,20 +186,20 @@ class SettingsWindow(object):
             from unicum import installed
             return installed()
         except Exception:
-            _logger.exception('could not read which products are installed')
+            _logger.exception('could not read which mods are installed')
             return None
 
     def _installed_key(self):
-        """The installed products as something a state tuple can compare."""
+        """The installed mods as something a state tuple can compare."""
         installed = self._installed()
         return None if installed is None else tuple(sorted(installed))
 
     def _entries(self):
-        """(linkage, title, product) for each product that has settings to show.
+        """(linkage, title, mod) for each mod that has settings to show.
 
         The window lists a line per registered mod in its own sidebar, so a
         player who installed two archives sees two lines rather than one page
-        holding the settings of three they do not have. A product with nothing
+        holding the settings of three they do not have. A mod with nothing
         to configure registers nothing: an entry that opens on an empty page
         is worse than no entry.
         """
@@ -230,7 +230,7 @@ class SettingsWindow(object):
             shown.append(linkage)
         # Said here rather than in install(), which runs while only the core is
         # up and could therefore only ever name the core, whether or not the
-        # products later arrived. They install after it and this is what
+        # mods later arrived. They install after it and this is what
         # registers for them, so this is the only place that knows what the
         # window actually offers.
         if shown != self._shown:

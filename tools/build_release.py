@@ -49,7 +49,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-import products
+import mods
 from install_dev import AS3_BUILD, FLAGS_BUILD, ICON_BUILD, PYTHON27_CANDIDATES, RES
 
 REPO = Path(__file__).resolve().parent.parent
@@ -73,11 +73,11 @@ DESCRIPTION = ('Player ratings and language flags across the game, the unicum.gg
                'garage, and your Twitch chat in battle and in the garage.')
 
 # Never shipped, read from the manifest so one list serves both builds: a
-# developer's own settings and anything else declared product-less. This used
+# developer's own settings and anything else declared mod-less. This used
 # to be the literal {'local_settings.py'}, which is how every release up to
 # 0.11.1 shipped maneuvers_probe.pyc, a probe that asks the client for a clan
 # gateway token and writes it to a path only its author has.
-EXCLUDED = {path.split('/')[-1] for path in products.UNSHIPPED}
+EXCLUDED = {path.split('/')[-1] for path in mods.UNSHIPPED}
 
 # The two folders the rating and Twitch badges are written into used to be
 # shipped here, each holding a 1x1 marker, because the client indexes its
@@ -177,7 +177,7 @@ def members(stage: Path) -> list[tuple[Path, str]]:
     package = stage / 'unicum'
     for path in sorted(package.rglob('*')):
         # .py because the sources are compiled and never shipped; .md because a
-        # product's README is its hub page's text (tools/hub_pages.py), written
+        # mod's README is its hub page's text (tools/hub_pages.py), written
         # for players reading the portal, not a runtime asset. Everything else
         # under the package IS an asset and ships.
         if not path.is_file() or path.suffix in ('.py', '.md'):

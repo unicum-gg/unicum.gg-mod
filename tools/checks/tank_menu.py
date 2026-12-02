@@ -208,26 +208,26 @@ def check_account_card_is_the_core_s():
     """The card draws and acts without the Twitch archive installed.
 
     The bug this closes, stated as the two halves it had: its script and
-    stylesheet shipped in the Twitch product, and its state and buttons lived
-    in the Twitch garage panel. So the one product whose whole job is the
+    stylesheet shipped in the Twitch mod, and its state and buttons lived
+    in the Twitch garage panel. So the one mod whose whole job is the
     account could not show the card that links one.
     """
     import sys
     sys.path.insert(0, os.path.join(REPO, 'tools'))
-    import products
+    import mods
     from unicum.core.account_card import PREFIX
     from unicum.core.tank_button import button
 
     for asset in ('unicum/core/web/hangar/account_card.js',
                   'unicum/core/web/hangar/account_card.css'):
         check('%s ships with the core' % asset.split('/')[-1],
-              products.owner(asset) == 'core')
+              mods.owner(asset) == 'core')
 
     button._handlers = {}
     button.follow_items(PREFIX, lambda args: None)
     check('the card claims its own messages',
           button.item_handler('accountProfile') is not None)
-    check('and claims nothing of another product',
+    check('and claims nothing of another mod',
           button.item_handler('twitchSend') is None)
 
     button._parts = {}
@@ -284,7 +284,7 @@ def check_state_reaches_a_later_model():
               len(model.got) == 1)
 
         button.set_state('twitch', {'shown': True})
-        check('and another product changing its part reaches it too',
+        check('and another mod changing its part reaches it too',
               len(model.got) == 2 and '_Winnie' in model.got[1] and 'shown' in model.got[1])
     finally:
         button.live_models = held

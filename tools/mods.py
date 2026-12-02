@@ -1,11 +1,17 @@
-"""Which product each file of the mod belongs to, and what that costs.
+"""Which mod each file belongs to, and what that costs.
 
-The mod ships as one archive today. It is becoming several: a core that every
-product requires, and one archive per product, each with its own page on the
-hub. This file is the boundary, and `tools/checks/products.py` makes the CI
-refuse any edge that crosses it.
+THE WORDS. A **mod** is one shipped thing with its own page on the hub:
+Statistics, Twitch, Reload Announcer, Detachment Sort. The **pack** is all
+of them in one install, which is also the core's own page. "The mod" alone,
+anywhere in this repo, still means the whole of unicum.gg, and a mod by
+somebody else is said so.
 
-WHY A MANIFEST RATHER THAN A FOLDER PER PRODUCT
+The pack shipped as one archive until 0.12.0. It is now several: a core that
+every mod requires, and one archive per mod, each with its own page. This
+file is the boundary, and `tools/checks/boundaries.py` makes the CI refuse
+any edge that crosses it.
+
+WHY A MANIFEST RATHER THAN A FOLDER PER MOD
 
 Because the package stays ONE package. `unicum` is a single Python namespace
 split across archives, and that is MEASURED, not assumed: on 2026-12-01 two
@@ -17,7 +23,7 @@ listed `['__init__.pyc', 'extra.pyc']`, one file from each archive. So the
 split is a build-time fact, not a source-tree fact, and moving 103 files to
 express it would break every import in one commit and prove nothing.
 
-No other mod installed on that machine relies on this: across 20+ archives
+No mod by anyone else on that machine relies on this: across 20+ archives
 from several authors, the only directories two of them share are the common
 ancestors `scripts/client`, `scripts/client/gui` and `scripts/client/gui/mods`.
 The client's own loader is the precedent, since `gui.mods` is a package whose
@@ -25,25 +31,26 @@ submodules come from every installed .wotmod.
 
 WHY THE CORE IS NOT OPTIONAL
 
-It is the condition of using any of the products: a player who wants the
-reload announcement installs the core too, and the core is what carries the
-account link and the uploads. That is deliberate. It also means the core
-never needs a page of its own: every product's zip ships it alongside, the
-way the vendored Gameface dependency already rides along at the path other
-mods use, so the file is overwritten instead of existing twice.
+It is the condition of using any of them: a player who wants the reload
+announcement installs the core too, and the core is what carries the account
+link and the uploads. That is deliberate. It also means the core never needs
+a page to itself, because the pack IS its page: every mod's zip ships it
+alongside, the way the vendored Gameface dependency already rides along at
+the path other authors use, so the file is overwritten instead of existing
+twice.
 
 WHAT THE CLIENT FORCES
 
 An app's service layer holds ONE view: a second view loaded into the same app
 destroys the first. So the two Scaleform movies (`unicum.lobby.swf`,
 `unicum.battle.swf`) and the Gameface layouts belong to the CORE, which owns
-them as a shared canvas, and a product ships what to draw rather than where.
-Without that rule, the second product to draw in the garage would take the
+them as a shared canvas, and a mod ships what to draw rather than where.
+Without that rule, the second mod to draw in the garage would take the
 slot from the first.
 
 And the client's mod loader iterates a `set`, so the order the archives are
 initialised in is not defined. The core must therefore come up on first use,
-idempotently, whichever product asks first. Measured with the same probe: the
+idempotently, whichever mod asks first. Measured with the same probe: the
 client MOUNTS the archives in alphabetical order (it logs each one) and then
 ran the second archive's `init()` BEFORE the first's. The import worked anyway,
 because a package's availability does not depend on which entry point ran, so
@@ -55,38 +62,38 @@ import os
 #: Where the package lives, relative to the repo root.
 SRC = 'src'
 
-Product = collections.namedtuple('Product', 'key title mod_id entry owns hub')
+Mod = collections.namedtuple('Mod', 'key title mod_id entry owns hub')
 
-#: The core, then the products, in the order they are meant to ship.
+#: The core, then the mods, in the order they are meant to ship.
 #:
 #: `owns` is a tuple of paths relative to `src`, each matching itself and
 #: everything under it. `entry` is the module the client imports out of
 #: `scripts/client/gui/mods/`, and the loader lowercases and de-duplicates
-#: those names, so two products may never share one.
+#: those names, so two mods may never share one.
 #:
-#: `hub` is the mod id of the product's page on wgmods, or None while it has
+#: `hub` is the mod id of the mod's page on wgmods, or None while it has
 #: none. It is here rather than in the publisher so that one file answers both
-#: "what is this product" and "where is it published": the page's own text
+#: "what is this mod" and "where is it published": the page's own text
 #: lives beside its code as README.md and README.ru.md, and `tools/hub_pages.py`
 #: needs the pairing to know which README belongs to which page. 7928 is the
-#: pack, which is the core's page: it ships every product, so the core has no
+#: pack, which is the core's page: it ships every mod, so the core has no
 #: separate page of its own.
-PRODUCTS = collections.OrderedDict((product.key, product) for product in (
-    Product(
+MODS = collections.OrderedDict((mod.key, mod) for mod in (
+    Mod(
         key='core',
         title='unicum.gg',
         mod_id='gg.unicum',
         entry='mod_unicum',
         hub=7928,
         owns=(
-            # The seam: it brings the core up and installs each product.
+            # The seam: it brings the core up and installs each mod.
             'unicum/__init__.py',
             # Everything the client only gives once, code and assets together.
             'unicum/core',
             # A developer's own overrides, never shipped.
         ),
     ),
-    Product(
+    Mod(
         key='statistics',
         title='unicum.gg Statistics',
         mod_id='gg.unicum.statistics',
@@ -96,7 +103,7 @@ PRODUCTS = collections.OrderedDict((product.key, product) for product in (
         # bought: the folder says who owns what, so this does not have to.
         owns=('unicum/statistics',),
     ),
-    Product(
+    Mod(
         key='twitch',
         title='unicum.gg Twitch',
         mod_id='gg.unicum.twitch',
@@ -104,7 +111,7 @@ PRODUCTS = collections.OrderedDict((product.key, product) for product in (
         hub=8266,
         owns=('unicum/twitch',),
     ),
-    Product(
+    Mod(
         key='reload',
         title='unicum.gg Reload Announcer',
         mod_id='gg.unicum.reload',
@@ -112,7 +119,7 @@ PRODUCTS = collections.OrderedDict((product.key, product) for product in (
         hub=8264,
         owns=('unicum/reload',),
     ),
-    Product(
+    Mod(
         key='skirmish',
         title='unicum.gg Detachment Sort',
         mod_id='gg.unicum.skirmish',
@@ -122,12 +129,12 @@ PRODUCTS = collections.OrderedDict((product.key, product) for product in (
     ),
 ))
 
-#: Files that belong to no product and are not meant to ship.
+#: Files that belong to no mod and are not meant to ship.
 #:
 #: `local_settings.py` is a developer's own overrides, gitignored, read the way
 #: `config.py` reads a missing module. It is here rather than on the core
-#: because owning it would ship it: the per-product build stages what a
-#: product owns, so a dev file owned by the core lands in the core's archive.
+#: because owning it would ship it: the per-mod build stages what a
+#: mod owns, so a dev file owned by the core lands in the core's archive.
 #: Measured, before this: `local_settings.pyc` in a built core archive.
 #:
 #: `maneuvers_probe` was swept into a commit about badge columns: it asks the
@@ -139,54 +146,54 @@ UNSHIPPED = ('unicum/maneuvers_probe.py', 'unicum/local_settings.py')
 #: Crossings that are DELIBERATE and must not be "fixed" away.
 #:
 #: There is exactly one, and it is the seam the whole split turns on: the core
-#: enumerates the products and imports each one INSIDE its own installer, so a
+#: enumerates the mods and imports each one INSIDE its own installer, so a
 #: module that is not in this install raises ImportError exactly where that
 #: means "that archive is not installed" rather than taking the core down.
-#: Something has to enumerate the products for the single-tree developer
+#: Something has to enumerate the mods for the single-tree developer
 #: install and for a one-archive build, and the core is the only thing that
 #: sees them all.
 SEAMS = {
-    'unicum/__init__.py': 'the core names the products and imports each inside its own installer',
+    'unicum/__init__.py': 'the core names the mods and imports each inside its own installer',
 }
 
 #: Crossings that are a debt, each with why it is still there.
 #:
-#: Empty, and it was not. The core used to call into the Twitch product from
+#: Empty, and it was not. The core used to call into the Twitch mod from
 #: `tank_button/sharing.py`, to route every hangar message whose item began
 #: with `account` or `twitch`. That is a registry now (`button.follow_items`):
-#: each product claims its own prefix, and the core names none of them.
+#: each mod claims its own prefix, and the core names none of them.
 #:
 #: WHAT NO CHECK HERE CAN SEE, AND IS STILL OWED: the hangar injector names
 #: the Twitch panel's own files by path (`_PANEL_SCRIPT`, `_PANEL_STYLE`,
 #: `_PANEL_ICONS` in `tank_button/button.py`), because it composes one script
 #: for the whole hangar. Those are strings, not imports, so the boundary check
 #: is blind to them; what saves it today is that the composition already drops
-#: a part whose file is not there. Until a product registers its own assets
+#: a part whose file is not there. Until a mod registers its own assets
 #: with the injector, that tree stays where the core reads it.
 DEBTS = {}
 
 
 def owner(path):
-    """The product a path belongs to, or None when nothing claims it.
+    """The mod a path belongs to, or None when nothing claims it.
 
     Matching is on whole path components, so `unicum/battle` never claims
     `unicum/battles` or `unicum/battle_results`.
     """
     path = path.replace(os.sep, '/')
-    for product in PRODUCTS.values():
-        for owned in product.owns:
+    for mod in MODS.values():
+        for owned in mod.owns:
             if path == owned or path.startswith(owned + '/'):
-                return product.key
+                return mod.key
     return None
 
 
 def unshipped(path):
-    """Whether a path is deliberately not part of any product."""
+    """Whether a path is deliberately not part of any mod."""
     path = path.replace(os.sep, '/')
     return any(path == entry or path.startswith(entry + '/') for entry in UNSHIPPED)
 
 
-#: What each product ships from OUTSIDE src/, by repo-relative path prefix.
+#: What each mod ships from OUTSIDE src/, by repo-relative path prefix.
 #:
 #: Kept apart from `owns` because these are a different question: `owns` says
 #: who may import what, and this says which archive a built file goes into.
@@ -215,14 +222,14 @@ SHIPS = {
     'statistics': (
         # The markers are a patched copy of the CLIENT's own app plus the
         # mod's classes, and shipping it replaces the client's. It belongs to
-        # the product that draws markers: without this archive the client
+        # the mod that draws markers: without this archive the client
         # draws its own, which is the right fallback.
         'build/as3/battleVehicleMarkersApp.swf',
         'build/as3/unicum.markers.swf',
         'build/as3/unicum.markers.classes.swf',
         'build/as3/unicum.markers.boot.swf',
         # 252 flags, drawn only by ratings surfaces. The core's FlagCache is
-        # the service that reads them; the files are this product's data, and
+        # the service that reads them; the files are this mod's data, and
         # keeping them out of the core keeps the archive everybody downloads
         # smaller.
         'build/flags',
@@ -239,23 +246,23 @@ SHIPS = {
 NOT_SHIPPED = ('build/as3/libs', 'build/as3/royale', 'build/as3/royale.zip')
 
 
-#: The rename of `ratings` to `statistics` reached PRODUCTS and left this
-#: behind, and nothing noticed: `shipper()` matches a key against PRODUCTS, so
-#: a SHIPS key naming no product silently ships nothing. A built statistics
+#: The rename of `ratings` to `statistics` reached MODS and left this
+#: behind, and nothing noticed: `shipper()` matches a key against MODS, so
+#: a SHIPS key naming no mod silently ships nothing. A built statistics
 #: archive would have carried neither the 252 flags nor the patched markers
 #: movie -- an archive that installs and quietly draws less than it promises,
 #: which is worse than one that fails. One line of arithmetic says so instead.
-_MISSPELT = set(SHIPS) - set(PRODUCTS)
+_MISSPELT = set(SHIPS) - set(MODS)
 if _MISSPELT:
-    raise AssertionError('SHIPS names no such product: %s' % ', '.join(sorted(_MISSPELT)))
-_UNDECLARED = set(PRODUCTS) - set(SHIPS)
+    raise AssertionError('SHIPS names no such mod: %s' % ', '.join(sorted(_MISSPELT)))
+_UNDECLARED = set(MODS) - set(SHIPS)
 if _UNDECLARED:
     raise AssertionError('no SHIPS entry for %s; use () to say it ships nothing'
                          % ', '.join(sorted(_UNDECLARED)))
 
 
 def shipper(path):
-    """The product that ships a repo-relative path, or None when none does."""
+    """The mod that ships a repo-relative path, or None when none does."""
     path = path.replace(os.sep, '/')
     for key, owned in SHIPS.items():
         for prefix in owned:

@@ -38,7 +38,7 @@ It reorders a list the game already shows you, on your own screen. It reveals no
 
 **More from unicum.gg**
 
-- [The full pack](https://wgmods.net/7928/): every unicum.gg product in a single install
+- [The full pack](https://wgmods.net/7928/): every unicum.gg mod in a single install
 - [Statistics](https://wgmods.net/8265/): player ratings and language flags across the game
 - [Twitch](https://wgmods.net/8266/): your Twitch chat in battle and in the garage
 - [Reload Announcer](https://wgmods.net/8264/): tells your team you are reloading, as F8 does

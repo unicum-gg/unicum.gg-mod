@@ -1,6 +1,6 @@
 """The hub pages' text, kept in the repo and compared against what is live.
 
-Each product in `products.py` names the wgmods page it is published on, and
+Each mod in `mods.py` names the wgmods page it is published on, and
 carries that page's text beside its code as `README.md` and `README.<lang>.md`.
 This renders those files to the hub's HTML (`hub_text.py`) and either compares
 them with the live page or writes them to it.
@@ -35,7 +35,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import hub_text  # noqa: E402
-from products import PRODUCTS, SRC  # noqa: E402
+from mods import MODS, SRC  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 BASE = 'https://wgmods.net'
@@ -62,9 +62,9 @@ def call(url, method='GET', body=None, session=None, csrf=None):
         return error.code, error.read()
 
 
-def readmes(product):
-    """Every README of one product, by language code: {'en': Path, 'ru': Path}."""
-    folder = REPO / SRC / 'unicum' / ('core' if product.key == 'core' else product.key)
+def readmes(mod):
+    """Every README of one mod, by language code: {'en': Path, 'ru': Path}."""
+    folder = REPO / SRC / 'unicum' / ('core' if mod.key == 'core' else mod.key)
     found = {}
     if (folder / 'README.md').is_file():
         found['en'] = folder / 'README.md'
@@ -102,7 +102,7 @@ def client_of(page):
     versions = page.get('versions') or []
     published = [v for v in versions if v.get('status') == 1]
     # A page that has nothing approved yet still has to render: a draft being
-    # written, or a new product whose first version is in review. Then the
+    # written, or a new mod whose first version is in review. Then the
     # newest version of any status is the file it will serve, and saying so is
     # better than refusing to render the page at all. A page with no version
     # whatsoever has nothing to install and `rendered` says so.
@@ -127,10 +127,10 @@ def rendered(path, client):
             'installation_guide': hub_text.render(guide) if guide.strip() else ''}
 
 
-def pull(product, page):
+def pull(mod, page):
     """Write the live page into READMEs. The text is the author's; this only
     moves it somewhere it can be reviewed, diffed and restored."""
-    folder, _ = readmes(product)
+    folder, _ = readmes(mod)
     folder.mkdir(parents=True, exist_ok=True)
     client = client_of(page)
     written = []
@@ -149,9 +149,9 @@ def pull(product, page):
     return written
 
 
-def compare(product, page):
+def compare(mod, page):
     """Every difference between the READMEs and the live page."""
-    _folder, files = readmes(product)
+    _folder, files = readmes(mod)
     client = client_of(page)
     by_lang = {}
     for entry in page.get('localizations', []):
@@ -185,7 +185,7 @@ def _first_difference(live_text, ours):
             % (which, abs(len(ours) - len(live_text)), longer[min(len(ours), len(live_text)):][:100]))
 
 
-def send(product, page, session, csrf):
+def send(mod, page, session, csrf):
     """Write the READMEs to the page, then read it back and prove it took.
 
     Read-modify-write on the whole `localizations` array, and PATCH rather than
@@ -193,9 +193,9 @@ def send(product, page, session, csrf):
     a release script has no business sending that. Every key the hub returned
     is echoed back untouched, so a field this does not model cannot be dropped.
     """
-    _folder, files = readmes(product)
+    _folder, files = readmes(mod)
     client = client_of(page)
-    status, raw = call('%s/api/mods/%s/owner/' % (BASE, product.hub), session=session, csrf=csrf)
+    status, raw = call('%s/api/mods/%s/owner/' % (BASE, mod.hub), session=session, csrf=csrf)
     if status != 200:
         raise SystemExit('owner view: HTTP %d. Log in again on wgmods.net.' % status)
     owner = json.loads(raw)
@@ -223,13 +223,13 @@ def send(product, page, session, csrf):
     if not touched:
         return []
     body = json.dumps({'localizations': payload}).encode('utf-8')
-    status, raw = call('%s/api/mods/%s/' % (BASE, product.hub), 'PATCH', body, session, csrf)
+    status, raw = call('%s/api/mods/%s/' % (BASE, mod.hub), 'PATCH', body, session, csrf)
     if status not in (200, 202):
         raise SystemExit('PATCH: HTTP %d\n%s' % (status, raw[:500].decode('utf-8', 'replace')))
     # Checked rather than trusted: this hub has form for accepting a write and
     # keeping none of it (the change log does exactly that, see publish_hub.py).
-    after, _status = live(product.hub)
-    if after is None or compare(product, after):
+    after, _status = live(mod.hub)
+    if after is None or compare(mod, after):
         raise SystemExit('the hub answered %d but the page did not change. '
                          'Run --check to see what it kept.' % status)
     return touched
@@ -250,14 +250,14 @@ def main():
     what.add_argument('--check', action='store_true', help='compare, change nothing, fail on drift')
     what.add_argument('--pull', action='store_true', help='write the live pages into the READMEs')
     what.add_argument('--send', action='store_true', help='write the READMEs to the hub')
-    parser.add_argument('--product', help='one product key, default every published one')
+    parser.add_argument('--mod', help='one mod key, default every published one')
     args = parser.parse_args()
 
-    wanted = [p for p in PRODUCTS.values()
-              if p.hub and (args.product is None or p.key == args.product)]
+    wanted = [p for p in MODS.values()
+              if p.hub and (args.mod is None or p.key == args.mod)]
     if not wanted:
-        print('no product has a hub page yet' if args.product is None
-              else 'no product %r with a hub page' % args.product)
+        print('no mod has a hub page yet' if args.mod is None
+              else 'no mod %r with a hub page' % args.mod)
         return 0
 
     session = csrf = None
@@ -272,8 +272,8 @@ def main():
                 'storage panel. Nothing else here needs them.')
 
     drifted = 0
-    for product in wanted:
-        page, status = live(product.hub)
+    for mod in wanted:
+        page, status = live(mod.hub)
         if page is None:
             # 404 is ambiguous without a session and must be reported as such.
             # The hub serves a DRAFT to nobody, so a page being written answers
@@ -284,26 +284,26 @@ def main():
             # wolf is how a check gets switched off.
             print('%-11s hub %s is not served publicly: it is a draft being '
                   'written, or it has been taken down. Nothing to compare.'
-                  % (product.key, product.hub)
+                  % (mod.key, mod.hub)
                   if status == 404 else
                   '%-11s hub %s unreachable (%s); not a drift, skipped'
-                  % (product.key, product.hub, status))
+                  % (mod.key, mod.hub, status))
             continue
         client = client_of(page)
-        print('%-11s hub %s, client %s' % (product.key, product.hub, client or 'none published'))
+        print('%-11s hub %s, client %s' % (mod.key, mod.hub, client or 'none published'))
 
         if args.pull:
-            for code, path, size in pull(product, page):
+            for code, path, size in pull(mod, page):
                 print('   wrote %-24s %s (%d characters)' % (path.name, code, size))
             continue
 
         if args.send:
-            touched = send(product, page, session, csrf)
+            touched = send(mod, page, session, csrf)
             print('   %s' % ('sent and verified: %s' % ', '.join(touched) if touched
                              else 'already identical, nothing sent'))
             continue
 
-        drift = compare(product, page)
+        drift = compare(mod, page)
         if not drift:
             print('   ok   the page matches its READMEs')
             continue

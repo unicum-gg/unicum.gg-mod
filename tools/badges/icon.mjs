@@ -86,13 +86,13 @@ function metalMark() {
 // (#EEEDE9, the colour of its text and icons) and shown at 16px; inlined in
 // their scripts like the menu's.
 //
-// They live with whoever draws them, which is two products rather than one:
+// They live with whoever draws them, which is two mods rather than one:
 // the account card is the core's and asks for close, settings and unicum; the
 // Twitch panel asks for reset, collapse and expand, and for close too, which
 // is why the hangar injector merges every registered folder into one
 // dictionary (core/tank_button/button.py). A generator writing them all to one
-// folder is what broke the product boundary check: it put files back at a path
-// no product owns.
+// folder is what broke the mod boundary check: it put files back at a path
+// no mod owns.
 const CORE_PANEL_ICONS = join(REPO, 'src', 'unicum', 'core', 'web', 'hangar', 'panel_icons')
 const TWITCH_PANEL_ICONS = join(REPO, 'src', 'unicum', 'twitch', 'web', 'hangar', 'panel_icons')
 const PHOSPHOR_BOLD = join(dirname(fileURLToPath(import.meta.url)), 'node_modules', '@phosphor-icons', 'core', 'assets', 'bold')

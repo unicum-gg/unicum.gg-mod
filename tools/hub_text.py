@@ -4,7 +4,7 @@ Each wgmods page stores three fields per language -- title, description and
 installation_guide -- and the last two are HTML. Measured across both
 localisations of mod 7928 on 2026-12-02, the whole corpus uses exactly seven
 tags: p, strong, ul, ol, li, a, br. Nothing else. So the text fits in a README
-beside the product it describes, and the page becomes a rendering of a file in
+beside the mod it describes, and the page becomes a rendering of a file in
 this repo rather than the only copy of itself.
 
 That it was the only copy is not hypothetical. The Russian text existed nowhere

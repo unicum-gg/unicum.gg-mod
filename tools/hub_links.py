@@ -3,10 +3,10 @@
     python tools/hub_links.py            # rewrite every README's block
     python tools/hub_links.py --public   # link only to pages the hub serves
 
-The pack points at the products and each product points at the pack and at its
+The pack points at the mods and each mod points at the pack and at its
 siblings, generated from the manifest rather than typed into five files, so a
 page added later is one entry in BLURB and not five edits of which four get
-done. A product never links to itself: a page whose own name sits in its own
+done. A mod never links to itself: a page whose own name sits in its own
 "see also" reads as a mistake.
 
 `--public` is the option that matters on the day a page is created. The hub
@@ -29,12 +29,12 @@ import urllib.request
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, 'tools'))
 
-from products import PRODUCTS  # noqa: E402
+from mods import MODS  # noqa: E402
 
 #: What each page is called in another page's list, and what it does in a few
 #: words. Short on purpose: a signpost, not a second description.
 BLURB = {
-    'core': ('The full pack', 'every unicum.gg product in a single install'),
+    'core': ('The full pack', 'every unicum.gg mod in a single install'),
     'statistics': ('Statistics', 'player ratings and language flags across the game'),
     'twitch': ('Twitch', 'your Twitch chat in battle and in the garage'),
     'reload': ('Reload Announcer', 'tells your team you are reloading, as F8 does'),
@@ -62,13 +62,13 @@ def public(mod_id):
 def block(for_key, only_public=False):
     """One page's "More from unicum.gg" list, or '' when it would be empty."""
     lines = [HEADING, '']
-    for key, product in PRODUCTS.items():
-        if key == for_key or not product.hub:
+    for key, mod in MODS.items():
+        if key == for_key or not mod.hub:
             continue
-        if only_public and not public(product.hub):
+        if only_public and not public(mod.hub):
             continue
         name, what = BLURB[key]
-        lines.append('- [%s](https://wgmods.net/%d/): %s' % (name, product.hub, what))
+        lines.append('- [%s](https://wgmods.net/%d/): %s' % (name, mod.hub, what))
     return '\n'.join(lines) if len(lines) > 2 else ''
 
 
@@ -79,7 +79,7 @@ def main():
                         help='link only to pages the hub already serves')
     args = parser.parse_args()
 
-    for key, product in PRODUCTS.items():
+    for key, mod in MODS.items():
         path = os.path.join(REPO, 'src', 'unicum', key, 'README.md')
         if not os.path.isfile(path):
             print('  %-11s no README' % key)
