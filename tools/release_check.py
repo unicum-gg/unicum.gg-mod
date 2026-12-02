@@ -111,15 +111,18 @@ def main():
         # As in the client, where the package is no directory on disk.
         resources._ROOT = os.path.join(workdir, 'nowhere')
         del badge_png._masks[:]
-        for rel in ('web/hangar/tank_menu.js', 'web/hangar/tank_menu.css', 'web/hangar/twitch_panel.js',
-                    'web/hangar/twitch_panel.css', 'web/hangar/account_card.js', 'web/hangar/account_card.css',
-                    'statistics/web/stronghold/core.js', 'statistics/web/results/battle_results.js', 'statistics/web/results/battle_results.css',
-                    'web/results/replay_tab.js',
+        for rel in ('core/web/hangar/tank_menu.js', 'core/web/hangar/tank_menu.css',
+                    'core/web/hangar/account_card.js', 'core/web/hangar/account_card.css',
+                    'core/web/results/replay_tab.js',
+                    'twitch/web/hangar/twitch_panel.js', 'twitch/web/hangar/twitch_panel.css',
+                    'statistics/web/stronghold/core.js', 'statistics/web/results/battle_results.js',
+                    'statistics/web/results/battle_results.css',
                     'badge_glyphs.json'):
             check('the package holds %s, read through ResMgr' % rel, bool(resources.read(rel)))
         check('the hangar icons are listed through ResMgr',
-              'settings.png' in resources.listdir('web/hangar/panel_icons')
-              and resources.listdir('web/hangar/icons'))
+              'settings.png' in resources.listdir('core/web/hangar/panel_icons')
+              and 'collapse.png' in resources.listdir('twitch/web/hangar/panel_icons')
+              and resources.listdir('core/web/hangar/icons'))
         check('a badge is drawn from the packaged masks', badge_png.png(3323, '#7A4FB2')[1:4] == b'PNG')
         from unicum.core.runtime.session import Session
         from unicum.core.textures import FlagCache

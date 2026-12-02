@@ -82,21 +82,31 @@ function metalMark() {
 </svg>`)
 }
 
-// The garage Twitch panel's own icons, drawn edge to edge in the hangar's own off-white (#EEEDE9, the colour of its text and icons)
-// and shown at 16px; inlined in its script like the menu's
-// (src/unicum/web/hangar/panel_icons).
-const PANEL_ICONS = join(REPO, 'src', 'unicum', 'web', 'hangar', 'panel_icons')
+// The garage panel icons, drawn edge to edge in the hangar's own off-white
+// (#EEEDE9, the colour of its text and icons) and shown at 16px; inlined in
+// their scripts like the menu's.
+//
+// They live with whoever draws them, which is two products rather than one:
+// the account card is the core's and asks for close, settings and unicum; the
+// Twitch panel asks for reset, collapse and expand, and for close too, which
+// is why the hangar injector merges every registered folder into one
+// dictionary (core/tank_button/button.py). A generator writing them all to one
+// folder is what broke the product boundary check: it put files back at a path
+// no product owns.
+const CORE_PANEL_ICONS = join(REPO, 'src', 'unicum', 'core', 'web', 'hangar', 'panel_icons')
+const TWITCH_PANEL_ICONS = join(REPO, 'src', 'unicum', 'twitch', 'web', 'hangar', 'panel_icons')
 const PHOSPHOR_BOLD = join(dirname(fileURLToPath(import.meta.url)), 'node_modules', '@phosphor-icons', 'core', 'assets', 'bold')
-mkdirSync(PANEL_ICONS, { recursive: true })
-for (const [name, source] of Object.entries({
-  reset: 'arrow-counter-clockwise-bold.svg',
-  collapse: 'minus-bold.svg',
-  expand: 'plus-bold.svg',
-  close: 'x-bold.svg',
-  settings: 'gear-six-bold.svg',
+mkdirSync(CORE_PANEL_ICONS, { recursive: true })
+mkdirSync(TWITCH_PANEL_ICONS, { recursive: true })
+for (const [name, [source, where]] of Object.entries({
+  reset: ['arrow-counter-clockwise-bold.svg', TWITCH_PANEL_ICONS],
+  collapse: ['minus-bold.svg', TWITCH_PANEL_ICONS],
+  expand: ['plus-bold.svg', TWITCH_PANEL_ICONS],
+  close: ['x-bold.svg', CORE_PANEL_ICONS],
+  settings: ['gear-six-bold.svg', CORE_PANEL_ICONS],
 })) {
   const svg = readFileSync(join(PHOSPHOR_BOLD, source), 'utf8').replace(/currentColor/g, '#EEEDE9')
-  const file = join(PANEL_ICONS, `${name}.png`)
+  const file = join(where, `${name}.png`)
   await sharp(Buffer.from(svg), { density: 600 })
     .resize(32, 32, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
     .png()
@@ -106,7 +116,7 @@ for (const [name, source] of Object.entries({
 
 // The garage's unicum.gg account card shows the site's own mark, in its colours.
 {
-  const file = join(PANEL_ICONS, 'unicum.png')
+  const file = join(CORE_PANEL_ICONS, 'unicum.png')
   await sharp(SOURCE, { density: 600 })
     .resize(32, 32, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
     .png()
@@ -127,9 +137,9 @@ for (const [name, source] of Object.entries({
 // glyph of about 26px centred on a 64px square. The AI entries use the brand
 // marks unicum.gg's "Open in" menu uses (assets/brands); the tabs the game
 // has no icon for use Phosphor, the site's icon set. Kept in
-// src/unicum/web/hangar/icons, next to the menu code that inlines them, so
-// they reload with it.
-const MENU_ICONS = join(REPO, 'src', 'unicum', 'web', 'hangar', 'icons')
+// src/unicum/core/web/hangar/icons, next to the menu code that inlines them,
+// so they reload with it.
+const MENU_ICONS = join(REPO, 'src', 'unicum', 'core', 'web', 'hangar', 'icons')
 const PHOSPHOR = join(dirname(fileURLToPath(import.meta.url)), 'node_modules', '@phosphor-icons', 'core', 'assets', 'fill')
 const GLYPHS = {
   chatgpt: join(REPO, 'assets', 'brands', 'chatgpt.svg'),
