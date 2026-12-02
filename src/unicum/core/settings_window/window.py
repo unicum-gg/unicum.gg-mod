@@ -89,6 +89,8 @@ class SettingsWindow(object):
         # the link has answered anything. A field added to two of the three
         # and not to the seed took the whole mod down at every start.
         self._state = (u'', False, False, None, True, False, False, None, (), (), None)
+        #: The linkages last registered, so the log says it once per change.
+        self._shown = []
         #: How many templates are registered, so exactly that many event
         #: handlers come off again. setModTemplate adds both of its handlers
         #: on every call and the API never removes them, so five entries put
@@ -114,8 +116,6 @@ class SettingsWindow(object):
         self._session.repeat(2.0, self._check_state)
         self._session.on_close(self._remove)
         self._settings.on_change(self._on_settings)
-        _logger.info('registered in modsSettingsApi as %s',
-                     ', '.join(linkage for linkage, _t, _k in self._entries()))
 
     def follow_badges(self, badges, textures):
         """Hand over what the preview draws with, once the mod has built it.
@@ -212,6 +212,7 @@ class SettingsWindow(object):
          battles_hidden, _drawn, _garage_drawn, _products) = self._state
         values = self._settings.values()
         pushed = to_window(values, card_shown, hidden, battles_hidden)
+        shown = []
         for linkage, title, key in self._entries():
             page = template(values, channel, writable, card_shown, supporter, hidden,
                             battles_hidden, drawing=self._drawing, installed={key}, title=title)
@@ -226,6 +227,15 @@ class SettingsWindow(object):
             # it is set to the truth first. Every entry is given the whole
             # set; the API reads from it the variables its own page declares.
             self._api.updateModSettings(linkage, pushed)
+            shown.append(linkage)
+        # Said here rather than in install(), which runs while only the core is
+        # up and could therefore only ever name the core, whether or not the
+        # products later arrived. They install after it and this is what
+        # registers for them, so this is the only place that knows what the
+        # window actually offers.
+        if shown != self._shown:
+            self._shown = shown
+            _logger.info('modsSettingsApi entries: %s', ', '.join(shown))
 
     def _on_window(self, linkage, raw):
         if not self._alive or linkage not in LINKAGES or not isinstance(raw, dict):
