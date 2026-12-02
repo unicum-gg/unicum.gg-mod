@@ -197,7 +197,11 @@ def template(values, channel=u'', linked=False, card_shown=True,
             choice('Battle results: when', _alt_key('results'), WHEN_CHOICES),
             templates.createEmpty(_SPACER),
         ])
-    core_garage.append(_heading(templates, 'Garage'))
+    # General, not Garage: the right-click entries on a PLAYER are drawn in
+    # battle and in the battle results too, so a garage heading lies about
+    # them. The meter joins them because it is a setting, where what follows
+    # it are links.
+    core_garage.append(_heading(templates, 'General'))
     core_garage.extend([
         checkbox('Tank menu button', 'tankButton',
                  tooltip='{HEADER}Tank menu button{/HEADER}{BODY}A unicum.gg button beside the vehicle menu, '
@@ -230,15 +234,14 @@ def template(values, channel=u'', linked=False, card_shown=True,
                          'links this game to your unicum.gg account, or says which one it is linked to. Its '
                          'cross hides it for the account logged in; tick this to bring it back.{/BODY}'),
     ])
-    core_links = [
-        _heading(templates, 'unicum.gg'),
+    core_garage.append(
         checkbox(MEASURE_LABEL, 'measurePerformance',
                  tooltip='{HEADER}' + MEASURE_LABEL + '{/HEADER}{BODY}Times everything this mod does on the '
                          'thread that draws the game and writes a table to python.log every ten seconds, '
                          'worst first. Turn it on only to answer a question about frame rate, and send the '
                          'table with the report. It measures this mod alone, not the game and not the other '
-                         'mods installed.{/BODY}'),
-    ]
+                         'mods installed.{/BODY}'))
+    core_links = [_heading(templates, 'unicum.gg')]
     if has('core'):
         # Account first, then the garage, then the links: the order the game's
         # own tab draws them in (native.py), so the two windows read alike.

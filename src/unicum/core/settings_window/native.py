@@ -86,15 +86,18 @@ def native_page(values, channel=u'', linked=False, card_shown=True,
     if battles_hidden is not None:
         checkbox(HIDE_BATTLES_LABEL, HIDE_BATTLES_VAR)
     checkbox(CARD_LABEL, CARD_VAR)
-    group(0, u'Garage')
+    # General, not Garage: the right-click entries on a PLAYER are drawn in
+    # battle and in the battle results as well as in the contacts list and a
+    # skirmish room, so a heading that says garage is wrong about them.
+    group(0, u'General')
     checkbox(u'Tank menu button', 'tankButton')
     checkbox(u'Right-click a player', _menu_key('players'))
     checkbox(u'Right-click a tank', _menu_key('vehicles'))
+    checkbox(MEASURE_LABEL, 'measurePerformance')
     group(1, u'unicum.gg')
     for var, text, word in LINKS:
         lines.append(u'button	%s	%s	%s' % (var, text, word))
     lines.append(u'button	%s	%s	%s' % (RESET_VAR, RESET_LABEL, RESET_BUTTON))
-    checkbox(MEASURE_LABEL, 'measurePerformance')
 
     if has('ratings'):
         tab(u'Ratings')
