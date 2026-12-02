@@ -25,6 +25,7 @@ from __future__ import absolute_import
 
 import ast
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -47,7 +48,7 @@ def _resolve(rel, node):
         if node.module and node.module.split('.')[0] == 'unicum':
             return node.module
         return None
-    # rel is like 'unicum/battle/flags.py'; its package is 'unicum.battle'.
+    # rel is like 'unicum/battle/flags.py'; its package is 'unicum.ratings.battle'.
     parts = rel[:-len('.py')].split('/')
     if parts[-1] == '__init__':
         parts.pop()
@@ -287,3 +288,39 @@ def check_core_alone():
               done.returncode == 0 and not missing)
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+#: A package-relative resource path, as `resources.py` takes them: forward
+#: slashes, under a product's own `web/` or the core's.
+_ASSET = re.compile(r'^(?:\w+/)?web(?:/[\w.-]+)*$')
+
+
+def check_package_assets():
+    """Every asset path written in the code points at a file that is there.
+
+    The one class of reference no other check can see. `resources.read` takes
+    a string relative to the package and answers None when the file is
+    nowhere, and its callers log what they lost and carry on, so a path that
+    moved shows up as a surface that quietly stopped drawing. Moving the
+    products' `web/` trees in with their code is exactly the move that breaks
+    them, and there is no import to catch it.
+    """
+    src = os.path.join(REPO, products.SRC, 'unicum')
+    missing, seen = [], 0
+    for folder, _, files in os.walk(os.path.join(REPO, products.SRC)):
+        for name in sorted(files):
+            if not name.endswith('.py'):
+                continue
+            path = os.path.join(folder, name)
+            with open(path) as handle:
+                tree = ast.parse(handle.read(), path)
+            for node in ast.walk(tree):
+                value = getattr(node, 's', None)
+                if not isinstance(value, str) or not _ASSET.match(value):
+                    continue
+                seen += 1
+                if not os.path.exists(os.path.join(src, *value.split('/'))):
+                    rel = os.path.relpath(path, os.path.join(REPO, products.SRC))
+                    missing.append('%s names %s' % (rel.replace(os.sep, '/'), value))
+    check('every asset path the code names exists (%d checked)%s'
+          % (seen, '' if not missing else ': ' + '; '.join(sorted(missing))), not missing)

@@ -20,7 +20,7 @@ from checks.api import (check_browser_scope, check_entries, check_lookup, check_
                         check_scales)
 from checks.battle_options import check_alt_only, check_battle_modes, check_battle_results, check_reload_announcer
 from checks.battles import check_uploads_prove_the_account_the_same_way
-from checks.boundaries import check_core_alone, check_one_product, check_products
+from checks.boundaries import check_core_alone, check_one_product, check_package_assets, check_products
 from checks.client import install_fake_client
 from checks.common import FLAG_CODES, REPO, check, render_stub
 from checks.engine import FakeBigWorld
@@ -180,6 +180,7 @@ def main():
         check_file_sizes()
         check_imports()
         check_products()
+        check_package_assets()
         check_core_alone()
         check_replay_answers()
         check_replay_confirmation()
@@ -214,7 +215,7 @@ def main():
         # Touch a source file the way an editor would. This one because it
         # holds the hook the checks below look at; any source file triggers
         # the same reload.
-        edited = os.path.join(src_root, 'unicum', 'battle', 'drawing.py')
+        edited = os.path.join(src_root, 'unicum', 'ratings', 'battle', 'drawing.py')
         os.utime(edited, (os.path.getatime(edited), os.path.getmtime(edited) + 10))
 
         bigworld.run_pending()

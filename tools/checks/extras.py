@@ -331,7 +331,7 @@ def check_marker_width_ignores_tags():
     The colour of the grey stand-in carries three 8s. Measured as rating
     digits they would have widened the column by half a pill.
     """
-    from unicum.battle.markup import markup_width
+    from unicum.ratings.battle.markup import markup_width
 
     check('a grey figure is measured by its digits alone',
           markup_width('<font face="$FieldFont" color="#8a8a8a">1934</font>') == 4 * 7)
@@ -347,7 +347,7 @@ def check_alt_swaps_to_the_tank():
     on one tank cannot both be in it.
     """
     from unicum import modes
-    from unicum.battle.flags import BattleFlags
+    from unicum.ratings.battle.flags import BattleFlags
 
     class Alt(object):
         def __init__(self, down):
@@ -388,7 +388,7 @@ def check_alt_swaps_to_the_tank():
 
     # The name this guard used to read was not a surface at all, so it
     # answered False for everyone and never guarded anything.
-    from unicum.battle.drawing import _ALT_SURFACES
+    from unicum.ratings.battle.drawing import _ALT_SURFACES
     check('and the surfaces it asks about are the ones that exist',
           set(_ALT_SURFACES) == set(['panel', 'tab', 'loading']))
 
@@ -397,7 +397,7 @@ def check_alt_swaps_to_the_tank():
     # The rows went on the tank and the average stayed on careers, so one
     # column held two answers to two different questions and read as one
     # answer that did not add up. `_on_tank` decides both now.
-    from unicum.battle.teams import TeamNames
+    from unicum.ratings.battle.teams import TeamNames
 
     class _Record(object):
         def __init__(self, battles, wnx=None, winrate=None):
@@ -557,7 +557,7 @@ def check_alt_swaps_to_the_tank():
         def callback(self, delay, func):
             asked.append(delay)
 
-    from unicum.battle.flags import _BATCH_DELAY, _PAIR_DELAY
+    from unicum.ratings.battle.flags import _BATCH_DELAY, _PAIR_DELAY
     # The rows of a loading battle arrive over seconds, and nobody is waiting
     # on a tank the instant it lands: Alt comes later. Gathering them for
     # longer than the roster is what makes it one request instead of ten.
@@ -583,7 +583,7 @@ def check_a_tank_is_asked_for_before_alt():
     load, which turns a key held for a moment into a key held for nothing.
     """
     from unicum import modes
-    from unicum.battle.flags import BattleFlags
+    from unicum.ratings.battle.flags import BattleFlags
 
     class Alt(object):
         def __init__(self, down):
@@ -713,7 +713,7 @@ def check_columns_hold_their_place():
     import tempfile
     import zlib
     from unicum import badge_png
-    from unicum.battle.markup import markup_width, padded, row_width
+    from unicum.ratings.battle.markup import markup_width, padded, row_width
 
     def unpacked(png):
         """The pixels of a PNG this mod wrote, filter bytes and all."""

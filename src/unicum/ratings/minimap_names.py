@@ -24,9 +24,9 @@ had chosen to hide.
 import logging
 import weakref
 
-from unicum.extended_info import waits
+from unicum.ratings.extended_info import waits
 
-_logger = logging.getLogger('unicum.minimap_names')
+_logger = logging.getLogger('unicum.ratings.minimap_names')
 
 # How a vehicle and a player are written together, when both are asked for.
 #

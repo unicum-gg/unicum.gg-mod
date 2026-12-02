@@ -47,14 +47,14 @@ from __future__ import absolute_import
 
 import logging
 
-from unicum.battle.flags import BattleFlags
+from unicum.ratings.battle.flags import BattleFlags
 
-_logger = logging.getLogger('unicum.battle')
+_logger = logging.getLogger('unicum.ratings.battle')
 
 
 def install(session, lookup, flags, badges, settings, alt=None):
     if alt is None:
-        from unicum.extended_info import ExtendedInfo
+        from unicum.ratings.extended_info import ExtendedInfo
         alt = ExtendedInfo(session)
         alt.install()
     battle_flags = BattleFlags(session, lookup, flags, badges, settings)
@@ -67,7 +67,7 @@ def install(session, lookup, flags, badges, settings, alt=None):
         _logger.info('no vehicle markers in this client, no badge by the names above vehicles')
         return
     try:
-        from unicum import name_markers
+        from unicum.ratings import name_markers
         name_markers.install(session, battle_flags)
     except Exception:
         # The rest of the battle surfaces stay.

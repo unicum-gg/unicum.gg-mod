@@ -124,21 +124,9 @@ PRODUCTS = collections.OrderedDict((product.key, product) for product in (
         title='unicum.gg Ratings',
         mod_id='gg.unicum.ratings',
         entry='mod_unicum_ratings',
-        owns=(
-            'unicum/battle',
-            'unicum/battle_results',
-            'unicum/lobby',
-            'unicum/tab_screen.py',
-            'unicum/name_markers.py',
-            'unicum/minimap_names.py',
-            'unicum/extended_info.py',
-            'unicum/browser.py',
-            'unicum/browser_scripts.py',
-            'unicum/web/battle',
-            'unicum/web/stronghold',
-            'unicum/web/results/battle_results.js',
-            'unicum/web/results/battle_results.css',
-        ),
+        # One directory, code and assets together, which is what the move
+        # bought: the folder says who owns what, so this does not have to.
+        owns=('unicum/ratings',),
     ),
     Product(
         key='twitch',

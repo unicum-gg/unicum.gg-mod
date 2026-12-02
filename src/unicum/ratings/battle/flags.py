@@ -13,9 +13,9 @@ from gui.Scaleform.daapi.view.battle.shared.stats_exchange.stats_ctrl import Bat
 from gui.Scaleform.daapi.view.battle.shared.stats_exchange.vehicle import VehicleInfoComponent
 from unicum import config
 from unicum.api.entry import PLAYERS
-from unicum.battle.drawing import Drawing, _ORDERED, _UNASKED
+from unicum.ratings.battle.drawing import Drawing, _ORDERED, _UNASKED
 
-_logger = logging.getLogger('unicum.battle.flags')
+_logger = logging.getLogger('unicum.ratings.battle.flags')
 
 # Long enough to gather a whole team's worth of ids from the render pass,
 # short enough to be back before anyone finishes reading the loading screen.

@@ -35,7 +35,7 @@ PROBE_PREFIX = '[unicum] probe '
 # file and travels base64-encoded, which has neither; the short scripts below
 # and every value spliced into them -- tags, base64 -- stay clear of both.
 # A package resource folder (resources.py).
-_CONTENT_SCRIPT_DIR = 'web/stronghold'
+_CONTENT_SCRIPT_DIR = 'ratings/web/stronghold'
 
 # One script in several files, joined in this order: later files use what
 # earlier ones define, and lifecycle.js runs the first scan.

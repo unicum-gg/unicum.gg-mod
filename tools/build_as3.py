@@ -282,7 +282,7 @@ def patch_markers_app(source: bytes, boot: Path, output: Path) -> None:
     that movie, so the code that brings ours in has to be in it
     (as3/src/unicum/markers). Its own bytecode is left as it is: our DoABC
     tag is added next to it, and its SymbolClass tag names our subclass of
-    its app as the root. src/unicum/name_markers.py then has the markers
+    its app as the root. src/unicum/ratings/name_markers.py then has the markers
     manager make our marker classes, found by name, in place of the
     client's. The client's file is read at build time (read_markers_app) and
     never kept in the repository.

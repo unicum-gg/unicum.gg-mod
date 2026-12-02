@@ -15,7 +15,7 @@ import time
 
 from unicum import views
 
-_logger = logging.getLogger('unicum.lobby.rooms')
+_logger = logging.getLogger('unicum.ratings.lobby.rooms')
 
 # Whether a detachment member's rating is drawn in the room's own Rating
 # column instead of riding on the member's name.

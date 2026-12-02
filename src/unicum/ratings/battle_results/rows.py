@@ -17,7 +17,7 @@ import logging
 
 from unicum import figures, modes
 
-_logger = logging.getLogger('unicum.battle_results.rows')
+_logger = logging.getLogger('unicum.ratings.battle_results.rows')
 
 SURFACE = 'battleResults'
 

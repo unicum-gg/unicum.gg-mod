@@ -33,7 +33,7 @@ from gui.Scaleform.daapi.view.battle.shared.markers2d.manager import MarkersMana
 
 from unicum import config
 
-_logger = logging.getLogger('unicum.name_markers')
+_logger = logging.getLogger('unicum.ratings.name_markers')
 
 # The client's symbol -> ours, both in the markers movie.
 SYMBOLS = {
@@ -147,7 +147,7 @@ class NameMarkers(object):
         if not ours or plugin is None:
             return
         self._reload_view_if_changed(manager, ours)
-        from unicum.battle.drawing import _arena
+        from unicum.ratings.battle.drawing import _arena
         arena = _arena()
         sent = _sent(manager)
         from unicum import modes

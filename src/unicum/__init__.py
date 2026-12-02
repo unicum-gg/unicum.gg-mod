@@ -207,8 +207,8 @@ def _install_probe(session):
 
 def _start_ratings(session, shared):
     """Ratings and language flags, wherever a player's name is drawn."""
-    from unicum import battle, battle_results, browser, lobby, minimap_names, tab_screen
-    from unicum.extended_info import ExtendedInfo
+    from unicum.ratings import battle, battle_results, browser, lobby, minimap_names, tab_screen
+    from unicum.ratings.extended_info import ExtendedInfo
     # One reader of the extended info key for every surface that can wait for
     # it: the battle screens, the skirmish room and the stronghold.
     alt = ExtendedInfo(session)

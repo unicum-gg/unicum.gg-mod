@@ -16,10 +16,10 @@ from gui.Scaleform.daapi.view.lobby.rally.rally_dps import SortieCandidatesLegio
 from messenger.gui.Scaleform.data.contacts_data_provider import ContactsDataProvider
 from messenger.gui.Scaleform.data.contacts_vo_converter import ContactConverter
 from unicum.api.entry import PLAYERS
-from unicum.lobby.profile import Profile
-from unicum.lobby.rooms import Rooms
+from unicum.ratings.lobby.profile import Profile
+from unicum.ratings.lobby.rooms import Rooms
 
-_logger = logging.getLogger('unicum.lobby.flags')
+_logger = logging.getLogger('unicum.ratings.lobby.flags')
 
 _BATCH_DELAY = 0.25
 
