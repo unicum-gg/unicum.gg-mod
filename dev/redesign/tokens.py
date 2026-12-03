@@ -252,13 +252,41 @@ GRIDS = {
     'Window_BGForm': {'image': (803, 340), 'left': 13, 'right': 789, 'top': 9, 'bottom': 329},
 }
 
-#: A window is TRANSLUCENT, like the client's own panels, which pose no
-#: background colour at all and let the hangar through. Two alphas, not one:
-#: the face is see-through, the lines are not, so the frame stays crisp while
-#: the surface breathes. The game already dims the hangar when a window opens,
-#: so what shows through is a hint of the scene rather than a distraction.
-WINDOW_ALPHA = 216          # the face
-LINE_ALPHA = 244            # borders and dividers
+# ------------------------------------------------------------ the two alphas
+
+#: How much of the scene survives behind a window. TWO numbers, and the order
+#: they matter in is the opposite of what it looks like.
+#:
+#: The game does NOT dim the hangar behind a window: it COVERS it. Measured
+#: behind the open settings window, every pixel of the scene reads #060605,
+#: flat, everywhere -- and 180/255 of black over a #151A1E hangar is exactly
+#: #060605. That curtain is `PopUpModal` in gui/flash/windows.swf, one shape
+#: with one fill, and it is ours to change.
+#:
+#: So lowering the window's own face alone does nothing visible: what shows
+#: through is the curtain, not the scene. The curtain has to lift first.
+#:
+#: Both values are judgements rather than measurements, which is why they live
+#: together here and nowhere else. They were chosen off a six-cell comparison
+#: rendered on a real hangar screenshot with the real window's content keyed
+#: back on top, which is what preview_glass.py builds.
+#:
+#: The client itself ranges this far: the clan bulletin window draws no
+#: curtain at all and the hangar behind it reads #949B9E.
+#:
+#: WHY THE FACE IS NOT LOWER, measured in the running client. The settings
+#: window opens ON TOP OF the ESC menu, so what a transparent face reveals is
+#: not the hangar, it is the words MENU, Combat Intelligence, Exit Game and
+#: Back to Game, legibly, right through the settings. Two curtains stack
+#: between them, each now at 96, so the menu behind is lit at 62% and a face
+#: at .55 passes 31% of that: enough to read. At .78 it passes 14%, which is
+#: a ghost. The scene around the window is unaffected either way, because the
+#: curtain is what governs it.
+CURTAIN_ALPHA = 96          # PopUpModal, down from the client's 180
+FACE_ALPHA = 0.78           # how much of the window's grain is opaque
+#: The curtain's fill as it ships, so the recolour rule can name what it
+#: replaces rather than assume it.
+CURTAIN_WAS = 180
 
 #: The art each control is made of, from deps.py. A replacement must match the
 #: original size: the shape that fills with it has its own bounds, so a

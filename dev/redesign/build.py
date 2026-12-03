@@ -28,6 +28,10 @@ import subprocess
 import sys
 import zipfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import tokens as T  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'build')
 GAME = r'C:\Games\World_of_Tanks_EU'
@@ -101,6 +105,12 @@ VECTORS = {
         # The resize corner's own fill, the one piece of this library that is
         # a shape rather than a bitmap.
         'ResizeButton:969687=909090',
+        # PopUpModal: the curtain the client lays over the whole scene when a
+        # modal opens. At the shipped 180 the hangar behind a window is gone,
+        # flat #060605 everywhere, and no amount of transparency in the window
+        # itself can show anything but that. This is the knob, and it changes
+        # EVERY modal, which is the intent.
+        'PopUpModal:000000%02X=000000%02X' % (T.CURTAIN_WAS, T.CURTAIN_ALPHA),
     ],
 }
 

@@ -55,10 +55,10 @@ BORDER = 'common__secondary_border_pattern.png'
 SLICE = 4
 
 #: How much of the grain to let through. Its own alpha is about 31% over the
-#: hangar, which is right for a card sitting on the scene. A window carries
-#: dense text, so it needs more body behind it: this is the one number that is
-#: a judgement rather than a measurement, and it is the one to tune.
-FACE_ALPHA = 0.82
+#: hangar, which is right for a card sitting on the scene; a window carries
+#: dense text and needs more body behind it. The value lives in tokens.py
+#: beside the curtain's, because neither means anything without the other.
+FACE_ALPHA = T.FACE_ALPHA
 
 
 def load(name):

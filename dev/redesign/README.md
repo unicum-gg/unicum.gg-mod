@@ -107,6 +107,35 @@ were read.
 | `draw_lobby.py` | `DropdownMenuUI`, `Slider` | 504 507 513, 142 145 152 |
 | `recolour.py` | `FieldSet` | its one solid fill |
 
+## Transparency: the knob is not where it looks
+
+A window that lets the scene through was asked for twice, and the first
+attempt to give it changed the wrong number.
+
+**The game does not dim the hangar behind a window. It covers it.** Measured
+behind the open settings window, every pixel of the scene reads `#060605` --
+flat, everywhere, regardless of what the hangar was. And 180/255 of black
+over a `#151A1E` hangar is exactly `#060605`. That is `PopUpModal` in
+`windows.swf`: one shape, one fill, `#000000` at alpha 180. It is ours.
+
+So lowering the window's own face does nothing visible on its own, because
+what shows through is the curtain, not the scene. The curtain has to lift
+first. Both numbers therefore live together in `tokens.py`, as
+`CURTAIN_ALPHA` and `FACE_ALPHA`, and `preview_glass.py` renders them as a
+six-cell grid over a real hangar screenshot with the real window's content
+keyed back on top, so a choice is made by looking rather than by guessing.
+
+And a second measurement decided the face. **The settings window opens on top
+of the ESC menu**, so a transparent face reveals not the hangar but the words
+*MENU*, *Combat Intelligence*, *Exit Game*, legibly, through the settings.
+Two curtains stack between them, so the menu behind is lit at 62%: a face at
+.55 passes 31% of that, which reads; .78 passes 14%, which is a ghost. The
+scene around the window is unaffected either way, because the curtain governs
+that and the face does not.
+
+Lowering the curtain changes **every** modal in the game, which is the intent
+and is worth knowing before it ships.
+
 ## What stays olive, on purpose
 
 `audit.py` reports zero in `windows.swf` and, in the other two, only symbols
