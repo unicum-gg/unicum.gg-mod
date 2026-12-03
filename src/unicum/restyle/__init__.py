@@ -1,9 +1,10 @@
 """The client's old screens, redrawn in the material of its new ones.
 
 One mod of unicum.gg (tools/mods.py), and the only one whose payload is not
-code. What it ships is four of the client's OWN shared libraries, rebuilt
+code. What it ships is five of the client's OWN shared libraries, rebuilt
 from the copies the installed client carries: the window frame and title bar,
-the tab strip and group boxes, the buttons, the checkbox and the scrollbar.
+the tab strip and group boxes, the buttons, the checkbox and the scrollbar,
+the context menu, and the curtain the ESC menu lays over the hangar.
 They go back in at the paths the client reads them from, so every old screen
 picks them up and not a line of game code is patched. dev/redesign holds the
 tools that draw them and the measurements they are drawn from.

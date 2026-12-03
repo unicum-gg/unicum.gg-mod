@@ -142,6 +142,8 @@ were read.
 | `draw_controls.py` | `CheckBox`, `ScrollBar` | 142 145 148, 64 69 73 77 |
 | `draw_lobby.py` | `DropdownMenuUI`, `Slider` | 504 507 513, 142 145 152 |
 | `recolour.py` | `FieldSet`, `FieldSet_Line`, `FieldSetBg` | the four sides of a group box, three symbols |
+| | `PopUpModal`, `LobbyMenuUI` | the two curtains: a window's, and the ESC menu's own |
+| `draw_menu.py` | `ContextMenu`, `ContextMenuItem` | 85, 62 65 69, 75 and 5, 10 |
 
 ## Transparency: the knob is not where it looks
 

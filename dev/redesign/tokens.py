@@ -283,6 +283,7 @@ GRIDS = {
 #: a ghost. The scene around the window is unaffected either way, because the
 #: curtain is what governs it.
 CURTAIN_ALPHA = 40          # PopUpModal, down from the client's 180
+MENU_CURTAIN_ALPHA = 110    # LobbyMenuUI, down from the client's 229
 FACE_ALPHA = 0.20           # how much of the window's grain is opaque
 
 #: BOTH OF THOSE MOVED AGAIN once there was a blur behind the window, and the
@@ -309,6 +310,24 @@ FACE_ALPHA = 0.20           # how much of the window's grain is opaque
 #: The curtain's fill as it ships, so the recolour rule can name what it
 #: replaces rather than assume it.
 CURTAIN_WAS = 180
+
+#: AND THERE ARE TWO CURTAINS, which is only obvious once the first one has
+#: been lifted and the hangar stays dark anyway.
+#:
+#: PopUpModal is the one a window lays over the scene. The ESC menu lays its
+#: OWN, and it is not the same symbol and not the same colour: LobbyMenuUI
+#: char 7 is `#171611` at alpha 229, a near-black panel at ninety percent
+#: covering the whole screen. Measured through it, the hangar falls from
+#: #526370 to #1B1C19 before any window has opened.
+#:
+#: That matters here because the settings window is reached THROUGH the ESC
+#: menu. Lifting PopUpModal alone buys nothing on the one screen the restyle
+#: was built for: the garage behind was already gone.
+#:
+#: The colour is warm, which is the old palette again at a brightness the
+#: audit's floor does not reach, so it is neutralised in the same edit.
+MENU_CURTAIN_WAS = 229
+MENU_CURTAIN_COLOUR = '171611'
 
 #: .Popover_divider, the only line the modern kit draws between a header and
 #: what it heads. It is nearly nothing on purpose: the separation is supposed

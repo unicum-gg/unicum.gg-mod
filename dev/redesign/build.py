@@ -19,6 +19,7 @@ What it produces, per library:
     guiControlsLobbyBattle.swf  the tab strip, the group frames
     guiControlsLoginBattle.swf  the buttons, the checkbox, the scrollbar
     guiControlsLobbyBattleDynamic.swf  the context menu
+    LobbyMenu.swf               the curtain the ESC menu lays over the hangar
 
 The vector edit runs before the bitmap edit, and that is not arbitrary.
 recolour.py writes over four bytes and asserts the body did not change size;
@@ -59,6 +60,7 @@ SOURCES = {
     'guiControlsLobbyBattle.swf': 'gui-part1.pkg',
     'guiControlsLoginBattle.swf': 'gui-part3.pkg',
     'guiControlsLobbyBattleDynamic.swf': 'gui-part4.pkg',
+    'LobbyMenu.swf': 'gui-part2.pkg',
 }
 
 #: char id -> the PNG that replaces it, by library. The ids are not guesses:
@@ -90,6 +92,10 @@ BITMAPS = {
     'guiControlsLobbyBattleDynamic.swf': dict(
         [(cid, 'menu_%04d.png' % cid) for cid in (85, 62, 65, 69, 75, 5, 10)]
     ),
+    # No bitmaps at all: the ESC menu is here for its curtain, which is a
+    # shape. The entry exists so the library is extracted and rebuilt with
+    # the rest, and restyle.py copies it through untouched.
+    'LobbyMenu.swf': {},
 }
 
 #: Vector controls, which no bitmap swap can reach. The box drawn round a
@@ -129,6 +135,18 @@ VECTORS = {
         # once left the translucent one olive and said nothing.
         'DropDownListItemRendererSound:2B2B20FF=neutral',
         'DropDownListItemRendererSound:2B2B20B1=neutral',
+    ],
+    'LobbyMenu.swf': [
+        # The ESC menu's own curtain, and the reason lifting PopUpModal alone
+        # changed nothing on the screen this restyle was built for: the
+        # settings window is reached THROUGH this menu, so the hangar behind
+        # it had already been flattened to a tenth of itself before any
+        # window opened. Neutralised in the same edit, because `#171611` is
+        # the old warm palette at a brightness the audit's floor never
+        # reaches.
+        'LobbyMenuUI:%s%02X=161616%02X' % (T.MENU_CURTAIN_COLOUR,
+                                           T.MENU_CURTAIN_WAS,
+                                           T.MENU_CURTAIN_ALPHA),
     ],
     'windows.swf': [
         # The resize corner's own fill, the one piece of this library that is

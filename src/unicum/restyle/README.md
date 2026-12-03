@@ -12,7 +12,7 @@ Half of the game's interface was rebuilt and the other half was not. Open the se
 
 **It replaces art, not screens**
 
-Not one screen is re-authored. Four of the libraries the client draws its old windows from are rebuilt, from the copies your own client carries, and put back where the client reads them. Every screen drawn from them follows at once.
+Not one screen is re-authored. Five of the libraries the client draws its old windows from are rebuilt, from the copies your own client carries, and put back where the client reads them. Every screen drawn from them follows at once.
 
 That is what makes it small, and it is also what makes the next line true.
 
