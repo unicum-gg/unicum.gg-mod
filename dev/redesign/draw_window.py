@@ -23,21 +23,27 @@ panels in a garage screenshot (mission cards #1A1A1A..#272624, the top banner
 (--color-general-primary #ede6d9, which is what the client writes text in).
 """
 import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from PIL import Image
 
-W, H = 826, 390
-LEFT, RIGHT, TOP, BOTTOM = 24, 799, 30, 347
+# Read from tokens.py rather than repeated here, so the style guide and this
+# cannot drift: a guide that disagrees with the build is worse than none.
+import tokens as T
 
-# Sampled from the live client, not chosen.
-SURFACE = (26, 26, 26)        # #1A1A1A, the modern panel ground
-TITLE = (32, 32, 31)          # a touch above the body, as the client's headers sit
-FOOTER = (21, 21, 21)         # a touch below, so the buttons read as a strip
-PRIMARY = (237, 230, 217)     # --color-general-primary
-ALPHA = 250                   # a window must stay readable over any hangar
+_GRID = T.GRIDS['Window_BG']
+W, H = _GRID['image']
+LEFT, RIGHT, TOP, BOTTOM = _GRID['left'], _GRID['right'], _GRID['top'], _GRID['bottom']
 
-HAIRLINE = 28                 # alpha of the inner separators
-BORDER = 46                   # alpha of the outer border
+SURFACE = T.SURFACE
+TITLE = T.RAISED
+FOOTER = T.SUNKEN
+PRIMARY = T.PRIMARY
+ALPHA = T.WINDOW_ALPHA
+HAIRLINE = T.HAIRLINE_ALPHA
+BORDER = T.BORDER_ALPHA
 
 
 # NO GRAIN, and that is a decision rather than an omission.
