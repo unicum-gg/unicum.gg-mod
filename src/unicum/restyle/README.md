@@ -1,20 +1,56 @@
-# unicum.gg Restyle: The Old Screens, In The New Client's Clothes
+# unicum.gg Restyle: The Old Windows, Redrawn
 
-Half of the game's interface was rebuilt and the other half was not. Open the settings, a dialog or a context menu and a brushed khaki panel from 2011 lands on top of a 2025 hangar. This redraws that panel, and everything in it, in the material the modern screens are made of.
+Half of the game's interface was rebuilt and the other half was not. Open the settings, a dialog or a group of options and a brushed khaki panel from 2011 lands on top of a modern hangar. This redraws that panel, and everything in it, in the material the new screens are made of, using the client's own textures and the client's own rules.
 
 **What it does**
 
-- Redraws the window frame, the title bar and the content area of every old screen, out of the client's own surface texture and its own border pattern rather than a flat colour.
-- Redraws the tab strip, the group boxes, the push buttons, the checkbox, the dropdown, the slider and the scrollbar, each from the rule the modern client styles its own with.
-- Lets the hangar through. The old screens sat on an opaque plate over a curtain that hid the scene completely; the window is translucent now and the curtain is lifted, so the garage stays visible behind it.
-- Keeps the accent colours that mean something. A tab with news in it still glows, an alert is still orange, a gold toggle is still gold.
+- Redraws the window frame, the title bar and the content area out of the client's own surface texture and its own border pattern, instead of the flat olive plate they have today.
+- Redraws the controls inside them: the tab strip, the boxes drawn round a group of options, the OK and Cancel buttons, the checkbox, the dropdown, the slider and the scrollbar. Each one follows the rule the modern client styles its own with, read out of the stylesheets the game ships.
+- Lets the hangar through. An old window sat on an opaque plate over a curtain that hid the scene completely. The window is translucent now and the curtain is lifted, so your garage is still there behind it.
+- Gives the spacing back. The client's own art leaves a margin round each control, and that margin is what separates a control from the one beside it, so every replacement keeps the one the piece it replaces had.
+- Keeps the colours that mean something. A tab with news in it still glows, an alert is still orange, a gold toggle is still gold. Only the khaki goes.
 
-**What it does not do**
+**It replaces art, not screens**
 
-- It patches no game code and re-authors no screen. It replaces the art three shared libraries are drawn with, and every screen that uses them follows.
-- Because those libraries are shared, the windows the MODERN client draws change too. That is the point of the leverage and it is also the thing to look at before deciding you want it.
-- It is built against the client version it was released for. After a game update it has to be rebuilt, like any mod that replaces a client file.
+Not one line of game code is patched and not one screen is re-authored. Three of the libraries the client draws its old windows from are rebuilt, from the copies your own client carries, and put back where the client reads them. Every screen drawn from them follows at once.
 
-**Installing**
+That is what makes it small, and it is also what makes the next line true.
 
-Unzip into the game folder and restart the client. The archives go to `mods/<version>/`, and the client indexes them at startup, so a running client will not pick them up.
+**Honest limits**
+
+- Those libraries are shared with the MODERN screens, so the windows the new interface draws change too. That is the point of the method and it is the thing to look at before deciding you want it.
+- It is built against one game version. After a game update it has to be rebuilt, like any mod that replaces a client file.
+- The right-click menus are not done yet. They come from a fourth library that is not rebuilt, so they stay as they are for now.
+- It does not change the typefaces. The text in an old window is the client's own font at the client's own size, and only the art behind it is redrawn.
+- It has no settings. It is on when the archive is installed and off when it is not.
+
+**What it sends**
+
+- Nothing. It contains no network code and opens no connection. It writes no file and reads nothing about you.
+- The unicum.gg core ships inside this archive and is not optional. The core does send the battles this client plays, your vehicle setups and the replay file the client already wrote, which is what puts them on your unicum.gg page.
+
+**Fair play**
+
+It changes the colour of the client's own art, on your own screen. Every window shows exactly what it showed before, in the same place, and it reveals nothing that was not already on it.
+
+**More from unicum.gg**
+
+- [The full pack](https://wgmods.net/7928/): every unicum.gg mod in a single install
+- [Statistics](https://wgmods.net/8265/): player ratings and language flags across the game
+- [Twitch](https://wgmods.net/8266/): your Twitch chat in battle and in the garage
+- [Reload Announcer](https://wgmods.net/8264/): tells your team you are reloading, as F8 does
+- [Detachment Sort](https://wgmods.net/8267/): order the skirmish room member list
+
+Links
+[Website](https://unicum.gg)
+[Discord](https://discord.gg/Hqbfb8YPbU)
+[Source code](https://github.com/unicum-gg/unicum.gg-mod)
+[Support the project](https://unicum.gg/support)
+
+## Installation
+
+1. Unzip the archive into your World of Tanks folder. Everything it holds goes into mods/{client}/.
+2. Start the game. The client reads its mods when it starts, so a game already running will not pick it up.
+3. Open the settings. That window is the one to look at first.
+
+It has no settings of its own: installing the archive is switching it on, removing it is switching it off.
