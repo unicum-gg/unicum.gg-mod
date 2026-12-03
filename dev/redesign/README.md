@@ -5,13 +5,23 @@ that dates the whole interface the moment one of them opens over a modern
 screen. What is here redraws them in the modern client's own material, without
 touching a line of game code.
 
-It sits under `dev/` because nothing ships from it yet.
+It sits under `dev/` because it is build tooling, the way `tools/build_as3.py`
+is. What it produces is the `restyle` mod of the pack, declared in
+`tools/mods.py` beside every other.
+
+    python dev/redesign/build.py
+
+extracts the libraries from the INSTALLED client, draws every replacement and
+rebuilds the three SWFs into `build/restyle/`, which is what that mod's
+archive is assembled from. Extracting every run is the point: the output is
+always built against the version being played, so a game update cannot leave
+it rebuilding stale art.
 
     python dev/redesign/build.py --install
 
-extracts the libraries from the installed client, draws every replacement,
-rebuilds the three SWFs and copies them into `res_mods`. The client indexes
-`res_mods` at startup, so it needs a restart.
+does the same and then copies them into `res_mods`, which is the shortcut past
+the packaging for looking at a change. Either way the client indexes at
+startup, so it needs a restart.
 
 ## Why it works at all
 

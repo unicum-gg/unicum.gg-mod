@@ -127,6 +127,17 @@ MODS = collections.OrderedDict((mod.key, mod) for mod in (
         hub=8267,
         owns=('unicum/skirmish',),
     ),
+    Mod(
+        key='restyle',
+        # WORKING TITLE. It is the name a player reads on the hub, so it is
+        # not mine to settle.
+        title='unicum.gg Restyle',
+        mod_id='gg.unicum.restyle',
+        entry='mod_unicum_restyle',
+        # No page yet, and none until the title and the text are decided.
+        hub=None,
+        owns=('unicum/restyle',),
+    ),
 ))
 
 #: Files that belong to no mod and are not meant to ship.
@@ -240,6 +251,18 @@ SHIPS = {
     ),
     'reload': (),
     'skirmish': (),
+    'restyle': (
+        # Three of the client's OWN shared libraries, rebuilt from the copies
+        # the installed client ships: the window frame and title bar, the tab
+        # strip and group boxes, the buttons, checkbox and scrollbar. They go
+        # in at the paths the client reads them from, so every old screen
+        # picks them up without a line of game code being patched.
+        #
+        # This is the one shipped thing in the repo that is built against the
+        # client on the machine rather than from sources here, which is why
+        # the build extracts them fresh every run.
+        'build/restyle',
+    ),
 }
 
 #: Build outputs that are inputs to another build step, never shipped.

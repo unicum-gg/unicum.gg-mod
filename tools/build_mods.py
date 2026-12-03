@@ -50,7 +50,7 @@ from pathlib import Path
 
 import mods
 from build_release import GAMEFACE, VERSION, compile_all, game_version, python27
-from install_dev import AS3_BUILD, FLAGS_BUILD, ICON_BUILD, RES
+from install_dev import AS3_BUILD, FLAGS_BUILD, ICON_BUILD, RES, RESTYLE_BUILD
 
 REPO = Path(__file__).resolve().parent.parent
 SRC = REPO / 'src'
@@ -163,6 +163,18 @@ def members(mod, root: Path) -> list[tuple[Path, str]]:
     for swf in sorted(AS3_BUILD.glob('*.swf')):
         if mine(f'build/as3/{swf.name}'):
             out.append((swf, f'res/gui/flash/{swf.name}'))
+
+    if mine('build/restyle'):
+        # The restyled client libraries keep the client's own file names and
+        # go in at the client's own path: that IS the override. A missing
+        # directory is a build that has not run, not a mod that ships
+        # nothing, so it says so rather than quietly producing an archive
+        # with no art in it.
+        libraries = sorted(RESTYLE_BUILD.glob('*.swf'))
+        if not libraries:
+            raise SystemExit('no libraries in build/restyle: run '
+                             'python dev/redesign/build.py first')
+        out += [(swf, f'res/gui/flash/{swf.name}') for swf in libraries]
 
     if mine('build/flags'):
         flags = sorted(FLAGS_BUILD.glob('*.png'))

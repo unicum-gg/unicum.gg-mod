@@ -6,7 +6,12 @@ is extracted from the installed packages every time, so a client update can
 never leave the restyle rebuilding a stale file.
 
     python dev/redesign/build.py            draw, rebuild, report
-    python dev/redesign/build.py --install  and copy into res_mods
+    python dev/redesign/build.py --install  and copy into res_mods, for testing
+
+The three libraries land in `build/restyle/`, which is what the restyle mod's
+archive is built from: see SHIPS in tools/mods.py. `--install` is the shortcut
+past the packaging, for looking at a change without building a .wotmod, and it
+writes into res_mods, which paths.xml mounts above everything else.
 
 What it produces, per library:
 
@@ -34,7 +39,16 @@ import tokens as T  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'build')
-GAME = r'C:\Games\World_of_Tanks_EU'
+#: Where the finished libraries go, which is NOT where they are assembled.
+#: build/restyle is the repo's artefact directory, the one tools/mods.py
+#: hands to the restyle mod's archive, so it holds the three files that ship
+#: and nothing else; OUT keeps the extracted originals, the drawn PNGs and
+#: the intermediate vector pass, which are working material.
+REPO = os.path.dirname(os.path.dirname(HERE))
+SHIPPED = os.path.join(REPO, 'build', 'restyle')
+#: Where the client is. Everything this build reads comes out of it, so it is
+#: the one path worth letting someone else set.
+GAME = os.environ.get('WOT_DIR') or r'C:\Games\World_of_Tanks_EU'
 PACKAGES = os.path.join(GAME, 'res', 'packages')
 PYTHON = sys.executable
 
@@ -204,8 +218,16 @@ def main():
         run(PYTHON, os.path.join(HERE, 'restyle.py'), current, final, *args)
         built.append((name, final))
 
+    if not os.path.isdir(SHIPPED):
+        os.makedirs(SHIPPED)
+    print('\nshipping into %s' % SHIPPED)
+    for name, path in built:
+        shutil.copyfile(path, os.path.join(SHIPPED, name))
+        print('  %s' % name)
+
     if not install:
-        print('\n%d libraries built in %s; pass --install to copy them in' % (len(built), OUT))
+        print('\nrun tools/build_mods.py to package them, or pass --install '
+              'to copy them straight into res_mods')
         return
 
     target = res_mods()

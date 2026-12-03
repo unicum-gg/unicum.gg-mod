@@ -257,6 +257,18 @@ def _start_reload(session, shared):
     announcer.install(session, shared.settings)
 
 
+def _start_restyle(session, shared):
+    """The old screens, redrawn in the material of the new ones.
+
+    The art is mounted by the client, so there is nothing for this to install
+    yet. It is here because every mod is installed from here, and because the
+    one thing a bitmap cannot do -- blur what is behind it -- lands in this
+    package when it lands.
+    """
+    from unicum import restyle
+    restyle.install(session, shared.settings)
+
+
 def _start_skirmish(session, shared):
     """The detachment member list's own sort, kept across its refreshes."""
     from unicum.skirmish import sorting
@@ -270,6 +282,9 @@ _ORDERED = (
     ('twitch', _start_twitch),
     ('reload', _start_reload),
     ('skirmish', _start_skirmish),
+    # Last, and it costs nothing to be: its archive is art the client has
+    # already mounted by the time anything here runs.
+    ('restyle', _start_restyle),
 )
 _PRODUCTS = tuple(key for key, _ in _ORDERED)
 _INSTALLERS = dict(_ORDERED)

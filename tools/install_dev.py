@@ -162,6 +162,10 @@ def install_flags(game: Path, version: str) -> int:
 
 AS3_BUILD = REPO / 'build' / 'as3'
 ICON_BUILD = REPO / 'build' / 'icon'
+#: The restyled client libraries, written by dev/redesign/build.py. They are
+#: built from the INSTALLED client every time, so unlike the other build
+#: outputs they are specific to the version on this machine.
+RESTYLE_BUILD = REPO / 'build' / 'restyle'
 ICONS_SUBPATH = Path('gui') / 'maps' / 'icons' / 'unicum'
 RES = REPO / 'res'
 BADGES_SUBPATH = Path('gui') / 'maps' / 'icons' / 'unicum' / 'badges'
