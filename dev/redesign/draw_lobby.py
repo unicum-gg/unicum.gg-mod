@@ -154,6 +154,11 @@ DRAW = {
     513: ('dropdown, frame', (134, 28), field_frame),
     507: ('dropdown, arrow', (32, 32), arrow_button),
     142: ('slider, track', (155, 16), track),
+    # RangeSlider_Track_Bg, the groove of the slider with the end caps. Its
+    # average is #0E0605, dark enough that the audit's hue test skipped it,
+    # and it drew a red bar across the field of view for a whole build. It is
+    # the same groove as the one above, at another size.
+    210: ('range slider, track', (155, 7), track),
     145: ('slider, fill', (163, 5), track_fill),
     152: ('slider, thumb', (20, 28), thumb),
 }

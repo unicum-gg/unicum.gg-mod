@@ -1,4 +1,4 @@
-"""What is still olive, by symbol, so the restyle stops being a game of spot-it.
+"""What is still the old palette, by symbol, so the restyle stops being spot-it.
 
 Hunting the khaki one screen at a time is how the settings tabs survived a
 build: they were drawn, but they were a different symbol from the one that got
@@ -9,10 +9,17 @@ because the two need different tools.
 
     python dev/redesign/audit.py <library.swf> [--all]
 
-An OLIVE bitmap is one whose lit pixels average a colour with red and green
-close together and blue well below them, which is what brushed khaki is. The
-same test catches the warm greys of the old plates, which is intended: a tab
-at #50513E and one at #3D3D2F are the same decision.
+TWO TESTS, because one was not enough and the gap cost a build.
+
+OLIVE is red and green close together with blue well below them, which is what
+brushed khaki is. The same test catches the warm greys of the old plates, which
+is intended: a tab at #50513E and one at #3D3D2F are the same decision.
+
+RED is red well above green, and it was added after the olive test reported a
+clean library while a slider still drew an orange bar across the screen:
+RangeSliderPattern is #FF4B00, which is as far from khaki as a colour gets.
+Unlike olive, red is not automatically wrong -- an alert is supposed to be
+orange -- so these are reported separately and judged one at a time.
 """
 import os
 import sys
@@ -40,9 +47,31 @@ SPREAD = 24
 WARMTH = 0.15
 
 
+#: Red this far above green, as a fraction of the red, is an accent.
+HEAT = 0.30
+
+
 def olive(rgb):
     r, g, b = rgb[0], rgb[1], rgb[2]
     return r > FLOOR and abs(r - g) < SPREAD and (r - b) > WARMTH * r
+
+
+def red(rgb):
+    r, g, b = rgb[0], rgb[1], rgb[2]
+    return r > FLOOR and (r - g) > HEAT * r and (r - b) > HEAT * r
+
+
+def strip(size):
+    """A long thin bitmap: a track, a rail, a divider. Never an icon."""
+    return min(size) <= 10 and max(size) >= 40
+
+
+def classify(rgb):
+    if olive(rgb):
+        return 'olive'
+    if red(rgb):
+        return 'red'
+    return None
 
 
 def bitmap_mean(img):
@@ -53,6 +82,25 @@ def bitmap_mean(img):
     n = len(lit)
     return (sum(p[0] for p in lit) // n, sum(p[1] for p in lit) // n,
             sum(p[2] for p in lit) // n)
+
+
+def bitmap_brightest(img):
+    """The mean of the brightest tenth of the lit pixels.
+
+    The flat mean misses a glow. RangeSlider_Track_Bg averages #0E0605, under
+    the floor where hue stops mattering, and drew a red bar across the FoV
+    slider for a whole build while the audit called the library clean. Its
+    bright pixels are unmistakably red; it is the dark ones around them that
+    drown the average.
+    """
+    lit = [p for p in img.getdata() if p[3] > 8]
+    if not lit:
+        return None
+    lit.sort(key=lambda p: p[0] * 299 + p[1] * 587 + p[2] * 114)
+    top = lit[-max(1, len(lit) // 10):]
+    n = len(top)
+    return (sum(p[0] for p in top) // n, sum(p[1] for p in top) // n,
+            sum(p[2] for p in top) // n)
 
 
 def main():
@@ -72,32 +120,45 @@ def main():
                 if img is None:
                     continue
                 mean = bitmap_mean(img)
-                if mean and olive(mean):
-                    hits.append(('bitmap', c, '%dx%d' % img.size, mean))
+                kind = classify(mean) if mean else None
+                shown = mean
+                if not kind and strip(img.size):
+                    # The glow test, and only on strips. A strip -- a track, a
+                    # rail, a divider -- is always chrome, so a warm highlight
+                    # in one is always wrong. An icon is never a strip, and
+                    # running the same test on icons floods the report with
+                    # every gold coin and cream medal in the library.
+                    peak = bitmap_brightest(img)
+                    kind = classify(peak) if peak else None
+                    shown = peak
+                if kind:
+                    hits.append((kind, 'bitmap', c, '%dx%d' % img.size, shown))
             elif code in SHAPE_TAGS:
                 found = colours(body, code, ds)
                 for off, width in found or ():
                     rgba = read(body, off, width)
-                    if rgba[3] > 24 and olive(rgba):
-                        hits.append(('shape', c, 'fill', rgba[:3]))
+                    kind = classify(rgba) if rgba[3] > 24 else None
+                    if kind:
+                        hits.append((kind, 'shape', c, 'fill', rgba[:3]))
         if hits or show_all:
             flagged[name] = hits
 
-    total = sum(len(h) for h in flagged.values())
-    print('%s: %d symbols still carry olive art, %d pieces in all'
-          % (os.path.basename(lib), len([n for n in flagged if flagged[n]]), total))
+    olives = sum(1 for h in flagged.values() for x in h if x[0] == 'olive')
+    reds = sum(1 for h in flagged.values() for x in h if x[0] == 'red')
+    print('%s: %d symbols, %d olive pieces, %d red ones'
+          % (os.path.basename(lib), len([n for n in flagged if flagged[n]]), olives, reds))
     for name in sorted(flagged, key=lambda n: (-len(flagged[n]), n)):
         hits = flagged[name]
         if not hits:
             continue
         print('  %s' % name)
         seen = set()
-        for kind, cid, size, rgb in hits:
-            if cid in seen:
+        for kind, what, cid, size, rgb in hits:
+            if (cid, kind) in seen:
                 continue
-            seen.add(cid)
-            print('      %-6s char %-5d %-10s #%02X%02X%02X'
-                  % (kind, cid, size, rgb[0], rgb[1], rgb[2]))
+            seen.add((cid, kind))
+            print('      %-5s %-6s char %-5d %-10s #%02X%02X%02X'
+                  % (kind, what, cid, size, rgb[0], rgb[1], rgb[2]))
 
 
 if __name__ == '__main__':

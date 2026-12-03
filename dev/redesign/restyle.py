@@ -127,6 +127,17 @@ def main():
     assert before == after, 'the tag stream changed shape'
     assert symbols_before == symbols_after, 'SymbolClass differs; refusing to write'
 
+    missing = set(wanted) - set(cid for cid, _w, _h, _n, _note in replaced)
+    if missing:
+        # A character that was asked for and never found means the file was
+        # restyled less than the caller believes, and nothing else would say
+        # so: the build prints a cheerful list of what it DID replace and the
+        # control stays olive on screen. Twice today that was a path Git Bash
+        # had mangled before Python ever saw it.
+        raise SystemExit('%s has no replaceable bitmap for %s'
+                         % (os.path.basename(src),
+                            ', '.join('char %d' % c for c in sorted(missing))))
+
     open(dst, 'wb').write(rebuilt)
     for cid, w, h, size, note in replaced:
         print('  char %-4d %dx%-4d replaced (%d bytes)%s' % (cid, w, h, size, note))

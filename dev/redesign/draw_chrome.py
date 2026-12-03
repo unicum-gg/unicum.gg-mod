@@ -74,7 +74,8 @@ RETINT = {
 #: button. They keep their drawing and lose their hue, nothing more, because
 #: anything more would be invention.
 NEUTRALISE = {
-    'guiControlsLobbyBattle.swf': (2, 3, 203, 205, 223, 225, 319, 322, 342, 840),
+    'guiControlsLobbyBattle.swf': (2, 3, 198, 203, 205, 221, 223, 225,
+                                  319, 322, 342, 840),
     'guiControlsLoginBattle.swf': (268,),
 }
 #: The second scrollbar, drawn exactly like the first one.
