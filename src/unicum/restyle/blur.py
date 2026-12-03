@@ -57,6 +57,17 @@ That is an ordering fact about the client rather than a contract, so it is
 written down here and it fails quietly: a blur that cannot be built is logged
 and the window opens without it.
 
+ONE AT A TIME, AND THE OLD ONE GOES FIRST. The settings window is modal and
+there is only ever one, so holding a dictionary of them bought nothing and
+cost a leak: LoaderManager.viewLoadError pulls a failed item out of its queue
+WITHOUT destroying the pyEntity, so no _dispose runs and no onDispose fires.
+The view was constructed, so a blur was born; nothing is left to end it, and
+SceneBlur keeps its engine handle on a class global, so the hangar stays soft
+until the client restarts. A restyle that rebuilds windows.swf is exactly what
+makes a failed load plausible. Keeping a single slot and releasing it before
+taking a new one turns that from a permanent fault into one stale blur that
+the next open clears.
+
 A BLUR MUST BE FINISHED. BlurManager keeps weak references and nothing calls
 `fini` for you, so a dropped CachedBlur leaves the engine's blur switched on
 with nothing left to switch it off: the hangar stays soft until the client
@@ -66,6 +77,28 @@ which is what a reload goes through.
 import logging
 
 _logger = logging.getLogger(__name__)
+
+#: AND IT IS NOT GENERALISABLE AS IT STANDS, which is worth knowing before
+#: anyone extends this to the other legacy windows. Ten is right here because
+#: the settings window is registered at WindowLayer.TOP_WINDOW. Thirty seven
+#: of the sixty one legacy windows are registered at WindowLayer.WINDOW, 7,
+#: and for those the AS3 takes the OTHER branch: a container whose layer is
+#: BELOW ownLayer is pushed as one DisplayObject and filtered whole, and a
+#: Flash filter on a container covers children added to it afterwards. Such a
+#: window would blur itself, the same failure this file already measured for
+#: _populate.
+#:
+#: Nor can the right layer simply be read here. ViewFactory builds the view
+#: and calls setSettings AFTER, so at __init__ `view.layer` is the default 0,
+#: and ownLayer 0 matches no container at all: the AS3 then dereferences null
+#: on the far side of the boundary, where no Python try can catch it. The
+#: layer is a property of the view's ALIAS rather than its class in any case
+#: -- LegalInfoWindow is TOP_WINDOW in the lobby and WINDOW at login.
+#:
+#: The seam that does carry it is `app.loaderManager.onViewLoadInit`, which
+#: fires after setSettings and before the AS3 is told, but it is an Event and
+#: not a SafeEvent: it re-raises, and a raise there leaves the alias in the
+#: loader's queue for ever, unopenable.
 
 #: The Flash pass, and the layer it works from. Ten, because the settings
 #: window's own parent window reports layer 10, read out of the running client
@@ -98,14 +131,14 @@ class WindowBlur(object):
 
     def __init__(self, session):
         self._session = session
-        self._blurs = {}
+        self._blur = None
 
     def install(self):
         from gui.Scaleform.daapi.view.common.settings.SettingsWindow import SettingsWindow
         # __init__ rather than _populate, and the docstring says why at length.
         self._session.patch(SettingsWindow, '__init__', self._wrap_init)
         self._session.patch(SettingsWindow, '_dispose', self._wrap_dispose)
-        self._session.on_close(self._release_all)
+        self._session.on_close(self._release)
 
     def _wrap_init(self, original):
         """Before the window is attached, which is the point. See the module."""
@@ -144,24 +177,19 @@ class WindowBlur(object):
             _logger.debug('no hangar space, not blurring')
             return
         from gui.shared.view_helpers.blur_manager import CachedBlur
-        blur = CachedBlur(enabled=True, fadeTime=FADE_TIME,
-                          blurRadius=BLUR_RADIUS, ownLayer=OWN_LAYER)
-        self._blurs[id(view)] = blur
+        # Whatever was held is released first. See the module docstring: a
+        # window can be built and then dropped without ever being disposed.
+        self._release()
+        self._blur = CachedBlur(enabled=True, fadeTime=FADE_TIME,
+                                blurRadius=BLUR_RADIUS, ownLayer=OWN_LAYER)
         # Not getParentWindow(): there is no parent window yet, which is the
         # whole reason this runs here. It was logged once to prove it, and it
         # answered None.
         _logger.debug('blur on behind %s, radius %s, ui layer %s',
                       view.__class__.__name__, BLUR_RADIUS, OWN_LAYER)
 
-    def _release(self, view):
-        self._finish(self._blurs.pop(id(view), None))
-
-    def _release_all(self):
-        for key in list(self._blurs):
-            self._finish(self._blurs.pop(key, None))
-
-    @staticmethod
-    def _finish(blur):
+    def _release(self, _view=None):
+        blur, self._blur = self._blur, None
         if blur is None:
             return
         blur.disable()
