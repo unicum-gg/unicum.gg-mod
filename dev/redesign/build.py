@@ -18,6 +18,7 @@ What it produces, per library:
     windows.swf                 the frame, the title bar, the content ground
     guiControlsLobbyBattle.swf  the tab strip, the group frames
     guiControlsLoginBattle.swf  the buttons, the checkbox, the scrollbar
+    guiControlsLobbyBattleDynamic.swf  the context menu
 
 The vector edit runs before the bitmap edit, and that is not arbitrary.
 recolour.py writes over four bytes and asserts the body did not change size;
@@ -57,6 +58,7 @@ SOURCES = {
     'windows.swf': 'gui-part1.pkg',
     'guiControlsLobbyBattle.swf': 'gui-part1.pkg',
     'guiControlsLoginBattle.swf': 'gui-part3.pkg',
+    'guiControlsLobbyBattleDynamic.swf': 'gui-part4.pkg',
 }
 
 #: char id -> the PNG that replaces it, by library. The ids are not guesses:
@@ -81,6 +83,12 @@ BITMAPS = {
         [(cid, 'button_%04d.png' % cid) for cid in (161, 184, 191, 194, 197, 100, 115)] +
         [(cid, 'control_%04d.png' % cid) for cid in (142, 145, 148, 64, 69, 73, 77)] +
         [(cid, 'chrome_login_%04d.png' % cid) for cid in (45, 50, 54, 58, 268)]
+    ),
+    # The context menu, which is the last old palette a player meets often:
+    # the first right-click on a tank in the carousel opens it next to
+    # controls that are already restyled.
+    'guiControlsLobbyBattleDynamic.swf': dict(
+        [(cid, 'menu_%04d.png' % cid) for cid in (85, 62, 65, 69, 75, 5, 10)]
     ),
 }
 
@@ -136,7 +144,8 @@ VECTORS = {
 }
 
 GENERATORS = ('draw_window.py', 'draw_tabs.py', 'draw_buttons.py',
-              'draw_controls.py', 'draw_lobby.py', 'draw_chrome.py')
+              'draw_controls.py', 'draw_lobby.py', 'draw_chrome.py',
+              'draw_menu.py')
 
 
 def run(*args):
