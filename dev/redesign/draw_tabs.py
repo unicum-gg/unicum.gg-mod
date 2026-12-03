@@ -84,15 +84,21 @@ def window_tab(state, size):
     so every one draws all four sides."""
     w, h = size
     if state == 'gleam':
-        # Read the frame labels before deciding this one is decoration. Frame
-        # `up` places BOTH plates, 50 and 53, and the frames between `up` and
-        # `over` are a tween: the client fades 53 in as the pointer arrives.
-        # It is not a lit lip on a raised plate, it is the hover state, and
-        # drawing it blank -- which the first version of this file did, on the
-        # reasoning that the modern interface has no raised plates -- left the
-        # tabs of every settings screen with no response to the mouse at all.
+        # The second plate, and MEASURED rather than reasoned about, because
+        # the reasoning was wrong twice.
         #
-        # So it is what the kit puts there on hover and nothing more:
+        # Frame `up` places both 50 and 53, so this is not a hover state; the
+        # only thing that changes between `up` and `over` is char 57, which is
+        # a DefineEditText. The hover of a settings tab is its LABEL, coloured
+        # by the screen, and no bitmap in this library can reach it.
+        #
+        # Nor is 53 drawn at rest, whatever the frame says. Blank in one build
+        # and a 20% wash in the next, the tab plate measured #232523 both
+        # times against the same content ground, so the client never brings it
+        # forward in a settings window at all.
+        #
+        # It is left as the kit's hover background on the chance another
+        # screen does use it, and it is a whisper either way:
         # .Tab_base__theme-primary:hover .Tab_background.
         rgb, alpha = PLATE['over']
         return kit.flatten(w, h, [kit.solid(w, h, rgb, alpha)], T.BACKDROP)
