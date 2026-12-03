@@ -20,7 +20,9 @@ restyle.py re-emits the tag stream and asserts the SymbolClass table came back
 byte-identical. Running them in that order means each check still covers the
 whole file at the moment it runs.
 """
+import io
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -126,13 +128,30 @@ def extract(name):
 
 
 def res_mods():
-    """The versioned res_mods folder of the installed client, whichever it is."""
+    """The versioned res_mods folder of the INSTALLED client.
+
+    version.xml is the authority, as tools/install_dev.py already treats it.
+    Picking the last folder alphabetically happens to be right today and
+    stops being right at 2.4.10.0, which sorts before 2.4.2.1: the restyle
+    would then install into a version the player is no longer running and the
+    only symptom would be that nothing changed.
+    """
     root = os.path.join(GAME, 'res_mods')
     versions = sorted(d for d in os.listdir(root)
                       if os.path.isdir(os.path.join(root, d)) and d[0].isdigit())
     if not versions:
         raise SystemExit('no versioned folder under %s' % root)
-    return os.path.join(root, versions[-1], 'gui', 'flash')
+
+    marker = os.path.join(GAME, 'version.xml')
+    if os.path.isfile(marker):
+        with io.open(marker, encoding='utf-8', errors='replace') as handle:
+            found = re.search(r'v\.([\d.]+)', handle.read())
+        if found and found.group(1) in versions:
+            return os.path.join(root, found.group(1), 'gui', 'flash')
+
+    if len(versions) == 1:
+        return os.path.join(root, versions[0], 'gui', 'flash')
+    raise SystemExit('cannot tell which client version is installed: %s' % ', '.join(versions))
 
 
 def main():
