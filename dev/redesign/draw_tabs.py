@@ -66,8 +66,9 @@ PATTERN_OPACITY = 0.15
 
 #: The settings window and its kin do NOT use ContentTabRenderer. They use
 #: `TabButtonUI`, 161x26, and `SmallTabButton`, 161x22, and each of those is
-#: three bitmaps rather than four: a plate, a gleam along the top edge, and a
-#: selected plate drawn OVER the first two rather than instead of them.
+#: three bitmaps rather than four: a plate, a second plate the client tweens
+#: in under the pointer, and a selected plate drawn OVER the first two rather
+#: than instead of them.
 #:
 #: That the olive survived the first build of this file is exactly why the
 #: frame labels get read instead of assumed. ContentTabRenderer is the tab of
@@ -83,11 +84,18 @@ def window_tab(state, size):
     so every one draws all four sides."""
     w, h = size
     if state == 'gleam':
-        # The original is a bright line along the top edge, the lit lip of a
-        # raised plate. The modern interface has no raised plates and no lit
-        # lips, and the inner border already gives the tab its edge, so this
-        # layer has nothing left to do.
-        return kit.blank(w, h)
+        # Read the frame labels before deciding this one is decoration. Frame
+        # `up` places BOTH plates, 50 and 53, and the frames between `up` and
+        # `over` are a tween: the client fades 53 in as the pointer arrives.
+        # It is not a lit lip on a raised plate, it is the hover state, and
+        # drawing it blank -- which the first version of this file did, on the
+        # reasoning that the modern interface has no raised plates -- left the
+        # tabs of every settings screen with no response to the mouse at all.
+        #
+        # So it is what the kit puts there on hover and nothing more:
+        # .Tab_base__theme-primary:hover .Tab_background.
+        rgb, alpha = PLATE['over']
+        return kit.flatten(w, h, [kit.solid(w, h, rgb, alpha)], T.BACKDROP)
     rgb, alpha = PLATE[state]
     layers = [
         kit.stroke(w, h, BORDER[0], BORDER[1], width=1, inset=1),
