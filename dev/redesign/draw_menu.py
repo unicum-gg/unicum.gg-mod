@@ -66,6 +66,30 @@ LIB = 'guiControlsLobbyBattleDynamic'
 #: .Popover_border's slice, in the CSS's own units, which are pixels.
 SLICE = 4
 
+#: WHERE THE PLATE ACTUALLY IS INSIDE ITS BITMAP, measured on the client's own
+#: char 85 and chosen rather than taken from padding.measure, because this is
+#: the one character in the restyle whose margin is not empty.
+#:
+#: Its columns read 0 out to x=23, then climb 8, 10, 13, 15, 19, 24, 29, 35,
+#: 42, 50, 66, 145 and hit 233 at x=36 where they stay until x=234, then fall
+#: back the same way. That is a 199 pixel plate with a drop shadow either
+#: side, in a 273 pixel file. Vertically the plate runs y=8 to y=247 and the
+#: shadow reaches the bottom edge, which is the `0 8px` offset of the CSS.
+#:
+#: Filling the file instead, which the first version of this did, drew a menu
+#: 73 pixels wider than the client's own with its shadow painted over in flat
+#: plate. padding.measure does not catch it: a bounding box counts a dozen
+#: stray pixels of shadow as content, and it answered "no margin". It reports
+#: the disagreement now, and this is what a generator does with it.
+PLATE = (35, 8, 37, 15)
+
+#: .Popover_decoration's two shadows, in CSS order. Both are drawn here: the
+#: bitmap is bigger than the plate precisely so they have somewhere to live.
+SHADOWS = (
+    ((18, 17, 15), 0.20, 8, 16, -4),
+    ((18, 17, 15), 0.80, 8, 24, -4),
+)
+
 #: The hover wash. .Tab_base__theme-primary:hover .Tab_background, because the
 #: modern interface has no context menu of its own to read one from.
 HOVER = ((0x6C, 0x6B, 0x6A), 0.20)
@@ -80,17 +104,25 @@ VEIL = ((0, 0, 0), 0.35)
 def panel(w, h):
     """char 85: the menu's own surface, which is a popover's.
 
-    The client's rule is `repeat center/contain`, which asks for two different
-    things at once: `contain` scales the texture to fit the box and `repeat`
-    tiles it. On a grain texture the two only differ in how big the grain
-    comes out, and tiling at natural size is what keeps it the same size here
-    as on every other surface in this restyle. That is the same reading as
-    `round` on a border-image, and for the same reason.
+    Handed the WHOLE bitmap rather than an inner box, because it places itself:
+    the plate goes at PLATE and the two shadows go in the margin around it.
+
+    The client's rule for the surface is `repeat center/contain`, which asks
+    for two different things at once: `contain` scales the texture to fit the
+    box and `repeat` tiles it. On a grain texture the two only differ in how
+    big the grain comes out, and tiling at natural size is what keeps it the
+    same size here as on every other surface in this restyle. That is the same
+    reading as `round` on a border-image, and for the same reason.
     """
-    layers = [
-        kit.tiled(kit.load('popover__background.png'), w, h),
-        kit.border_image(kit.load('popover__border.png'), w, h, SLICE),
-    ]
+    left, top, right, bottom = PLATE
+    pw, ph = w - left - right, h - top - bottom
+    plate = kit.stack(pw, ph, [
+        kit.tiled(kit.load('popover__background.png'), pw, ph),
+        kit.border_image(kit.load('popover__border.png'), pw, ph, SLICE),
+    ])
+    layers = [kit.drop_shadow(w, h, PLATE, rgb, alpha, dy=dy, blur=blur, spread=spread)
+              for rgb, alpha, dy, blur, spread in SHADOWS]
+    layers.append(kit.pad(plate, (w, h), PLATE))
     return kit.flatten(w, h, layers, T.BACKDROP)
 
 
@@ -120,10 +152,35 @@ def submenu_row(w, h):
     return kit.blank(w, h)
 
 
-def divider(w, h):
-    """chars 75 and 5: the rule between two groups of items."""
-    rgb, alpha = T.DIVIDER
-    return kit.flatten(w, h, [kit.solid(w, h, rgb, alpha)], T.BACKDROP)
+def divider(cid):
+    """chars 75 and 5: the rule between two groups of items, and it FADES.
+
+    Neither is a uniform line. char 5 is 283 wide and solid only from x=30 to
+    x=249; char 75 is 200 wide and solid from x=7 to x=181. Those numbers are
+    not arbitrary: the panel's own plate is inset 35 and 37, so a rule drawn
+    to the full width of its bitmap would run out past the menu it is drawn
+    in. The client fades it instead, and the fade is what keeps it inside.
+
+    So the ends are taken from the measurement rather than guessed: solid
+    across the dense span, ramped to nothing at each edge.
+    """
+    def draw(w, h):
+        rgb, alpha = T.DIVIDER
+        left, _t, right, _b = padding.dense(LIB, cid)
+        line = kit.blank(w, h)
+        px = line.load()
+        peak = int(round(255 * alpha))
+        for x in range(w):
+            if x < left:
+                a = peak * x // max(1, left)
+            elif x > w - 1 - right:
+                a = peak * (w - 1 - x) // max(1, right)
+            else:
+                a = peak
+            for y in range(h):
+                px[x, y] = tuple(rgb) + (a,)
+        return kit.flatten(w, h, [line], T.BACKDROP)
+    return draw
 
 
 def arrow(w, h):
@@ -144,13 +201,23 @@ def arrow(w, h):
     return kit.neutralise(draw_chrome.original(LIB + '.swf', 10))
 
 
+#: Characters that place themselves inside their bitmap, so padding.fit must
+#: hand them the whole thing. One, and it is the panel: its margin is not
+#: empty, it holds the shadow.
+CHOSEN = {
+    85: (0, 0, 0, 0),
+    # Both rules place themselves too: their margin is the fade, not emptiness.
+    75: (0, 0, 0, 0),
+    5: (0, 0, 0, 0),
+}
+
 DRAW = {
     85: ('menu, panel', (273, 263), panel),
     62: ('item, hovered', (201, 28), hovered),
     65: ('item, disabled', (201, 28), disabled),
     69: ('item, has submenu', (201, 28), submenu_row),
-    75: ('item separator', (200, 1), divider),
-    5: ('panel separator', (283, 1), divider),
+    75: ('item separator', (200, 1), divider(75)),
+    5: ('panel separator', (283, 1), divider(5)),
     10: ('submenu chevron', (7, 4), arrow),
 }
 
@@ -160,11 +227,13 @@ def main():
         os.makedirs(OUT)
     for cid in sorted(DRAW):
         label, size, fn = DRAW[cid]
-        img = padding.fit(LIB, cid, size, fn)
+        margins = CHOSEN.get(cid) or padding.measure(LIB, cid)
+        img = kit.pad(fn(*kit.inner(size, margins)), size, margins)
         path = os.path.join(OUT, 'menu_%04d.png' % cid)
         img.save(path)
-        print('  char %-4d %-20s margins %-14s %s'
-              % (cid, label, padding.measure(LIB, cid), kit.describe(img)))
+        note = '  chosen' if cid in CHOSEN else ''
+        print('  char %-4d %-20s %-34s %s%s'
+              % (cid, label, padding.describe(LIB, cid), kit.describe(img), note))
     print('  %d bitmaps in %s' % (len(DRAW), OUT))
 
 

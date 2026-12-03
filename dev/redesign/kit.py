@@ -236,6 +236,33 @@ def inner_shadow(w, h, rgb, alpha, spread=1):
     return stroke(w, h, rgb, alpha, width=spread, inset=0)
 
 
+def drop_shadow(w, h, box, rgb, alpha, dy=0, blur=8, spread=0):
+    """`box-shadow: 0 <dy>px <blur>px <spread>px <colour>`, outside a box.
+
+    The one shadow this kit CAN draw. The others are left out because they
+    fall outside the bitmap and a bitmap has no outside -- but a panel whose
+    art is smaller than its own bitmap does have one, and the client uses it:
+    the context menu is a 199 pixel plate in a 273 pixel file, and the 36
+    columns either side hold exactly this.
+
+    `box` is (left, top, right, bottom) margins of the thing casting it.
+    """
+    from PIL import ImageFilter
+    left, top, right, bottom = box
+    mask = Image.new('L', (w, h), 0)
+    mask.paste(255, (max(0, left - spread),
+                     max(0, top - spread + dy),
+                     min(w, w - right + spread),
+                     min(h, h - bottom + spread + dy)))
+    if blur:
+        # CSS's blur radius is twice the standard deviation of the Gaussian,
+        # which is the one conversion everybody gets wrong by a factor of two.
+        mask = mask.filter(ImageFilter.GaussianBlur(blur / 2.0))
+    out = Image.new('RGBA', (w, h), tuple(rgb) + (0,))
+    out.putalpha(mask.point(lambda v: int(v * alpha)))
+    return out
+
+
 def retint(img, rgb, gain=1.0):
     """Keep a drawing's shape and shading, replace the hue it was drawn in.
 

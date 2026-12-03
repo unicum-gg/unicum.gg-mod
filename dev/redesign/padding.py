@@ -43,6 +43,28 @@ OUT = os.path.join(HERE, 'build')
 #: bearing, it only keeps a single faint row from counting as content.
 THRESHOLD = 8
 
+#: What counts as the art rather than its shadow, as a fraction of the densest
+#: row or column. Used only to REPORT, never to decide: see describe().
+#:
+#: A BOUNDING BOX OVER SINGLE PIXELS IS NOT ENOUGH, and the context menu is
+#: why. Its panel is a 199 pixel plate inside a 273 pixel bitmap, and the 36
+#: columns either side are not empty: they hold a drop shadow that fades from
+#: alpha 233 down to 8 and reaches the bitmap's edge with a handful of stray
+#: pixels. The first version of this measured the box holding ANY pixel above
+#: 8, answered "no margin at all", and the drawing filled all 273 -- a menu 73
+#: pixels wider than the client's own, with its shadow painted over in flat
+#: plate. On screen that is the first thing anyone notices.
+#:
+#: So the box is measured on the MEAN alpha of each row and column instead,
+#: which a dozen strays cannot move. That is the fix, and it is deliberately
+#: the small one: a fraction-of-the-densest rule looks more principled and is
+#: worse, because it cannot tell a shadow from a gradient. Measured on this
+#: library: at half the densest column, the tab plate at char 60 comes back
+#: twelve rows short and the gleam at char 53 one row tall, both of which are
+#: simply art that fades. Where the mean box and the dense box disagree,
+#: describe() says so and a person decides, which is how char 85 is handled.
+SOLID = 0.5
+
 _cache = {}
 
 
@@ -67,11 +89,9 @@ def _bitmaps(library):
     return _cache[library]
 
 
-def measure(library, cid):
-    """(left, top, right, bottom): the empty border of the original art."""
-    body, found, decode, seen = _bitmaps(library)
-    if cid in seen:
-        return seen[cid]
+def art(library, cid):
+    """The original bitmap of one character."""
+    body, found, decode, _seen = _bitmaps(library)
     if cid not in found:
         raise SystemExit('%s has no bitmap for char %d, so there is nothing to '
                          'measure against' % (library, cid))
@@ -80,28 +100,92 @@ def measure(library, cid):
     if img is None:
         raise SystemExit('char %d of %s is a tag no decoder here reads (tag %d)'
                          % (cid, library, code))
+    return img.convert('RGBA')
+
+
+def _span(means, floor):
+    """The first and last index whose mean clears the floor."""
+    lit = [i for i, value in enumerate(means) if value >= floor]
+    return (lit[0], lit[-1]) if lit else None
+
+
+#: How much of a row or column has to be drawn for the row to count, as a
+#: fraction of its length. A dozen stray pixels cannot move the box; art that
+#: is merely faint still can, which a threshold on the MEAN would not allow:
+#: char 840 of the lobby library is a 10 by 27 glyph at low alpha in a 24 by
+#: 48 bitmap, and its densest column averages under 8.
+PRESENCE = 0.02
+
+
+def _boxes(img):
+    """(the box, the dense box), each as (left, top, right, bottom) margins."""
     w, h = img.size
-    px = img.convert('RGBA').load()
-    left, top, right, bottom = w, h, -1, -1
-    for y in range(h):
-        for x in range(w):
-            if px[x, y][3] <= THRESHOLD:
-                continue
-            if x < left:
-                left = x
-            if x > right:
-                right = x
-            if y < top:
-                top = y
-            if y > bottom:
-                bottom = y
-    if right < 0:
-        # Nothing opaque at all. The original draws nothing, so there is no
-        # margin to keep and the replacement may use the whole box.
-        seen[cid] = (0, 0, 0, 0)
-    else:
-        seen[cid] = (left, top, w - 1 - right, h - 1 - bottom)
+    px = img.load()
+    cols = [[px[x, y][3] for y in range(h)] for x in range(w)]
+    rows = [[px[x, y][3] for x in range(w)] for y in range(h)]
+    lit = lambda line: sum(1 for a in line if a > THRESHOLD)
+    mean = lambda line: sum(line) / float(len(line))
+    if not any(lit(c) for c in cols):
+        return None, None
+
+    def box(pick):
+        sx, sy = _span([pick(c, h) for c in cols], 1), _span([pick(r, w) for r in rows], 1)
+        if sx is None or sy is None:
+            return None
+        return (sx[0], sy[0], w - 1 - sx[1], h - 1 - sy[1])
+
+    present = box(lambda line, n: 1 if lit(line) >= max(1, PRESENCE * n) else 0)
+    peak = max(mean(c) for c in cols), max(mean(r) for r in rows)
+    dense = box(lambda line, n: 1 if mean(line) >= (peak[0] if n == h else peak[1]) * SOLID else 0)
+    return present, dense
+
+
+def measure(library, cid):
+    """(left, top, right, bottom): the border the original art leaves EMPTY."""
+    seen = _bitmaps(library)[3]
+    if cid in seen:
+        return seen[cid]
+    mean, _dense = _boxes(art(library, cid))
+    # Nothing drawn at all: the original is blank, so there is no margin to
+    # keep and the replacement may use the whole box.
+    seen[cid] = mean if mean is not None else (0, 0, 0, 0)
     return seen[cid]
+
+
+#: How far the two boxes must disagree before it is worth a word in the log.
+#: Below this the difference is the art's own antialiasing; above it there is
+#: something in the margin, and a drawing that fills to the edge paints over
+#: it. Four, because the border patterns this restyle is built from are
+#: sliced 4 and nothing softer than that has ever mattered here.
+NOTABLE = 4
+
+
+def dense(library, cid):
+    """The box the art is SOLID in, as margins.
+
+    Not what fit() uses, and deliberately: a fraction-of-the-densest rule
+    cannot tell a shadow from a gradient. It is here for the drawings that
+    know which of the two they are looking at, and there are three -- the
+    context menu's panel and its two rules.
+    """
+    _present, dense_box = _boxes(art(library, cid))
+    return dense_box or (0, 0, 0, 0)
+
+
+def describe(library, cid):
+    """The margins, and whether the original puts something soft beyond them.
+
+    Saying it in the build log is what turns a shadow painted over into a
+    thing noticed while building rather than on screen. It does not decide
+    anything: the generator does, with a chosen margin, the way draw_menu does
+    for the context menu's panel.
+    """
+    mean, dense = _boxes(art(library, cid))
+    if mean is None:
+        return 'blank'
+    if dense is None or max(d - m for d, m in zip(dense, mean)) < NOTABLE:
+        return '%s' % (mean,)
+    return '%s, dense only to %s' % (mean, dense)
 
 
 def fit(library, cid, size, draw):
