@@ -1,31 +1,27 @@
 """The client's old screens, redrawn in the material of its new ones.
 
 One mod of unicum.gg (tools/mods.py), and the only one whose payload is not
-code. What it ships is three of the client's OWN shared libraries, rebuilt
+code. What it ships is four of the client's OWN shared libraries, rebuilt
 from the copies the installed client carries: the window frame and title bar,
 the tab strip and group boxes, the buttons, the checkbox and the scrollbar.
 They go back in at the paths the client reads them from, so every old screen
 picks them up and not a line of game code is patched. dev/redesign holds the
 tools that draw them and the measurements they are drawn from.
 
-So this package installs nothing yet, and says so rather than pretending. It
-exists because a mod needs an entry point, and because the one thing a bitmap
-cannot do belongs here: a Scaleform window cannot blur what is behind it, the
-engine can, and turning the client's own blur on behind these windows is
-Python.
+So the only code here is the one thing a bitmap cannot do for itself. A
+Scaleform window cannot blur what is behind it; the engine can, and the client
+already turns its own blur on behind its own legacy views. `blur.py` does the
+same behind the restyled ones.
 """
-import logging
-
-_logger = logging.getLogger(__name__)
 
 
 def install(session, settings):
-    """Nothing to install yet.
+    """The one thing the art cannot do for itself.
 
-    The archive's art is mounted by the client, not by this, and a mod that
-    logs its own name at startup for no reason is noise in a log other people
-    read. One line at debug, so a player who goes looking can tell the
-    archive is actually loaded.
+    The libraries are mounted by the client and need nothing from here. What
+    does need code is the backdrop: a Scaleform bitmap cannot blur what is
+    behind it, and the window is translucent now, so without this it shows a
+    perfectly sharp garage.
     """
-    _logger.debug('restyle: the libraries are mounted by the client, '
-                  'nothing to install')
+    from unicum.restyle import blur
+    blur.install(session, settings)
