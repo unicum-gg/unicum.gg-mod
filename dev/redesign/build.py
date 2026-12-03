@@ -86,6 +86,13 @@ VECTORS = {
         # FieldSet's walk reaches. Leaving it out recoloured the top edge of
         # every group box and left the other three olive.
         'FieldSet_Line:323023=3F4041',
+        # And FieldSetBg is a third. It keeps the colour of the other three
+        # sides in a style array declared HALFWAY THROUGH its shape records,
+        # where nothing here could read it until styles.py learned to walk
+        # them: its head array holds one fill, black at alpha 2, which is a
+        # hit area. So the library reported clean, twice, while the box round
+        # every group of settings was khaki on three sides.
+        'FieldSetBg:323023=3F4041',
         # ButtonSmallGrayUI's plate, the last olive fill audit.py found here.
         'ButtonSmallGrayUI:8D8A7E=909090',
         'DashLine_UI:39352D=neutral',

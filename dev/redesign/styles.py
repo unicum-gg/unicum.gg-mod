@@ -12,6 +12,11 @@ line styles after the fill array are reachable as well. Without that, a
 restyle leaves the olive behind on exactly the elements that use a gradient,
 which is most of the raised ones.
 
+It also walks the shape RECORDS rather than stopping at the two style arrays
+in the tag's head, because a StyleChangeRecord may carry a whole further pair
+of arrays and the colours in them are otherwise unreachable. That is not a
+rare corner: it is where the box round a group of settings keeps its border.
+
 Offsets are absolute in the uncompressed body, and each is (offset, nbytes)
 where nbytes is 3 for RGB and 4 for RGBA.
 """
@@ -112,6 +117,70 @@ def line_styles(r, alpha, shape4, out):
             r.p += 4
 
 
+def shape_records(r, code, alpha, out, refs=None, data_end=None):
+    """Walk the records, because a style array can appear in the MIDDLE of one.
+
+    A StyleChangeRecord with StateNewStyles carries a whole further
+    FILLSTYLEARRAY and LINESTYLEARRAY, and every colour in it is invisible to
+    a parser that reads only the two arrays at the head of the tag.
+
+    `FieldSetBg` -- the box drawn round a group of settings -- declares its
+    khaki there and nowhere else. Its head array holds one fill, black at
+    alpha 2, which is a hit area; the colour you can see is in a second array
+    forty bytes further in. So every scan of that library reported it clean
+    while three sides of every group box in the settings window were still the
+    old palette, and the one side that did change was a different symbol.
+    """
+    r.align()
+    fill_bits = r.bits(4)
+    line_bits = r.bits(4)
+    while True:
+        if data_end is not None and r.p > data_end:
+            raise ValueError('shape records ran past the end of the tag')
+        if r.bits(1):                       # an edge record
+            straight = r.bits(1)
+            n = r.bits(4) + 2
+            if straight:
+                if r.bits(1):               # a general line: both deltas
+                    r.bits(n)
+                    r.bits(n)
+                else:
+                    r.bits(1)               # vertical flag, then one delta
+                    r.bits(n)
+            else:
+                for _ in range(4):          # control and anchor deltas
+                    r.bits(n)
+            continue
+        new_styles = r.bits(1)
+        line_state = r.bits(1)
+        fill1 = r.bits(1)
+        fill0 = r.bits(1)
+        move = r.bits(1)
+        if not (new_styles or line_state or fill1 or fill0 or move):
+            return                          # EndShapeRecord
+        if move:
+            m = r.bits(5)
+            r.bits(m)
+            r.bits(m)
+        if fill0:
+            r.bits(fill_bits)
+        if fill1:
+            r.bits(fill_bits)
+        if line_state:
+            r.bits(line_bits)
+        if new_styles:
+            if code == 2:
+                # DefineShape has no StateNewStyles. Seeing one means the walk
+                # is lost, and a lost walk must not keep emitting offsets.
+                raise ValueError('DefineShape cannot carry new styles')
+            r.align()
+            fill_styles(r, alpha, out, refs)
+            line_styles(r, alpha, code == 83, out)
+            r.align()
+            fill_bits = r.bits(4)
+            line_bits = r.bits(4)
+
+
 def colours(body, code, data_start, refs=None, data_end=None):
     """(offset, width) of every colour in one shape tag, or None if unparsable.
 
@@ -130,6 +199,7 @@ def colours(body, code, data_start, refs=None, data_end=None):
             r.u8()
         fill_styles(r, alpha, out, refs)
         line_styles(r, alpha, code == 83, out)
+        shape_records(r, code, alpha, out, refs, data_end)
     except (ValueError, IndexError, struct.error):
         return None
     if data_end is not None:
