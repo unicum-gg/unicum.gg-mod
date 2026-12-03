@@ -1,27 +1,72 @@
-"""The one source of truth for the restyle: colours, type and geometry.
+"""The one source of truth for the restyle: colours, type, geometry, structure.
 
 Both the style guide (`styleguide.py`) and the image generators read this, so a
-guide that says one thing while the build draws another is not possible. That
-is the only reason this file exists rather than two lists of hex codes.
+guide that says one thing while the build draws another is not possible.
 
-NOTHING HERE IS CHOSEN. Every value is either sampled off the running client or
-read out of what the client ships, and each one says which. A restyle whose job
-is to look native cannot invent its palette; the moment a colour is "what looked
-right", the result reads as a mod.
+NOTHING HERE IS CHOSEN. Every value is measured on the client's own modern
+screens or read out of what it ships, and each one says where from. A restyle
+whose job is to look native cannot invent its palette; the moment a value is
+"what looked right", the result reads as a mod.
+
+WHAT THE FIRST ATTEMPT GOT WRONG, kept here because the mistakes are the most
+useful part of the file:
+
+  It drew a FLAT ground. The client's is not flat. The same screen runs #1A1A1C
+  at the bottom left, #22201D at the bottom centre, #1C1E1F at the top left and
+  turns reddish, #2D1D1F, under the glow at the top right.
+
+  It drew ONE border weight at one opacity. The client has three, and which one
+  an element gets is what says whether it is resting, containing, or selected.
+
+  It assumed flat colour everywhere. The modern controls are TEXTURES tinted by
+  CSS: ui_kit/button/primary_button_background_pattern.png is a photograph of
+  concrete in greyscale, ui_kit/card/noise_center.png is white noise carried in
+  the alpha channel and used as a border-image at a quarter opacity.
+
+  And it put an accent underline on the selected tab. The client does not: a
+  selected thing gets a lighter fill and a brighter border, and the accent
+  colour is kept for meaning, not for selection.
 """
 
-#: Colours sampled from a live garage, 2026-12-03, on a 2560x1440 screenshot.
-#: These are composited over the 3D hangar, so they already include whatever
-#: transparency the client gives its own panels.
-SAMPLED = {
-    'mission card': ('#1A1A1A', 'dominant colour across a whole mission card'),
-    'mission card mean': ('#272624', 'its average, lifted by the hangar behind'),
-    'card separator': ('#26221F', 'the rule between two mission entries'),
-    'top banner': ('#191C1D', 'the resources strip along the top'),
+# ---------------------------------------------------------------- the ground
+
+#: Measured across three modern screens at 2560x1440 (equipment, missions,
+#: ammunition), 2026-12-03. The ground is a vignette, not a colour: cool at the
+#: top left, warm at the bottom, with a reddish glow under the top right.
+GROUND = {
+    'cool': (28, 30, 31),       # #1C1E1F, ammunition top left
+    'neutral': (26, 26, 28),    # #1A1A1C, missions bottom left
+    'warm': (34, 32, 29),       # #22201D, ammunition bottom centre
+    'glow': (45, 29, 31),       # #2D1D1F, under the top-right light
 }
+#: What a window should sit between. A window is its own surface rather than
+#: the screen, so it takes the quiet end of that range.
+SURFACE_TOP = (28, 30, 31)      # #1C1E1F
+SURFACE_BOTTOM = (34, 32, 29)   # #22201D
+
+#: A panel over the ground, measured on the missions screen.
+PANEL = (28, 28, 28)            # #1C1C1C, the left panel's own ground
+
+# --------------------------------------------------------------- the borders
+
+#: THREE weights, and which one an element gets is the whole grammar.
+#: Measured on the equipment screen: a card at rest, the rectangle that
+#: contains the tab strip, and the selected card and tab.
+BORDER_REST = (31, 33, 34)      # #1F2122 over #1C1D1E: two or three levels, felt not seen
+BORDER_CONTAINER = (84, 84, 85)  # #545455: a mid grey, clearly a frame
+BORDER_SELECTED = (149, 149, 149)  # #959595 on a card
+BORDER_SELECTED_TAB = (181, 178, 175)  # #B5B2AF, the brightest edge in the interface
+#: The line that separates a header from what it heads.
+DIVIDER = (63, 64, 65)          # #3F4041, measured along a card's top edge
+
+# ------------------------------------------------------------------ the text
+
+#: Measured off the tab strip, and they land on the shipped tokens exactly.
+TEXT_ACTIVE = (222, 216, 205)   # #DED8CD, and --color-general-primary is #ede6d9
+TEXT_QUIET = (179, 175, 167)    # #B3AFA7, and --color-general-secondary is #b2afab
 
 #: Design tokens the client ships, read out of the 532 stylesheets in
-#: res/packages/gui-part*.pkg. These are what the client writes text in.
+#: res/packages/gui-part*.pkg.
 GAMEFACE = {
     '--color-general-primary': '#ede6d9',
     '--color-general-secondary': '#b2afab',
@@ -38,52 +83,78 @@ GAMEFACE = {
     '--color-currency-combat-experience': '#dce0e0',
 }
 
-#: What the restyle actually paints with, derived from the two above.
-#:
-#: `surface` is the sampled card colour. `raised` and `sunken` are one step
-#: either side of it, which is how the client separates a header and a footer
-#: strip from a body: by a step of two or three levels, not by a line.
-SURFACE = (26, 26, 26)        # #1A1A1A, sampled
-RAISED = (32, 32, 31)         # the title bar
-SUNKEN = (21, 21, 21)         # the footer strip
-PRIMARY = (237, 230, 217)     # --color-general-primary
-SECONDARY = (178, 175, 171)   # --color-general-secondary
-ACCENT = (238, 112, 0)        # --color-status-alert, the client's own orange
+PRIMARY = (237, 230, 217)       # --color-general-primary
+SECONDARY = (178, 175, 171)     # --color-general-secondary
+ACCENT = (238, 112, 0)          # --color-status-alert
+#: The accent is for MEANING, never for selection. The client marks a selected
+#: tab with a brighter border, and keeps orange for alerts and green for gains.
+ACCENT_IS_FOR = 'alerts and status, not selection'
 
-#: A window must stay readable over any hangar, so it is nearly opaque.
-WINDOW_ALPHA = 250
-#: Alphas of the two line weights, over the surface.
-BORDER_ALPHA = 46             # the outer edge of a window
-HAIRLINE_ALPHA = 28           # a separation inside it
+# -------------------------------------------------------------- the textures
 
-#: Fonts, as gui/flash/fontconfig.xml declares them. The four aliases on the
-#: left are what every Scaleform text field asks for; the names on the right
-#: are resolved out of gui/flash/fonts_sd.swf. Replacing that library, and not
-#: the config, is what would move the type (see the README).
+#: Greyscale, tinted by CSS, in gui/maps/icons/ui_kit/**. Extracted to
+#: reference/ui_kit/ so a redraw can use the client's own grain rather than
+#: inventing one. The alpha column is what the texture carries, not what it is
+#: drawn at: the card noise is applied as a border-image at a quarter opacity.
+TEXTURES = {
+    'button/primary_button_background_pattern.png': ('554x258', 'concrete, opaque grey'),
+    'button/secondary_button_background_pattern.png': ('620x280', 'dark, alpha 79'),
+    'card/noise_center.png': ('297x166', 'white noise in the alpha, 102..208'),
+    'card/noise_inner.png': ('102x57', 'the same, fainter'),
+    'patterns/default_background_pattern.png': ('1540x716', 'the large ground pattern'),
+    'patterns/concrete_texture.png': ('310x140', 'opaque grey concrete'),
+    'patterns/default_border_pattern.png': ('', 'the border pattern'),
+    'checkbox/primary_checkbox_border.png': ('', "the checkbox's own frame"),
+    'horizontal_tabs/border_inner.png': ('', 'the tab strip frame'),
+    'scroll/border.png': ('', 'the scrollbar frame'),
+    'close_button/icon_medium.png': ('', 'the modern cross'),
+}
+
+# ------------------------------------------------------------- the structure
+
+#: Rules read off the screens rather than off a stylesheet, because they are
+#: what makes a drawing read as native or not.
+STRUCTURE = (
+    'Sharp corners. Nothing in the modern interface is rounded.',
+    'One pixel borders. Never two, never a glow.',
+    'A selected thing gets a lighter fill AND a brighter border, nothing else.',
+    'Labels and tabs are uppercase, condensed, letter-spaced.',
+    'Values are mixed case and brighter than their labels.',
+    'A separator is one low-contrast line, not a gap.',
+    'Grain is present but never legible as a pattern.',
+)
+
+#: Fonts, as gui/flash/fontconfig.xml declares them. The four aliases are what
+#: every Scaleform text field asks for; the names resolve inside
+#: gui/flash/fonts_sd.swf. Replacing that library, and not the config, is what
+#: would move the type: the config also lists the modern families.
 SCALEFORM_FONTS = {
     '$TitleFont': 'ZurichCondBold',
     '$FieldFont': 'ZurichCond',
     '$TextFont': 'Tahoma',
     '$UniversCondC': 'UniversCondC',
 }
-
-#: The faces the client's modern views use, by TTF path in the same file.
-#: Warhelios is its default family, and it covers Russian, Ukrainian,
-#: Belarusian, Serbian, Polish, Czech and Turkish completely: measured on the
-#: font, so the type can move without breaking a language.
 MODERN_FONTS = ('Warhelios', 'PFDINMax Compressed', 'DINRoundPro', 'Jura', 'Pacifico')
 
-#: Nine-slice grids, read from the DefineScalingGrid tags of the libraries.
-#: A band that stretches must be uniform along that axis or it smears; a line
-#: that must stay one pixel has to live in a fixed band.
+#: Nine-slice grids, from the DefineScalingGrid tags of the libraries. A band
+#: that stretches must be uniform along that axis or it smears; a line that has
+#: to stay one pixel belongs in a fixed band.
 GRIDS = {
     'Window_BG': {'image': (826, 390), 'left': 24, 'right': 799, 'top': 30, 'bottom': 347},
     'Window_BGForm': {'image': (803, 340), 'left': 13, 'right': 789, 'top': 9, 'bottom': 329},
 }
 
-#: The art each control is actually made of, from deps.py. Sizes are the
-#: originals and a replacement must match them: the shape that fills with the
-#: image has its own bounds, so a different size scales rather than redraws.
+#: A window is TRANSLUCENT, like the client's own panels, which pose no
+#: background colour at all and let the hangar through. Two alphas, not one:
+#: the face is see-through, the lines are not, so the frame stays crisp while
+#: the surface breathes. The game already dims the hangar when a window opens,
+#: so what shows through is a hint of the scene rather than a distraction.
+WINDOW_ALPHA = 216          # the face
+LINE_ALPHA = 244            # borders and dividers
+
+#: The art each control is made of, from deps.py. A replacement must match the
+#: original size: the shape that fills with it has its own bounds, so a
+#: different size scales rather than redraws.
 ART = {
     'windows.swf': {
         2: ('826x390', 'the frame and title bar, the olive one'),

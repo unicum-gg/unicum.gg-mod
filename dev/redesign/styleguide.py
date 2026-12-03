@@ -32,17 +32,26 @@ def swatch(name, value, note=''):
 
 
 def main():
-    sampled = ''.join(swatch(k, v, note) for k, (v, note) in T.SAMPLED.items())
+    sampled = ''.join(swatch(k, T.hexed(v), 'measured on a modern screen')
+                      for k, v in T.GROUND.items())
     tokens = ''.join(swatch(k.replace('--color-', ''), v, 'shipped by the client')
                      for k, v in T.GAMEFACE.items())
     painting = ''.join(swatch(n, T.hexed(v), note) for n, v, note in (
-        ('surface', T.SURFACE, 'the window ground, sampled'),
-        ('raised', T.RAISED, 'the title bar, one step up'),
-        ('sunken', T.SUNKEN, 'the footer strip, one step down'),
-        ('primary', T.PRIMARY, 'text and lines'),
-        ('secondary', T.SECONDARY, 'quieter text'),
-        ('accent', T.ACCENT, "the client's own orange"),
+        ('surface top', T.SURFACE_TOP, 'the window ground, cool'),
+        ('surface bottom', T.SURFACE_BOTTOM, 'the window ground, warm'),
+        ('border rest', T.BORDER_REST, 'two levels off: felt, not seen'),
+        ('border container', T.BORDER_CONTAINER, 'a thing that contains'),
+        ('border selected', T.BORDER_SELECTED, 'a thing that is selected'),
+        ('border selected tab', T.BORDER_SELECTED_TAB, 'the brightest edge there is'),
+        ('divider', T.DIVIDER, 'a header from what it heads'),
+        ('text active', T.TEXT_ACTIVE, 'measured on a selected tab'),
+        ('text quiet', T.TEXT_QUIET, 'measured on an unselected one'),
+        ('accent', T.ACCENT, T.ACCENT_IS_FOR),
     ))
+    structure = ''.join('<li>%s</li>' % r for r in T.STRUCTURE)
+    textures = ''.join(
+        f'<tr><td><code>{path}</code></td><td>{size}</td><td>{what}</td></tr>'
+        for path, (size, what) in T.TEXTURES.items())
 
     fonts = ''.join(
         f'<tr><td><code>{alias}</code></td><td><code>{name}</code></td></tr>'
@@ -62,14 +71,17 @@ def main():
 
     css = f'''
     :root {{
-      --surface: {T.hexed(T.SURFACE)};
-      --raised: {T.hexed(T.RAISED)};
-      --sunken: {T.hexed(T.SUNKEN)};
+      --surface-top: {T.hexed(T.SURFACE_TOP)};
+      --surface-bottom: {T.hexed(T.SURFACE_BOTTOM)};
+      --surface: {T.hexed(T.SURFACE_TOP)};
+      --panel: {T.hexed(T.PANEL)};
       --primary: {T.hexed(T.PRIMARY)};
       --secondary: {T.hexed(T.SECONDARY)};
       --accent: {T.hexed(T.ACCENT)};
-      --border: rgba(237,230,217,{T.BORDER_ALPHA / 255:.3f});
-      --hairline: rgba(237,230,217,{T.HAIRLINE_ALPHA / 255:.3f});
+      --border: {T.hexed(T.BORDER_CONTAINER)};
+      --border-rest: {T.hexed(T.BORDER_REST)};
+      --border-selected: {T.hexed(T.BORDER_SELECTED_TAB)};
+      --hairline: {T.hexed(T.DIVIDER)};
     }}
     * {{ box-sizing: border-box; }}
     body {{
@@ -103,14 +115,15 @@ def main():
     .pane img {{ max-width: 100%; display: block; image-rendering: pixelated; }}
 
     /* The window, as the restyle draws it. */
-    .win {{ background: var(--surface); border: 1px solid var(--border); }}
-    .win .title {{ background: var(--raised); height: 30px; display: flex;
+    .win {{ background: linear-gradient(var(--surface-top), var(--surface-bottom));
+            border: 1px solid var(--border); }}
+    .win .title {{ height: 30px; display: flex;
                    align-items: center; padding: 0 10px;
                    border-bottom: 1px solid var(--hairline); }}
     .win .title b {{ font-size: 13px; font-weight: 700; }}
     .win .title .x {{ margin-left: auto; color: var(--primary); opacity: .8; }}
     .win .body {{ padding: 14px; min-height: 90px; }}
-    .win .foot {{ background: var(--sunken); border-top: 1px solid var(--hairline);
+    .win .foot {{ border-top: 1px solid var(--hairline);
                   padding: 8px 10px; display: flex; gap: 8px; justify-content: flex-end; }}
     .btn {{ background: #242424; border: 1px solid var(--border); color: var(--primary);
             padding: 5px 18px; font-size: 12px; border-radius: 1px; }}
@@ -118,16 +131,18 @@ def main():
     .tabs {{ display: flex; gap: 2px; }}
     .tab {{ padding: 6px 14px; font-size: 12px; color: var(--secondary);
             background: #1c1c1c; border: 1px solid transparent; border-bottom: none; }}
-    .tab.on {{ color: var(--primary); background: var(--surface);
-               border-color: var(--hairline); box-shadow: inset 0 2px 0 var(--accent); }}
+    .tab.on {{ color: var(--primary); background: #2F3234;
+               border: 1px solid var(--border-selected); }}
     .fs {{ border: 1px solid var(--hairline); padding: 12px; margin-top: 10px; }}
     .fs legend {{ padding: 0 6px; color: var(--secondary); font-size: 12px; }}
     .cb {{ display: flex; align-items: center; gap: 8px; margin: 7px 0; font-size: 13px; }}
     .box {{ width: 14px; height: 14px; border: 1px solid rgba(237,230,217,.34);
             background: #161616; }}
-    .box.on {{ border-color: rgba(238,112,0,.75); position: relative; }}
-    .box.on::after {{ content: ""; position: absolute; inset: 3px;
-                      background: var(--accent); }}
+    .box.on {{ border-color: var(--border-selected); position: relative; }}
+    .box.on::after {{ content: "\2713"; position: absolute; inset: -3px 0 0 1px;
+                      color: var(--primary); font-size: 15px; line-height: 1; }}
+    ul.rules {{ color: var(--secondary); max-width: 74ch; padding-left: 18px; }}
+    ul.rules li {{ margin: 3px 0; }}
     footer {{ margin-top: 64px; color: var(--secondary); font-size: 12px;
               border-top: 1px solid var(--hairline); padding-top: 16px; }}
     '''
@@ -149,9 +164,15 @@ def main():
   off the running client or read out of what it ships. None of it is chosen.</p>
 </header>
 
-<h2>Sampled off the client</h2>
-<p class="note">A 2560&times;1440 garage, 2026-12-03. These are composited over the
-hangar, so they already carry whatever transparency the client gives its panels.</p>
+<h2>How the modern interface is built</h2>
+<p class="note">Read off the client's own screens rather than off a stylesheet,
+because these are what make a drawing read as native or not.</p>
+<ul class="rules">{structure}</ul>
+
+<h2>The ground is not flat</h2>
+<p class="note">One modern screen, four places. It is a vignette: cool at the top,
+warm at the bottom, reddish under the glow at the top right. A flat fill reads
+as dead beside it.</p>
 <div class="swatches">{sampled}</div>
 
 <h2>Design tokens the client ships</h2>
@@ -160,10 +181,19 @@ These are what the client writes its own text in.</p>
 <div class="swatches">{tokens}</div>
 
 <h2>What the restyle paints with</h2>
-<p class="note">Derived from the two sets above. The header and the footer are one
-step either side of the surface, which is how the client separates them: by a
-step of two or three levels, not by a line.</p>
+<p class="note">Three border weights, and which one an element gets is the whole
+grammar: barely there at rest, a mid grey for a thing that contains, bright for
+a thing that is selected. The accent is for meaning, never for selection.</p>
 <div class="swatches">{painting}</div>
+
+<h2>The textures the modern controls are made of</h2>
+<p class="note">Greyscale, tinted by CSS, in
+<code>gui/maps/icons/ui_kit/</code>. The primary button is a photograph of
+concrete; the card grain is white noise carried in the alpha channel and used
+as a border-image at a quarter opacity. Extracted to
+<code>reference/ui_kit/</code> so a redraw can use the client's own rather than
+invent one.</p>
+<table><tr><th>file</th><th>size</th><th>what</th></tr>{textures}</table>
 
 <h2>The window</h2>
 <div class="pair">

@@ -5,14 +5,17 @@
 <title>unicum.gg window chrome</title>
 <style>
     :root {
-      --surface: #1A1A1A;
-      --raised: #20201F;
-      --sunken: #151515;
+      --surface-top: #1C1E1F;
+      --surface-bottom: #22201D;
+      --surface: #1C1E1F;
+      --panel: #1C1C1C;
       --primary: #EDE6D9;
       --secondary: #B2AFAB;
       --accent: #EE7000;
-      --border: rgba(237,230,217,0.180);
-      --hairline: rgba(237,230,217,0.110);
+      --border: #545455;
+      --border-rest: #1F2122;
+      --border-selected: #B5B2AF;
+      --hairline: #3F4041;
     }
     * { box-sizing: border-box; }
     body {
@@ -46,14 +49,15 @@
     .pane img { max-width: 100%; display: block; image-rendering: pixelated; }
 
     /* The window, as the restyle draws it. */
-    .win { background: var(--surface); border: 1px solid var(--border); }
-    .win .title { background: var(--raised); height: 30px; display: flex;
+    .win { background: linear-gradient(var(--surface-top), var(--surface-bottom));
+            border: 1px solid var(--border); }
+    .win .title { height: 30px; display: flex;
                    align-items: center; padding: 0 10px;
                    border-bottom: 1px solid var(--hairline); }
     .win .title b { font-size: 13px; font-weight: 700; }
     .win .title .x { margin-left: auto; color: var(--primary); opacity: .8; }
     .win .body { padding: 14px; min-height: 90px; }
-    .win .foot { background: var(--sunken); border-top: 1px solid var(--hairline);
+    .win .foot { border-top: 1px solid var(--hairline);
                   padding: 8px 10px; display: flex; gap: 8px; justify-content: flex-end; }
     .btn { background: #242424; border: 1px solid var(--border); color: var(--primary);
             padding: 5px 18px; font-size: 12px; border-radius: 1px; }
@@ -61,16 +65,18 @@
     .tabs { display: flex; gap: 2px; }
     .tab { padding: 6px 14px; font-size: 12px; color: var(--secondary);
             background: #1c1c1c; border: 1px solid transparent; border-bottom: none; }
-    .tab.on { color: var(--primary); background: var(--surface);
-               border-color: var(--hairline); box-shadow: inset 0 2px 0 var(--accent); }
+    .tab.on { color: var(--primary); background: #2F3234;
+               border: 1px solid var(--border-selected); }
     .fs { border: 1px solid var(--hairline); padding: 12px; margin-top: 10px; }
     .fs legend { padding: 0 6px; color: var(--secondary); font-size: 12px; }
     .cb { display: flex; align-items: center; gap: 8px; margin: 7px 0; font-size: 13px; }
     .box { width: 14px; height: 14px; border: 1px solid rgba(237,230,217,.34);
             background: #161616; }
-    .box.on { border-color: rgba(238,112,0,.75); position: relative; }
-    .box.on::after { content: ""; position: absolute; inset: 3px;
-                      background: var(--accent); }
+    .box.on { border-color: var(--border-selected); position: relative; }
+    .box.on::after { content: "¹3"; position: absolute; inset: -3px 0 0 1px;
+                      color: var(--primary); font-size: 15px; line-height: 1; }
+    ul.rules { color: var(--secondary); max-width: 74ch; padding-left: 18px; }
+    ul.rules li { margin: 3px 0; }
     footer { margin-top: 64px; color: var(--secondary); font-size: 12px;
               border-top: 1px solid var(--hairline); padding-top: 16px; }
     </style>
@@ -85,25 +91,31 @@
   off the running client or read out of what it ships. None of it is chosen.</p>
 </header>
 
-<h2>Sampled off the client</h2>
-<p class="note">A 2560&times;1440 garage, 2026-12-03. These are composited over the
-hangar, so they already carry whatever transparency the client gives its panels.</p>
+<h2>How the modern interface is built</h2>
+<p class="note">Read off the client's own screens rather than off a stylesheet,
+because these are what make a drawing read as native or not.</p>
+<ul class="rules"><li>Sharp corners. Nothing in the modern interface is rounded.</li><li>One pixel borders. Never two, never a glow.</li><li>A selected thing gets a lighter fill AND a brighter border, nothing else.</li><li>Labels and tabs are uppercase, condensed, letter-spaced.</li><li>Values are mixed case and brighter than their labels.</li><li>A separator is one low-contrast line, not a gap.</li><li>Grain is present but never legible as a pattern.</li></ul>
+
+<h2>The ground is not flat</h2>
+<p class="note">One modern screen, four places. It is a vignette: cool at the top,
+warm at the bottom, reddish under the glow at the top right. A flat fill reads
+as dead beside it.</p>
 <div class="swatches">
     <div class="swatch">
-      <div class="chip" style="background:#1A1A1A;color:#ede6d9">#1A1A1A</div>
-      <div class="meta"><b>mission card</b><span>dominant colour across a whole mission card</span></div>
+      <div class="chip" style="background:#1C1E1F;color:#ede6d9">#1C1E1F</div>
+      <div class="meta"><b>cool</b><span>measured on a modern screen</span></div>
     </div>
     <div class="swatch">
-      <div class="chip" style="background:#272624;color:#ede6d9">#272624</div>
-      <div class="meta"><b>mission card mean</b><span>its average, lifted by the hangar behind</span></div>
+      <div class="chip" style="background:#1A1A1C;color:#ede6d9">#1A1A1C</div>
+      <div class="meta"><b>neutral</b><span>measured on a modern screen</span></div>
     </div>
     <div class="swatch">
-      <div class="chip" style="background:#26221F;color:#ede6d9">#26221F</div>
-      <div class="meta"><b>card separator</b><span>the rule between two mission entries</span></div>
+      <div class="chip" style="background:#22201D;color:#ede6d9">#22201D</div>
+      <div class="meta"><b>warm</b><span>measured on a modern screen</span></div>
     </div>
     <div class="swatch">
-      <div class="chip" style="background:#191C1D;color:#ede6d9">#191C1D</div>
-      <div class="meta"><b>top banner</b><span>the resources strip along the top</span></div>
+      <div class="chip" style="background:#2D1D1F;color:#ede6d9">#2D1D1F</div>
+      <div class="meta"><b>glow</b><span>measured on a modern screen</span></div>
     </div></div>
 
 <h2>Design tokens the client ships</h2>
@@ -164,34 +176,59 @@ These are what the client writes its own text in.</p>
     </div></div>
 
 <h2>What the restyle paints with</h2>
-<p class="note">Derived from the two sets above. The header and the footer are one
-step either side of the surface, which is how the client separates them: by a
-step of two or three levels, not by a line.</p>
+<p class="note">Three border weights, and which one an element gets is the whole
+grammar: barely there at rest, a mid grey for a thing that contains, bright for
+a thing that is selected. The accent is for meaning, never for selection.</p>
 <div class="swatches">
     <div class="swatch">
-      <div class="chip" style="background:#1A1A1A;color:#ede6d9">#1A1A1A</div>
-      <div class="meta"><b>surface</b><span>the window ground, sampled</span></div>
+      <div class="chip" style="background:#1C1E1F;color:#ede6d9">#1C1E1F</div>
+      <div class="meta"><b>surface top</b><span>the window ground, cool</span></div>
     </div>
     <div class="swatch">
-      <div class="chip" style="background:#20201F;color:#ede6d9">#20201F</div>
-      <div class="meta"><b>raised</b><span>the title bar, one step up</span></div>
+      <div class="chip" style="background:#22201D;color:#ede6d9">#22201D</div>
+      <div class="meta"><b>surface bottom</b><span>the window ground, warm</span></div>
     </div>
     <div class="swatch">
-      <div class="chip" style="background:#151515;color:#ede6d9">#151515</div>
-      <div class="meta"><b>sunken</b><span>the footer strip, one step down</span></div>
+      <div class="chip" style="background:#1F2122;color:#ede6d9">#1F2122</div>
+      <div class="meta"><b>border rest</b><span>two levels off: felt, not seen</span></div>
     </div>
     <div class="swatch">
-      <div class="chip" style="background:#EDE6D9;color:#1a1a1a">#EDE6D9</div>
-      <div class="meta"><b>primary</b><span>text and lines</span></div>
+      <div class="chip" style="background:#545455;color:#ede6d9">#545455</div>
+      <div class="meta"><b>border container</b><span>a thing that contains</span></div>
     </div>
     <div class="swatch">
-      <div class="chip" style="background:#B2AFAB;color:#1a1a1a">#B2AFAB</div>
-      <div class="meta"><b>secondary</b><span>quieter text</span></div>
+      <div class="chip" style="background:#959595;color:#1a1a1a">#959595</div>
+      <div class="meta"><b>border selected</b><span>a thing that is selected</span></div>
+    </div>
+    <div class="swatch">
+      <div class="chip" style="background:#B5B2AF;color:#1a1a1a">#B5B2AF</div>
+      <div class="meta"><b>border selected tab</b><span>the brightest edge there is</span></div>
+    </div>
+    <div class="swatch">
+      <div class="chip" style="background:#3F4041;color:#ede6d9">#3F4041</div>
+      <div class="meta"><b>divider</b><span>a header from what it heads</span></div>
+    </div>
+    <div class="swatch">
+      <div class="chip" style="background:#DED8CD;color:#1a1a1a">#DED8CD</div>
+      <div class="meta"><b>text active</b><span>measured on a selected tab</span></div>
+    </div>
+    <div class="swatch">
+      <div class="chip" style="background:#B3AFA7;color:#1a1a1a">#B3AFA7</div>
+      <div class="meta"><b>text quiet</b><span>measured on an unselected one</span></div>
     </div>
     <div class="swatch">
       <div class="chip" style="background:#EE7000;color:#1a1a1a">#EE7000</div>
-      <div class="meta"><b>accent</b><span>the client's own orange</span></div>
+      <div class="meta"><b>accent</b><span>alerts and status, not selection</span></div>
     </div></div>
+
+<h2>The textures the modern controls are made of</h2>
+<p class="note">Greyscale, tinted by CSS, in
+<code>gui/maps/icons/ui_kit/</code>. The primary button is a photograph of
+concrete; the card grain is white noise carried in the alpha channel and used
+as a border-image at a quarter opacity. Extracted to
+<code>reference/ui_kit/</code> so a redraw can use the client's own rather than
+invent one.</p>
+<table><tr><th>file</th><th>size</th><th>what</th></tr><tr><td><code>button/primary_button_background_pattern.png</code></td><td>554x258</td><td>concrete, opaque grey</td></tr><tr><td><code>button/secondary_button_background_pattern.png</code></td><td>620x280</td><td>dark, alpha 79</td></tr><tr><td><code>card/noise_center.png</code></td><td>297x166</td><td>white noise in the alpha, 102..208</td></tr><tr><td><code>card/noise_inner.png</code></td><td>102x57</td><td>the same, fainter</td></tr><tr><td><code>patterns/default_background_pattern.png</code></td><td>1540x716</td><td>the large ground pattern</td></tr><tr><td><code>patterns/concrete_texture.png</code></td><td>310x140</td><td>opaque grey concrete</td></tr><tr><td><code>patterns/default_border_pattern.png</code></td><td></td><td>the border pattern</td></tr><tr><td><code>checkbox/primary_checkbox_border.png</code></td><td></td><td>the checkbox's own frame</td></tr><tr><td><code>horizontal_tabs/border_inner.png</code></td><td></td><td>the tab strip frame</td></tr><tr><td><code>scroll/border.png</code></td><td></td><td>the scrollbar frame</td></tr><tr><td><code>close_button/icon_medium.png</code></td><td></td><td>the modern cross</td></tr></table>
 
 <h2>The window</h2>
 <div class="pair">
