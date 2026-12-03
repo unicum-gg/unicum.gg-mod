@@ -12,9 +12,13 @@ Half of the game's interface was rebuilt and the other half was not. Open the se
 
 **It replaces art, not screens**
 
-Not one line of game code is patched and not one screen is re-authored. Three of the libraries the client draws its old windows from are rebuilt, from the copies your own client carries, and put back where the client reads them. Every screen drawn from them follows at once.
+Not one screen is re-authored. Four of the libraries the client draws its old windows from are rebuilt, from the copies your own client carries, and put back where the client reads them. Every screen drawn from them follows at once.
 
 That is what makes it small, and it is also what makes the next line true.
+
+**And it blurs the garage behind an open window**
+
+A window made translucent shows whatever is behind it, perfectly sharp, which looks like a mistake rather than a window. Flash cannot blur its own backdrop, so this asks the game to: the same blur the client already turns on behind its own screens, at the radius the new interface uses for frosted glass. It goes on when a window opens and off when it closes, and it never runs in a battle.
 
 **Honest limits**
 
@@ -22,6 +26,7 @@ That is what makes it small, and it is also what makes the next line true.
 - It is built against one game version. After a game update it has to be rebuilt, like any mod that replaces a client file.
 - The right-click menus are not done yet. They come from a fourth library that is not rebuilt, so they stay as they are for now.
 - It does not change the typefaces. The text in an old window is the client's own font at the client's own size, and only the art behind it is redrawn.
+- The blur is the one part that is code rather than art: it attaches to the settings window opening and closing. Everything else is files the game reads.
 - It has no settings. It is on when the archive is installed and off when it is not.
 
 **What it sends**
