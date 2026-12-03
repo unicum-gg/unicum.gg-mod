@@ -97,8 +97,22 @@ TABS = {
     'last': {'up': 717, 'over': 721, 'down': 726, 'selected_up': 731},
 }
 SIZE = {'middle': (239, 39), 'first': (243, 39), 'last': (243, 39)}
-#: Only the first tab draws its left edge, exactly as the CSS says.
+#: Only the first tab draws its left edge, exactly as the CSS says -- and the
+#: SELECTED tab draws all four whatever its position, because the active rule
+#: resets the width:
+#:
+#:   .Tab_base__theme-primary .Tab_innerBorderImage { border-image-width: 1rem 1rem 1rem 0 }
+#:   .Tab_base__theme-primary:first-child .Tab_innerBorderImage { border-image-width: 1rem }
+#:   .Tab_base__theme-primary.Tab_base__active .Tab_innerBorderImage { border-image-width: 1rem; opacity: .99 }
+#:
+#: The reset is half of what makes a selected tab read as lifted out of the
+#: strip: the other half is the opacity going from .3 to .99, and drawing one
+#: without the other gives a bright edge with a gap on its left.
 SIDES = {'middle': 'trb', 'first': 'trbl', 'last': 'trb'}
+
+
+def sides_for(position, state):
+    return 'trbl' if state == 'selected_up' else SIDES[position]
 
 
 def tab(position, state):
@@ -114,7 +128,7 @@ def tab(position, state):
         layers.append((kit.solid(w, h, PRESSED[0], PRESSED[1]), 'overlay'))
     layers.append(kit.opacity(
         kit.border_image(kit.load('horizontal_tabs__border_inner.png'), w, h, 1,
-                         sides=SIDES[position]),
+                         sides=sides_for(position, state)),
         INNER_OPACITY[state]))
     return kit.flatten(w, h, layers, T.BACKDROP)
 

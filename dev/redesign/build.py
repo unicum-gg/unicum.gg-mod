@@ -169,14 +169,24 @@ def main():
     if not os.path.isdir(OUT):
         os.makedirs(OUT)
 
-    print('drawing')
+    # EXTRACT FIRST, DRAW SECOND, and the order is not cosmetic. draw_chrome.py
+    # keeps some of the client's own drawings and replaces only the colour they
+    # were drawn in, so it reads build/<lib>.orig.swf. Drawing before
+    # extracting means it reads the PREVIOUS run's originals, or on a clean
+    # checkout none at all. After a client patch that would retint last
+    # version's art and say nothing, which is the exact opposite of this file's
+    # own promise that the bytes come from the installed client every time.
+    print('extracting from the installed client')
+    originals = dict((name, extract(name)) for name in sorted(BITMAPS))
+
+    print('\ndrawing')
     for gen in GENERATORS:
         run(PYTHON, os.path.join(HERE, gen))
 
     built = []
     for name in sorted(BITMAPS):
         print('\n%s' % name)
-        current = extract(name)
+        current = originals[name]
         if name in VECTORS:
             step = os.path.join(OUT, name.replace('.swf', '.vector.swf'))
             run(PYTHON, os.path.join(HERE, 'recolour.py'), current, step, *VECTORS[name])

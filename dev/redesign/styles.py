@@ -83,7 +83,14 @@ def line_styles(r, alpha, shape4, out):
             r.p += 4 if alpha else 3
             continue
         flags = r.u16()
-        join = (flags >> 6) & 0x03
+        # JoinStyle is bits 5-4 of the FIRST byte of LINESTYLE2's bit field,
+        # and u16 is little-endian, so the first byte is the low byte of
+        # `flags`. Reading (flags >> 6) takes StartCapStyle instead, which
+        # skips the two-byte MiterLimitFactor on a square-capped stroke and
+        # fails to skip it on a mitred one. Every colour offset after such a
+        # record is then two bytes out, and an offset two bytes out is not a
+        # colour: it is geometry, which recolour.py would overwrite.
+        join = (flags >> 4) & 0x03
         has_fill = bool(flags & 0x08)
         if join == 2:
             r.u16()                 # miter limit factor
@@ -105,7 +112,7 @@ def line_styles(r, alpha, shape4, out):
             r.p += 4
 
 
-def colours(body, code, data_start, refs=None):
+def colours(body, code, data_start, refs=None, data_end=None):
     """(offset, width) of every colour in one shape tag, or None if unparsable.
 
     None rather than a partial list on purpose: a half-read style array means
@@ -125,6 +132,14 @@ def colours(body, code, data_start, refs=None):
         line_styles(r, alpha, code == 83, out)
     except (ValueError, IndexError, struct.error):
         return None
+    if data_end is not None:
+        # A misparse does not usually raise: it walks off into the shape
+        # records and keeps returning plausible offsets. Running past the end
+        # of the tag is the one symptom it cannot hide, so it is checked, and
+        # the whole list is thrown away rather than the offending entry: once
+        # the walk is lost, every offset after it is a guess too.
+        if any(off + width > data_end for off, width in out):
+            return None
     return out
 
 

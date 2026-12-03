@@ -49,7 +49,7 @@ def walk(define, sprites, body, roots):
             # exactly the art of a textured control, and the census comes back
             # saying a thirteen-shape tab renderer has one colour.
             refs = []
-            colours(body, code, ds, refs)
+            colours(body, code, ds, refs, de)
             stack += refs
     return order
 
@@ -92,7 +92,7 @@ def main():
             code, ds, de = define[cid]
             if code in SHAPE_TAGS:
                 shapes += 1
-                got = colours(body, code, ds)
+                got = colours(body, code, ds, None, de)
                 if got is None:
                     unparsed += 1
                     continue

@@ -67,15 +67,16 @@ def main():
 
     out = bytearray(body)
     done = []
+    written = []
     for name, old, new in rules:
         if name not in syms:
             raise SystemExit('%s exports no symbol %r' % (os.path.basename(src), name))
         hits = 0
         for cid in walk(define, sprites, body, [syms[name]]):
-            code, ds, _de = define[cid]
+            code, ds, de = define[cid]
             if code not in SHAPE_TAGS:
                 continue
-            found = colours(body, code, ds)
+            found = colours(body, code, ds, None, de)
             if not found:
                 continue
             for off, width in found:
@@ -84,6 +85,7 @@ def main():
                 out[off] = new[0]
                 out[off + 1] = new[1]
                 out[off + 2] = new[2]
+                written.append((off, width))
                 if width == 4:
                     out[off + 3] = new[3]
                 elif new[3] != 255:
@@ -102,8 +104,24 @@ def main():
                              % (os.path.basename(src), name, old[0], old[1], old[2], old[3]))
         done.append((name, old, new, hits))
 
-    if len(out) != len(body):
-        raise SystemExit('the edit changed the body length; refusing to write')
+    # The length check this used to end on could not fail: `out` is only ever
+    # mutated by single-index assignment, so it cannot change size, and the
+    # tag walk advances by each tag's own length field, so the stream cannot
+    # change shape either. Both were true by construction and proved nothing.
+    #
+    # What CAN go wrong is the only thing worth checking: whether the offset
+    # the parser handed over was a colour at all. So compare the two bodies
+    # byte for byte and require every difference to sit inside a span this
+    # run meant to write. A misparsed shape would put the write in the middle
+    # of a coordinate, and that is exactly what this catches.
+    wrote = set()
+    for off, width in written:
+        wrote.update(range(off, off + width))
+    stray = [i for i in range(len(body)) if out[i] != body[i] and i not in wrote]
+    if stray:
+        raise SystemExit('%d byte(s) changed outside any colour, first at %d; '
+                         'the shape parser is lost and nothing was written'
+                         % (len(stray), stray[0]))
     rebuilt = wrap_fws(version, bytes(out))
 
     # Read our own output back before it goes anywhere near the game.
@@ -118,7 +136,7 @@ def main():
         print('  %-14s #%02X%02X%02X a%-3d -> #%02X%02X%02X a%-3d   %d fill%s'
               % (name, old[0], old[1], old[2], old[3], new[0], new[1], new[2], new[3],
                  hits, '' if hits == 1 else 's'))
-    print('  checks   every tag the same length, body unchanged in size')
+    print('  checks   every changed byte sits inside a colour this run meant to write')
     print('  wrote    %s, %d bytes' % (dst, len(rebuilt)))
 
 

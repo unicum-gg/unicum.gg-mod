@@ -104,9 +104,23 @@ def thumb(w, h):
 
 
 def rail(w, h):
-    """char 64: the track. One pixel of dark noise, stretched down the bar."""
-    layers = [kit.opacity(kit.tiled(kit.load('patterns__dark_noise.png'), w, h), RAIL_OPACITY)]
-    return kit.flatten(w, h, layers, T.BACKDROP)
+    """char 64: the track. ONE pixel of dark noise, stretched down the bar.
+
+    One, not thirteen. The bitmap is 13 wide because that is the width of the
+    whole scrollbar, but the rail inside it is a single column: measured on
+    the client's own art, chars 64 and 45 have alpha 255 at x=6 and alpha 0
+    at the other twelve. The CSS says the same thing from the other side --
+    `.VerticalBar_rail { width: 1rem }` inside a `.VerticalBar { width: 9rem }`.
+    Filling the whole bitmap draws a rail thirteen times too wide.
+    """
+    line = kit.opacity(kit.tiled(kit.load('patterns__dark_noise.png'), w, h), RAIL_OPACITY)
+    out = kit.flatten(w, h, [line], T.BACKDROP)
+    px = out.load()
+    for y in range(h):
+        for x in range(w):
+            if x != w // 2:
+                px[x, y] = (0, 0, 0, 0)
+    return out
 
 
 def arrow_plate(w, h):

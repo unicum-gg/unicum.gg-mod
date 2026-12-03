@@ -62,8 +62,21 @@ def encode_opaque(image, backdrop):
     return zlib.compress(bytes(out), 9)
 
 
-def emit(code, data):
-    if len(data) < 0x3F:
+def emit(code, data, long_header=False):
+    """One tag, in the header form it came in.
+
+    The short form is not always allowed: a bitmap definition tag must carry
+    the long header even when its payload would fit in 62 bytes. Picking the
+    form from the length alone silently demotes small replacements, and the
+    client's own files never do it -- all 319 image tags across the three
+    libraries use the long form, including payloads as small as 21 bytes.
+
+    Carrying the original form through has a second benefit worth more than
+    the first: every tag this tool does not touch comes back byte-identical,
+    so a diff of input against output shows exactly the bitmaps that changed
+    and nothing else.
+    """
+    if len(data) < 0x3F and not long_header:
         return struct.pack('<H', (code << 6) | len(data)) + data
     return struct.pack('<H', (code << 6) | 0x3F) + struct.pack('<I', len(data)) + data
 
@@ -88,8 +101,10 @@ def main():
 
     symbols_before = symbols_after = None
     replaced, kept = [], 0
-    for code, _name, _start, ds, de in tags(body):
+    for code, _name, start, ds, de in tags(body):
         data = body[ds:de]
+        # Six bytes of header means the long form; two means the short one.
+        long_header = (ds - start) == 6
         if code == 76:
             symbols_before = bytes(data)
         if code in (LOSSLESS, LOSSLESS2):
@@ -112,7 +127,7 @@ def main():
                 replaced.append((cid, w, h, len(data), note))
         else:
             kept += 1
-        out += emit(code, data)
+        out += emit(code, data, long_header)
 
     rebuilt = wrap_fws(version, bytes(out))
 
@@ -126,6 +141,33 @@ def main():
             symbols_after = bytes(body2[ds2:de2])
     assert before == after, 'the tag stream changed shape'
     assert symbols_before == symbols_after, 'SymbolClass differs; refusing to write'
+
+    # The check that actually proves the docstring: every tag that was NOT
+    # asked for comes back byte for byte. Comparing the tag stream's SHAPE
+    # only proves the walk still works; comparing the bytes proves nothing
+    # else moved. It became possible once emit() stopped choosing a header
+    # form of its own.
+    touched = set()
+    for cid, _w, _h, _n, _note in replaced:
+        touched.add(cid)
+    spans_before = [(c, s, ds, de) for c, _n, s, ds, de in tags(body)]
+    spans_after = [(c, s, ds, de) for c, _n, s, ds, de in tags(body2)]
+    moved = []
+    for i, ((ca, sa, dsa, dea), (cb, sb, dsb, deb)) in enumerate(zip(spans_before, spans_after)):
+        if body[sa:dea] == body2[sb:deb]:
+            continue
+        # The character id is the first field of a define tag's DATA, so take
+        # it from the data start the walk already gives. Working it out from
+        # the header length is what broke the first version of this check:
+        # a bitmap tag carries the long header even when its payload is tiny.
+        cid = None
+        if ca in (LOSSLESS, LOSSLESS2):
+            cid = struct.unpack_from('<H', body, dsa)[0]
+        if cid not in touched:
+            moved.append((i, ca))
+    if moved:
+        raise SystemExit('%d tag(s) changed that were never asked for: %s'
+                         % (len(moved), ', '.join('#%d tag %d' % m for m in moved[:6])))
 
     missing = set(wanted) - set(cid for cid, _w, _h, _n, _note in replaced)
     if missing:
@@ -141,7 +183,8 @@ def main():
     open(dst, 'wb').write(rebuilt)
     for cid, w, h, size, note in replaced:
         print('  char %-4d %dx%-4d replaced (%d bytes)%s' % (cid, w, h, size, note))
-    print('  checks   tag stream identical, SymbolClass byte-identical')
+    print('  checks   tag stream identical, SymbolClass byte-identical, '
+          'every untouched tag byte for byte')
     print('  wrote    %s, %d bytes' % (dst, len(rebuilt)))
 
 

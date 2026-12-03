@@ -117,16 +117,23 @@ def border_image(src, w, h, slice_px, width=None, sides='trbl'):
     left = src.crop((0, s, s, sh - s))
     right = src.crop((sw - s, s, sw, sh - s))
 
-    span = w - 2 * s
-    if span > 0:
-        for x in range(s, s + span, max(1, top.size[0])):
+    # An edge runs between the corners that are actually drawn, not between
+    # the corners that would exist if every side were. Insetting by `s`
+    # regardless of `sides` leaves an s-pixel notch at each end of the top and
+    # bottom runs of a tab whose left edge is dropped, because the corner that
+    # would have covered it is dropped with the side it belongs to.
+    x0 = s if 'l' in sides else 0
+    x1 = w - s if 'r' in sides else w
+    if x1 > x0:
+        for x in range(x0, x1, max(1, top.size[0])):
             if 't' in sides:
                 out.paste(top, (x, 0))
             if 'b' in sides:
                 out.paste(bottom, (x, h - s))
-    span = h - 2 * s
-    if span > 0:
-        for y in range(s, s + span, max(1, left.size[1])):
+    y0 = s if 't' in sides else 0
+    y1 = h - s if 'b' in sides else h
+    if y1 > y0:
+        for y in range(y0, y1, max(1, left.size[1])):
             if 'l' in sides:
                 out.paste(left, (0, y))
             if 'r' in sides:

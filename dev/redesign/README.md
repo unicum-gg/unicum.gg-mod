@@ -17,16 +17,27 @@ rebuilds the three SWFs and copies them into `res_mods`. The client indexes
 
 A Scaleform screen does not contain its controls. `gui/flash/settingsWindow.swf`
 places 33 distinct classes 409 times and **defines none of them**: the art lives
-in four shared library SWFs, and a screen asks for a symbol by name. So one
+in shared library SWFs, and a screen asks for a symbol by name. So one
 replaced library restyles every screen that uses it, and a control Wargaming
 adds later is one more instance of a symbol we already redrew.
 
+Three libraries are rebuilt:
+
 | symbols | file |
 |---|---|
-| `CheckBox`, `ButtonNormal`, `ButtonBlack`, `ScrollBar` | `gui/flash/guiControlsLoginBattle.swf` |
-| `TabButtonUI`, `SmallTabButton`, `ContentTabBar`, `FieldSet`, `Slider`, `DropdownMenuUI`, `LabelControl` | `gui/flash/guiControlsLobbyBattle.swf` |
-| `WindowUI`, `Window_BG`, `Window_BGForm`, `CloseButton`, `MinimizeButton`, `ResizeButton` | `gui/flash/windows.swf` |
-| `ContextMenu`, `ContextMenuItem` | `gui/flash/guiControlsLobbyBattleDynamic.swf` |
+| `CheckBox`, `ButtonNormal`, `ButtonBlack`, `ScrollBar`, `SimpleScrollBar` | `gui/flash/guiControlsLoginBattle.swf` |
+| `TabButtonUI`, `SmallTabButton`, `ContentTabRendererUI`, `FieldSet`, `Slider`, `RangeSliderUI`, `DropdownMenuUI`, `SearchInputUI`, `LobbyMenuButton`, `NumericStepper`, `ArrowButtonUI` | `gui/flash/guiControlsLobbyBattle.swf` |
+| `WindowUI`, `Window_BG`, `Window_BGForm`, `CloseButton`, `MinimizeButton`, `ResizeButton`, `PopUpModal` | `gui/flash/windows.swf` |
+
+**Three is not the whole surface, and this is the honest version of a claim an
+earlier draft of this file got wrong.** The client declares fifteen shared
+libraries by `ImportAssets2`, not four. `gui/flash/guiControlsLobbyBattleDynamic.swf`
+defines `ContextMenu` and `ContextMenuItem` and is **not rebuilt**, so every
+right-click menu in the game is still the old palette next to restyled
+buttons. By symbol count it is six bitmaps. Bigger again are
+`ub_components.swf`, `guiControlsLobby.swf`, `guiControlsLoginBattleDynamic.swf`
+(the tooltip background, preloaded in both lobby and battle) and
+`popovers.swf`. None of them is started.
 
 That a replaced library is read at all was proven on 2026-12-02 by painting
 `guiControlsLoginBattle.swf` magenta and watching the buttons change, while the
@@ -229,6 +240,17 @@ and wrong.
 Both rewriting tools now fail rather than under-deliver: `restyle.py` on a
 character it never found, `recolour.py` on a rule that matched no fill. Each
 caught a real silent miss the same day it was added.
+
+And both now carry a self-check that **can** fail, which the first versions
+did not. `recolour.py` used to assert that the body had not changed length
+and that the tag stream had not changed shape: both were true by
+construction, since the only writes are single-byte assignments and the walk
+advances by each tag's own length field. Neither checked the one thing that
+can go wrong, which is whether the offset was a colour at all. It now
+compares the two bodies byte for byte and requires every difference to sit
+inside a span the run meant to write. `restyle.py` likewise requires every
+tag it was not asked for to come back byte-identical, which only became
+possible once `emit()` stopped choosing a header form of its own.
 
 ## What has to be decided before this ships
 

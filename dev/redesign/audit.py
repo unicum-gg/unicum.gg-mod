@@ -111,6 +111,7 @@ def main():
     define, sprites = build(body)
 
     flagged = {}
+    skipped = set()
     for cid, name in read_symbols(body):
         hits = []
         for c in walk(define, sprites, body, [cid]):
@@ -118,6 +119,11 @@ def main():
             if code in BITMAPS:
                 img = decode(code, body[ds:de])
                 if img is None:
+                    # Nothing reads this format yet. Dropping it silently is
+                    # how a report on half a library comes to read as a
+                    # verdict on all of it, which is the one failure this
+                    # tool exists to prevent.
+                    skipped.add((c, code))
                     continue
                 mean = bitmap_mean(img)
                 kind = classify(mean) if mean else None
@@ -134,7 +140,7 @@ def main():
                 if kind:
                     hits.append((kind, 'bitmap', c, '%dx%d' % img.size, shown))
             elif code in SHAPE_TAGS:
-                found = colours(body, code, ds)
+                found = colours(body, code, ds, None, de)
                 for off, width in found or ():
                     rgba = read(body, off, width)
                     kind = classify(rgba) if rgba[3] > 24 else None
@@ -147,6 +153,10 @@ def main():
     reds = sum(1 for h in flagged.values() for x in h if x[0] == 'red')
     print('%s: %d symbols, %d olive pieces, %d red ones'
           % (os.path.basename(lib), len([n for n in flagged if flagged[n]]), olives, reds))
+    if skipped:
+        kinds = sorted(set(code for _c, code in skipped))
+        print('  NOT TESTED: %d bitmap characters no decoder here reads (tags %s)'
+              % (len(skipped), ', '.join(str(k) for k in kinds)))
     for name in sorted(flagged, key=lambda n: (-len(flagged[n]), n)):
         hits = flagged[name]
         if not hits:
