@@ -1,0 +1,147 @@
+"""Redraw the tab strip of every old Scaleform screen, state by state.
+
+`ContentTabRendererUI` in gui/flash/guiControlsLobbyBattle.swf is twelve
+bitmaps: three positions in the strip, four states each. The state table is not
+guessed, it is read out of the sprite's own frame labels by frames.py:
+
+    position        up     over   down   selected_up
+    middle 239x39   677    683    688    693
+    first  243x39   698    702    707    712
+    last   243x39   717    721    726    731
+
+The olive original marks the SELECTED tab with an orange underline. The modern
+client does not: it marks it with a lighter plate and a brighter edge, and
+keeps orange for alerts. That is the one deliberate departure here, and it is
+the client's own rule rather than a preference.
+
+Everything else is the .Tab_* cascade transcribed. Four layers, in the order
+the DOM paints them:
+
+    border            1rem solid rgba(40,40,40,.6), every side inset by 1rem
+    background        #000 .2 at rest, #6c6b6a .2 on hover,
+                      --color-general-secondary .3 when selected
+    backgroundPattern default_background_pattern, 100% auto, opacity .15, screen
+    innerBorderImage  horizontal_tabs/border_inner 1/1rem repeat, opacity .3,
+                      and .99 when selected
+
+The left edge is dropped on every tab but the first, which is the CSS's own
+`border-image-width: 1rem 1rem 1rem 0`: neighbouring tabs then share one line
+instead of drawing two against each other.
+"""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import kit  # noqa: E402
+import tokens as T  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, 'build')
+
+#: .Tab_base__theme-primary .Tab_background, by state.
+PLATE = {
+    'up': ((0, 0, 0), 0.20),
+    'over': ((0x6C, 0x6B, 0x6A), 0.20),
+    'down': ((0x6C, 0x6B, 0x6A), 0.20),
+    'selected_up': ((0xB2, 0xAF, 0xAB), 0.30),
+}
+#: .Tab_base__theme-primary.Tab_base__enabled:active .Tab_overlay
+PRESSED = ((0, 0, 0), 0.24)
+#: .Tab_border: a hairline one pixel in from the art's edge.
+BORDER = ((40, 40, 40), 0.60)
+#: .Tab_innerBorderImage, and its one state change: an OPACITY, not a colour.
+INNER_OPACITY = {'up': 0.3, 'over': 0.3, 'down': 0.3, 'selected_up': 0.99}
+PATTERN_OPACITY = 0.15
+
+#: The settings window and its kin do NOT use ContentTabRenderer. They use
+#: `TabButtonUI`, 161x26, and `SmallTabButton`, 161x22, and each of those is
+#: three bitmaps rather than four: a plate, a gleam along the top edge, and a
+#: selected plate drawn OVER the first two rather than instead of them.
+#:
+#: That the olive survived the first build of this file is exactly why the
+#: frame labels get read instead of assumed. ContentTabRenderer is the tab of
+#: the quest screens; the one behind the word Settings is this one.
+WINDOW_TABS = {
+    'TabButtonUI': {'up': 50, 'gleam': 53, 'selected_up': 60, 'size': (161, 26)},
+    'SmallTabButton': {'up': 76, 'gleam': 79, 'selected_up': 86, 'size': (161, 22)},
+}
+
+
+def window_tab(state, size):
+    """One tab of a windowed screen. These stand apart rather than touching,
+    so every one draws all four sides."""
+    w, h = size
+    if state == 'gleam':
+        # The original is a bright line along the top edge, the lit lip of a
+        # raised plate. The modern interface has no raised plates and no lit
+        # lips, and the inner border already gives the tab its edge, so this
+        # layer has nothing left to do.
+        return kit.blank(w, h)
+    rgb, alpha = PLATE[state]
+    layers = [
+        kit.stroke(w, h, BORDER[0], BORDER[1], width=1, inset=1),
+        kit.solid(w, h, rgb, alpha),
+        (kit.opacity(kit.repeat_y(kit.load('patterns__default_background_pattern.png'), w, h),
+                     PATTERN_OPACITY), 'screen'),
+        kit.opacity(kit.border_image(kit.load('horizontal_tabs__border_inner.png'), w, h, 1),
+                    INNER_OPACITY[state]),
+    ]
+    return kit.flatten(w, h, layers, T.BACKDROP)
+
+
+#: char id per (position, state), read from the sprite's frame labels.
+TABS = {
+    'middle': {'up': 677, 'over': 683, 'down': 688, 'selected_up': 693},
+    'first': {'up': 698, 'over': 702, 'down': 707, 'selected_up': 712},
+    'last': {'up': 717, 'over': 721, 'down': 726, 'selected_up': 731},
+}
+SIZE = {'middle': (239, 39), 'first': (243, 39), 'last': (243, 39)}
+#: Only the first tab draws its left edge, exactly as the CSS says.
+SIDES = {'middle': 'trb', 'first': 'trbl', 'last': 'trb'}
+
+
+def tab(position, state):
+    w, h = SIZE[position]
+    rgb, alpha = PLATE[state]
+    layers = [
+        kit.stroke(w, h, BORDER[0], BORDER[1], width=1, inset=1),
+        kit.solid(w, h, rgb, alpha),
+        (kit.opacity(kit.repeat_y(kit.load('patterns__default_background_pattern.png'), w, h),
+                     PATTERN_OPACITY), 'screen'),
+    ]
+    if state == 'down':
+        layers.append((kit.solid(w, h, PRESSED[0], PRESSED[1]), 'overlay'))
+    layers.append(kit.opacity(
+        kit.border_image(kit.load('horizontal_tabs__border_inner.png'), w, h, 1,
+                         sides=SIDES[position]),
+        INNER_OPACITY[state]))
+    return kit.flatten(w, h, layers, T.BACKDROP)
+
+
+def main():
+    if not os.path.isdir(OUT):
+        os.makedirs(OUT)
+    made = []
+    for position in ('middle', 'first', 'last'):
+        for state in ('up', 'over', 'down', 'selected_up'):
+            cid = TABS[position][state]
+            img = tab(position, state)
+            path = os.path.join(OUT, 'tab_%04d.png' % cid)
+            img.save(path)
+            made.append((cid, path))
+            print('  %-7s %-12s char %-4d %s' % (position, state, cid, kit.describe(img)))
+    for name in sorted(WINDOW_TABS):
+        spec = WINDOW_TABS[name]
+        for state in ('up', 'gleam', 'selected_up'):
+            cid = spec[state]
+            img = window_tab(state, spec['size'])
+            path = os.path.join(OUT, 'tab_%04d.png' % cid)
+            img.save(path)
+            made.append((cid, path))
+            print('  %-15s %-12s char %-4d %s' % (name, state, cid, kit.describe(img)))
+    print('  %d bitmaps in %s' % (len(made), OUT))
+
+
+if __name__ == '__main__':
+    main()

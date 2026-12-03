@@ -5,10 +5,11 @@ question is which characters a symbol owns. A DefineSprite places other
 characters, which place others again; the leaves are the shapes and the
 bitmaps, and those are what gets redrawn.
 """
+import os
 import struct
 import sys
 
-sys.path.insert(0, '.')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from swftool import Reader, SHAPE_TAGS, TAG_NAMES, tags, unwrap
 
 BITMAPS = {6: 'DefineBits', 20: 'DefineBitsLossless', 21: 'DefineBitsJPEG2',

@@ -10,6 +10,13 @@ Usage:
 
 The replacement must keep the ORIGINAL pixel size: the shape that fills with it
 has its own bounds, and a different size would scale rather than redraw.
+
+TWO TAGS, AND THE DIFFERENCE MATTERS. DefineBitsLossless2 (36) carries an
+alpha channel; DefineBitsLossless (20) does not, and three of the scrollbar's
+pieces are that one. A translucent replacement for an opaque character cannot
+be stored, so rather than dropping the alpha and shipping a bitmap several
+shades off, it is composited over the ground it will sit on -- the window face,
+from tokens.BACKDROP -- and the line it prints says so.
 """
 import io
 import os
@@ -19,7 +26,9 @@ import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from swftool import tags, unwrap, wrap_fws
+import tokens as T
 
+LOSSLESS = 20
 LOSSLESS2 = 36
 
 
@@ -33,6 +42,23 @@ def encode(image):
     out = bytearray()
     for r, g, b, a in image.getdata():
         out += bytes((a, r * a // 255, g * a // 255, b * a // 255))
+    return zlib.compress(bytes(out), 9)
+
+
+def encode_opaque(image, backdrop):
+    """A PIL image as DefineBitsLossless format 5 data: (unused, R, G, B).
+
+    The tag has no alpha channel, so a translucent source is resolved against
+    the backdrop first. That is a lossy step and it is the reason it is stated
+    out loud rather than done quietly.
+    """
+    out = bytearray()
+    for r, g, b, a in image.getdata():
+        if a != 255:
+            r = (r * a + backdrop[0] * (255 - a)) // 255
+            g = (g * a + backdrop[1] * (255 - a)) // 255
+            b = (b * a + backdrop[2] * (255 - a)) // 255
+        out += bytes((0xFF, r, g, b))
     return zlib.compress(bytes(out), 9)
 
 
@@ -66,7 +92,7 @@ def main():
         data = body[ds:de]
         if code == 76:
             symbols_before = bytes(data)
-        if code == LOSSLESS2:
+        if code in (LOSSLESS, LOSSLESS2):
             cid, fmt, w, h = struct.unpack_from('<HBHH', data, 0)
             if cid in wanted:
                 if fmt != 5:
@@ -76,8 +102,14 @@ def main():
                     raise SystemExit('char %d is %dx%d, the replacement is %dx%d; '
                                      'the shape that fills with it expects the original size'
                                      % (cid, w, h, img.size[0], img.size[1]))
-                data = struct.pack('<HBHH', cid, 5, w, h) + encode(img)
-                replaced.append((cid, w, h, len(data)))
+                if code == LOSSLESS2:
+                    body_bytes = encode(img)
+                    note = ''
+                else:
+                    body_bytes = encode_opaque(img, T.BACKDROP)
+                    note = '  (opaque tag, flattened over the window face)'
+                data = struct.pack('<HBHH', cid, 5, w, h) + body_bytes
+                replaced.append((cid, w, h, len(data), note))
         else:
             kept += 1
         out += emit(code, data)
@@ -96,8 +128,8 @@ def main():
     assert symbols_before == symbols_after, 'SymbolClass differs; refusing to write'
 
     open(dst, 'wb').write(rebuilt)
-    for cid, w, h, size in replaced:
-        print('  char %-4d %dx%-4d replaced (%d bytes)' % (cid, w, h, size))
+    for cid, w, h, size, note in replaced:
+        print('  char %-4d %dx%-4d replaced (%d bytes)%s' % (cid, w, h, size, note))
     print('  checks   tag stream identical, SymbolClass byte-identical')
     print('  wrote    %s, %d bytes' % (dst, len(rebuilt)))
 

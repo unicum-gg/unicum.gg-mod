@@ -36,10 +36,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from PIL import Image
 
+import kit  # noqa: E402
 import tokens as T  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KIT = os.path.join(HERE, 'reference', 'ui_kit')
+OUT = os.path.join(HERE, 'build')
 
 _GRID = T.GRIDS['Window_BG']
 W, H = _GRID['image']
@@ -114,7 +116,25 @@ def border_image(src, w, h, slice_px):
     return out
 
 
+def form_ground(w, h):
+    """chars 1 and 9: the ground of a window's CONTENT area.
+
+    The olive original paints this lighter than the window around it, which is
+    the old convention: a raised plate holding the controls. The modern client
+    has no such plate. Its window is one surface, and what gives the content
+    its structure is the groups drawn ON it, not a second ground under it.
+
+    So this is a recess rather than a plate: a tenth of black, no frame. It
+    still separates the content from the title bar and the footer strip, which
+    is the one job the original did that is worth keeping, and it stops the
+    body reading as a different material from the window it sits in.
+    """
+    return kit.solid(w, h, (0, 0, 0), 0.10)
+
+
 def main():
+    if not os.path.isdir(OUT):
+        os.makedirs(OUT)
     grain = load(GRAIN)
     frame = load(BORDER)
 
@@ -137,13 +157,15 @@ def main():
         for y in (TOP - 1, BOTTOM):
             px[x, y] = mid
 
-    out = os.path.join(HERE, 'frame_new.png')
-    img.save(out)
-    alphas = [px[x, y][3] for y in range(0, H, 7) for x in range(0, W, 7)]
-    print('  %s  %dx%d' % (out, W, H))
-    print('  face from %s, frame from %s sliced %d' % (GRAIN, BORDER, SLICE))
-    print('  alpha min %d max %d mean %d  (it is NOT opaque, and that is the point)'
-          % (min(alphas), max(alphas), sum(alphas) // len(alphas)))
+    img.save(os.path.join(OUT, 'window_0002.png'))
+    print('  char 2    the frame and title bar   %s' % kit.describe(img))
+
+    fw, fh = T.GRIDS['Window_BGForm']['image']
+    ground = form_ground(fw, fh)
+    for cid in (1, 9):
+        ground.save(os.path.join(OUT, 'window_%04d.png' % cid))
+        print('  char %-4d the content ground        %s' % (cid, kit.describe(ground)))
+    print('  3 bitmaps in %s' % OUT)
 
 
 if __name__ == '__main__':

@@ -21,3 +21,12 @@ node_modules/
 
 # Mod descriptions are public text their author writes.
 # A placeholder lets a local build run without inventing one.
+
+# Working material for dev/redesign: everything here is extracted from the
+# installed client or generated from it, so it is rebuilt by build.py rather
+# than committed. Keeping the client's own libraries out of a public repository
+# is the point.
+dev/redesign/build/
+dev/redesign/reference/original_*/
+dev/redesign/*_preview.png
+dev/redesign/frame_new.png

@@ -1,0 +1,158 @@
+"""Redraw what is left: the title-bar buttons, the second scrollbar, two stragglers.
+
+`audit.py` is what found these. Hunting khaki one screen at a time is how the
+settings tabs survived a whole build, so after every pass the question is put
+to the library instead of to a screenshot: which exported symbols still carry
+art that reads as the old palette. These are the answers that matter for a
+window.
+
+    windows.swf   CloseButton     30 up   33 over  36 down
+                  MinimizeButton  18 up   23 over  26 down
+                  ResizeButton    40 up   45 over
+    login         SimpleScrollBar 45 track  50 arrow plate  54 thumb  58 arrow
+    lobby         RangeSlider_Track   212   the orange bar under the FoV slider
+                  NumericStepper      325   the stepper's arrows
+
+TWO WAYS TO REDRAW, and which one applies is decided by whether the modern kit
+has the thing at all.
+
+The close button it has, in three states, at four sizes:
+close_button/icon_extraSmall and its _hover and _active. Those map one to one
+onto up, over and down, so the glyph is the client's own and nothing is drawn
+by hand.
+
+The minimise bar, the resize grip and the stepper arrows it does NOT have:
+modern windows neither minimise nor resize. Drawing replacements would mean
+inventing shapes, which is the surest way to make a copy read as a mod. So
+those keep the original drawing pixel for pixel and only lose the olive, via
+kit.retint: the luminance stays, the hue becomes the kit's own neutral.
+"""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import kit  # noqa: E402
+import tokens as T  # noqa: E402
+from swftool import unwrap  # noqa: E402
+from census import build  # noqa: E402
+from dumpart import decode  # noqa: E402
+from deps import BITMAPS  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, 'build')
+
+#: The output name carries the library, because the character ids of two
+#: libraries collide: char 45 is a resize grip in windows.swf and the
+#: scrollbar's rail in guiControlsLoginBattle.swf. One shared file name would
+#: have silently put a 21x21 grip where a 13x1 rail belongs.
+SHORT = {'windows.swf': 'win', 'guiControlsLoginBattle.swf': 'login',
+         'guiControlsLobbyBattle.swf': 'lobby'}
+
+
+def name(lib, cid):
+    return os.path.join(OUT, 'chrome_%s_%04d.png' % (SHORT[lib], cid))
+
+#: The glyphs keep the kit's own grey rather than the text colour: a window
+#: button is chrome, and chrome in the modern client is quieter than the text.
+GLYPH = (0x90, 0x90, 0x90)
+#: .VerticalBar_button is at opacity .2 at rest and 1 on hover. A Scaleform
+#: title bar has no such reveal, so the states are the kit's three drawings.
+CLOSE = {30: 'close_button__icon_extraSmall.png',
+         33: 'close_button__icon_extraSmall_hover.png',
+         36: 'close_button__icon_extraSmall_active.png'}
+#: Retinted originals: luminance kept, hue replaced. The gain is what the
+#: state used to be worth, read off the originals' own mean alpha.
+RETINT = {
+    'windows.swf': {18: 0.85, 23: 1.0, 26: 1.15, 40: 0.85, 45: 1.0},
+    'guiControlsLobbyBattle.swf': {325: 1.0},
+}
+#: The leftovers: pieces the modern kit has no equivalent of at all. A range
+#: slider's end caps, a numeric stepper's arrows and its field, an arrow
+#: button. They keep their drawing and lose their hue, nothing more, because
+#: anything more would be invention.
+NEUTRALISE = {
+    'guiControlsLobbyBattle.swf': (203, 205, 223, 225, 319, 322, 342, 840),
+    'guiControlsLoginBattle.swf': (268,),
+}
+#: The second scrollbar, drawn exactly like the first one.
+SIMPLE_SCROLLBAR = {45: 'rail', 50: 'arrow_plate', 54: 'thumb', 58: 'arrow_glyph'}
+
+
+def original(lib, cid):
+    """The client's own drawing of one character, as a PIL image."""
+    raw = open(os.path.join(OUT, lib.replace('.swf', '.orig.swf')), 'rb').read()
+    _s, _v, _l, body = unwrap(raw)
+    define, _sprites = build(body)
+    if cid not in define:
+        raise SystemExit('%s has no character %d' % (lib, cid))
+    code, ds, de = define[cid]
+    if code not in BITMAPS:
+        raise SystemExit('char %d of %s is not a bitmap' % (cid, lib))
+    img = decode(code, body[ds:de])
+    if img is None:
+        raise SystemExit('char %d of %s is not a 32-bit lossless bitmap' % (cid, lib))
+    return img
+
+
+def close_glyph(cid, size):
+    return kit.centred(kit.load(CLOSE[cid]), size[0], size[1])
+
+
+def main():
+    if not os.path.isdir(OUT):
+        os.makedirs(OUT)
+    made = 0
+
+    for cid in sorted(CLOSE):
+        img = original('windows.swf', cid)
+        out = close_glyph(cid, img.size)
+        out.save(name('windows.swf', cid))
+        print('  windows  char %-4d close button    %s' % (cid, kit.describe(out)))
+        made += 1
+
+    for lib in sorted(RETINT):
+        for cid, gain in sorted(RETINT[lib].items()):
+            img = original(lib, cid)
+            out = kit.retint(img, GLYPH, gain)
+            out.save(name(lib, cid))
+            print('  %-8s char %-4d retinted       %s'
+                  % (lib.replace('guiControlsLobbyBattle.swf', 'lobby')
+                        .replace('windows.swf', 'windows'), cid, kit.describe(out)))
+            made += 1
+
+    for lib in sorted(NEUTRALISE):
+        for cid in NEUTRALISE[lib]:
+            out = kit.neutralise(original(lib, cid))
+            out.save(name(lib, cid))
+            print('  %-8s char %-4d hue removed     %s' % (SHORT[lib], cid, kit.describe(out)))
+            made += 1
+
+    # The second scrollbar is the same control, so it is the same drawing: the
+    # generator for the first one is imported rather than copied, which is the
+    # only way the two cannot drift apart.
+    import draw_controls
+    fns = {'rail': draw_controls.rail, 'arrow_plate': draw_controls.arrow_plate,
+           'thumb': draw_controls.thumb, 'arrow_glyph': draw_controls.arrow_glyph}
+    for cid, role in sorted(SIMPLE_SCROLLBAR.items()):
+        img = original('guiControlsLoginBattle.swf', cid)
+        w, h = img.size
+        out = fns[role](w, h)
+        out.save(name('guiControlsLoginBattle.swf', cid))
+        print('  login    char %-4d %-15s %s' % (cid, role, kit.describe(out)))
+        made += 1
+
+    # The FoV slider's track is one pixel tall and orange. The kit's groove is
+    # what it should be, at the width the original holds.
+    img = original('guiControlsLobbyBattle.swf', 212)
+    out = kit.flatten(img.size[0], img.size[1],
+                      [kit.solid(img.size[0], img.size[1], (0, 0, 0), 0.40)], T.BACKDROP)
+    out.save(name('guiControlsLobbyBattle.swf', 212))
+    print('  lobby    char 212  range track     %s' % kit.describe(out))
+    made += 1
+
+    print('  %d bitmaps in %s' % (made, OUT))
+
+
+if __name__ == '__main__':
+    main()

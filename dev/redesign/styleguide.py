@@ -53,6 +53,11 @@ def main():
         f'<tr><td><code>{path}</code></td><td>{size}</td><td>{what}</td></tr>'
         for path, (size, what) in T.TEXTURES.items())
 
+    components = ''.join(
+        '<tr><td><code>%s</code><br><span class="src">%s</span></td><td><ul>%s</ul></td></tr>'
+        % (name, selector, ''.join('<li>%s</li>' % line for line in lines))
+        for name, (selector, lines) in T.COMPONENTS.items())
+
     fonts = ''.join(
         f'<tr><td><code>{alias}</code></td><td><code>{name}</code></td></tr>'
         for alias, name in T.SCALEFORM_FONTS.items())
@@ -104,6 +109,10 @@ def main():
     .meta b {{ display: block; font-weight: 600; }}
     .meta span {{ color: var(--secondary); }}
     table {{ border-collapse: collapse; margin-top: 14px; font-size: 13px; width: 100%; }}
+    .src {{ color: var(--secondary); opacity: .7; font-size: 12px; }}
+    .recipes td {{ vertical-align: top; }}
+    .recipes ul {{ margin: 0; padding-left: 18px; }}
+    .recipes li {{ margin: 2px 0; }}
     th, td {{ text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--hairline); }}
     th {{ color: var(--secondary); font-weight: 600; }}
     code {{ font: 12px ui-monospace, Consolas, monospace; color: var(--accent); }}
@@ -194,6 +203,12 @@ as a border-image at a quarter opacity. Extracted to
 <code>reference/ui_kit/</code> so a redraw can use the client's own rather than
 invent one.</p>
 <table><tr><th>file</th><th>size</th><th>what</th></tr>{textures}</table>
+
+<h2>The recipes</h2>
+<p>Each one transcribed from the stylesheets the client ships, with the
+selector it came from, so a line can be checked against the client instead of
+against this page.</p>
+<table class="recipes"><tr><th>control</th><th>what it is made of</th></tr>{components}</table>
 
 <h2>The window</h2>
 <div class="pair">

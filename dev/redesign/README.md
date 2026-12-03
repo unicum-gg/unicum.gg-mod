@@ -1,8 +1,17 @@
 # Restyling the client's Scaleform chrome
 
-What is here is the working half of the window redesign: the tools that read
-and rewrite a client library SWF, and the generator for the window frame. It
-sits under `dev/` because nothing ships from it yet.
+The old screens of the client are Scaleform and they are olive: a brushed khaki
+that dates the whole interface the moment one of them opens over a modern
+screen. What is here redraws them in the modern client's own material, without
+touching a line of game code.
+
+It sits under `dev/` because nothing ships from it yet.
+
+    python dev/redesign/build.py --install
+
+extracts the libraries from the installed client, draws every replacement,
+rebuilds the three SWFs and copies them into `res_mods`. The client indexes
+`res_mods` at startup, so it needs a restart.
 
 ## Why it works at all
 
@@ -15,7 +24,7 @@ adds later is one more instance of a symbol we already redrew.
 | symbols | file |
 |---|---|
 | `CheckBox`, `ButtonNormal`, `ButtonBlack`, `ScrollBar` | `gui/flash/guiControlsLoginBattle.swf` |
-| `LabelControl`, `Slider`, `DropdownMenuUI`, `FieldSet`, `RadioButtonBar_UI`, `ContentTabBar` | `gui/flash/guiControlsLobbyBattle.swf` |
+| `TabButtonUI`, `SmallTabButton`, `ContentTabBar`, `FieldSet`, `Slider`, `DropdownMenuUI`, `LabelControl` | `gui/flash/guiControlsLobbyBattle.swf` |
 | `WindowUI`, `Window_BG`, `Window_BGForm`, `CloseButton`, `MinimizeButton`, `ResizeButton` | `gui/flash/windows.swf` |
 | `ContextMenu`, `ContextMenuItem` | `gui/flash/guiControlsLobbyBattleDynamic.swf` |
 
@@ -24,46 +33,96 @@ That a replaced library is read at all was proven on 2026-12-02 by painting
 server dropdown beside them, which comes from the other library, stayed
 untouched. Precedence holds, and it holds per file.
 
-## Why `windows.swf` is the one to start with
-
-It is the smallest of the four, and the widest reaching. Fourteen old
-Scaleform screens reference `Window_BGForm` -- the settings window, battle
-results, the confirmation dialogs, system messages, the clan profile, vehicle
-buy and sell, legal info, team and common stats -- **and so do the client's own
-modern windows**: `gui/unbound/views/common/standard_window/standard_window.unbound`
+`windows.swf` is the one to start with: it is the smallest of the four and the
+widest reaching. Fourteen old Scaleform screens reference `Window_BGForm`, and
+so do the client's own modern windows -- `gui/unbound/views/common/standard_window/standard_window.unbound`
 instantiates `Window_BG`, `Window_BGForm`, `CloseButton` and `MinimizeButton`
-as Flash movie clips.
+as Flash movie clips. There is no separate modern chrome to copy. The modern
+chrome **is** this one.
 
-So there is no separate modern chrome to copy. The modern chrome IS this one,
-and replacing it redesigns every window in the game at once.
+## The four rules the drawing obeys
 
-## The measurements the drawing depends on
+They are not preferences. Each is read out of the stylesheets the client ships
+in `res/packages/gui-part*.pkg`, and each one overturned an earlier attempt.
 
-**The olive is one image.** Of the thirteen bitmaps in `windows.swf`, char 2
-(826x390, average `#3D3D2F`) carries the brushed-metal khaki of the title bar
-and frame. The other two backgrounds, char 1 and char 9, are already dark.
+**Nothing is an opaque fill.** The dark surface of a modern panel is
+`ui_kit/common/secondary_background.png`, a 620x280 grain bitmap whose own
+alpha averages 31%, composited over the live hangar. A card sits at
+`rgba(255,255,255,0)` until it is selected. Painting an opaque rectangle kills
+the scene behind, and that is the first reason a copy reads as a mod.
 
-**The geometry is not free.** `Window_BG` carries a nine-slice grid of left 24,
-right 799, top 30, bottom 347. The top 30 rows are the title bar and never
-stretch; anything that must stay crisp belongs in a fixed band, and anything in
-a stretched band must be uniform along that axis or it smears.
+**No border is a line.** Every one is a `border-image` whose bitmap varies in
+colour *and* alpha pixel by pixel, and the corners are deliberately broken:
+measured on `default_border_pattern.png`, all four corner pixels are at alpha 0
+while the edge midpoints are at 184..198. A one-pixel stroke can only average
+that into a dead even edge.
 
-**The colours are sampled, not chosen.** From a live garage: the mission cards
-run `#1A1A1A` to `#272624`, the top banner `#191C1D`. From the Gameface design
-tokens in the packages: `--color-general-primary #ede6d9`, which is what the
-client writes text in, with `--color-general-secondary #b2afab` and
-`--color-general-tertiary #8e867d` under it.
+**A state change is a blend or an opacity, never a new colour.** A button on
+hover is the same plate with `rgba(237,230,217,.32)` over it and its border
+going from opacity .9 to 1. A selected tab is the same tab with a lighter plate
+and its border at .99 instead of .3. Nothing in the kit swaps one drawing for a
+differently coloured drawing, which is precisely what the olive art does.
 
-**No grain.** The first attempt carried a faint per-pixel noise. The modern
-panels are nearly flat -- one dominant colour across a whole card -- and a
-cheap generator produced a short cycle that read as a checker at four times
-zoom. Flat is both more faithful and has nothing to go wrong.
+**The accent is for meaning.** The client marks a selected tab with a brighter
+border, never with orange. `--color-status-alert` is kept for alerts, and the
+orange glow under a tab that has something new in it was left exactly as it is.
+
+And one measurement that makes the whole transposition possible: **1rem is one
+pixel**. Every number in the modern CSS is directly usable in the old world.
+
+## What `kit.py` is
+
+The modern controls are all the same few layers in the same order, so the
+layers are a module rather than a habit: `tiled`, `repeat_y`, `cover`,
+`border_image` with `round` repetition, `solid`, `stroke`, `radial_gradient`,
+`opacity`, and `over` implementing the compositing spec's blend formula.
+
+`flatten` is the one that is not obvious, and it is why three earlier attempts
+came out wrong. A CSS blend mode reads the backdrop. Baked into a Scaleform
+bitmap there is no backdrop, so `screen` against nothing returns the pattern's
+own light grey and a tab meant to be a whisper comes out a smear. So the stack
+is drawn twice -- once over transparency for the coverage, once over the
+backdrop the control will really sit on for the colour -- and then
+
+    seen = a * colour + (1 - a) * backdrop
+
+is solved for the colour. The backdrop is `tokens.BACKDROP`, which is what the
+window's own face resolves to, measured and not chosen.
+
+## What gets redrawn
+
+Every character id below was read out of the sprites' own frame labels by
+`frames.py`, never assumed. The first build of the tab strip redrew
+`ContentTabRenderer`, which is the tab of the quest screens; the tabs behind
+the word *Settings* are `TabButtonUI`, and they stayed olive until the labels
+were read.
+
+| file | symbols | chars |
+|---|---|---|
+| `draw_window.py` | `Window_BG`, `Window_BGForm` | 2, 1, 9 |
+| `draw_tabs.py` | `ContentTabRendererUI` | 677 683 688 693 / 698 702 707 712 / 717 721 726 731 |
+| | `TabButtonUI`, `SmallTabButton` | 50 53 60, 76 79 86 |
+| `draw_buttons.py` | `ButtonNormal`, `ButtonBlack` | 161 184, 191 194 197 |
+| `draw_controls.py` | `CheckBox`, `ScrollBar` | 142 145 148, 64 69 73 77 |
+| `draw_lobby.py` | `DropdownMenuUI`, `Slider` | 504 507 513, 142 145 152 |
+| `recolour.py` | `FieldSet` | its one solid fill |
+
+## What stays olive, on purpose
+
+`audit.py` reports zero in `windows.swf` and, in the other two, only symbols
+whose colour carries meaning: the gold toggle indicator, the green and lime
+button variants, the currency and experience icons, the green pagination
+badges. Those are status, not chrome, and the rule the whole restyle follows
+is that the accent belongs to meaning.
+
+The orange glow under a tab that has something new in it is kept for the same
+reason, even though it sits right next to a tab the restyle now marks with a
+lighter plate and a brighter edge.
 
 ## The style guide
 
 `styleguide.html`, generated by `styleguide.py` from `tokens.py`. Open it in a
-browser. It shows every value with where it came from, and every control twice:
-the client's own art beside what the restyle intends.
+browser. It shows every value with where it came from.
 
 It is generated, and `tokens.py` is what the image generators read too, so a
 guide that disagrees with the build is not possible. Editing the HTML by hand
@@ -76,37 +135,36 @@ and wrong.
 
 - `swftool.py` reads a SWF: tags, shapes, fill colours, and writes it back
   uncompressed.
-- `deps.py` walks one exported symbol down to the drawings it is made of.
-  Two traps it had to learn: `DefineScalingGrid` also opens with a character id
-  and will overwrite the real definition if taken for one, and in a
+- `styles.py` gives the byte offset of every colour a shape carries, gradients
+  and line styles included. The magenta probe's parser gave up at the first
+  gradient, which is most of the raised elements.
+- `symbols.py` lists what a library exports, which is the only name a screen
+  can ask for.
+- `deps.py` and `census.py` walk one symbol down to the drawings it is made of.
+  Three traps they had to learn: `DefineScalingGrid` also opens with a
+  character id and will overwrite the real definition if taken for one; in a
   `PlaceObject2` the character id is at offset 3, not 2, because the depth sits
-  between the flags and the id.
-- `restyle.py` replaces named bitmaps in a library and refuses to write unless
-  the tag stream is unchanged and the `SymbolClass` table is byte-identical.
-  Format 5 stores colour PREMULTIPLIED by alpha, which is the step that is
-  silently wrong if forgotten.
-- `draw_window.py` generates the frame.
-
-## Where it stands
-
-The window frame is done and verified in the running client: the olive title
-bar is gone, the surface is flat and dark, the border is one pixel of
-`#ede6d9` at low alpha. `reference/title_before_after.png` is the pair.
-
-Still olive, and all of it in the other two libraries: the tab strip
-(`ContentTabBar`), the group frames (`FieldSet`), the OK/Cancel/Apply buttons
-(`ButtonNormal`) and the scrollbar.
+  between the flags and the id; and a shape **filled** with a bitmap names that
+  bitmap in its fill style and never places it, so walking only `PlaceObject`
+  reports a twelve-bitmap control as having none.
+- `frames.py` reads the frame labels, which is what turns a pile of bitmaps
+  into a state table: `up`, `over`, `down`, `selected_up`, `first_`, `last_`.
+- `grids.py` lists the nine-slice grids. A band that stretches must be uniform
+  along that axis or it smears; a line that has to stay one pixel belongs in a
+  fixed band.
+- `dumpart.py` extracts a symbol's bitmaps as PNGs, un-premultiplied.
+- `sheet.py` and `preview.py` show them: the first on a checkerboard, the
+  second over the window face they will really sit on. The second is the one
+  worth trusting.
+- `restyle.py` replaces named bitmaps and refuses to write unless the tag
+  stream is unchanged and the `SymbolClass` table is byte-identical. Format 5
+  stores colour PREMULTIPLIED by alpha, which is the step that is silently
+  wrong if forgotten.
+- `recolour.py` rewrites a vector control's fill colours in place and refuses
+  to write unless the body came back the same length. A `FieldSet` is one
+  shape with one solid fill; no bitmap swap can reach it.
 
 ## What has to be decided before this ships
 
 It changes the modern windows too, not only the old ones. That is the whole
 point of the leverage, and it is also the thing to be sure about.
-
-## Install, by hand for now
-
-    python dev/redesign/draw_window.py
-    python dev/redesign/restyle.py windows.orig.swf windows.new.swf 2=frame_new.png
-    copy windows.new.swf res_mods/<client>/gui/flash/windows.swf
-
-The client indexes `res_mods` at startup, so a restart is needed, and the bytes
-must come from the LIVE client's package rather than a mirror.

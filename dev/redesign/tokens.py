@@ -47,6 +47,13 @@ SURFACE_BOTTOM = (34, 32, 29)   # #22201D
 #: A panel over the ground, measured on the missions screen.
 PANEL = (28, 28, 28)            # #1C1C1C, the left panel's own ground
 
+#: What a control inside a window really sits on, and therefore what its blend
+#: modes read as a backdrop. It is the window's own face: the client's
+#: secondary_background texture, whose mean colour is #0C0F10. Confirmed on a
+#: screenshot of the rebuilt window, where the title bar and the footer strip,
+#: the two bands with nothing drawn over them, measure #0B0D0D and #0B0C0D.
+BACKDROP = (12, 15, 16)
+
 # --------------------------------------------------------------- the borders
 
 #: THREE weights, and which one an element gets is the whole grammar.
@@ -167,6 +174,62 @@ BUTTON = {
     'border': 'border-image primary_button_border_pattern 2/2rem repeat',
     'halo': 'box-shadow 0 0 0 1rem rgba(13,14,16,.4)',
     'states': 'border-image opacity: rest .8, hover 1, active .9, disabled .5',
+}
+
+#: The recipe for each control, transcribed from the stylesheets the client
+#: ships in res/packages/gui-part*.pkg. The selector is kept with every line so
+#: any of them can be checked against the client rather than against this file,
+#: which is the only thing that stops a transcription from quietly becoming a
+#: preference.
+COMPONENTS = {
+    'tab': ('.Tab_*, .HorizontalTabs_*', (
+        'border: 1rem solid rgba(40,40,40,.6), every side inset by 1rem',
+        'background: #000 at .2; hover #6c6b6a at .2; '
+        'selected --color-general-secondary at .3',
+        'pattern: default_background_pattern, 100% auto, opacity .15, screen',
+        'border-image: horizontal_tabs/border_inner 1/1rem repeat, opacity .3, '
+        'and .99 when selected',
+        'border-image-width 1rem 1rem 1rem 0 on every tab but the first',
+        'content opacity .7, and .9 when hovered or selected',
+    )),
+    'button, secondary': ('.Button_base__theme-secondary', (
+        'background::after: common/secondary_background, background-size cover',
+        'background-color: none at rest; rgba(237,230,217,.32) on hover',
+        'overlay: #000 at .24, blend overlay, while pressed',
+        'border-image: common/secondary_border_pattern 4/4rem round, '
+        'opacity .9 rest, 1 hover, .6 disabled',
+        'box-shadow: 0 0 0 1rem rgba(13,14,16,.4), inset 0 0 0 1rem rgba(13,14,16,.32)',
+        'colour rgba(--color-general-primary,.9), text-shadow 0 1rem 0 rgba(13,14,16,.4)',
+    )),
+    'button, primary': ('.Button_base__theme-primary', (
+        'background: radial-gradient(51% 50% at 50% 50%, #d9d2c5, #afb1a4)',
+        'background::after: common/primary_background, opacity .48, and .7 on hover',
+        'colour #353638, text-shadow 0 1rem 0 rgba(255,255,255,.7)',
+        'radius 2rem; heights 24 / 32 / 40 / 48rem',
+    )),
+    'checkbox': ('.Checkbox_*', (
+        'background: checkbox/background, repeat, 100% auto',
+        'border-image: checkbox/primary_checkbox_border 4/4rem repeat, '
+        'opacity .9, and 1 on hover or when checked',
+        'box-shadow: inset 0 0 0 1rem rgba(13,14,16,.24)',
+        'check: checkbox/icon_check, 24rem on a 20rem box',
+    )),
+    'scrollbar': ('.Thumb_*, .VerticalBar_*', (
+        'thumb background: scroll/vertical_texture, 100% auto repeat-y, opacity .6',
+        'thumb innerBorder: #000 at .2, inset by 1rem',
+        'thumb border-image: scroll/border 4/4rem round',
+        'thumb grip: scroll/vertical_grip, 5x9rem, centred',
+        'rail: patterns/dark_noise, 1rem wide, opacity .5',
+        'arrow: scroll/vertical_arrow, 11x8rem, opacity .2 and 1 on hover',
+    )),
+    'slider thumb': ('.Thumb_base__medium', (
+        'the primary button, light, with box-shadow 0 2rem 8rem rgba(13,14,16,.4)',
+        'grip 4x16rem, ::before and ::after each 1rem wide, #353638, '
+        'box-shadow 0 1rem 0 0 rgba(255,255,255,.7)',
+    )),
+    'divider': ('.Popover_divider', (
+        'rgba(217,217,217,.08), one pixel',
+    )),
 }
 
 #: Fonts, as gui/flash/fontconfig.xml declares them. The four aliases are what
