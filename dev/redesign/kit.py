@@ -246,6 +246,22 @@ def neutralise(img):
     return out
 
 
+def repaint(img, rgb):
+    """Keep a drawing's alpha exactly, replace its colour with one flat value.
+
+    For a glow that is a shape made of alpha -- a slider's filled track is a
+    bright core with a falloff either side, and all of that lives in the alpha
+    channel -- this swaps the hue without touching the shape of the light.
+    """
+    out = Image.new('RGBA', img.size)
+    sp, op = img.load(), out.load()
+    w, h = img.size
+    for y in range(h):
+        for x in range(w):
+            op[x, y] = (rgb[0], rgb[1], rgb[2], sp[x, y][3])
+    return out
+
+
 def neutral_of(rgb):
     """The same value with no hue, for a solid fill rather than a bitmap."""
     lum = (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) // 1000

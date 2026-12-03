@@ -115,9 +115,19 @@ button variants, the currency and experience icons, the green pagination
 badges. Those are status, not chrome, and the rule the whole restyle follows
 is that the accent belongs to meaning.
 
-The orange glow under a tab that has something new in it is kept for the same
-reason, even though it sits right next to a tab the restyle now marks with a
-lighter plate and a brighter edge.
+One accent is kept for a different reason, and it is worth being explicit
+about because it bends the rule. `ContentTabBar` marks the selected tab with
+an orange glow, which by the kit's grammar should go: a selected thing gets a
+lighter plate and a brighter border, which the restyle now gives it. But the
+label on that tab is drawn gold by the screen, not by this library, and a
+library replacement cannot reach it. Removing only the glow would leave a
+gold word with nothing around it, which is a worse-looking half-change than
+leaving both. It stays until the screen's own text styles can move with it.
+
+The filled part of a slider's track does NOT get that exemption. It was a
+bright orange core with a red falloff, and all of that shape lives in the
+alpha channel, so it keeps its alpha exactly and takes the quiet text colour:
+marking a value is not an alert.
 
 ## The style guide
 

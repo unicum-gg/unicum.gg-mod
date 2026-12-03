@@ -56,6 +56,8 @@ def name(lib, cid):
 #: The glyphs keep the kit's own grey rather than the text colour: a window
 #: button is chrome, and chrome in the modern client is quieter than the text.
 GLYPH = (0x90, 0x90, 0x90)
+#: --color-general-secondary, what a filled track is drawn in.
+FILL = (0xB2, 0xAF, 0xAB)
 #: .VerticalBar_button is at opacity .2 at rest and 1 on hover. A Scaleform
 #: title bar has no such reveal, so the states are the kit's three drawings.
 CLOSE = {30: 'close_button__icon_extraSmall.png',
@@ -72,7 +74,7 @@ RETINT = {
 #: button. They keep their drawing and lose their hue, nothing more, because
 #: anything more would be invention.
 NEUTRALISE = {
-    'guiControlsLobbyBattle.swf': (203, 205, 223, 225, 319, 322, 342, 840),
+    'guiControlsLobbyBattle.swf': (2, 3, 203, 205, 223, 225, 319, 322, 342, 840),
     'guiControlsLoginBattle.swf': (268,),
 }
 #: The second scrollbar, drawn exactly like the first one.
@@ -141,6 +143,18 @@ def main():
         out.save(name('guiControlsLoginBattle.swf', cid))
         print('  login    char %-4d %-15s %s' % (cid, role, kit.describe(out)))
         made += 1
+
+    # RangeSliderPattern, the two pixels that tile into the filled part of a
+    # slider's track. Every bit of its shape is in the alpha channel -- a
+    # bright core with a falloff either side -- so the alpha is kept exactly
+    # and only the hue is swapped, to the same quiet colour the other filled
+    # track already uses. Orange here would be the accent marking a value,
+    # which is the one job the kit does not give it.
+    img = original('guiControlsLobbyBattle.swf', 4)
+    out = kit.repaint(img, FILL)
+    out.save(name('guiControlsLobbyBattle.swf', 4))
+    print('  lobby    char 4    range fill      %s' % kit.describe(out))
+    made += 1
 
     # The FoV slider's track is one pixel tall and orange. The kit's groove is
     # what it should be, at the width the original holds.

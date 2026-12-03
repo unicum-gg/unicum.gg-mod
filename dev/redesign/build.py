@@ -54,7 +54,7 @@ BITMAPS = {
         [(cid, 'lobby_%04d.png' % cid) for cid in
          (504, 507, 513, 142, 145, 152, 375, 390, 163, 177, 180)] +
         [(cid, 'chrome_lobby_%04d.png' % cid) for cid in
-         (212, 325, 203, 205, 223, 225, 319, 322, 342, 840)]
+         (212, 325, 2, 3, 4, 203, 205, 223, 225, 319, 322, 342, 840)]
     ),
     'guiControlsLoginBattle.swf': dict(
         [(cid, 'button_%04d.png' % cid) for cid in (161, 184, 191, 194, 197, 100, 115)] +
