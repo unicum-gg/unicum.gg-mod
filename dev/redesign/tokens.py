@@ -288,6 +288,15 @@ FACE_ALPHA = 0.78           # how much of the window's grain is opaque
 #: replaces rather than assume it.
 CURTAIN_WAS = 180
 
+#: .Popover_divider, the only line the modern kit draws between a header and
+#: what it heads. It is nearly nothing on purpose: the separation is supposed
+#: to come from the space around it, and where there is no space to give -- a
+#: Scaleform title bar is thirty rows and the title fills eighteen of them --
+#: a faint line is the only honest thing to draw. The frame's own material is
+#: alpha 190 and lands two pixels under the descenders of the word Settings,
+#: which reads as a rule struck through the title rather than under it.
+DIVIDER = ((217, 217, 217), 0.08)
+
 #: The art each control is made of, from deps.py. A replacement must match the
 #: original size: the shape that fills with it has its own bounds, so a
 #: different size scales rather than redraws.

@@ -27,6 +27,14 @@ the DOM paints them:
 The left edge is dropped on every tab but the first, which is the CSS's own
 `border-image-width: 1rem 1rem 1rem 0`: neighbouring tabs then share one line
 instead of drawing two against each other.
+
+AND NONE OF THESE DRAW TO THE EDGE OF THEIR BITMAP. The client's own art for
+the over, down and selected states is a 25-row plate in the middle of a 39-row
+file: seven empty rows above and seven below, which is the gap between the
+strip and what sits either side of it. Filling them is how the first build of
+this file turned a row of tabs into one unbroken bar. The margins now come
+from padding.py, which measures them off the library the build just extracted,
+so a patch that re-cuts the art moves these with it.
 """
 import os
 import sys
@@ -34,10 +42,12 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import kit  # noqa: E402
+import padding  # noqa: E402
 import tokens as T  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'build')
+LIB = 'guiControlsLobbyBattle'
 
 #: .Tab_base__theme-primary .Tab_background, by state.
 PLATE = {
@@ -115,8 +125,7 @@ def sides_for(position, state):
     return 'trbl' if state == 'selected_up' else SIDES[position]
 
 
-def tab(position, state):
-    w, h = SIZE[position]
+def tab(position, state, w, h):
     rgb, alpha = PLATE[state]
     layers = [
         kit.stroke(w, h, BORDER[0], BORDER[1], width=1, inset=1),
@@ -140,20 +149,24 @@ def main():
     for position in ('middle', 'first', 'last'):
         for state in ('up', 'over', 'down', 'selected_up'):
             cid = TABS[position][state]
-            img = tab(position, state)
+            img = padding.fit(LIB, cid, SIZE[position],
+                              lambda w, h, p=position, s=state: tab(p, s, w, h))
             path = os.path.join(OUT, 'tab_%04d.png' % cid)
             img.save(path)
             made.append((cid, path))
-            print('  %-7s %-12s char %-4d %s' % (position, state, cid, kit.describe(img)))
+            print('  %-7s %-12s char %-4d  margins %-14s %s'
+                  % (position, state, cid, padding.measure(LIB, cid), kit.describe(img)))
     for name in sorted(WINDOW_TABS):
         spec = WINDOW_TABS[name]
         for state in ('up', 'gleam', 'selected_up'):
             cid = spec[state]
-            img = window_tab(state, spec['size'])
+            img = padding.fit(LIB, cid, spec['size'],
+                              lambda w, h, s=state: window_tab(s, (w, h)))
             path = os.path.join(OUT, 'tab_%04d.png' % cid)
             img.save(path)
             made.append((cid, path))
-            print('  %-15s %-12s char %-4d %s' % (name, state, cid, kit.describe(img)))
+            print('  %-15s %-12s char %-4d  margins %-14s %s'
+                  % (name, state, cid, padding.measure(LIB, cid), kit.describe(img)))
     print('  %d bitmaps in %s' % (len(made), OUT))
 
 

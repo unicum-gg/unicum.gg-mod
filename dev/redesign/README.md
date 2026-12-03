@@ -78,6 +78,21 @@ differently coloured drawing, which is precisely what the olive art does.
 border, never with orange. `--color-status-alert` is kept for alerts, and the
 orange glow under a tab that has something new in it was left exactly as it is.
 
+**The empty border of a bitmap is spacing, not slack.** The quest tab is
+243x39 in the file and the tab is 243x25 in the middle of it; the dropdown is
+134x28 with a pixel of air on three sides; the scrollbar's rail is one lit
+column in a thirteen-pixel bitmap. Fill a bitmap edge to edge and the control
+gains ink nobody asked for, every neighbour closes up, and nothing here
+notices: the size is right, the colours are right, the audit is clean, and the
+screen is cramped. `padding.py` measures that border off the library the build
+has just extracted, and the generators draw inside it.
+
+The one margin that is **chosen** rather than measured is the checkbox. The
+client's own box is 18x18 in a 20x20 file, so one empty column was all that
+ever separated it from its label, and the label's position belongs to the
+screen's layout. The box is drawn 16x16 against the left of the file, which
+spends four columns on the gap: five pixels of air for four pixels of box.
+
 And one measurement that makes the whole transposition possible: **1rem is one
 pixel**. Every number in the modern CSS is directly usable in the old world.
 
@@ -208,6 +223,9 @@ and wrong.
   along that axis or it smears; a line that has to stay one pixel belongs in a
   fixed band.
 - `dumpart.py` extracts a symbol's bitmaps as PNGs, un-premultiplied.
+- `padding.py` measures the transparent border of the client's own art and
+  hands it back as margins, so a replacement occupies the same footprint as
+  the drawing it replaces rather than its whole bitmap.
 - `sheet.py` and `preview.py` show them: the first on a checkerboard, the
   second over the window face they will really sit on. The second is the one
   worth trusting.

@@ -147,15 +147,21 @@ def main():
 
     img = Image.alpha_composite(face, border_image(frame, W, H, SLICE))
 
-    # The one line the client does draw: a divider between a header and what it
-    # heads. Taken from the border pattern's own midpoint, so it is the same
-    # material as the frame rather than a colour of ours. Both dividers sit in
-    # fixed bands, so they stay one pixel at any window height.
-    mid = frame.load()[frame.size[0] // 2, 0]
+    # The one line the client does draw: a divider between a header and what
+    # it heads. It is .Popover_divider and nothing stronger. Drawn in the
+    # frame's own material, which is alpha 190, it ran two pixels beneath the
+    # descenders of the word Settings and read as a rule struck through the
+    # title; there is no room to move it, because both dividers have to stay
+    # inside the fixed bands of the nine-slice or they stretch with the window.
+    # So the line gets quieter instead. Both stay one pixel at any height.
+    rgb, alpha = T.DIVIDER
     px = img.load()
     for x in range(SLICE, W - SLICE):
         for y in (TOP - 1, BOTTOM):
-            px[x, y] = mid
+            under = px[x, y]
+            px[x, y] = tuple(
+                [int(round(rgb[i] * alpha + under[i] * (1 - alpha))) for i in range(3)]
+                + [min(255, int(round(under[3] + (255 - under[3]) * alpha)))])
 
     img.save(os.path.join(OUT, 'window_0002.png'))
     print('  char 2    the frame and title bar   %s' % kit.describe(img))

@@ -39,10 +39,12 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import kit  # noqa: E402
+import padding  # noqa: E402
 import tokens as T  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'build')
+LIB = 'guiControlsLoginBattle'
 
 SLICE = 4
 #: .Button_base__theme-secondary .Button_border, by state.
@@ -87,10 +89,12 @@ def main():
         os.makedirs(OUT)
     for cid in sorted(BUTTONS):
         state, size = BUTTONS[cid]
-        img = button(state, size)
+        img = padding.fit(LIB, cid, size,
+                          lambda w, h, s=state: button(s, (w, h)))
         path = os.path.join(OUT, 'button_%04d.png' % cid)
         img.save(path)
-        print('  char %-4d %-9s %s' % (cid, state, kit.describe(img)))
+        print('  char %-4d %-9s margins %-14s %s'
+              % (cid, state, padding.measure(LIB, cid), kit.describe(img)))
     print('  %d bitmaps in %s' % (len(BUTTONS), OUT))
 
 

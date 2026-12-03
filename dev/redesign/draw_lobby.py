@@ -31,6 +31,11 @@ primary button, radial gradient and all, is what the client itself draws.
     .Thumb_base__medium .Thumb_grip  4x16rem, ::before and ::after each
     1rem wide, #353638, box-shadow 0 1rem 0 0 rgba(255,255,255,.7)
 
+EVERY ONE OF THEM KEEPS THE EMPTY BORDER ITS BITMAP CAME WITH. The field is
+134x28 in the file and 132x25 of drawing inside it, and those few pixels are
+the air between the field and the label above it. padding.py measures them off
+the extracted original, so this file never has to carry the numbers.
+
 THE FILLED PART of the track stops being orange. Orange is the client's own
 alert colour and the kit keeps it for status, so a slider that is simply set
 to a value should not be shouting: it takes --color-general-secondary instead.
@@ -43,10 +48,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from PIL import Image  # noqa: E402
 
 import kit  # noqa: E402
+import padding  # noqa: E402
 import tokens as T  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'build')
+LIB = 'guiControlsLobbyBattle'
 
 SLICE = 4
 #: box-shadow: inset 0 0 0 1rem rgba(13,14,16,.32), the secondary button's
@@ -168,11 +175,12 @@ def main():
     if not os.path.isdir(OUT):
         os.makedirs(OUT)
     for cid in sorted(DRAW):
-        label, (w, h), fn = DRAW[cid]
-        img = fn(w, h)
+        label, size, fn = DRAW[cid]
+        img = padding.fit(LIB, cid, size, fn)
         path = os.path.join(OUT, 'lobby_%04d.png' % cid)
         img.save(path)
-        print('  char %-4d %-20s %s' % (cid, label, kit.describe(img)))
+        print('  char %-4d %-20s margins %-14s %s'
+              % (cid, label, padding.measure(LIB, cid), kit.describe(img)))
     print('  %d bitmaps in %s' % (len(DRAW), OUT))
 
 

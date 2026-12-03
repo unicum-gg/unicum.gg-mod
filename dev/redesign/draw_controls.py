@@ -24,14 +24,32 @@ OPACITY alone, which is why 145 is the same frame drawn at 1 rather than a
 second, brighter drawing. That is the whole grammar of this kit: a state is a
 blend or an opacity, never a new colour.
 
+THE BOX IS DRAWN SMALLER THAN ITS BITMAP, and this is the one margin in the
+restyle that is CHOSEN rather than measured. The client's own art is 18x18
+inside the 20x20 file, so one empty column is all that ever separated the box
+from the words beside it; the label's x is set by the screen's layout and no
+bitmap can move it. Drawn to the edge, as the first build did, the box touched
+the C of `Censor`. So the drawing is 16x16 pushed to the left of the file,
+which spends four of the twenty columns on the gap and buys five pixels of air
+without moving anything the layout owns. The box loses four pixels and the
+line becomes readable, which is the right side of that trade.
+
 THE SCROLLBAR, from .Thumb_*, .VerticalBar_* in the same stylesheets:
 
     thumb background  scroll/vertical_texture, 100% auto repeat-y, opacity .6
     thumb innerBorder #000 at .2, inset by 1rem
     thumb border      scroll/border, sliced 1 rather than the CSS's 4
-    thumb grip        scroll/vertical_grip, 5x9, centred
     rail              patterns/dark_noise at opacity .5
     arrow             scroll/vertical_arrow
+
+THE GRIP IS NOT DRAWN, and that is a measurement rather than a preference.
+The thumb's shape nine-slices its bitmap: the one-pixel bands at each end hold
+still and everything between them stretches to the thumb's real height. In the
+settings window that thumb is about 190 pixels tall against the file's 33, so
+the middle band is scaled by rather more than five -- and `scroll/vertical_grip`
+is three bars ONE pixel each, which came out as three five-pixel slabs across
+the middle of the thumb. There is no band in a nine-slice that both sits in the
+centre and holds its size, so the grip has nowhere to go.
 
 Two departures, both forced and both small. The border is sliced 1, not 4,
 because the thumb's own nine-slice grid only holds two fixed pixels at each
@@ -47,10 +65,12 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import kit  # noqa: E402
+import padding  # noqa: E402
 import tokens as T  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'build')
+LIB = 'guiControlsLoginBattle'
 
 CHECK_SLICE = 4
 #: box-shadow: inset 0 0 0 1rem rgba(13,14,16,.24)
@@ -83,10 +103,17 @@ def checkbox_frame(w, h):
     return kit.flatten(w, h, layers, T.BACKDROP)
 
 
+#: .Checkbox_icon: `checkbox/icon_check` at 24rem on a 20rem box. The glyph
+#: is MEANT to overhang: drawn to the box it reads as a small mark inside a
+#: large frame instead of a tick struck across it.
+TICK_OVERHANG = 24 / 20.0
+
+
 def checkbox_tick(w, h):
-    """char 142: the tick, the kit's own glyph brought down to the box size."""
+    """char 142: the tick, the kit's own glyph, overhanging as the CSS says."""
     icon = kit.load('checkbox__icon_check.png')
-    return kit.centred(icon, w, h, size=(w, h))
+    size = (max(1, int(round(w * TICK_OVERHANG))), max(1, int(round(h * TICK_OVERHANG))))
+    return kit.centred(icon, w, h, size=size)
 
 
 def thumb(w, h):
@@ -97,30 +124,24 @@ def thumb(w, h):
         kit.stroke(w, h, THUMB_INNER[0], THUMB_INNER[1], width=1, inset=1),
         kit.border_image(kit.load('scroll__border.png'), w, h, 1),
     ]
-    grip = kit.load('scroll__vertical_grip.png')
-    if h >= grip.size[1] + 4:
-        layers.append(kit.centred(grip, w, h))
+    # No grip: it would sit in the stretched band of the nine-slice and come
+    # out five times its height. See the module docstring.
     return kit.flatten(w, h, layers, T.BACKDROP)
 
 
 def rail(w, h):
-    """char 64: the track. ONE pixel of dark noise, stretched down the bar.
+    """char 64: the track, dark noise, stretched down the bar.
 
-    One, not thirteen. The bitmap is 13 wide because that is the width of the
-    whole scrollbar, but the rail inside it is a single column: measured on
-    the client's own art, chars 64 and 45 have alpha 255 at x=6 and alpha 0
-    at the other twelve. The CSS says the same thing from the other side --
-    `.VerticalBar_rail { width: 1rem }` inside a `.VerticalBar { width: 9rem }`.
-    Filling the whole bitmap draws a rail thirteen times too wide.
+    It arrives here ONE pixel wide, not thirteen. The bitmap is 13 across
+    because that is the width of the whole scrollbar, but the client draws a
+    single lit column in it -- chars 64 and 45 are alpha 255 at x=6 and alpha
+    0 at the other twelve -- and padding.py hands that measurement over as a
+    margin, so this function is only ever asked for the column itself. The CSS
+    says the same thing from the other side: `.VerticalBar_rail { width: 1rem }`
+    inside a `.VerticalBar { width: 9rem }`.
     """
     line = kit.opacity(kit.tiled(kit.load('patterns__dark_noise.png'), w, h), RAIL_OPACITY)
-    out = kit.flatten(w, h, [line], T.BACKDROP)
-    px = out.load()
-    for y in range(h):
-        for x in range(w):
-            if x != w // 2:
-                px[x, y] = (0, 0, 0, 0)
-    return out
+    return kit.flatten(w, h, [line], T.BACKDROP)
 
 
 def arrow_plate(w, h):
@@ -141,6 +162,14 @@ def arrow_glyph(w, h):
     return kit.centred(icon, w, h, size=(max(1, int(round(iw * k))), max(1, int(round(ih * k)))))
 
 
+#: Where a drawing is NOT given the box the client's own art used. Everything
+#: else takes its margins from padding.py, measured off the extracted library.
+CHOSEN = {
+    148: (0, 2, 4, 2),
+    145: (0, 2, 4, 2),
+    142: (0, 2, 4, 2),
+}
+
 DRAW = {
     148: ('checkbox, box', (20, 20), checkbox_box),
     145: ('checkbox, frame', (20, 20), checkbox_frame),
@@ -156,11 +185,14 @@ def main():
     if not os.path.isdir(OUT):
         os.makedirs(OUT)
     for cid in sorted(DRAW):
-        label, (w, h), fn = DRAW[cid]
-        img = fn(w, h)
+        label, size, fn = DRAW[cid]
+        margins = CHOSEN.get(cid) or padding.measure(LIB, cid)
+        img = kit.pad(fn(*kit.inner(size, margins)), size, margins)
         path = os.path.join(OUT, 'control_%04d.png' % cid)
         img.save(path)
-        print('  char %-4d %-24s %s' % (cid, label, kit.describe(img)))
+        note = '  chosen' if cid in CHOSEN else ''
+        print('  char %-4d %-24s margins %-14s %s%s'
+              % (cid, label, margins, kit.describe(img), note))
     print('  %d bitmaps in %s' % (len(DRAW), OUT))
 
 

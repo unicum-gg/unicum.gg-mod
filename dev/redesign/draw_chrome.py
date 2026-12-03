@@ -33,6 +33,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import kit  # noqa: E402
+import padding  # noqa: E402
 import tokens as T  # noqa: E402
 from swftool import unwrap  # noqa: E402
 from census import build  # noqa: E402
@@ -139,10 +140,14 @@ def main():
            'thumb': draw_controls.thumb, 'arrow_glyph': draw_controls.arrow_glyph}
     for cid, role in sorted(SIMPLE_SCROLLBAR.items()):
         img = original('guiControlsLoginBattle.swf', cid)
-        w, h = img.size
-        out = fns[role](w, h)
+        # Through padding.fit for the same reason the first scrollbar goes
+        # through it: char 45 is a 13 pixel bitmap holding a ONE pixel rail,
+        # and a drawing handed the whole 13 fills the bar.
+        out = padding.fit('guiControlsLoginBattle', cid, img.size, fns[role])
         out.save(name('guiControlsLoginBattle.swf', cid))
-        print('  login    char %-4d %-15s %s' % (cid, role, kit.describe(out)))
+        print('  login    char %-4d %-15s margins %-14s %s'
+              % (cid, role, padding.measure('guiControlsLoginBattle', cid),
+                 kit.describe(out)))
         made += 1
 
     # RangeSliderPattern, the two pixels that tile into the filled part of a

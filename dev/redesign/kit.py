@@ -45,6 +45,31 @@ def blank(w, h):
     return Image.new('RGBA', (w, h), (0, 0, 0, 0))
 
 
+# ------------------------------------------------------------------ margins
+
+def inner(size, margins):
+    """The box left once a bitmap's empty border is taken off it."""
+    (w, h), (left, top, right, bottom) = size, margins
+    iw, ih = w - left - right, h - top - bottom
+    if iw < 1 or ih < 1:
+        raise SystemExit('margins %s leave nothing of %dx%d to draw in'
+                         % (margins, w, h))
+    return iw, ih
+
+
+def pad(img, size, margins):
+    """A drawing put back in a bigger box, the rest left transparent.
+
+    The empty border of a Scaleform bitmap is spacing, not slack: see
+    padding.py, which measures it off the client's own art. This is the half
+    that puts it back.
+    """
+    w, h = size
+    out = blank(w, h)
+    out.paste(img, (margins[0], margins[1]))
+    return out
+
+
 # -------------------------------------------------------- background-repeat
 
 def tiled(texture, w, h):
