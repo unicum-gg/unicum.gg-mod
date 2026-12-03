@@ -282,8 +282,30 @@ GRIDS = {
 #: at .55 passes 31% of that: enough to read. At .78 it passes 14%, which is
 #: a ghost. The scene around the window is unaffected either way, because the
 #: curtain is what governs it.
-CURTAIN_ALPHA = 96          # PopUpModal, down from the client's 180
-FACE_ALPHA = 0.78           # how much of the window's grain is opaque
+CURTAIN_ALPHA = 40          # PopUpModal, down from the client's 180
+FACE_ALPHA = 0.20           # how much of the window's grain is opaque
+
+#: BOTH OF THOSE MOVED AGAIN once there was a blur behind the window, and the
+#: numbers above are the second set rather than the first.
+#:
+#: The curtain and an opaque face were doing one job between them: making a
+#: window readable over a busy hangar. A blur does that job properly, and the
+#: modern client proves it by having no curtain at all behind a popover. Its
+#: own frosted surface, measured in gui/gameface/.../mono/lootbox/chunks/
+#: home.css, is three declarations:
+#:
+#:     backdrop-filter: blur(20px)
+#:     background-color: rgba(19, 19, 19, .4)
+#:     a noise image at opacity .09
+#:
+#: Forty percent, where ours was eighty five. The grain's own alpha averages
+#: 79 of 255, so FACE_ALPHA .20 gives 79 + 176*.20 = 114, which is 45%: as
+#: close to the client's own as this composition reaches.
+#:
+#: The same stylesheet also ships the fallback for a player whose graphics
+#: are not set high enough for a backdrop-filter, and it is `rgba(34,34,34,
+#: .9)`, ninety percent. That is the honest reading of what the face is for:
+#: with a blur it is a tint, without one it is a wall.
 #: The curtain's fill as it ships, so the recolour rule can name what it
 #: replaces rather than assume it.
 CURTAIN_WAS = 180

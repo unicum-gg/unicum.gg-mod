@@ -23,14 +23,18 @@ view, sets its own background to alpha .67 and then does
 in `setParentWindow`, and `fini()`s it in `_dispose`. A translucent Scaleform
 window over a blurred backdrop is shipped behaviour, not an experiment.
 
-WHY ownLayer IS NOT PASSED YET, and it is a measurement rather than caution.
-The UI pass would also blur the ESC menu showing through the settings window,
-which is the one blemish the transparency left. But AS3's ElementBlurAdapter
-looks up the container whose `layer` equals the one it is given and then reads
-`numChildren` off it with no null check, so a layer that has no container
-raises inside the client's own code. The scene blur has no such edge, so it
-goes in first and the UI pass follows once there is a screenshot saying which
-layer the garage's containers actually sit on.
+BOTH HALVES ARE USED, and both were watched in the running client before
+being left on. The scene blur alone is invisible behind this particular
+window: the modal curtain has already flattened the hangar to near black, so
+blurring black gives black. It was proved to work by turning it on with no
+window in front of it at all, where the hangar dissolves completely and the
+interface over it stays sharp. That also settled a question no code here
+could answer, which is what a CachedBlur with no rects means: the whole
+screen.
+
+The UI pass is what this window actually needed. Without it the garage's own
+interface, and the ESC menu the settings window opens over, stay perfectly
+sharp behind a translucent panel.
 
 A BLUR MUST BE FINISHED. BlurManager keeps weak references and nothing calls
 `fini` for you, so a dropped CachedBlur leaves the engine's blur switched on
@@ -42,9 +46,18 @@ import logging
 
 _logger = logging.getLogger(__name__)
 
-#: The Flash pass over the views beneath the window. None keeps it off; see
-#: the module docstring for what it would buy and what it risks.
-OWN_LAYER = None
+#: The Flash pass over the views beneath the window, and what it costs to get
+#: wrong. AS3's ElementBlurAdapter blurs every container whose `layer` is
+#: BELOW this one, plus every child of the container whose layer EQUALS it,
+#: and it reads `numChildren` off that container with no null check: a layer
+#: nothing sits on raises inside the client's own code.
+#:
+#: Nine, because the settings window's own parent window reports layer 10,
+#: read out of the running client rather than assumed. Ten would blur the
+#: window along with everything else, which is why the client's own dialogs
+#: pass `layer - 1`. Watched at 9: the garage behind goes soft, the window
+#: stays sharp, nothing is raised.
+OWN_LAYER = 9
 
 #: How soft, and how long it takes to get there. CachedBlur takes these
 #: directly and never reads gui/blur_settings.xml: the aliases in that file
@@ -103,12 +116,15 @@ class WindowBlur(object):
         # "are we in a battle" but "is there a garage behind this", and the
         # client answers it itself through IHangarSpace.spaceInited.
         if not garage_ready():
+            _logger.info('no hangar space, not blurring')
             return
         from gui.shared.view_helpers.blur_manager import CachedBlur
         blur = CachedBlur(enabled=True, fadeTime=FADE_TIME,
                           blurRadius=BLUR_RADIUS, ownLayer=OWN_LAYER)
         self._blurs[id(view)] = blur
-        _logger.debug('blur on behind %s', view.__class__.__name__)
+        _logger.info('blur on behind %s, radius %s, window layer %s',
+                     view.__class__.__name__, BLUR_RADIUS,
+                     getattr(view.getParentWindow(), 'layer', None))
 
     def _release(self, view):
         self._finish(self._blurs.pop(id(view), None))
