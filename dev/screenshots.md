@@ -8,9 +8,12 @@ one page, and which page it lands on is sorted out afterwards.
 
 - **Native resolution**, windowed or not. 2560x1440 is ideal; the hub serves a
   screenshot at 1600px wide, so anything smaller loses the badge digits.
-- **The hub crops the thumbnail to 412x218**, which is about 1.9:1 and almost
-  always the middle of the image. Put the thing being shown near the centre
-  where you can, or say so and it gets cropped by hand.
+- **Shoot the whole screen, every time.** Never frame, never zoom, never crop:
+  a full-resolution screen holds every close-up that might be wanted, and a
+  tight shot taken in the game cannot be widened afterwards. Cropping is done
+  here, from the file.
+- The hub crops the gallery thumbnail to 412x218, about 1.9:1, so some shots
+  are cropped by hand before upload. That is the point of shooting wide.
 - **Never use the Escape menu to frame a shot**: it dims the whole screen.
 - **Pick a battle with mixed clans** so the language flags actually appear, and
   one where the teams are not all one rating colour.
@@ -26,7 +29,8 @@ Mark each one done here as you go.
 - [ ] **G1. The garage, whole screen.** The unicum.gg account card under the
       mission cards, linked, and the Twitch panel below it. The wide shot that
       says what the mod looks like.
-- [ ] **G2. The account card alone**, close in. Linked, showing the name.
+- [ ] **G2. The garage again with the card linked**, showing the name. Same
+      full screen; the close crop on the card is made from it afterwards.
 - [ ] **G3. The vehicle menu button.** The row of hexagon buttons above the
       crew, with the unicum.gg one among the game's own.
 - [ ] **G4. The tank menu open**, all its entries readable: Specifications,
@@ -73,7 +77,8 @@ Mark each one done here as you go.
       beside each name. Needs enemies visible, so a spotting moment.
 - [ ] **B5. The Tab screen of a random battle**, the modern one, with the
       columns, the chips naming them, and the team averages on the header.
-- [ ] **B6. The minimap**, close in, with player names beside the vehicles.
+- [ ] **B6. A moment with several vehicles on the minimap**, so the player
+      names beside them are all there to crop out of the full screen.
 - [ ] **B7. The battle chat with Twitch messages in it**: the Twitch logo,
       viewer badges, names in their own colours.
 - [ ] **B8. The chat receiver selector showing TO TWITCH**, next to TO TEAM and
