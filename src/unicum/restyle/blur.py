@@ -141,15 +141,17 @@ class WindowBlur(object):
         # "are we in a battle" but "is there a garage behind this", and the
         # client answers it itself through IHangarSpace.spaceInited.
         if not garage_ready():
-            _logger.info('no hangar space, not blurring')
+            _logger.debug('no hangar space, not blurring')
             return
         from gui.shared.view_helpers.blur_manager import CachedBlur
         blur = CachedBlur(enabled=True, fadeTime=FADE_TIME,
                           blurRadius=BLUR_RADIUS, ownLayer=OWN_LAYER)
         self._blurs[id(view)] = blur
-        _logger.info('blur on behind %s, radius %s, window layer %s',
-                     view.__class__.__name__, BLUR_RADIUS,
-                     getattr(view.getParentWindow(), 'layer', None))
+        # Not getParentWindow(): there is no parent window yet, which is the
+        # whole reason this runs here. It was logged once to prove it, and it
+        # answered None.
+        _logger.debug('blur on behind %s, radius %s, ui layer %s',
+                      view.__class__.__name__, BLUR_RADIUS, OWN_LAYER)
 
     def _release(self, view):
         self._finish(self._blurs.pop(id(view), None))
