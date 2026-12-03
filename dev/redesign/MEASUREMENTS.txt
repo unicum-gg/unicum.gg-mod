@@ -1,0 +1,843 @@
+================================================================================================
+ANGLE: controls
+EN UNE PHRASE: The modern controls are not drawn, they are composited from textures: the primary button is a LIGHT bone-to-grey radial gradient (#d9d2c5 -> #afb1a4) carrying a 554x258 photographic concrete texture at 48% opacity with DARK #353638 text, and every single border in the kit is a border-image bitmap (2-6 px slices off 16-64 px PNGs) sandwiched between an outer rgba(13,14,16,.4) halo and an inset rgba(13,14,16,.32) ring — hover is a #fff layer at 40% in mix-blend-mode: overlay plus the texture going 0.48 -> 0.70, never a colour swap, and everything is in rem (1rem = 1 design px) in PFDINMax Compressed.
+
+CORRECTIONS DE NOS HYPOTHESES:
+  ! WRONG, and this is the big one: the modern PRIMARY button is LIGHT, not dark. It is a radial-gradient(51% 50% at 50% 50%, #d9d2c5 0%, #afb1a4 100%) — a bone/sand stone colour — with DARK text (#353638) and a white text-shadow (0 1rem 0 rgba(255,255,255,0.7)). A dark surface with a light edge is only the SECONDARY theme. There are exactly two themes, primary and secondary; no accent/green/red variants exist in the modern kit (verified: grep for Button_base__theme- returns only primary and secondary).
+  ! WRONG: the panels are not flat. Every fill is a PHOTOGRAPHIC TEXTURE. The primary button lays gui/maps/icons/ui_kit/common/primary_background.png (554x258, opaque grey CONCRETE with specks and mottling) over its gradient at opacity 0.48. The secondary/dark surfaces lay gui/maps/icons/ui_kit/common/secondary_background.png (620x280, near-black #0C1010 grime with white scratch marks, MAXIMUM alpha 82/255 = 32%) over whatever is behind. A flat #1a1a1a rectangle will never read as the client.
+  ! WRONG: the border is not a thin light line, it is a BORDER-IMAGE — a soft, grainy, slightly mottled frame with the corner radius already baked into the bitmap. Button primary: `border-image: url(primary_button_border_pattern) 2/2rem repeat` from a 32x32 PNG. Secondary/Input/Switcher/ProgressBar: `secondary_border_pattern 4/4rem round` from a 32x32 PNG. Toggle: `toggle/border 6/6rem repeat` from 32x32. Checkbox: `primary_checkbox_border` slice 4 / width 4rem from 16x16. Radio: a whole 24x24 drawn CIRCLE bitmap (rdbn_border.png), not border-radius:50% + border. A 1px CSS line reproduces none of this.
+  ! WRONG: there is never ONE border. Every control is a shadow sandwich of three or four layers drawn in this order — (1) outer halo `box-shadow: 0 0 0 1rem rgba(13,14,16,0.4)`, (2) inner ring `inset 0 0 0 1rem rgba(13,14,16,0.32)` (or 0.24 on Checkbox/Switcher/ProgressBar), (3) the light border-image bitmap on top, (4) for the Input a SECOND border-image ring drawn 1rem OUTSIDE the box at opacity 0.5. The dark near-black used for all of these is rgba(13,14,16,x) = #0d0e10, not pure black.
+  ! WRONG: the corner radius is almost nothing. 2rem (2 design px) for Button, Input, Toggle, Switcher container; 1rem for Checkbox and Switcher items; 3rem for the Popover surface and Tab pattern; 50% only for the radio. Nothing in the kit is a rounded pill.
+  ! WRONG about hover. Hover is NEVER a background-colour swap on the primary theme. The primary button hover is three simultaneous moves: the concrete texture goes opacity 0.48 -> 0.70, a separate overlay layer turns on at `background-color: #fff; opacity: 0.4; mix-blend-mode: overlay`, and the border-image opacity goes 0.8 -> 1. The secondary theme hover is a warm-white wash `rgba(237,230,217,0.32)`, NOT white: #fff is never used as a hover fill on the dark theme. Pressed is always black — `#000` at opacity 0.24 in `overlay` blend (Button), or `rgba(0,0,0,0.24)` with `mix-blend-mode: overlay` (Checkbox, Radio), or `rgba(0,0,0,0.23)` (Toggle).
+  ! WRONG: disabled is not a grey-out or a reduced opacity. It is a DIAGONAL HATCH TEXTURE laid over the control: ui_kit/patterns/disable_overlay_pattern.png (16x16, black 45-degree stripes at exactly 50% coverage) tiled at 10rem x 10rem and drawn at opacity 0.12 (Button, Input) or 0.24 (Toggle, Switcher, via the 8x8 disable_overlay_pattern_2.png tiled 8rem). Only the label text additionally fades (primary 0.7, secondary 0.3).
+  ! WRONG about the palette being greys. The 'white' is a warm BONE #ede6d9 (--color-general-primary); secondary text is #b2afab, tertiary #8e867d, and the dark is #353638 — never #fff, #ccc or #000. The entire modern palette is only 11 custom properties, and they are the same in every bundle.
+  ! WRONG about units: nothing in the modern UI is sized in px. Everything is `rem`, where 1rem is one design pixel that the client scales with resolution/UI scale. `body { font-size: 14rem; }`. Hard-coded px will not scale with the client and will be the wrong size on any non-reference resolution.
+  ! WRONG about the font. It is PFDINMax — and specifically the COMPRESSED (condensed) cuts — with letter-spacing 0.02em, at weights 400 (CompressedRegular), 500 (CompressedMedium), 600 (CompressedSemiBold) and 700 (CompressedBold). Button labels are 600 on primary and 500 on secondary; tabs are 600. A normal-width sans at weight 400 will look nothing like it.
+  ! WRONG if you aim at the client's older chrome: THERE ARE TWO CONTROL SYSTEMS SHIPPING SIDE BY SIDE. The modern one is the Gameface `ui_kit` (Button / Checkbox / RadioButton / Input / Toggle / Switcher / HorizontalTabs, images under gui/maps/icons/ui_kit/**). The legacy one is `Cbutton` plus the whole .unbound layer (gui/unbound/styles/*.unbound), which uses atlas 9-slices `R.atlases.components.back_primary/back_ghost/checkbox_up`, an orange hover tint 0x08ff5500 and font colours 0x8c8c7e/0xc8c8b6. Reproducing the second one is exactly what makes a mod look pre-2.0 — and a screenshot of the client contains both.
+  ! WRONG about tabs being separate pills. Adjacent tabs OVERLAP by `margin-left: -1rem` and share one light hairline supplied by a texture (horizontal_tabs/border_inner.png, 72x32, opaque #CDCCC9) whose LEFT edge is deliberately omitted (`border-image-width: 1rem 1rem 1rem 0`). Selection is expressed by that texture's opacity going 0.3 -> 0.99 and the fill going from #000/0.2 to #b2afab/0.3. Inactive hover is #6c6b6a at opacity 0.2 — a warm grey, not a lighter version of the active colour.
+  ! MISSING from the assumption entirely: the toggle has a lit 'bulb' filament along its bottom edge — a 1rem-tall repeating-linear-gradient of #0d0e10/#fff segments on a 12rem pitch, animated by `filter: brightness()` 0.53 -> 1 on hover/on and back to 0.53 while pressed. It is the single most recognisable detail of the modern toggle and cannot be done with a border.
+  ! MISSING: the dropdown list's hover is an IMAGE fading in (item_bg.png opacity 0 -> 0.15 selected -> 0.3 hover over 200ms), not a highlight colour, and the panel it sits on is a vertical alpha-ramped bitmap (ui/popover/background.png, #181818 going from 37% to 100% alpha) under a 9%-alpha border bitmap, with box-shadow 0 8px 16px -4px rgba(18,17,15,0.2), 0 8px 24px -4px rgba(18,17,15,0.8).
+
+MESURES (42):
+  - Design-token palette (the whole modern palette, 11 variables)
+      = --color-general-primary #ede6d9 · secondary #b2afab · tertiary #8e867d · dark #353638 · status-alert #ee7000 · status-error #f31201 · status-done #64ba21 · status-link #fcf6eb
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 4-31; identical block in every mono/*/chunks/lib.css
+  - Root typography: font family, weight, letter-spacing, base size, and the rem unit
+      = PFDINMax, weight 400, letter-spacing 0.02em, base font-size 14rem (1rem = 1 design pixel; NOTHING in the modern UI is sized in px)
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 37-56; also gui/gameface/styles/default.css (gui-part4.pkg): "body { margin: 0; font-size: 14rem; line-height: 1.2; }"
+  - PFDINMax weight -> font file mapping (the five faces the client ships)
+      = light->PFDINMax-CompressedBook.ttf, normal(400)->CompressedRegular.ttf, medium(500)->CompressedMedium.ttf, semi_bold(600)->CompressedSemiBold.ttf, bold(700)->CompressedBold.ttf. All faces are CONDENSED/COMPRESSED cuts.
+      src C:\Games\World_of_Tanks_EU\res\gui\flash\fontconfig.xml (packed XML, strings readable verbatim); TTFs in gui/gameface/fonts/pfdinmax/ (gui-part2.pkg + gui-part4.pkg)
+  - Button — root box, radius and sizes (4 sizes)
+      = border: none; border-radius: 2rem; heights 24/32/40/48rem; padding 0 8 / 0 16 / 0 24 / 0 40rem; font-size 18/20/24/28rem
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 609-640 and 785-794
+  - Button PRIMARY — text colour and text-shadow (the primary button is LIGHT, text is DARK)
+      = color: #353638; text-shadow: 0 1rem 0 rgba(255,255,255,0.7); font-weight: 600
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 640-643, 770-772
+  - Button PRIMARY — background: a light radial gradient PLUS a concrete photo texture at 48% [IMAGE]
+      = radial-gradient(51% 50% at 50% 50%, #d9d2c5 0%, #afb1a4 100%) with ui_kit/common/primary_background.png (554x258 opaque grey concrete) over it at opacity 0.48, background-size: cover, repeat
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 649-670
+  - Button PRIMARY — border is a 32x32 white grunge texture sliced at 2px, plus a dark outer halo [IMAGE]
+      = border-image: url(ui_kit/button/primary_button_border_pattern.png) 2/2rem repeat; box-shadow: 0 0 0 1rem rgba(13,14,16,0.4). Texture is white at alpha ~76/255 with the 2px corner radius baked in.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 678-685
+  - Button PRIMARY — border opacity IS the state machine (rest / hover / active / disabled)
+      = rest 0.8 · hover 1 · active 0.9 · disabled 0.5
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 686-697
+  - Button PRIMARY HOVER — the full hover recipe (three simultaneous changes, no colour swap)
+      = (1) concrete texture opacity 0.48 -> 0.70; (2) a white overlay layer: background-color #fff, opacity 0.4, mix-blend-mode: overlay; (3) border-image opacity 0.8 -> 1. All transitions 0.1s ease-out.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 671-673 and 714-723
+  - Button — ACTIVE (pressed) state, both themes
+      = overlay background-color #000 at opacity 0.24, mix-blend-mode: overlay; secondary additionally drops content opacity to 0.9
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 724-727, 776-778
+  - Button — DISABLED state is a diagonal hatch TEXTURE, not a grey-out [IMAGE]
+      = background: url(ui_kit/patterns/disable_overlay_pattern.png) repeat center/10rem 10rem; opacity 0.12. The PNG is 16x16, black 45-degree stripes, exactly 50% coverage (alpha 51 / 255). Content opacity: primary 0.7, secondary 0.3.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 728-731, 779-784
+  - Button PRIMARY — a second, permanent 'scratches' border-image layer on top of the overlay [IMAGE]
+      = border-image: url(ui_kit/button/primary_button_scratches.png) 16/16rem repeat — a 160x48 PNG, 99.5% transparent, sparse white scuff marks
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 732-738
+  - Button SECONDARY — the dark 'glass' theme (text, fill texture, border, hover) [IMAGE]
+      = color rgba(237,230,217,0.9); text-shadow 0 1rem 0 rgba(13,14,16,0.4); font-weight 500; fill = ui_kit/common/secondary_background.png (620x280 near-black grime, max alpha 82/255 = 32%); border-image secondary_border_pattern 4/4rem round + DOUBLE shadow; hover = rgba(237,230,217,0.32) wash
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 644-648, 657-659, 674-677, 698-713, 773-775
+  - Checkbox — box sizes, check icon sizes, label sizes and label colour per state
+      = box 16rem (small) / 20rem (medium); check icon 18rem / 24rem; label margin-left 8rem, font 16rem/400 (small) or 18rem/700 (medium), translateY(-3rem)/(-4rem). Label: disabled = --color-general-primary at opacity .3; enabled rest = --color-general-secondary #b2afab; hover or checked = --color-general-primary #ede6d9; active opacity .8
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 1166-1212
+  - Checkbox — box fill, border and the triple shadow [IMAGE]
+      = border-radius: 1rem; fill = ui_kit/checkbox/background.png (32x32, RGB ~#0C1010 at alpha 82/255 = 32%); border-image = ui_kit/checkbox/primary_checkbox_border.png (16x16 mottled warm-grey ~#C1BCB7 at alpha ~160) sliced 4 / width 4rem repeat; box-shadow inset 0 0 0 1rem rgba(13,14,16,.24) AND outer 0 0 0 1rem rgba(13,14,16,.24); rest opacity .9, hover/checked 1, active .9
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 1226-1249
+  - Checkbox HOVER / ACTIVE / DISABLED overlay [IMAGE]
+      = hover: background-color rgba(237,230,217,0.24). active: rgba(0,0,0,0.24) with mix-blend-mode: overlay. disabled: ui_kit/checkbox/primary_overlay.png (8x8 black diagonal hatch) at opacity 0.32. Check mark fades in over 0.1s ease.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 1194-1199, 1251-1271
+  - Checkbox — ALTERNATIVE, pure-CSS variant used by newer per-view screens (no atlas)
+      = border 1rem solid rgba(190,190,190,.45); border-radius 2rem; background rgba(0,0,0,.3); opacity .6; sizes 12/18/24/32rem. HOVER = linear-gradient(to top, #201f1c, #494741) at opacity .8. mouseDown = rgba(0,0,0,.4) and the hover gradient goes to 0. Alert ring = 1rem solid #feab34 inset shadow 0 0 9rem rgba(0,0,0,.25), blinking 2s ease-in-out infinite.
+      src gui/gameface/_dist/production/lobby/achievements/EditView/EditView.css (gui-part1.pkg)
+  - RadioButton — sizes, label and the circular ring
+      = input 20rem (small) / 24rem (medium), border-radius 50%, opacity .5 disabled / 1 enabled. Dot icon 16rem/20rem. Label margin-left 8rem, font 18rem/line 20.8rem (small) or 20rem/23.4rem (medium), translateY(-1rem), weight 400. Label colour: disabled rgba(238,237,233,.9) at opacity .3; enabled #b2afab; hover or selected rgba(238,237,233,.9).
+      src gui/gameface/_dist/production/mono/pet_system/chunks/lib.css (gui-part3.pkg), lines 1258-1305
+  - RadioButton — fill, ring and states are ALL bitmaps (the ring is a drawn circle PNG, not border-radius) [IMAGE]
+      = fill = ui_kit/radio_button/bg_texture.png (310x140 grime, alpha<=82) layered over rgba(13,14,16,0.4); ring = ui_kit/radio_button/rdbn_border.png (24x24 soft grey circle, max alpha 193) scaled to 19rem/24rem; disabled hatch = disabled_texture_16x16.png / 20x20.png. HOVER = rgba(237,230,217,0.24). ACTIVE = rgba(0,0,0,0.24) mix-blend-mode: overlay.
+      src gui/gameface/_dist/production/mono/pet_system/chunks/lib.css (gui-part3.pkg), lines 1322-1364
+  - Text Input — the field chrome (border, double shadow, texture fill, hover) [IMAGE]
+      = border: 1rem solid transparent; border-radius: 2rem; box-shadow 0 0 0 1rem rgba(13,14,16,.4) + inset 0 0 0 1rem rgba(13,14,16,.32); background = ui_kit/common/secondary_background.png center/100% auto; HOVER background-color rgba(237,230,217,0.12); hover AND focus border-color rgba(237,230,217,0.12); transition 0.24s ease-out
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 1875-1891
+  - Text Input — the second, outset border-image ring (drawn 1rem OUTSIDE the box at 50% opacity) [IMAGE]
+      = border-image: url(ui_kit/common/secondary_border_pattern.png) 4/4rem repeat; opacity 0.5; inset -1rem on all sides; border-radius 2rem; pointer-events none
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 1915-1930
+  - Text Input — validation border colours (alert / error / done), rest vs hover+focus
+      = alert rgba(238,112,0,0.75) -> #ee7000 · error rgba(243,18,1,0.75) -> #f31201 · done rgba(100,186,33,0.75) -> #64ba21
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 1892-1911
+  - Text Input — field metrics, text colours, placeholder, selection
+      = medium: height 30rem, font 18rem/400, padding 2rem 3rem 0 (7rem when first/last child); large: height 46rem, font 24rem/400, padding 6rem 5rem 0 (11rem edges). Text rest #b2afab, focused #ede6d9, disabled rgba(178,175,171,0.4). Placeholder rgba(254,254,236,0.3) -> 0.5 on hover -> 0.2 disabled. ::selection background #b2afab / colour #353638.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 1952-2010
+  - Text Input — search icon and clear button opacity ladder (the whole icon state machine) [IMAGE]
+      = icon: rest .3, field-hover .5, focused 1. clear button: hidden 0, visible .3, field-hover .5, own hover 1, active .8. Widths: icon 30rem/36rem, clear 31rem/37rem. Disabled overlay = disable_overlay_pattern at opacity 0.12, 10rem tile.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 1932-1950 and 2155-2193
+  - Toggle — box, sizes, text and the three-step hover/active background
+      = min 38x24rem (default), 28rem high small, 48x32rem medium; padding 0 6rem; border-radius 2rem; content font 16rem/400 line 1.3em, padding-bottom 2rem. HOVER background-color rgba(237,230,217,0.32); ACTIVATED+hover rgba(237,230,217,0.5); :active transparent. Content opacity .6 rest -> 1 hover/activated -> .7 active -> .3 disabled. Transition 0.24s ease-out.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 2199-2239 and 2355-2380
+  - Toggle — ON-state fill is a texture + colour, border is a 6px-sliced texture [IMAGE]
+      = ON: background-color rgba(178,175,171,0.3) + ui_kit/toggle/fill.png (310x140, flat grey at alpha 38/255 = 15%), inset 2rem all round. Border: border-image url(ui_kit/toggle/border.png) 6/6rem repeat (32x32, warm grey ~#BEBAB6 alpha 63), box-shadow inset 0 0 0 1rem rgba(13,14,16,.32) AND outer 0 0 0 1rem rgba(13,14,16,.32), background-color rgba(13,14,16,.32), opacity .8 rest / 1 hover+on / .6 disabled.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 2252-2258 and 2288-2297
+  - Toggle — the 'bulb': a 1rem filament strip along the bottom edge, driven by CSS filter
+      = height 1rem; repeating-linear-gradient(to right, #0d0e10, #0d0e10 1rem, #fff 2rem, #fff 10rem, #0d0e10 11rem, #0d0e10 12rem); background-size 12rem; filter brightness(0.53) rest -> brightness(1) hover/on -> brightness(0.53) pressed -> brightness(0.6) disabled+on; transition 0.24s ease-out
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 2313-2335
+  - Toggle — pressed and disabled overlays (inset 1rem) [IMAGE]
+      = active: background-color rgba(0,0,0,0.24), opacity 0 -> 1 over 0.24s ease-out. disabled: url(ui_kit/common/disable_overlay_pattern_2.png) repeat center/8rem 8rem at opacity 0.24 (0.12 when also ON).
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 2337-2354
+  - Tabs (HorizontalTabs container) — the double frame around the whole tab strip [IMAGE]
+      = outer padding 2rem, inner padding 3rem, both 1rem solid transparent; heights 44/50/54rem for small/medium/large; font 16/18/20rem at weight 600, line-height 1.15, horizontal padding 10rem. The visible frame is border_outer.png sliced 1 at opacity 0.3 with mix-blend-mode: color-dodge.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 3658-3715
+  - Tab item — overlap, backgrounds and the three states (rest / hover / active)
+      = margin-left: -1rem (tabs overlap by 1px); content padding 9rem 20rem (small) / 11rem 24rem (medium) / 13rem 28rem (large); min-width 64rem, max-width 360rem. Background: rest #000 at opacity .2; ACTIVE var(--color-general-secondary) #b2afab at opacity .3; HOVER (inactive only) #6c6b6a at opacity .2. Content opacity .7 rest -> .9 on hover AND on active. Inner border 1rem solid rgba(40,40,40,0.6) inset 1rem. Transition 0.24s ease-out.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 3731-3794
+  - Tab item — the separator line is a texture whose OPACITY encodes selection [IMAGE]
+      = border-image-source url(ui_kit/horizontal_tabs/border_inner.png) (72x32, opaque light #CDCCC9), slice 1, width 1rem 1rem 1rem 0 (no left edge, so tabs share one line), opacity 0.3 inactive; ACTIVE sets border-image-width: 1rem (all four) and opacity: 0.99. Plus a screen-blended noise pattern at opacity 0.15.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 3796-3817
+  - Switcher (segmented control / toggle group) — container, items, and the sliding selected pill [IMAGE]
+      = container border-radius 2rem, box-shadow 0 0 0 1rem rgba(13,14,16,0.4), overflow hidden. Item size 18rem (small) / 24rem (medium), gap 2rem/3rem, item radius 1rem, content margin 3rem/4rem, font 16rem weight 700. Unselected item colour #b2afab with text-shadow 0 1rem 0 #353638; selected item colour #353638 with text-shadow 0 1rem 0 rgba(255,255,255,0.7). HOVER: container bg rgba(237,230,217,0.24) AND item bg rgba(237,230,217,0.2). Selection slides with transform 0.2s ease-out.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 2946-3097
+  - Slider / range control — track (ProgressBar) geometry and chrome [IMAGE]
+      = heights 6rem (small, radius 1rem) / 28rem (medium, radius 2rem); track background-color rgba(13,14,16,0.32) with outer box-shadow 0 0 0 1rem rgba(13,14,16,0.4), an inset 1rem ring rgba(13,14,16,0.24), and a border-image secondary_border_pattern 4/4rem round at opacity 0.9. Track interior is a repeating texture bg_pattern_medium.png (100x22) / bg_pattern_small.png (99x2) at opacity 0.9, inset 3rem (2rem for small).
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 3301-3375
+  - Slider — HOVER and DISABLED of the whole control, and the filled part [IMAGE]
+      = hover wash rgba(237,230,217,0.08) (small) / rgba(237,230,217,0.16) (medium), inset 1rem; hover swaps the fill texture to bg_pattern_hover_small/medium.png. Disabled: disabled_pattern.png (8x8) at opacity 0.12 and border opacity 0.6, filled pattern opacity 0.2. Fill layer: border 1rem solid rgba(13,14,16,0.4), background-color #424242 at opacity 0.5, plus filled_pattern_medium.png inset 2rem.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 3230-3288 and 4033-4083
+  - Slider handle (Thumb) — size, shadow and the engraved grip lines
+      = 9x16rem (small) / 16x32rem (medium), translate(0,-50%), cursor grab, box-shadow 0 2rem 8rem 0 rgba(13,14,16,0.4). Grip: 1rem-wide bars, 10rem/16rem tall, background-color #353638 with box-shadow 0 1rem 0 0 rgba(255,255,255,0.7) (a 1px white highlight directly beneath — an engraved look). Medium draws two bars via ::before/::after, 4rem apart. The handle body itself is a primary Button, so it carries the concrete gradient.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 4046-4083
+  - Dropdown / Select — trigger, arrow and list items (hover is an IMAGE opacity, not a colour) [IMAGE]
+      = trigger padding 0 8rem (14rem on .mediaLarge); label font-weight 400, padding-right 6rem, nowrap. Arrow 9x6rem (14x8rem large), rotate(0) -> rotate(-180deg), transition 150ms ease-in-out. Item font 18rem/400/1.3em (20rem large), padding 8rem 12rem, colour --color-general-tertiary #8e867d, selected --color-general-secondary #b2afab. Item background = hangar/playlists/item_bg.png at opacity 0 rest / 0.15 selected / 0.3 HOVER, transition 200ms ease-in-out. List popover padding 5rem 0, margin-top -8rem.
+      src gui/gameface/_dist/production/mono/vehicle_hub/main/main.css (gui-part4.pkg), lines 1248-1328; list sizing in gui/gameface/_dist/production/mono/hangar/main/main.css (gui-part3.pkg), lines 4121-4157
+  - Popover / dropdown panel — the surface a dropdown list sits on [IMAGE]
+      = border-radius 3rem; box-shadow 0 8px 16px -4px rgba(18,17,15,0.2), 0 8px 24px -4px rgba(18,17,15,0.8); background = ui/popover/background.png (280x543, #181818 with a vertical alpha ramp 95 -> 255) repeat center/contain; border = ui/popover/border.png (377x729, greyish #9F9F95 at only ~9% alpha) sliced 4/4rem round. Header padding 12rem, body padding 24rem, divider 1rem rgba(217,217,217,0.08). Title 18rem/600 rgba(238,237,233,0.9), subtitle 16rem/400 #8e867d. Close 24x24rem, opacity .3 -> 1 hover -> .5 active over 0.2s ease-in-out.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 1036-1086
+  - Close button (window chrome) — bitmap per state, no CSS shape at all [IMAGE]
+      = sizes 16rem / 24rem / 48rem; opacity 0.9 rest -> 1 hover -> 0.6 active, transition 200ms ease-out; each state is a separate PNG (icon_small.png / icon_small_hover.png / icon_small_active.png, same for medium, extraSmall, x32x32, x96x96)
+      src gui/gameface/_dist/production/mono/attachments_preview/chunks/lib.css (gui-part2.pkg), lines ~246-300
+  - Scrollbar thumb — texture body, grip dots and a 4px-sliced border [IMAGE]
+      = background = ui_kit/scroll/vertical_texture.png (140x309) or horizontal_texture.png (309x140), opacity 0.6 -> 1 when dragging, transition 0.2s ease-in. Inner shade: #000 at opacity 0.2 inset 1rem (becomes 1rem solid #000 when active). Border: url(ui_kit/scroll/border.png) slice 4, width 4rem, repeat round. Grip: vertical_grip.png 5x9rem / horizontal_grip.png 7x6rem, 8rem band centred.
+      src gui/gameface/_dist/production/mono/attachments_preview/chunks/lib.css (gui-part2.pkg), lines 169-220
+  - Card / list-row (the closest thing to a 'panel' in the modern kit) — hover and selection [IMAGE]
+      = content background rgba(255,255,255,0) rest -> 0.02 hover -> 0.02 active -> 0.04 activeHover -> 0.07 selected -> 0.09 selectedHover, all over 0.24s ease-out. Border rgba(255,255,255,0) rest -> rgba(255,255,255,0.18) hover -> rgba(255,255,255,0.45) selected, offset right/bottom -1rem. Plus two noise border-images: noise_inner at opacity .25 (.4 hover, .7 selected) and noise_outer at opacity .15.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg), lines 1485-1510, 1653-1689
+  - Easing / duration vocabulary across the whole kit (there are only three)
+      = 0.1s ease-out = Button, Checkbox, RadioButton, Switcher item. 0.24s ease-out = Input, Toggle, Tab, Card. 0.2s ease-out / 200ms ease-in-out = sliding selection, Dropdown item bg, Dropdown arrow (150ms ease-in-out), CloseButton (200ms ease-out), scroll thumb (0.2s ease-in). Legacy Cbutton uses 0.16s ease-in-out.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg) and mono/vehicle_hub/main/main.css (gui-part4.pkg)
+  - LEGACY control set that must NOT be copied (this is the pre-2.0 look) [IMAGE]
+      = Cbutton: nine-slice back_primary/back_secondary/back_main PNGs via border-image-slice: 4 fill, a soft-light texture overlay sized 155rem x 31rem, hover = linear-gradient(180deg, rgba(252,248,235,0.25) 0%, rgba(252,248,235,0.1) 50%, rgba(255,255,255,0) 100%), content #f2f2e6 weight 700 with text-shadow 0 -1rem 1rem #000, heights 17/18/32/48rem, font 12/14/15/18rem. The .unbound layer is the same generation: checkbox atlases R.atlases.components.checkbox_up/hover/disable, font colours 0x8c8c7e / 0xc8c8b6 / 0x37362e, tab hover tint 0x08ff5500 (orange).
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg) lines 2639-2826; gui/unbound/styles/checkbox_styles.unbound and gui/unbound/styles/tab_bar_styles.unbound (gui-part1..4.pkg)
+
+IMAGES:
+  * res/packages/gui-part4.pkg :: gui/maps/icons/ui_kit/common/primary_background.png (554x258) — concrete texture on every primary button/switcher pill, opacity .48 rest / .70 hover
+  * res/packages/gui-part2.pkg :: gui/maps/icons/ui_kit/common/secondary_background.png (620x280) — near-black grime+scratches, max alpha 32%, fill of every dark surface, input and switcher
+  * res/packages/gui-part3.pkg :: gui/maps/icons/ui_kit/common/secondary_border_pattern.png (32x32) — THE border of the dark theme, sliced 4/4rem round
+  * res/packages/gui-part3.pkg :: gui/maps/icons/ui_kit/button/primary_button_border_pattern.png (32x32) — white soft frame, sliced 2/2rem repeat, the primary button edge
+  * res/packages/gui-part2.pkg :: gui/maps/icons/ui_kit/button/primary_button_scratches.png (160x48) — sparse scuffs permanently over the primary button, 16/16rem
+  * res/packages/gui-part3.pkg :: gui/maps/icons/ui_kit/patterns/disable_overlay_pattern.png (16x16) — 45-degree black hatch, the disabled state of Button and Input, tiled 10rem
+  * res/packages/gui-part1.pkg :: gui/maps/icons/ui_kit/common/disable_overlay_pattern_2.png (8x8) — same hatch at 8rem, disabled Toggle
+  * res/packages/gui-part3.pkg :: gui/maps/icons/ui_kit/checkbox/background.png (32x32) — checkbox box fill
+  * res/packages/gui-part1.pkg :: gui/maps/icons/ui_kit/checkbox/primary_checkbox_border.png (16x16) — mottled warm-metal checkbox frame, slice 4 / width 4rem
+  * res/packages/gui-part3.pkg :: gui/maps/icons/ui_kit/checkbox/primary_overlay.png (8x8) — disabled hatch for the checkbox
+  * res/packages/gui-part3.pkg :: gui/maps/icons/ui_kit/checkbox/icon_check.png (24x24) — the soft gradient check mark
+  * res/packages/gui-part4.pkg :: gui/maps/icons/ui_kit/toggle/border.png (32x32) — toggle frame, slice 6 / width 6rem
+  * res/packages/gui-part2.pkg :: gui/maps/icons/ui_kit/toggle/fill.png (310x140) — the ON-state fill, flat grey at 15% alpha
+  * res/packages/gui-part1.pkg :: gui/maps/icons/ui_kit/switcher/primary_border_pattern.png (24x24) — bright frame of the selected segment, slice 1 / width 1rem
+  * res/packages/gui-part1.pkg :: gui/maps/icons/ui_kit/radio_button/bg_texture.png (310x140) — radio fill
+  * res/packages/gui-part2.pkg :: gui/maps/icons/ui_kit/radio_button/rdbn_border.png (24x24) — the radio ring, a drawn circle not a CSS border
+  * res/packages/gui-part4.pkg :: gui/maps/icons/ui_kit/radio_button/point_20x20.png and gui-part4 point_16x16.png — the selected dot
+  * res/packages/gui-part1.pkg :: gui/maps/icons/ui_kit/radio_button/disabled_texture_16x16.png, gui-part4 disabled_texture_20x20.png
+  * res/packages/gui-part4.pkg :: gui/maps/icons/ui_kit/horizontal_tabs/border_outer.png (102x57) — tab-strip outer frame, slice 1, color-dodge at .3
+  * res/packages/gui-part2.pkg :: gui/maps/icons/ui_kit/horizontal_tabs/border_inner.png (72x32) — the shared tab separator, slice 1, opacity .3 -> .99 on active
+  * res/packages/gui-part3.pkg :: gui/maps/icons/ui_kit/patterns/default_background_pattern.png (1540x716) — screen-blended noise behind tabs at 15%
+  * res/packages/gui-part1.pkg :: gui/maps/icons/ui_kit/scroll/border.png (32x32), vertical_texture.png (140x309), horizontal_texture.png (309x140, part2), vertical_grip.png (5x9, part4), horizontal_grip.png (7x6, part1) — scrollbar thumb
+  * res/packages/gui-part4.pkg :: gui/maps/icons/ui/popover/background.png (280x543) and gui-part1 ui/popover/border.png (377x729) — the dropdown/popover surface and its 9%-alpha frame
+  * res/packages/gui-part1.pkg :: gui/maps/icons/ui/progressbar/bg_pattern_medium.png (100x22), bg_pattern_small.png (99x2, part4), bg_pattern_hover_medium.png (100x22, part1), bg_pattern_hover_small.png (99x2, part4), filled_pattern_medium.png (100x22, part3), filled_pattern_small.png (99x2, part4), disabled_pattern.png (8x8, part3) — slider/progress track
+  * res/packages/gui-part3.pkg :: gui/maps/icons/ui_kit/close_button/icon_small.png + _hover + _active (24x24), icon_medium*.png (48x48), icon_extraSmall*.png (16x16) — window close button, one PNG per state
+  * res/packages/gui-part1.pkg :: gui/maps/icons/ui_kit/input/icons/search.png (24x24), gui-part3 search_upscale.png (48x48), gui-part3 ui_kit/input/message/alert.png (57x54) and error.png (56x56)
+  * res/packages/gui-part1.pkg :: gui/maps/icons/ui_kit/card/noise_inner.png, gui-part2 noise_center.png, gui-part4 noise_outer.png, gui-part3 disabled_pattern.png — the card/list-row chrome
+  * res/packages/gui-part2.pkg + gui-part4.pkg :: gui/gameface/fonts/pfdinmax/PFDINMax-Compressed{Book,Regular,Medium,SemiBold,Bold}.ttf — the five faces the whole modern UI is set in
+
+REFUTE:
+  ! Button — DISABLED state is a diagonal hatch TEXTURE, not a grey-out -> Corrected, redraw-ready spec for Button disabled.
+
+RULES (gui/gameface/_dist/production/mono/hangar/chunks/lib.css, gui-part1.pkg — same text in 26 other lib.css/main.css across gui-part1..4.pkg):
+
+L589-595 (layer geometry, shared):
+.Button_background_98ebcfb8, .Button_background_98ebcfb8::after, .B
+================================================================================================
+ANGLE: chrome
+EN UNE PHRASE: There is no single "modern window" — the client runs three different chrome systems side by side, and none of them is a flat dark panel with a thin light border: the draggable Gameface window is an 85%-opaque OLIVE/KHAKI textured canvas painted entirely by a border-image (centered.png, slices 30/27/43/24rem) with a baked-in 13rem drop shadow and a bright 1px cream lip on the TOP EDGE ONLY; dialogs/modals have NO panel at all, just a full-screen rgba(19,18,16,.6) scrim with centred 720rem content and a 1rem white@10% divider; and the newest "mono" UI kit uses a neutral #191919 noise fill with border-radius 3rem, a two-layer box-shadow and a 1px warm-grey #8E867D @24% grain hairline drawn as a border-image texture.
+
+CORRECTIONS DE NOS HYPOTHESES:
+  ! WRONG: 'flat dark panel'. The draggable window body is an OLIVE / KHAKI textured canvas (centre #434333, interior plateau #3D3D2F) with visible leather-like grain — per-pixel R varies 51..70 inside a single row. It is not neutral dark grey and it is not flat.
+  ! WRONG: 'thin light border'. The window edge is a border-image bitmap with 30rem / 27rem / 43rem / 24rem slice bands. A 1px CSS line cannot reproduce it: the bands contain a baked drop shadow, a lip, and a gradient falloff.
+  ! WRONG: the light border goes all the way round. The pale lip (#A7A785 -> #E6E6BD) exists ONLY on the TOP edge. The left/right lips are #37342B..#474134 and the bottom lip is #2E2E22..#444434 — all DARKER than the panel interior. Drawing a uniform light 1px rectangle is the single most visible mistake.
+  ! WRONG: the panel is one colour. The frame has a strong vertical gradient: #919674 just under the top lip, falling to #4C4C3D in ~32px, plateau #3D3D2F, then darkening to #1B1B14 at the bottom. A soft broad highlight is concentrated at the top-centre.
+  ! WRONG: opaque chrome. The window frame is drawn at opacity .85 and only goes to 1 when focused (.WindowDecorator_frame__focused_cfdc3).
+  ! WRONG: dialogs and modals are panels. They have NO panel, NO frame, NO border and NO background box. A modal is a full-screen scrim plus free-floating centred content in a 720rem column. If the mod draws a boxed dialog, it will look nothing like the client.
+  ! WRONG: the scrim is black. It is #131210 (a warm near-black) at 60% in Gameface and at 49.8% (0x7F131210) in Unbound. Only the quit-game and the generic info/warning/error presets use pure black.
+  ! WRONG: one dark tone across the UI. There are three unrelated colour families: window frame = olive #3D3D2F; popovers/context menus = warm near-black #12110B / #151410 / #191610; tooltips and the newest mono popovers = NEUTRAL #181918 / #191919 with no warmth at all.
+  ! WRONG: shadows are CSS. On the legacy chrome every shadow is baked into the bitmap — 13px on the window frame, 58-60px on popovers, 3-7px on tooltips and context menus. Layout must reserve that space (--outer-shadow-width: 13rem, padding: 58rem, POP_OVER_SHADOW_OFFSET 60px). Only the newest mono popover uses a real box-shadow, and it is two layers in px, not rem.
+  ! PARTLY RIGHT, but not as assumed: the newest (mono) kit does have a thin light border — but it is #8E867D at alpha ~61-66 (24-26%), a warm grey, drawn as a 4rem border-image whose outermost 1px row carries the line and whose remaining 3px are transparent. Not white, not a solid CSS border.
+  ! WRONG: square, hard corners everywhere. The legacy frames are square, but the mono popover has border-radius 3rem and the buttons 2rem/3rem. Mixing those up reads as the wrong era of the UI.
+  ! WRONG: borders are solid lines. In the mono kit they are grain textures tiled with 'round' or 'repeat' (card_border #FFFFFF at 0.8-3.9% alpha, secondary_border_pattern #8E867D at 75-80%, noise_inner/center/outer at opacity .25 and .15).
+  ! NOTE on units: rem in these stylesheets is the client's design pixel, not 16px. Proof: --outer-shadow-width is 13rem and the transparent+shadow band measured in centered.png is exactly 13 px wide. Raw px appears only in box-shadow, where it means real device pixels.
+  ! NOTE: the Unbound/Scaleform StandardWindow cannot be restyled through any stylesheet — its background is a Flash MovieClip symbol ('Window_BG') and its content well is 'symbol:Window_BGForm'. Only the Gameface views expose CSS.
+
+MESURES (42):
+  - Modern Gameface window frame — the edge is a BORDER-IMAGE, not a border or box-shadow [IMAGE]
+      = border-image centered.png, slices 30 27 43 24, border-width 30rem 27rem 43rem 24rem, opacity .85
+      src gui/gameface/_dist/production/lobby/platoon/MembersWindow/MembersWindow.css lines 312-322 (gui-part1.pkg); byte-identical copy in lobby/offers/OfferBannerWindow/OfferBannerWindow.css
+  - Unfocused windows are translucent
+      = opacity .85 unfocused -> 1 focused
+      src gui/gameface/_dist/production/lobby/platoon/MembersWindow/MembersWindow.css line 324 (gui-part1.pkg)
+  - What centered.png actually paints (measured pixel scan) — the window body [IMAGE]
+      = Olive/khaki canvas texture. Interior fill #3D3D2F..#434333 with per-pixel grain (R varies 51..70). Vertical gradient: top of panel #919674 -> #8A8E6D -> #777A62 -> #5C5948 -> #4C4C3D by y=45, plateau #3D3D2F, darkening to #2A2A22 -> #1B1B14 at y=380.
+      src gui/maps/icons/windows/window_bg/centered.png, 835x395 RGBA (gui-part3.pkg)
+  - The only light edge on the window frame: a 1px lip on the TOP edge only [IMAGE]
+      = top lip row y=13: #A7A785 .. #C7C798 .. #E6E6BD (pale khaki/cream), alpha 255. Left lip col x=13: #37342B..#474134. Bottom lip row y=381: #2E2E22..#444434. i.e. the side and bottom 'borders' are DARKER than the panel interior, not lighter.
+      src gui/maps/icons/windows/window_bg/centered.png (gui-part3.pkg)
+  - Outer drop shadow is baked into the frame image, not a CSS box-shadow [IMAGE]
+      = 13px band: 8px fully transparent, then black ramp alpha 9,17,29,46,67 (top adds 80). Bottom edge ramp is stronger: 131,95,67,46,29,17,9.
+      src gui/maps/icons/windows/window_bg/centered.png (gui-part3.pkg)
+  - Resolved value of the --outer-shadow-width custom property (set inline from JS, never in CSS)
+      = 13rem — and it matches exactly the 13px transparent+shadow band measured in centered.png, which proves 1rem == 1 image pixel (rem is the client's design pixel; raw px is used only in box-shadow)
+      src gui/gameface/_dist/production/lobby/platoon/MembersWindow/MembersWindow.js and .../MembersWindow.css lines 296-310 (gui-part1.pkg)
+  - Inner content well of a window — a SECOND border-image layered inside the frame [IMAGE]
+      = border-image window_form_bg_new.png slices 9 13 11, border-width 9rem 13rem 11rem, inset -2rem on all sides
+      src gui/gameface/_dist/production/lobby/platoon/MembersWindow/MembersWindow.css lines 332-341 (gui-part1.pkg)
+  - What window_form_bg_new.png actually paints (measured) [IMAGE]
+      = Fill #191610 (warm near-black, leather grain). Edge, outside-in: 1px fully transparent, 1px #E4E4D7 at alpha 19 (7.5%), 1px #000000 at alpha 255, then the fill. So there IS a hairline — but it is a 7.5%-opacity cream line sitting on a solid black 1px ring.
+      src gui/maps/icons/windows/window_bg/window_form_bg_new.png, 803x340 RGBA (gui-part4.pkg)
+  - Window header bar (the draggable strip)
+      = height 28rem, padding-left 10rem, padding-right 6rem, cursor grab/grabbing. No background of its own — it sits on the frame image.
+      src gui/gameface/_dist/production/lobby/platoon/MembersWindow/MembersWindow.css (gui-part1.pkg)
+  - Window title typography
+      = #FEFEEC, 18rem, weight 700, line-height 120%, text-shadow #000000 0 -1rem, margin-top 1rem, margin-right 20rem
+      src gui/gameface/_dist/production/lobby/platoon/MembersWindow/MembersWindow.css (gui-part1.pkg)
+  - Window close / minimize controls are 18rem bitmaps, not glyphs or CSS shapes [IMAGE]
+      = 18rem x 18rem, margin-top 6rem, background center/contain; hover and active swap to a second image STACKED over the base one
+      src gui/gameface/_dist/production/lobby/platoon/MembersWindow/MembersWindow.css (gui-part1.pkg); images 18x18 px in gui/maps/icons/windows/controls/
+  - DIALOGS / MODALS have no panel, no frame and no border — only a full-screen scrim
+      = background-color: rgba(19,18,16, .6) == #131210 at 60%
+      src gui/gameface/_dist/production/lobby/tanksetup/dialogs/NeedRepair/NeedRepair.css (gui-part4.pkg); identical in SelectSlotSpecDialog.css, ExchangeToBuyItems.css, PostProgressionResearchSteps.css
+  - Same scrim colour on the Unbound/Scaleform side, as an ARGB literal
+      = 0x7F131210 == #131210 at alpha 127/255 = 49.8%
+      src gui/unbound/views/common/dialog_view/dialog_presets.unbound (gui-part1.pkg)
+  - Other dialog scrims (presets)
+      = info/warning/error/mapsBlacklist = 0x7F000000 (black 49.8%); quitGame = 0xFF000000 (opaque black) with yOffset 218px; blueprintsConversion/trophyDeviceUpgrade add a full-screen noise image
+      src gui/unbound/views/common/dialog_view/dialog_presets.unbound (gui-part1.pkg)
+  - The only 'line' a dialog has: a 1px divider
+      = height 1rem, #FFFFFF at opacity .1, margin 25rem 0 27rem. Unbound equivalent: 0x19FFFFFF == #FFFFFF at 9.8%, height 1px, marginTop 16px, marginBottom 24px.
+      src gui/gameface/_dist/production/dialogs/DefaultDialog/DefaultDialog.css (gui-part1.pkg) and gui/unbound/views/common/dialog_view/dialog_window.unbound (gui-part4.pkg)
+  - Dialog content column geometry and typography
+      = column width 720rem (both stacks). Title #F2F2F7 36rem/700 lh1.1 mb17rem; body #8C8C7E 16rem/400 lh1.25; footer #C9C9B6 16rem/400 mb14rem; close button margin 31rem 28rem 0 0. Newest mono stack: title 42rem weight 600, colour var(--color-general-primary) == #ede6d9.
+      src gui/gameface/_dist/production/dialogs/DefaultDialog/DefaultDialog.css (gui-part1.pkg); mono variant in gui/gameface/_dist/production/mono/dialogs/research_confirm_dialog/research_confirm_dialog.css (gui-part1.pkg)
+  - Dialog entrance animation (exact timing and easing)
+      = Gameface: .5s, opacity 0->1, scale(1.1)->scale(1), fill-mode both. Unbound: backdrop fades over 0.8s cubic_out; content 0.2s delay + 0.2s duration, alpha 0->1 and scale 1.1->1, cubic_out.
+      src gui/gameface/_dist/production/dialogs/DefaultDialog/DefaultDialog.css (gui-part1.pkg) and gui/unbound/views/common/dialog_view/dialog_window.unbound (gui-part4.pkg)
+  - NEWEST (mono) popover chrome — this is the current 'modern' look [IMAGE]
+      = border-radius 3rem; two-layer box-shadow 0 8px 16px -4px rgba(18,17,15,0.2) + 0 8px 24px -4px rgba(18,17,15,0.8) (note: px, not rem); background is a tiled noise texture; edge is a 4rem border-image with repeat 'round'
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css lines 1058-1071 (gui-part1.pkg); identical in mono/lobby/chunks/lib.css, mono/battle_pass/chunks/lib.css, mono/vehicle_hub/chunks/lib.css, mono/pet_system/chunks/lib.css
+  - Resolved pixel values of the mono popover fill and border textures [IMAGE]
+      = background.png = neutral #191919 (plus #181818/#171717 grain), fully opaque — NOT olive. border.png = a 1px-wide line on image row 0 / column 0 only, colour #8E867D..#AAA29E at alpha 61-66 (24-26%); rows 1-3 of the 4px slice are fully transparent, so the drawn 4rem band shows a single hairline at its outer edge.
+      src gui/maps/icons/ui/popover/background.png 280x543 (gui-part4.pkg) and gui/maps/icons/ui/popover/border.png 377x729 (gui-part1.pkg)
+  - mono popover internals: header, body, divider, close control
+      = header padding 12rem colour rgba(238,237,233,0.9); body padding 24rem colour #8e867d; divider 1rem rgba(217,217,217,0.08); close 24rem square at top 8rem / right 8rem, opacity 0.3 -> 1 hover -> 0.5 active, transition 0.2s ease-in-out
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg)
+  - mono popover title/subtitle type
+      = title 18rem weight 600 (22rem at .mediaMedium) colour rgba(238,237,233,0.9) line-height 1, letter-spacing 0.02em; subtitle 16rem/400 colour #8e867d
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg)
+  - mono popover arrow / tip (the pointer is a gradient + image, not a CSS triangle) [IMAGE]
+      = tip background #d3d3d3 tile 100rem + linear-gradient(0deg, #d3d3d3 37.5%, #aea9a5 100%); arrow image 48rem x 21rem; glow image 40rem x 67rem at top 15rem
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg)
+  - LEGACY popover decorator — a 90rem border-image with a huge baked shadow halo [IMAGE]
+      = padding 58rem, border-image-slice 90 fill, border-image-width 90rem
+      src gui/gameface/_dist/production/lobby/crew/popovers/FilterPopoverView/FilterPopoverView.css (gui-part2.pkg); same block in 20 other views incl. ModeSelectorView.css, AccountDashboard.css, PlatoonDropdown.css
+  - What popover_bg.png actually paints (measured) [IMAGE]
+      = 58px of pure black soft shadow ramping alpha 0 -> 201 (top) / 218 (bottom), then a 1px khaki lip (#4B4C3C on top, #2C2B24 on sides, #3C3C30 at the bottom), then a warm near-black fill gradient #2F2F24 -> #12110B. No radius.
+      src gui/maps/icons/popovers/popover_bg.png 398x318 (gui-part1.pkg); same bitmap in the components atlas as 'popoverBg' at x=0 y=215 w=398 h=318
+  - Unbound popover uses the same art but a different 9-slice grid and reserves the shadow with negative padding [IMAGE]
+      = scale9grid Rect(100, 100, 200, 130); POP_OVER_SHADOW_OFFSET 60px; POP_OVER_CONTENT_PADDING 20px; show animation 0.1s delay + 0.1s fade
+      src gui/unbound/views/common/pop_over_window/pop_over_window.unbound (gui-part3.pkg)
+  - LEGACY tooltip chrome — border-image from the components ATLAS (a DXT5 .dds, not a .png) [IMAGE]
+      = padding 4rem 6rem 8rem, border-image-slice 24 fill, border-image-width 24rem; content app adds width 350rem, padding 21rem 20rem 23rem, colour #8C8C7E, 14rem/400 lh1.3
+      src gui/gameface/_dist/production/lobby/common/tooltips/ExtendedTextTooltip/ExtendedTextTooltip.css (gui-part1.pkg); the same decorator block appears in 84 CSS files
+  - What tooltip_background actually paints (measured from the atlas) [IMAGE]
+      = Flat NEUTRAL #181918 fill at alpha 255 — no gradient, no noise, no olive. 1px edge line #393837 (left) / #3C3A39 (top) / #363631 (right) / #373734 (bottom). Then a 3-5px black shadow ramp (alpha 95,63,32,22,12 left; 156,132,83,55,34,21,8 bottom).
+      src gui/flash/atlases/components.dds (DXT5, 1024x1024) sub-texture 'tooltip_background' x=646 y=624 w=233 h=212, defined in gui/flash/atlases/components.xml (both gui-part3.pkg)
+  - Unbound tooltip window uses a Flash embedded bitmap, not an atlas or CSS [IMAGE]
+      = source 'bitmap:FWToolTipBgBmp', scale9grid Rect(24, 18, 184, 170), padding 20/20/18/22, fade-in 0.1s
+      src gui/unbound/views/common/tooltip_window/tooltip_window.unbound (gui-part4.pkg)
+  - NEWEST (mono) tooltip border [IMAGE]
+      = border-image background_with_border.png, slice 4 fill, width 4rem, repeat round; fill #191919, edge #353331..#3E3D3B
+      src mono bundle CSS (4 occurrences, e.g. gui/gameface/_dist/production/mono/hangar/chunks/lib.css, gui-part1.pkg); image gui/maps/icons/tooltip/background_with_border.png 364x139 (gui-part2.pkg)
+  - Context-menu window chrome [IMAGE]
+      = image R.atlases.components.cm_menu_back, scale9grid Rect(18, 14, 188, 110), pulled out left -12px / top -6px, paddingBottom 23px, fade in 0.2s. Measured: fill #151410, 1px lip #313029, then a hard black ring at alpha 176, then a shadow ramp.
+      src gui/unbound/views/common/context_menu_window/context_menu_window.unbound (gui-part4.pkg); atlas slice 'cm_menu_back' x=0 y=781 w=224 h=148 in gui/flash/atlases/components.xml (gui-part3.pkg)
+  - Dropdown menu window chrome [IMAGE]
+      = image R.atlases.components.dropDownBg, scale9grid Rect(5, 5, 13, 13), width targetWidth-2, content padding 1px, open animation 0.1s delay + 0.3s cubic_out height reveal plus 0.3s alpha
+      src gui/unbound/views/common/drop_down_menu_window/drop_down_menu_window.unbound (gui-part4.pkg)
+  - Unbound StandardWindow: the frame is a Flash MovieClip symbol, so it cannot be restyled with CSS at all [IMAGE]
+      = (mc 'Window_BG') for the outer frame, backgroundImage 'symbol:Window_BGForm' with backgroundSize fill for the content well; window padding 6px; content block margins left/right 5px, bottom 9px, padding 4px; header hit area padding 10px over a 30px-tall strip
+      src gui/unbound/views/common/standard_window/standard_window.unbound (gui-part4.pkg)
+  - Unbound StandardWindow title + close/minimize buttons
+      = title fontFamily $TitleFont (= ZurichCondBold), fontSize 18, textColor 0xE9E9DA; title block paddingLeft 6px paddingTop 4px; buttons block aligned right|bottom, paddingRight 12px, paddingBottom 4px, minimize marginRight 4px
+      src gui/unbound/views/common/standard_window/standard_window.unbound (gui-part4.pkg)
+  - Fonts, resolved
+      = Scaleform/Unbound: $TitleFont -> ZurichCondBold, $FieldFont -> ZurichCond, $TextFont -> Tahoma. Gameface default family: Warhelios. Newest mono design system: PFDINMax (PFDINMax-CompressedRegular.ttf etc.), weight 400, letter-spacing 0.02em.
+      src C:\Games\World_of_Tanks_EU\wot-src\sources\res\gui\flash\fontconfig.xml lines 74-96, and gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg)
+  - The modern design-token palette (:root block, 87 copies across the mono bundles)
+      = --color-general-primary #ede6d9, --color-general-secondary #b2afab, --color-general-tertiary #8e867d, --color-general-dark #353638, --color-status-alert #ee7000, --color-status-error #f31201, --color-status-done #64ba21, --color-status-link #fcf6eb, --color-currency-gold #fecc88, --color-currency-credits #c5cccc, --color-currency-bond #baccbf, --color-team-killer #09e2ff
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css lines 4-47 (gui-part1.pkg)
+  - The legacy named colour constants (the ones most views actually use)
+      = white #F2F2F7, whiteOrange #FEFEEC, whiteSpanish #E9E2BF, par #8C8C7E, parSecondary #595950, parTertiary #37362E, red #FF2717, yellow #FEAB34, orange #EE7000, cream #FFDD99, brown #CBAC77, greenBright #80D43A, green #7AB300, gold #FFC363, bond #C9C9B6, prom #A29B70
+      src gui/gameface/_dist/production/lobby/common/tooltips/ExtendedTextTooltip/ExtendedTextTooltip.css (gui-part1.pkg)
+  - Modern card/panel surface and its hover/selected border — the closest thing in the client to 'flat dark + thin light border' [IMAGE]
+      = fill rgba(255,255,255,0) -> .02 hover -> .04 active+hover -> .07 selected -> .09 selected+hover, transition 0.24s ease-out; border 1rem solid rgba(255,255,255,0) -> 0.18 hover -> 0.45 selected; plus two tiled noise border-images at opacity 0.25 and 0.15
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css lines 1632-1740 (gui-part1.pkg)
+  - ui_kit border textures resolved to pixels [IMAGE]
+      = card_border.png 64x64: #FFFFFF at alpha 2-10 (0.8%-3.9%) noise. secondary_border_pattern.png 32x32: #8E867D..#AAA49D at alpha 191-204 (75%-80%), tiled with 'round'. Both are grain patterns, not solid lines.
+      src mono bundle CSS (gui-part1..4.pkg); images gui/maps/icons/ui_kit/common/card_border.png and secondary_border_pattern.png (gui-part3.pkg)
+  - Full-screen overlay/modal backdrop in the newest views (the thing that dims the hangar)
+      = rgba(0, 0, 0, 0.65) for AlertOverlay; close control parked at top 30rem / right 30rem, 48rem square, opacity 0.4 -> 1 hover -> 0.5 active, transition 0.2s ease-in-out. Blur is rare: only backdrop-filter: blur(7rem) with rgba(0,0,0,0.28), and blur(10px) in one battle-pass view.
+      src gui/gameface/_dist/production/mono/hangar/overlays/playlist/playlist.css (gui-part1.pkg)
+  - Modern close-button component (sizes and states) [IMAGE]
+      = base opacity 0.9 -> 1 hover -> 0.6 active, transition 200ms ease-out; medium 48rem, small 24rem, extraSmall 16rem; every state is a separate PNG
+      src gui/gameface/_dist/production/mono/reserves/chunks/lib.css line 895 (gui-part1.pkg)
+  - Dialog action buttons (the row under the divider) are border-image textures too, not CSS fills [IMAGE]
+      = min-width 160rem, sibling margin-left 14rem, large size min-height 48rem / font-size 18rem, border-radius 2rem, box-shadow 0 0 0 1rem rgba(0,0,0,0.6), border-image-slice 4 fill / width 4rem, label #f2f2e6 weight 700 letter-spacing 0.03em text-shadow 0 -1rem 1rem #000, hover gradient rgba(252,248,235,.25) -> rgba(252,248,235,.1) -> transparent
+      src gui/gameface/_dist/production/dialogs/DefaultDialog/DefaultDialog.css (gui-part1.pkg)
+  - Window drag behaviour is driven by a transparent hit strip, not by the header element
+      = hit area: width 100%, padding 10px, absolute; inner block width 100% height 30px with backgroundColor 0xcccccccc, whole element alpha 0
+      src gui/unbound/views/common/standard_window/standard_window.unbound (gui-part4.pkg)
+
+IMAGES:
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part3.pkg :: gui/maps/icons/windows/window_bg/centered.png  (835x395 — THE modern window frame; border-image slices 30/27/43/24)
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part4.pkg :: gui/maps/icons/windows/window_bg/window_form_bg_new.png  (803x340 — inner content well; slices 9/13/11)
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part2.pkg :: gui/maps/icons/windows/window_bg/Window_BGBitmap.png  (826x390 — the Scaleform/Unbound StandardWindow frame bitmap)
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part1.pkg :: gui/maps/icons/windows/controls/Window_CloseButton_UpBitmap.png  (18x18)
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part2.pkg :: gui/maps/icons/windows/controls/Window_CloseButton_OverBitmap.png  (18x18)
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part4.pkg :: gui/maps/icons/windows/controls/Window_CloseButton_PressBitmap.png  (18x18)
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part4.pkg :: gui/maps/icons/windows/controls/minimize_up.png
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part1.pkg :: gui/maps/icons/windows/controls/minimize_over.png
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part1.pkg :: gui/maps/icons/windows/controls/minimize_press.png
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part1.pkg :: gui/maps/icons/popovers/popover_bg.png  (398x318 — legacy popover, 58px baked shadow halo)
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part1.pkg :: gui/maps/icons/popovers/popover_arrow_left.png  (84x181)
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part3.pkg :: gui/maps/icons/popovers/popover_arrow_top.png  (301x90)
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part3.pkg :: gui/maps/icons/popovers/close_button_slim_up.png
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part4.pkg :: gui/maps/icons/popovers/close_button_slim_press.png
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part4.pkg :: gui/maps/icons/ui/popover/background.png  (280x543 — NEWEST popover fill, #191919 noise)
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part1.pkg :: gui/maps/icons/ui/popover/border.png  (377x729 — NEWEST popover hairline, #8E867D @24%)
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part4.pkg :: gui/maps/icons/ui/popover/popover_arrow.png  (48x21)
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part3.pkg :: gui/maps/icons/ui/popover/light.png  (tip glow, 40x67)
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part4.pkg :: gui/maps/icons/ui/popover/close.png
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part2.pkg :: gui/maps/icons/tooltip/background_with_border.png  (364x139 — NEWEST tooltip, 4 fill/4rem round)
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part3.pkg :: gui/flash/atlases/components.dds  (DXT5 1024x1024) + gui/flash/atlases/components.xml — contains 'tooltip_background' x646 y624 233x212, 'cm_menu_back' x0 y781 224x148, 'popoverBg' x0 y215 398x318
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part3.pkg :: gui/maps/icons/ui_kit/common/card_border.png  (64x64, white @0.8-3.9%)
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part3.pkg :: gui/maps/icons/ui_kit/common/secondary_border_pattern.png  (32x32, #8E867D @75-80%)
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part4.pkg :: gui/maps/icons/ui_kit/card/noise_outer.png
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part2.pkg :: gui/maps/icons/ui_kit/card/noise_center.png
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part1.pkg :: gui/maps/icons/ui_kit/card/noise_inner.png
+  * C:\Games\World_of_Tanks_EU\res\packages\gui-part1.pkg :: gui/maps/icons/ui_kit/close_button/icon_medium.png  (plus icon_small/icon_extraSmall/icon_x96x96 and their _hover/_active variants spread over gui-part2/3/4)
+  * ALREADY EXTRACTED for inspection (no need to re-open the packages): C:\Users\antkm\AppData\Local\Temp\claude\c34b64f5b6d05741\d2777902-cc46-4ea0-91ef-99f96c61b1a7\scratchpad\wotui\out\ (mirrors the package tree under part1..part4), plus flattened previews C:\Users\antkm\AppData\Local\Temp\claude\c34b64f5b6d05741\d2777902-cc46-4ea0-91ef-99f96c61b1a7\scratchpad\wotui\frame_on_dark.png and C:\Users\antkm\AppData\Local\Temp\claude\c34b64f5b6d05741\d2777902-cc46-4ea0-91ef-99f96c61b1a7\scratchpad\wotui\frame_tl_zoom.png
+
+REFUTE:
+  ! What centered.png actually paints (measured pixel scan) — the window body -> centered.png (`gui/maps/icons/windows/window_bg/centered.png`, PNG RGBA 835x395, gui-part3.pkg) is a 9-sliced olive/khaki panel texture WITH A BAKED DROP SHADOW, painted as:
+
+  .WindowDecorator_frame_a8c42 {
+      border: transparent solid;
+      border-width: 30rem 27rem 43rem 24rem;
+      border-i
+  ! The only light edge on the window frame: a 1px lip on the TOP edge only -> ELEMENT, restated correctly: `centered.png` is a 835x395 RGBA pre-painted panel with a baked 13 px drop shadow, drawn as a stretched 9-slice border-image with a 1 px opaque lip around ALL FOUR edges, and composited at 85% opacity unless the window is focused.
+
+Exact values to redraw from:
+
+IMAGE — g
+================================================================================================
+ANGLE: unbound
+EN UNE PHRASE: The unbound style layer proves the modern chrome is almost entirely nine-sliced TEXTURES, not CSS: buttons are a six-layer stack (gradient atlas slice + a tiled 128x128 noise grain + a separate "stroke" edge texture + additive hover + press + focus), panels are bitmaps with their shadow and bevel baked in (popoverBg's outer 100px is pure shadow), and the modern dialog has no panel at all - just a 49.8% #131210 full-screen scrim, a 720px column and one 1px #FFFFFF-at-9.8% divider.
+
+CORRECTIONS DE NOS HYPOTHESES:
+  ! Panels are NOT flat dark fills with a thin light border. Every window surface in the unbound layer is a nine-sliced BITMAP whose shadow, bevel and grain are painted into the texture: popoverBg (398x318, slice Rect(100,100,200,130)), cm_menu_back (224x148, Rect(18,14,188,110)), FWToolTipBgBmp (233x212, Rect(24,18,184,170)), Window_BG and window_form_bg_new.png (826x390 and 803x340 Flash bitmaps). For popoverBg the outer 100px of the texture is almost entirely drop shadow. A 1px CSS line cannot reproduce any of these.
+  ! The fills are much darker and warmer than a generic dark grey. Measured interiors: popover #12110B, context menu #151510, tooltip #030200 at 97.6% alpha, window content panel #1A1812, text input #1B1B12. These are near-black with a yellow-olive bias (R>G>B by 4-10 units), not neutral #222 or #2A2A2A.
+  ! Where a border does exist it is DARK, not light. The tooltip's single 1px border is #3C3A30. The window content panel's border is pure #000000 with only a #CCCCBF at 7.8% alpha sitting outside it. The only genuinely light edges in the system are the 1px #E9ECCA highlight on top of the StandardWindow frame and the 1px #FFFFFF at 21% alpha along the bottom of the button stroke texture.
+  ! Buttons are not flat at all. back_main runs #FFD76B at the top to #8C3410 at the bottom and is additionally shaded horizontally (#B56326 at the edges, #DC7B33 in the middle). back_primary runs #8E9473 to #33342B, back_secondary #47443E to #211E18. A single background-color, or even a two-stop linear-gradient, will read as wrong.
+  ! A button is a stack of SIX layers, not one: (1) back_* gradient texture, (2) a tiled 128x128 black noise grain ('bitmap:BtnTextureStandard', ~11% average black, repeat), (3) the 'stroke' edge texture, (4) 'indicator_over' white gradient with blend='add' on hover, (5) 'indicator_down' black gradient on press, (6) 'indicator_focus' salmon edge on focus. Disabled adds a tiled 15x15 diagonal hatch ('BtnDisableTexture'). Omitting the grain layer is the single biggest reason a redraw looks 'not like the client'.
+  ! The modern DIALOG has no panel whatsoever. There is no frame, no border and no card: just a full-screen scrim (0x7F131210, i.e. #131210 at 49.8%, or 0x7F000000 for most presets), a 720px centred column, a 1px #FFFFFF-at-9.8% divider, and the buttons. Drawing a bordered box around dialog content is the opposite of what the client does.
+  ! The dark chrome is not uniform: the DROP-DOWN list really is a flat fill with a 1px light border (#000000 body, 1px #424334 edge, from the 20x20 dropDownBg texture), and drop-down item hover really is three flat blocks (#5B5B44 / #424231 / #2B2B20). So the 'flat + thin border' assumption describes exactly one of the six surfaces and is wrong for the other five.
+  ! Hover is additive light, not a background swap. indicator_over is blended with blend='add' and animated over 0.2s; the pressed layer animates in 0.1s; focus rings fade in 0.3s; the drop-down opens in 0.3s with Easing.cubic_out; the dialog scrim takes 0.8s cubic_out and its content scales 1.1 -> 1.0 in 0.2s after a 0.2s delay. Static states will feel wrong even with correct colours.
+  ! The accent is orange, used at very low alpha. Tab hover is #FF5500 at 3.1%, the active side-tab plate is #FF5500 at alpha 15/255 with 1px #FFDF9C caps plus two large glow textures (item_active_highlight 360x500 #FF2800 at alpha <=51, item_active_shine 339x168), and checkbox/selection indicators are #FF6121 at alpha 24-67. Saturated orange at full strength appears nowhere.
+  ! Fonts are not a modern sans. The unbound layer is ZurichCondBold for titles and buttons, ZurichCond for body, Tahoma for small meta text, with sizes drawn from a fixed ladder (73 / 56 / 36 / 28 / 24 / 18 / 15 / 14 / 13 / 12 / 11 / 9). The newer Gameface/HTML layer uses a different family entirely (Warhelios default, plus PFDINMax-Compressed, DINRoundPro, Jura, Pacifico) - so 'the modern client' is two type systems, and which one is right depends on whether the control is Scaleform or Gameface.
+  ! The newest (Gameface) layer doubles down on this: its borders are literally border-image tiles, not lines. gui/maps/icons/ui_kit/patterns/default_border_pattern.png is 64x64 of warm-grey scratchy strokes (#8E867D to #CCC7C2 at alpha 140-210); ui_kit/common/card_border.png is 64x64 of white at alpha 1-12; ui_kit/button/primary_button_border_pattern.png is 32x32 white at alpha 76-254. Backgrounds are large noise/concrete textures (default_background_pattern.png 1540x716, primary_background_pattern.png 554x258-class, card/noise_center.png 297x166, patterns/concrete_texture.png 310x140, patterns/dark_noise.png 32x32 white at alpha 41-71).
+  ! Nine-slice rects in this language are Rect(left, top, width, height) in TEXTURE pixels, and they are often asymmetric on purpose. Verified: cm_menu_back Rect(18,14,188,110) on 224x148 gives left=right=18; BUTTON_BACKGROUND_RECT Rect(4,4,152,16) on 160x24 gives a 4px inset all round; but indicator_focus uses Rect(15,7,135,5) on the same 160x24 texture. Assuming a symmetric inset will distort the focus ring and the input field.
+
+MESURES (32):
+  - Button background is never a colour — it is a 9-sliced atlas texture, and the slice rect is a named constant [IMAGE]
+      = Rect(4,4,152,16) on a 160x24 texture → 4px non-stretching inset on all four sides
+      src gui/unbound/styles/button_styles.unbound (res/packages/gui-part3.pkg)
+  - The six button variants and which atlas slice + label class each one is [IMAGE]
+      = back_main / back_primary / back_secondary / back_primary_red / back_primary_green / back_primary_gold, plus back_ghost
+      src gui/unbound/styles/button_styles.unbound (res/packages/gui-part3.pkg)
+  - Measured pixels of back_main (the gold/orange primary action button) [IMAGE]
+      = 160x24 at atlas (225,781). Vertical gradient, mid-column: y2 #F9DC73, y4 #FFD76B, y6 #FFC65F, y8 #FCAE52, y10 #F79642, y12 #DC7B33, y14 #C66529, y16 #AF521E, y18 #A54518, y20 #963910, y22 #8C3410 (all alpha 255). Horizontally it is ALSO shaded: x20 #B56326 → x80 #DC7B33 → x140 #B26126, i.e. a centre-bright horizontal falloff on top of the vertical ramp.
+      src gui/flash/atlases/components.xml + components.dds, DXT5 1024x1024 (res/packages/gui-part3.pkg)
+  - Measured pixels of back_primary and back_secondary (the normal and quiet buttons) [IMAGE]
+      = back_primary 160x24 at (225,806): #8E9473 (y2) → #7B826B → #636552 → #525747 → #4A4939 → #3E4033 → #33342B (y20), with a lighter last row #474939. back_secondary 160x24 at (386,781): #47443E (y2) → #3F3E36 → #393831 → #2E2C26 → #292821 → #26251E → #23211B → #212018 → #211E18 (y20).
+      src gui/flash/atlases/components.xml + components.dds (res/packages/gui-part3.pkg)
+  - back_ghost (the outlined/ghost button) is a translucent black fill with a grey rim, not a border [IMAGE]
+      = 158x24 at (865,587). Interior #000000 at alpha 77/255 = 30.2%. Edge pixels #949294 at alpha 22-24 (≈9%) in the corners, #919091 at alpha 80 on the left/right mid rows. Its stroke layer is explicitly switched OFF.
+      src gui/unbound/styles/button_styles.unbound (res/packages/gui-part3.pkg) + components.dds
+  - Every button carries a tiled grain texture over the whole surface — this is what keeps it from looking flat [IMAGE]
+      = 'bitmap:BtnTextureStandard' = a 128x128 black noise tile (JPEG+alpha, char id 2) in gui/flash/ub_components.swf. Alpha min 14, mean 29, max 140 (so ~11% average black), RGB essentially 0. Drawn with backgroundSize "repeat" over 100% width/height.
+      src gui/unbound/components/buttons.unbound (res/packages/gui-part4.pkg); bitmap in gui/flash/ub_components.swf (res/packages/gui-part2.pkg)
+  - The button 'border' is a separate nine-slice texture called stroke — and it is only two 1px lines, dark on top and white at the bottom [IMAGE]
+      = stroke 160x24 at (547,862). Interior is fully transparent (alpha 0 everywhere between the edges). Top row: #000000 at alpha 143 (56%) / left col #000000 at alpha 133. Bottom row: #FFFFFF at alpha 54 (21%). There is no light outline around the button.
+      src gui/unbound/styles/button_styles.unbound (res/packages/gui-part3.pkg) + components.dds
+  - Hover is an additive-blended white gradient texture, not a colour change [IMAGE]
+      = indicator_over 160x24 at (543,906), blend mode 'add'. Mid-column alpha ramp top→bottom: #F7F4E1/50, #EFEDDB/47, #E7DFCE/43, #D6D1C2/39, #C6C3B5/34, #B0AFA4/29, #9C9E94/24, #919083/19, #84867B/15, #737573/11, #737152/9. Fades in over 0.2s, out over 0.2s.
+      src gui/unbound/styles/button_styles.unbound (res/packages/gui-part3.pkg) + components.dds
+  - Pressed state texture [IMAGE]
+      = indicator_down 160x24 at (382,906): pure #000000 with a top-to-bottom alpha ramp 92, 88, 83, 77, 72, 65, 58, 51, 46, 41, 37 (i.e. 36% at the top falling to 15% at the bottom). Hover layer animates to alpha 0 in 0.1s on press, back to 1 in 0.1s on release.
+      src gui/unbound/styles/button_styles.unbound (res/packages/gui-part3.pkg) + components.dds
+  - Keyboard-focus ring is a salmon edge texture with an off-centre slice rect [IMAGE]
+      = indicator_focus 160x24 at (386,856), scale9grid Rect(15, 7, 135, 5). Interior alpha 0. Top edge #E78E7B at alpha 33, bottom edge #E78E7B at alpha 117, y20 #BB7954 at alpha 16. Animates alpha 0→1 over 0.3s.
+      src gui/unbound/styles/button_styles.unbound (res/packages/gui-part3.pkg) + components.dds
+  - Disabled state is a tiled diagonal hatch texture inset by 1px, not an opacity change [IMAGE]
+      = 'bitmap:BtnDisableTexture' = 15x15 tile, pure #000000, alpha pattern repeating 87,94,86,55,60,91,94,82,54,59,… (i.e. 21%–37% black stripes). Tiled with backgroundSize "repeat", padding 1px.
+      src gui/unbound/styles/button_styles.unbound (res/packages/gui-part3.pkg); bitmap in gui/flash/ub_components.swf (res/packages/gui-part2.pkg)
+  - Button sizes: the only four legal heights and their font sizes
+      = small 16px/12px, medium 24px/14px, large 32px/15px, extra-large 64px/24px. Default button box is 160x30px before a size macro is applied. Side padding 16px, icon-to-text gap 4px, icon aligned left.
+      src gui/unbound/styles/button_styles.unbound (res/packages/gui-part3.pkg); 160x30 default in gui/unbound/components/buttons.unbound (gui-part4.pkg)
+  - Button label text style — all three variants are the same colour, they differ only in the shadow colour
+      = fontFamily ZurichCondBold, textColor #FEFEEC, dropShadow angle 270 blurX 1 blurY 1 strength 1 distance 1 quality 0; shadow colour #660000 for Main, #000000 for Primary and Secondary
+      src gui/unbound/styles/button_styles.unbound (res/packages/gui-part3.pkg)
+  - Resolution of the three font tokens used by every unbound style block
+      = $TitleFont → ZurichCondBold, $FieldFont → ZurichCond, $TextFont → Tahoma. (The separate Gameface/HTML layer uses a different default: Warhelios, with PFDINMax-Compressed, DINRoundPro, Jura and Pacifico also registered.)
+      src res/gui/flash/fontconfig.xml (decompiled sources at C:\Games\World_of_Tanks_EU\wot-src\sources)
+  - StandardWindow chrome is two Flash library symbols, not drawn by the stylesheet at all [IMAGE]
+      = Outer frame = MovieClip 'Window_BG'; inner content panel = 'symbol:Window_BGForm' with backgroundSize "fill". Window_BGForm resolves to the bitmap exported as window_form_bg_new.png in gui/flash/windows.swf.
+      src gui/unbound/views/common/standard_window/standard_window.unbound (res/packages/gui-part4.pkg); symbols in gui/flash/windows.swf (res/packages/gui-part1.pkg)
+  - Measured Window_BG frame bitmap (char 2, 826x390) — an 8px bevelled olive band with a baked outer shadow [IMAGE]
+      = Outside-in on the top edge (x=413): alpha 0,0,0,0,10,18,30,81 then a 1px highlight #E9ECCA at alpha 255 (y=8), then the band #949172, #8F946F, #8C8C6B, #979A78, #919775, #979D7B, #8F9772, #8C8F6F, #88886B, #7E8266, #7B8263, #787B60, #75785D … darkening to #1A1610 at y=375, a 1px #444434 at y=376, then shadow alpha 132,96,68,47,30,18,10,0. Left edge: shadow 0,0,0,10,18,30,47,68 then #413E31 at y=8 then #27271D…#39392C. Interior of the band ≈ #464633 / #3D3D30.
+      src gui/flash/windows.swf (res/packages/gui-part1.pkg), DefineBitsLossless2 char 2 reached via sprite 8 → sprite 7 → shape 3
+  - Measured Window_BGForm / window_form_bg_new.png (char 9, 803x340) — the inner content panel [IMAGE]
+      = Fully opaque (alpha 255). Border from the outside: x0 transparent, x1 #CCCCBF at alpha 20 (7.8%), x2 pure #000000 at alpha 255, then the fill. Fill is a near-black warm olive that lightens slightly downward: #12110C just inside the top edge → #171610 → #1A1812 in the body; centre #191610. Bottom mirrors the top (#000000 at y337, #CCCCBF/20 at y338).
+      src gui/flash/windows.swf (res/packages/gui-part1.pkg), DefineBitsLossless2 char 9
+  - StandardWindow metrics and header typography
+      = window content padding 6px; drag hit area padding 10px with a 30px-high strip; title block paddingLeft 6px paddingTop 4px; title text ZurichCondBold 18px #E9E9DA; button block align right|bottom paddingRight 12px paddingBottom 4px, minimize marginRight 4px; content block padding 4px, marginLeft/Right 5px, marginBottom 9px; entrance alpha 0→1 duration 0.01 delay 0.1
+      src gui/unbound/views/common/standard_window/standard_window.unbound (res/packages/gui-part4.pkg)
+  - The modern dialog has NO window panel — it is a full-screen scrim plus a centred 720px column
+      = scrim backgroundColor 0x7F131210 = #131210 at 49.8% alpha; contentWidth 720px; yOffset 0px (218px only for the quit-game dialog); most presets override the scrim to 0x7F000000 (black at 49.8%), quitGame to 0xFF000000
+      src gui/unbound/views/common/dialog_view/dialog_presets.unbound (res/packages/gui-part1.pkg)
+  - The dialog divider — the one genuinely thin light line in the whole system
+      = 0x19FFFFFF = #FFFFFF at alpha 0x19 = 25/255 = 9.8%, height exactly 1px, 16px above and 24px below
+      src gui/unbound/views/common/dialog_view/dialog_window.unbound (res/packages/gui-part4.pkg) line 198
+  - Dialog button row: role → atlas background mapping, size and gap
+      = minWidth 160px, BUTTON_SIZE_LARGE (32px high, 15px font), horizontal flow with gap 12px; purchase=back_main, submit=back_primary, cancel=back_secondary, research=back_primary_green; title block gap 45, dialogContent gap 12px
+      src gui/unbound/views/common/dialog_view/dialog_window.unbound (res/packages/gui-part4.pkg)
+  - Dialog entrance motion — exact durations and easing
+      = scrim/background alpha 0→1 over 0.8s Easing.cubic_out; content alpha 0→1 and scale 1.1→1.0 over 0.2s after a 0.2s delay, Easing.cubic_out, fixTextJitter=true
+      src gui/unbound/views/common/dialog_view/dialog_window.unbound (res/packages/gui-part4.pkg)
+  - Tooltip window: nine-slice bitmap, paddings, and the measured panel [IMAGE]
+      = Bitmap FWToolTipBgBmp is 233x212, scale9grid Rect(24, 18, 184, 170). Measured: 3-5px of soft outer shadow (alpha 12,23,39,62,92), then a 1px #3C3A30 at alpha 255, then a fast ramp #201F17, #191711, #15150E, #13120C, #12110B to the body #030200 at alpha 249 (97.6%). Window paddings left 20, right 20, top 18, bottom 22; entrance alpha 0→1 over 0.1s; tooltip controller delay 0.4s.
+      src gui/unbound/views/common/tooltip_window/tooltip_window.unbound (res/packages/gui-part4.pkg); bitmap char 2 in gui/flash/guiControlsBattle.swf (res/packages/gui-part2.pkg)
+  - Tooltip content box constraints and the four text roles
+      = maxWidth 310px, minWidth 40px, maxHeight 520px, minHeight 20px. header = MiddleTitleTextStyle (ZurichCondBold 15px #E9E2BF), body = MainTextStyle (ZurichCond 14px #8C8C7E), note = MainTextStyle with marginTop 15px, alert = AlertTextStyle (ZurichCond 14px #EE7000) with marginTop 15px. Separator image tool_tip_separator is 283x1, #312E26 at alpha 165 fading to 0 at both ends.
+      src gui/unbound/views/common/tooltip_window/tooltip_blocks.unbound and simple_tooltip_content.unbound (res/packages/gui-part1.pkg)
+  - PopOver panel: the shadow is baked into a 398x318 texture whose nine-slice corners are 100px [IMAGE]
+      = popoverBg 398x318 at atlas (0,215), scale9grid Rect(100, 100, 200, 130). Measured interior #12110B / #13120D / #151410 at alpha 255; the outer 50-80px is pure #000000 ramping 3, 34, 108 → 255 (a huge soft drop shadow in the bitmap). Layout constants: POP_OVER_SHADOW_OFFSET 60px, POP_OVER_CONTENT_PADDING 20px; arrowDepthOffset 15, arrowHalfWidth 36, minSideOffset 20; close button at right -16px top -16px; entrance alpha 0→1 over 0.1s after 0.1s delay.
+      src gui/unbound/views/common/pop_over_window/pop_over_window.unbound (res/packages/gui-part3.pkg) + components.dds
+  - Context menu panel: nine-slice texture, negative offsets, measured fill [IMAGE]
+      = cm_menu_back 224x148 at atlas (0,781), scale9grid Rect(18, 14, 188, 110). Measured: a 1px-ish lighter rim #1E1D18 at the top and bottom of the opaque region, fill #181915, #151510, #121410, #121210 (alpha 255), then a bottom shadow ramp alpha 100 → 7. Placed with top -6px, bottom 6px, left -12px; window paddingBottom 23px; entrance alpha 0→1 over 0.2s.
+      src gui/unbound/views/common/context_menu_window/context_menu_window.unbound (res/packages/gui-part4.pkg) + components.dds
+  - Context menu item geometry and text [IMAGE]
+      = item height 28px, width 200px, menu padding 17px top and bottom, icon column 24px, label paddingLeft 6px, align left|middle, flow horizontal. Enabled label ZurichCond 13px #969687; disabled ZurichCond 13px #505050. Disabled rows get the cm_item_disabled texture (201x28, black with a banded alpha 20-212 hatch). Sub-items get cm_sub_item_bg (200x28, flat #000000 at alpha 141 = 55%). Separator cm_separate_bg is 200x1, #2E100D. Sub-list opens over 0.2s with Easing.cubic_out.
+      src gui/unbound/styles/context_menu_styles.unbound (gui-part4.pkg), gui/unbound/styles/text_styles.unbound (gui-part3.pkg), gui/unbound/views/common/context_menu_window/context_menu_content.unbound (gui-part3.pkg)
+  - Drop-down list panel: this one IS a flat black fill with a 1px light border — measured, not assumed [IMAGE]
+      = dropDownBg 20x20 at atlas (245,906), scale9grid Rect(5, 5, 13, 13). Fully opaque. Every edge pixel is #424334 and every interior pixel is #000000 — a true 1px #424334 border around solid black. List width = targetWidth - 2, view padding 1px, DROP_DOWN_LIST_MAX_HEIGHT 400px. Opens over 0.3s after a 0.1s delay with Easing.cubic_out; position nudged x+3, y-10.
+      src gui/unbound/views/common/drop_down_menu_window/drop_down_menu_window.unbound (res/packages/gui-part4.pkg) + components.dds
+  - Drop-down item hover is built from three flat blocks with an animated colour offset — the only pure-CSS 'panel with border' in the system
+      = 1px top line 0xFF5B5B44 (#5B5B44), body 0xFF424231 (#424231) at 100% height, 1px bottom line 0xFF2B2B20 (#2B2B20); the whole stack is multiplied by alphaMultiplier 0.7 and an RGB offset animated from -80 to 0 over 0.2s (Easing.cubic_out in, cubic_in out)
+      src gui/unbound/views/common/drop_down_menu_window/drop_down_menu_items.unbound lines 69-91 (res/packages/gui-part1.pkg)
+  - Tab bar surfaces are the rare case of literal colours — and the hover tint is orange at 3%
+      = up and disabled: 0x66000000 = #000000 at alpha 102/255 = 40%. hover and press: 0x08ff5500 = #FF5500 at alpha 8/255 = 3.1%. The SideTabBar container itself is 0x70000000 = black at 43.9%. Item sizes: 67x53 (small) and 100x78 (big), paddingRenderers 10.
+      src gui/unbound/styles/tab_bar_styles.unbound (res/packages/gui-part4.pkg); sizes in gui/unbound/components/side_tab_bar.unbound (gui-part4.pkg)
+  - Text input field: nine-slice texture and measured fill [IMAGE]
+      = back_textfield 171x26 at atlas (0,988), scale9grid Rect(15, 7, 135, 5). Opaque. Top row and left column pure #000000, fill #1B1B12, bottom row #474537 (a light bottom bevel). Text ZurichCond at inputFontSize, #8c8c7e, switching to #595950 when the value is the default; error style #FF0000 at 14px. Heights 32px (font 16) and 64px (font 24). Alert overlay input_alert 221x24 is a red (#8B0C02 / #9C0800) edge glow with a transparent interior.
+      src gui/unbound/styles/input_styles.unbound (gui-part4.pkg) and gui/unbound/components/input.unbound (gui-part4.pkg) + components.dds
+  - Checkbox sizes and the explicit label colour ramp [IMAGE]
+      = sizes 12 / 18 / 24 / 32 px with fontSize 14/14/14/16, textGap 8, labelTopOffset -5 (-6 at XL), focus offsets -3 to -10px, toggleIndicator offsets -11px on all sides. Label colours set imperatively: colorUp=0x8c8c7e, colorOver=0xc8c8b6, colorSelectedUp=0x8c8c7e, colorSelectedOver=0xc8c8b6, colorDisabled=0x37362e. The checked box 'fill' is itself a glow texture: checkbox_m 40x40 is #FF6121 at alpha 24-67, checkbox_m_green is #91FF12 ring around a #1D1B18 alpha-128 core.
+      src gui/unbound/styles/checkbox_styles.unbound (res/packages/gui-part4.pkg) + components.dds
+
+IMAGES:
+  * res/packages/gui-part3.pkg!gui/flash/atlases/components.dds (DXT5 1024x1024 - the master atlas: back_main 160x24@225,781; back_primary @225,806; back_secondary @386,781; back_primary_gold @225,831; back_primary_green @225,856; back_primary_red @225,881; back_ghost 158x24@865,587; stroke 160x24@547,862; indicator_over 160x24@543,906; indicator_down @382,906; indicator_focus @386,856; indicator_alert @386,831; indicator_selected 180x44@201,930; popoverBg 398x318@0,215; popover_arrow_up 301x90@340,624; popover_arrow_left 84x181@399,215; cm_menu_back 224x148@0,781; cm_sub_item_bg 200x28@0,959; cm_item_disabled 201x28@663,587; cm_separate_bg 200x1@340,742; dropDownBg 20x20@245,906; back_textfield 171x26@0,988; input_alert 221x24@340,717; text_btn_stroke 60x40@958,46; botton_back_shine 90x40@547,781; button_back_shine_flipped 90x40@381,534; closeBtnIcon 32x32@480,472; checkbox_m 40x40@979,964; checkbox_m_green 40x40@472,518; item_active_background 100x78@704,912; item_active_highlight 360x500@513,86; item_active_shine 339x168@0,575; tool_tip_separator 283x1@340,715)
+  * res/packages/gui-part3.pkg!gui/flash/atlases/components.xml (the slice table for the above)
+  * res/packages/gui-part2.pkg!gui/flash/ub_components.swf (Flash library for the unbound controls: BtnTextureStandard = char 2, DefineBitsJPEG3, 128x128 noise grain; BtnDisableTexture = char 1, 15x15; InputDisable 8x8; FWSliderSmallThumbBmp 20x28; ScrollBarVThumbUpStyle/OverStyle 13x33; ScrollBarH* 33x13; button_slot_normal/active/disabled 322x36)
+  * res/packages/gui-part1.pkg!gui/flash/windows.swf (StandardWindow chrome: char 2 = the 826x390 frame reached via sprite 8 'Window_BG' -> sprite 7 'Window_BG_Graphic'; char 9 = 'window_form_bg_new.png' 803x340 = sprite 10 'Window_BGForm'; char 1 = the superseded 'window_form_bg.png' 803x340; MinimizeButton/CloseButton/ResizeButton icon bitmaps chars 13,15,18,23,26,30,33,36,40,45)
+  * res/packages/gui-part2.pkg!gui/flash/guiControlsBattle.swf (FWToolTipBgBmp = char 2, 233x212, the tooltip panel; also present in gui-part1.pkg!gui/flash/guiControlsLobbyBattle.swf)
+  * res/packages/gui-part3.pkg!gui/maps/icons/ui_kit/patterns/default_border_pattern.png (64x64 border-image tile)
+  * res/packages/gui-part2.pkg!gui/maps/icons/ui_kit/patterns/default_border_pattern.png
+  * res/packages/gui-part3.pkg!gui/maps/icons/ui_kit/patterns/default_background_pattern.png (1540x716)
+  * res/packages/gui-part3.pkg!gui/maps/icons/ui_kit/patterns/concrete_texture.png (310x140)
+  * res/packages/gui-part3.pkg!gui/maps/icons/ui_kit/patterns/dark_noise.png (32x32)
+  * res/packages/gui-part3.pkg!gui/maps/icons/ui_kit/common/card_border.png (64x64)
+  * res/packages/gui-part3.pkg!gui/maps/icons/ui_kit/common/secondary_border_pattern.png (32x32)
+  * res/packages/gui-part4.pkg!gui/maps/icons/ui_kit/common/primary_background.png (554x258)
+  * res/packages/gui-part2.pkg!gui/maps/icons/ui_kit/common/secondary_background.png (620x280)
+  * res/packages/gui-part3.pkg!gui/maps/icons/ui_kit/button/primary_button_border_pattern.png (32x32)
+  * res/packages/gui-part3.pkg!gui/maps/icons/ui_kit/button/secondary_button_border_pattern.png (64x64)
+  * res/packages/gui-part3.pkg!gui/maps/icons/ui_kit/button/primary_button_background_pattern.png
+  * res/packages/gui-part2.pkg!gui/maps/icons/ui_kit/button/primary_button_scratches.png (160x48)
+  * res/packages/gui-part2.pkg!gui/maps/icons/ui_kit/card/noise_center.png (297x166)
+  * res/packages/gui-part1.pkg!gui/maps/icons/ui_kit/card/noise_inner.png (102x57)
+  * res/packages/gui-part4.pkg!gui/maps/icons/ui_kit/card/noise_outer.png
+  * res/packages/gui-part4.pkg!gui/maps/icons/ui_kit/card/content.png (288x288)
+  * res/packages/gui-part2.pkg!gui/maps/icons/ui_kit/horizontal_tabs/border_inner.png (72x32)
+  * res/packages/gui-part4.pkg!gui/maps/icons/ui_kit/horizontal_tabs/border_outer.png (102x57)
+  * res/packages/gui-part4.pkg!gui/maps/icons/ui_kit/toggle/border.png (32x32)
+  * res/packages/gui-part2.pkg!gui/maps/icons/ui_kit/patterns/disable_overlay_pattern.png (16x16)
+  * C:\Users\antkm\AppData\Local\Temp\claude\c34b64f5b6d05741\d2777902-cc46-4ea0-91ef-99f96c61b1a7\scratchpad\ubwork\crops (PNG crops of every atlas slice listed above, already extracted read-only)
+  * C:\Users\antkm\AppData\Local\Temp\claude\c34b64f5b6d05741\d2777902-cc46-4ea0-91ef-99f96c61b1a7\scratchpad\ubwork\swfbmp (PNGs of BtnTextureStandard, BtnDisableTexture, FWToolTipBgBmp, window frame chars 1/2/9, scrollbar and slot bitmaps)
+  * C:\Users\antkm\AppData\Local\Temp\claude\c34b64f5b6d05741\d2777902-cc46-4ea0-91ef-99f96c61b1a7\scratchpad\ubwork\uikit_png (PNGs of the Gameface ui_kit border/background patterns)
+  * C:\Users\antkm\AppData\Local\Temp\claude\c34b64f5b6d05741\d2777902-cc46-4ea0-91ef-99f96c61b1a7\scratchpad\ubwork\ub\gui\unbound (all 188 .unbound source files extracted from the four gui packages, for direct reading)
+================================================================================================
+ANGLE: textures
+EN UNE PHRASE: The modern chrome has no flat fills and no 1px lines anywhere — every surface and every edge is a bitmap: 9-slice border-image frames whose colour AND alpha vary pixel-by-pixel, photographic concrete grain, white-noise alpha masks, and baked drop shadows. The dark "panel" is a 31%-alpha grain texture letting the live 3D hangar through, not an opaque rectangle.
+
+CORRECTIONS DE NOS HYPOTHESES:
+  ! "Flat dark panels" is wrong on both words. There is no opaque dark fill in the modern lobby ui_kit. The dark surface is gui/maps/icons/ui_kit/common/secondary_background.png, a 620x280 grain bitmap at 31.3% mean alpha (per-pixel 56..82 of 255) composited over the LIVE 3D hangar. Cards go further: .Card_content_b6f6a22a is background-color: rgba(255,255,255,0) at rest and only ever climbs to rgba(255,255,255,0.09) when selected. Painting an opaque dark rectangle kills the scene showing through, which is the single biggest reason a copy reads as "not the client".
+  ! "A thin light border" is wrong. Every border in this UI is a border-image whose source bitmap varies in BOTH colour and alpha pixel by pixel. secondary_border_pattern.png (32x32, slice 4) runs #c3bfbb/a=0x40, #c3beba/a=0xc7, #b3ada8/a=0xd0, #968f88/a=0xc3, #8e867d/a=0xbf across just the first five pixels of its top row. Corners sit at a=0.25 while edge midpoints sit at a=0.79. A `1px solid rgba(...)` can only ever average this away into a dead, even line.
+  ! The corners are deliberately BROKEN, not rounded-and-continuous. gui/maps/icons/ui_kit/patterns/default_border_pattern.png has all four corner pixels at alpha 0.000 — the frame fades out entirely at each corner and only the edge midpoints are solid. Drawing a closed rectangle is the opposite of what the client does.
+  ! Even a 1-pixel line is a bitmap. The scrollbar rail is width: 1rem filled with gui/maps/icons/ui_kit/patterns/dark_noise.png — a 32x32 white-noise tile at alpha 41..69 — taken to opacity 0.5. If the client will not draw a 1px rail as a solid colour, nothing else should be either.
+  ! The modern palette is not dark-only. The surfaces that carry the identity are PHOTOGRAPHIC CONCRETE: default_background_pattern.png is 1540x716 of opaque grey plaster (mean #9d9d9d, luminance 87..200) and primary_background.png is 554x258 of the same material. They are composited with mix-blend-mode: screen at opacity 0.15 (tabs) or straight at opacity 0.48 (light buttons). A flat dark panel has no grain at all, which is why the first attempt reads as plastic.
+  ! A button is not one rectangle, it is a stack. The lobby ui_kit Button is five co-positioned layers: radial-gradient or secondary texture fill, a ::after concrete/noise pass, a border-image frame, a scratches border-image under mix-blend-mode: overlay, and a state overlay. The battle/dialog CButton is likewise five: a 4-slice `fill` border-image back, a soft-light noise pass at exactly 155rem x 31rem, a focus ring, a hover gradient and an active gradient.
+  ! Hover is never a colour swap. In Gameface it is a gradient layer fading 0 -> 1 (linear-gradient(180deg, rgba(252,248,235,0.25) 0%, rgba(252,248,235,0.1) 50%, rgba(255,255,255,0) 100%)); in Scaleform/unbound it is literally an ADDITIVE image — `blend='add'` on indicator_over() plus a second shine bitmap offset 10px outside the control's left edge.
+  ! Disabled is a texture, not an opacity drop. It is a 45-degree black diagonal hatch (disable_overlay_pattern.png, 16x16) tiled at a forced 10rem x 10rem under mix-blend-mode: overlay at opacity 0.12.
+  ! Full-screen windows do not sit on a dark scrim. gui/maps/icons/windows/background.dds is a 1920x1080 opaque, defocused PHOTOGRAPH of a wooden desk with a lit banker's lamp, applied `no-repeat center / cover` by at least a dozen lobby views.
+  ! On the Scaleform side the panel textures already carry their own drop shadow baked in. tooltip_background (233x212) is a ~5px black alpha ramp (12,22,32,63,95) -> a 1px #393837 rim -> flat #181918 interior -> a 7px ramp out the bottom (156,132,83,55,34,21,8). Re-adding a CSS/Flash shadow on top double-darkens it; leaving the ramp out loses the lift entirely.
+  ! Do not guess the 9-slice. The client declares it: BUTTON_BACKGROUND_RECT = "Rect(4,4,152,16)" in gui/unbound/styles/button_styles.unbound, which on a 160x24 slice means exactly 4px on all four sides — the same 4 that Gameface writes as `border-image-slice: 4 fill; border-image-width: 4rem`. Inputs use Rect(15, 7, 135, 5) (asymmetric: left 15, top 7, right 10, bottom 12), and slot frames use Rect(16,16,250,5) WITH padding: -12px so the frame is painted 12px outside the control's own box.
+  ! Text is never pure white and never a plain face. --color-general-primary resolves to #ede6d9, a warm off-white, and the family is PFDINMax — and specifically the Compressed cuts (PFDINMax-CompressedBook / Regular / Medium / SemiBold / Bold). Base is font-size: 14rem with letter-spacing: 0.02em. A default sans at #ffffff is instantly wrong.
+  ! Several "different" textures are the same file. common/primary_background.png, patterns/primary_background_pattern.png and button/primary_button_background_pattern.png are byte-identical (sha1 bd6c28c8c59f), as are common/secondary_background.png and button/secondary_button_background_pattern.png (0f67ecda1bbd), and patterns/default_border_pattern.png and button/secondary_button_border_pattern.png (21f08a9213ff). Four textures, not nine — so a mod only needs to carry a handful of bitmaps to cover the whole kit.
+  ! One asset that looks like chrome is not: gui/maps/icons/ui_kit/card/content.png (288x288) is a demo render of a T-34 on a blue gradient, i.e. a placeholder, not a card background. Do not sample it.
+
+MESURES (33):
+  - Lobby ui_kit dark surface fill (Button secondary, panels) — the "flat dark panel" [IMAGE]
+      = IMAGE gui/maps/icons/ui_kit/common/secondary_background.png, 620x280 RGBA. Measured: NOT flat and NOT opaque. Mean alpha 80/255 = 31.3%, per-pixel alpha varies 56..82. Colour #0c1010–#0d1010 (R<G=B, faint cold cast), luminance range 45. It is a translucent grain laid over whatever is behind (the live 3D hangar). Byte-identical to gui/maps/icons/ui_kit/button/secondary_button_background_pattern.png (sha1 0f67ecda1bbd).
+      src gui/gameface/_dist/production/mono/lobby/chunks/lib.css (lines 219-227) inside gui-part2.pkg; image inside gui-part2.pkg
+  - Lobby ui_kit border — the "thin light border" [IMAGE]
+      = IMAGE gui/maps/icons/ui_kit/common/secondary_border_pattern.png, 32x32, sliced 4. It is a hand-drawn irregular frame: BOTH colour and alpha vary pixel to pixel. Top-left 5x5 verbatim (RGB/alpha hex): y0 = c3bfbb/40 c3beba/c7 b3ada8/d0 968f88/c3 8e867d/bf ; y1 = b3aea7/bf aea8a2/29 00/00 00/00 00/00 ; y2 = b0aaa4/cf 00/00... Corners a=0.25, edge midpoints a=0.75-0.79. Colour family resolves to --color-general-tertiary #8e867d .. #c3bfbb (warm grey). Mean alpha over the whole tile 23.4/255. A solid 1px line cannot reproduce this.
+      src gui/gameface/_dist/production/mono/lobby/chunks/lib.css (lines 254-259) inside gui-part2.pkg; image inside gui-part3.pkg
+  - Light / primary surface — it is photographic concrete, not a colour [IMAGE]
+      = IMAGE gui/maps/icons/ui_kit/common/primary_background.png, 554x258, fully opaque. Visually a scanned concrete/plaster slab with cracks, pits and dark speckles. Mean RGB #b1b1b1, luminance p1=118 p50=181 p99=210 (range 206). Byte-identical (sha1 bd6c28c8c59f) to ui_kit/patterns/primary_background_pattern.png AND ui_kit/button/primary_button_background_pattern.png — one texture, three names. Composited at opacity 0.48 (0.7 on hover) over a radial gradient.
+      src gui/gameface/_dist/production/mono/lobby/chunks/lib.css (lines 206-218) inside gui-part2.pkg; image inside gui-part4.pkg
+  - Scratch overlay on light buttons — a wear layer we had no equivalent of [IMAGE]
+      = IMAGE gui/maps/icons/ui_kit/button/primary_button_scratches.png, 160x48, 98.6% fully transparent. The 1.4% that is drawn is sparse WHITE and BLACK specks/hairlines, alpha 25..255 (median 102). Applied as a 16-slice border-image inside an element whose mix-blend-mode is overlay.
+      src gui/gameface/_dist/production/mono/lobby/chunks/lib.css (lines 274-290) inside gui-part2.pkg; image inside gui-part2.pkg
+  - Light-button rim is a white glow texture, not a line [IMAGE]
+      = IMAGE gui/maps/icons/ui_kit/button/primary_button_border_pattern.png, 32x32, sliced 2. Pure #ffffff throughout; only alpha carries the shape, and it is ~2px thick and uneven: corners a=0.298, top mid a=0.584, left a=0.541, right a=0.757, bottom mid a=0.906. Top-left 4x4 alphas: 4c eb fa ea / eb f8 dc b1 / fe e0 00 00 / e7 a9 00 00. The rim is brightest along the bottom — a baked bottom-lit bevel.
+      src gui/gameface/_dist/production/mono/lobby/chunks/lib.css (lines 236-239) inside gui-part2.pkg; image inside gui-part3.pkg
+  - Default panel/button border texture has TRANSPARENT corners — the frame is deliberately broken [IMAGE]
+      = IMAGE gui/maps/icons/ui_kit/patterns/default_border_pattern.png, 64x64. Corner pixels TL/TR/BL/BR are all #000000 a=0.000 (fully transparent); edge midpoints are #9a938b a=0.722 (top/bottom), #afaaa3 a=0.765 (left), #b4afa9 a=0.776 (right). So the drawn frame fades out at every corner. Byte-identical (sha1 21f08a9213ff) to ui_kit/button/secondary_button_border_pattern.png.
+      src gui/gameface/_dist/production/mono/lobby/chunks/lib.css (lines 1630-1636) inside gui-part2.pkg; image inside gui-part2.pkg
+  - Card / list-item edge — a 1px line of WHITE NOISE at 25% opacity [IMAGE]
+      = IMAGE gui/maps/icons/ui_kit/card/noise_inner.png, 102x57. Every pixel is pure #ffffff; only alpha varies, 15..34 of 255 (median 24, mean 23.6). Used as a 1-slice border-image, so a 1px-tall strip of this noise is tiled along the edge and the whole thing is then taken to opacity 0.25 (0.4 on hover, 0.7 selected). Result is a shimmering, grainy hairline, not a constant rgba colour.
+      src gui/gameface/_dist/production/mono/lobby/chunks/lib.css (lines 2376-2388) inside gui-part2.pkg; image inside gui-part1.pkg
+  - Card inner + outer frame pair (two concentric noise lines at different opacities) [IMAGE]
+      = IMAGES gui/maps/icons/ui_kit/card/noise_center.png and noise_outer.png, both 297x166, both pure #ffffff with alpha-only detail. noise_center: alpha p1=107 p50=151 p99=204 (mean 153.7). noise_outer: alpha p1=15 p50=64 p99=138 (mean 68.9). Drawn as TWO offset 1px frames: center at opacity 0.25 inset top 3rem/right 2rem/bottom 2rem/left 3rem, outer at opacity 0.15 inset top 0/right -1rem/bottom -1rem/left 0.
+      src gui/gameface/_dist/production/mono/lobby/chunks/lib.css (lines 2607-2628) inside gui-part2.pkg; noise_center in gui-part2.pkg, noise_outer in gui-part4.pkg
+  - Card surface fill is a pure alpha wash over the scene, plus a solid-colour hover ladder
+      = Fill is rgba(255,255,255,0) at rest and climbs: hover 0.02, active 0.02, activeHover 0.04, selected 0.07, selectedHover 0.09. The companion solid border ladder is rgba(255,255,255,0) -> hover rgba(255,255,255,0.18) -> selected rgba(255,255,255,0.45). Transition 0.24s ease-out. So a card has NO dark fill of its own at all.
+      src gui/gameface/_dist/production/mono/lobby/chunks/lib.css (lines 2544-2566) inside gui-part2.pkg
+  - The large concrete grain used across tabs and panels [IMAGE]
+      = IMAGE gui/maps/icons/ui_kit/patterns/default_background_pattern.png, 1540x716, opaque, 928 KB — the single largest chrome texture in the client. Visually a photographic concrete slab. Mean RGB #9d9d9d, luminance p1=87 p50=161 p99=200, full range 255. It is composited at opacity 0.15 with mix-blend-mode: screen, i.e. it LIGHTENS the surface with grain; it is never used as a dark fill.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (lines 3800-3807) inside gui-part1.pkg; image inside gui-part3.pkg
+  - Even the 1-pixel scrollbar rail is a bitmap, not a line [IMAGE]
+      = IMAGE gui/maps/icons/ui_kit/patterns/dark_noise.png, 32x32. Pure #ffffff, alpha-only, alpha 41..69 of 255 (median 54, mean 53.9). Painted into an element that is width: 1rem (vertical) or height: 1rem (horizontal) at opacity 0.5. This is the clearest proof that a 1px line is the wrong primitive everywhere in this UI.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (lines 511-516) inside gui-part1.pkg; image inside gui-part3.pkg
+  - Scrollbar thumb = concrete texture + 4-slice border image + inner black [IMAGE]
+      = IMAGES gui/maps/icons/ui_kit/scroll/vertical_texture.png (140x309) and horizontal_texture.png (309x140) as the thumb fill at opacity 0.6 (1.0 active); gui/maps/icons/ui_kit/scroll/border.png (32x32) as border-image-slice: 4 / border-image-width: 4rem / border-image-repeat: round; plus a #000 inner at opacity 0.2 inset 1rem. Grips are gui/maps/icons/ui_kit/scroll/vertical_grip.png drawn at exactly 5rem x 9rem and horizontal_grip.png at 7rem x 6rem.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (lines 331-382) inside gui-part1.pkg; scroll/*.png in gui-part1.pkg and gui-part2.pkg
+  - Disabled state is a 45-degree diagonal hatch bitmap [IMAGE]
+      = IMAGE gui/maps/icons/ui_kit/patterns/disable_overlay_pattern.png, 16x16 — visually a hard black/transparent diagonal stripe tile (confirmed by rendering it at 20x nearest-neighbour). Tiled at an explicit 10rem x 10rem (so it is SCALED DOWN from 16px to 10px) at opacity 0.12 inside the overlay element whose mix-blend-mode is overlay. A sibling 8x8 variant exists at ui_kit/common/disable_overlay_pattern_2.png, and ui_kit/card/disabled_pattern.png (16x16) is the softer card version.
+      src gui/gameface/_dist/production/mono/lobby/chunks/lib.css (lines 280-283) inside gui-part2.pkg; image inside gui-part2.pkg
+  - Battle / dialog CButton is a FIVE-layer stack, all image-driven [IMAGE]
+      = Layers, bottom to top: (1) .CButton_back = border-image-slice: 4 fill, border-image-width: 4rem, source gui/maps/icons/components/button/back_secondary.png (155x31); (2) .CButton_texture = gui/maps/icons/components/button/standard_texture_file.png tiled at exactly 155rem x 31rem with mix-blend-mode: soft-light; (3) focus ring; (4) hover gradient; (5) active gradient. Frame colours measured off back_secondary.png: top row #64635a, side columns #47453e, bottom row #393731, interior darkens #37352f (y1-4) -> #1f1d16 (y15) -> #1d1b14 (y26). back_main.png is a hot orange ramp #f8da79 (top rim) -> #ee7000-family -> #66260b (bottom). The fill region is the part that stretches.
+      src gui/gameface/_dist/production/battle/battle_page/EpicRespawnAmmunitionPanelView/EpicRespawnAmmunitionPanelView.css (lines 1830-1860) inside gui-part4.pkg; identical block in gui/gameface/_dist/production/dialogs/DefaultDialog/DefaultDialog.css lines 86-115; images inside gui-part1/2.pkg
+  - CButton outer shadow, radius and state gradients (exact)
+      = border-radius: 2rem; box-shadow: 0 0 0 1rem rgba(0,0,0, 0.6). Hover layer = linear-gradient(180deg, rgba(252,248,235, 0.25) 0%, rgba(252,248,235, 0.1) 50%, rgba(255,255,255, 0) 100%). Active layer = linear-gradient(180deg, rgba(0,0,0, 0.3) 0%, rgba(0,0,0, 0.15) 100%). Focus = inset 0 0 2rem 1rem rgba(255,85,0, 0.2) (orange #ff5500). Disabled = rgba(0,0,0,0.25) + texture_disable.png at 15rem 15rem. Transition on box-shadow 0.16s ease-in-out. Sizes: extraSmall min-height 17rem pad 0 16rem; small 18rem; medium 32rem pad 0 20rem; large 48rem. Label #f2f2e6, font-weight 700, text-shadow 0 -1rem 1rem #000, letter-spacing 0.03em, transform translateY(-1rem); secondary label rgba(254,254,236, 0.75).
+      src gui/gameface/_dist/production/battle/battle_page/EpicRespawnAmmunitionPanelView/EpicRespawnAmmunitionPanelView.css (lines 1756-1900) inside gui-part4.pkg
+  - Scaleform atlas — this is what a Scaleform mod actually has to match [IMAGE]
+      = ATLAS gui/flash/atlases/components.dds, 1024x1024 DXT5 (1048704 bytes), indexed by gui/flash/atlases/components.xml, 137 named SubTextures. Chrome slices and their rects: tooltip_background x=646 y=624 233x212; popoverBg x=0 y=215 398x318; cm_menu_back x=0 y=781 224x148; back_secondary x=386 y=781 160x24; back_primary x=225 y=806 160x24; back_main x=225 y=781 160x24; back_ghost x=865 y=587 158x24; back_textfield x=0 y=988 171x26; textfield_bg x=704 y=887 160x24; indicator_hover x=386 y=881 160x24; indicator_over x=543 y=906 160x24; indicator_down x=382 y=906 160x24; indicator_focus x=386 y=856 160x24; indicator_selected x=201 y=930 180x44; stroke x=547 y=862 160x24; separator x=0 y=0 940x85; lip_mid x=0 y=86 512x128; tool_tip_separator x=340 y=715 283x1; cm_separate_bg x=340 y=742 200x1; top_balance_bg x=0 y=534 380x40; dropDownBg x=245 y=906 20x20; button_slot_normal x=340 y=587 322x36.
+      src gui/flash/atlases/components.xml and components.dds, both inside gui-part3.pkg
+  - Scaleform 9-slice rects are declared explicitly — stop guessing them
+      = BUTTON_BACKGROUND_RECT = "Rect(4,4,152,16)" on a 160x24 slice, i.e. 4px inset on ALL FOUR sides (right = 160-4-152 = 4, bottom = 24-4-16 = 4). This is the same 4 as the Gameface border-image-slice: 4. Other declared rects: INPUT_SCALE9_RECT = "Rect(15, 7, 135, 5)" (160x24 -> left 15, top 7, right 10, bottom 12); "Rect(6, 6, 145, 21)" for orange_big_normal (157x33 -> 6px all round); "Rect(16,16, 250, 5)" for button_slot_normal (322x36 -> left 16, top 16, right 56, bottom 15) with padding: -12px so the frame is drawn 12px OUTSIDE the control; "Rect(20, 20, 140, 6)" for indicator_selected (180x44); "Rect(5, 5, 150, 14)" for the ghost stroke.
+      src gui/unbound/styles/button_styles.unbound (lines 1-20) inside gui-part3.pkg; slot rects in gui/unbound/styles/slot_button_styles.unbound inside gui-part2.pkg
+  - Scaleform hover is an ADDITIVE image, not a colour change [IMAGE]
+      = The hover state swaps in R.atlases.components.indicator_over() with blend='add' over the same 4,4,152,16 grid. A second shine image (botton_back_shine, 90x40) is also added with blend='add' and pulled 10px outside the left edge via offsets="[-10px, auto, auto, auto, auto, 0px]". Measured from the atlas, indicator_hover (160x24) is a warm-white #e9e4d3 glow rising from the bottom: alpha ramps 0 at y=0 -> 12 at y=7 -> 37 at y=12 -> 61 at y=16 -> 80 at y=22, then 0 at y=23. Peak is 80/255 = 31%.
+      src gui/unbound/styles/button_styles.unbound inside gui-part3.pkg; pixel values measured from gui/flash/atlases/components.dds slice indicator_hover (386,881,160x24) in gui-part3.pkg
+  - Scaleform tooltip panel carries its drop shadow BAKED INTO the texture [IMAGE]
+      = Slice tooltip_background (233x212) measured across the middle row: x0 #000000/a12, x1 a22, x2 a32, x3 a63, x4 a95 — a 5px black shadow ramp — then x5 #393837/a253 (a 1px light-grey rim) then #181918/a255 flat interior. Vertically: y0 a12, y1 a12, y2 a46, y3 #3c3a39/a253 rim, then interior. Bottom: y204 #373734 rim, then y205..y211 alpha 156,132,83,55,34,21,8. So: 1px rim #393837, fill #181918 opaque, surrounded by a ~5px (top ~3px, bottom ~7px) black drop-shadow that is part of the bitmap.
+      src gui/flash/atlases/components.xml + components.dds, both inside gui-part3.pkg
+  - Scaleform context-menu / dropdown panel [IMAGE]
+      = Slice cm_menu_back (224x148): ~11px black shadow ramp (a3 -> a176 at x=11), then x12 #313029/a255 1px light rim, then a VERTICAL GRADIENT interior #26251d (top) -> #212018 -> #1b1a18 -> #1b1912 -> #181612 (bottom) — warm near-black olive, not a single colour. Item metrics from the unbound styles: CONTEXT_MENU_ITEM_HEIGHT 28px, CONTEXT_MENU_ITEM_WIDTH 200px, CONTEXT_MENU_PADDING 17px, CONTEXT_MENU_ICON_WIDTH 24px, CONTEXT_MENU_LABEL_PADDING 6px. Separator is the 200x1 slice cm_separate_bg, not a drawn line.
+      src gui/unbound/styles/context_menu_styles.unbound inside gui-part3.pkg; pixels from gui/flash/atlases/components.dds slice cm_menu_back (0,781,224x148) in gui-part3.pkg
+  - Scaleform text input chrome [IMAGE]
+      = Slice back_textfield (171x26), scanned across: x0 #000000/a255 (1px pure black outer), x1 #424531/a255 (1px warm OLIVE rim, not white/grey), x2-x3 #161710, then #1b1b12 flat fill. Bottom mirrors it: y24 #474537, y25 #000000. So the input frame is black + olive #424531/#474537, fill #1b1b12. Focus overlay uses indicator_focus with scale9 Rect(15, 7, 135, 5).
+      src gui/unbound/styles/input_styles.unbound inside gui-part3.pkg; pixels from gui/flash/atlases/components.dds slice back_textfield (0,988,171x26) in gui-part3.pkg
+  - Gameface popover — opaque dark fill plus a warm-grey texture border at 24% alpha [IMAGE]
+      = IMAGES gui/maps/icons/ui/popover/background.png (280x543, fully OPAQUE #191919, luminance range only 7 — this one really is near-flat) and gui/maps/icons/ui/popover/border.png (377x729, 99.2% transparent; the drawn pixels are #8e867d at alpha 61-66 of 255 = 24-26%). #8e867d is exactly --color-general-tertiary. Shadow: 0 8px 16px -4px rgba(18,17,15,0.2), 0 8px 24px -4px rgba(18,17,15,0.8) — note this one is in px, not rem. Radius 3rem. Divider is rgba(217,217,217, 0.08) at height 1rem.
+      src gui/gameface/_dist/production/mono/lobby/chunks/lib.css (lines 1494-1505) inside gui-part2.pkg; images inside the gui-part*.pkg under gui/maps/icons/ui/popover/
+  - Full-screen modern windows sit on a BLURRED PHOTOGRAPH, not a dark scrim [IMAGE]
+      = IMAGE gui/maps/icons/windows/background.dds, 1920x1080, opaque. It is a defocused photo of a wooden desk with a lit banker's lamp — warm amber light top-right, cool blue-grey falloff left. Sampled: top-left #34373c, left-mid #232e34, centre #34231e, right-mid #35302d, bottom #292829. Used by at least 12 lobby views (BarracksView, CrewPostProgressionView, MemberChangeView, QuickTrainingView, SkillsTrainingView, TankChangeView, ...).
+      src gui/gameface/_dist/production/lobby/crew/BarracksView/BarracksView.css (lines 2496-2501); image gui/maps/icons/windows/background.dds inside gui-part1.pkg
+  - Toggle control — 6-slice border texture + concrete fill, double shadow [IMAGE]
+      = Border: gui/maps/icons/ui_kit/toggle/border.png (32x32) at slice 6 / width 6rem, plus box-shadow: inset 0 0 0 1rem rgba(13,14,16,0.32), 0 0 0 1rem rgba(13,14,16,0.32), background-color rgba(13,14,16,0.32), opacity 0.8 (1.0 on hover/active, 0.6 disabled). Fill when activated: gui/maps/icons/ui_kit/toggle/fill.png (310x140 concrete) over background-color rgba(178,175,171, 0.3) i.e. --color-general-secondary at 30%. Metrics: min-width 38rem, min-height 24rem (small 28rem, medium 48x32rem), padding 0 6rem, border-radius 2rem, background inset 2rem on all sides, transition 0.24s ease-out.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (lines 2283-2300) inside gui-part1.pkg; images inside gui-part4.pkg (border) and gui-part2.pkg (fill)
+  - Toggle bulb indicator is a repeating stripe, not a dot
+      = background: repeating-linear-gradient(to right, #0d0e10, #0d0e10 1rem, #fff 2rem, #fff 10rem, #0d0e10 11rem, #0d0e10 12rem) at height: 1rem — a 12rem-period dash of white between dark #0d0e10 caps.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (lines 2308-2310) inside gui-part1.pkg
+  - Horizontal tab chrome uses TWO different border textures and an asymmetric slice [IMAGE]
+      = IMAGES gui/maps/icons/ui_kit/horizontal_tabs/border_inner.png (72x32) and border_outer.png (102x57). The inner one is applied with an ASYMMETRIC border-image-width: 1rem 1rem 1rem 0 (no left edge) at opacity 0.3 for inactive, and 1rem all round at opacity 0.99 when active. The tab's own solid border is border: 1rem solid rgba(40, 40, 40, 0.6). Background #000 at opacity 0.2, active = var(--color-general-secondary) #b2afab at opacity 0.3, inactive hover #6c6b6a at opacity 0.2. Transition 0.24s ease-out.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (lines 3774-3822) inside gui-part1.pkg; images in gui-part2.pkg (inner) and gui-part4.pkg (outer)
+  - The resolved palette (:root custom properties) — all of it
+      = --color-general-primary #ede6d9 (rgb 237,230,217); --color-general-secondary #b2afab (178,175,171); --color-general-tertiary #8e867d (142,134,125); --color-general-dark #353638 (53,54,56); --color-currency-credits #c5cccc; --color-currency-gold #fecc88; --color-currency-bond #baccbf; --color-currency-combat-experience #dce0e0; --color-currency-free-experience #ecca9d; --color-status-alert #ee7000; --color-status-error #f31201; --color-status-link #fcf6eb; --color-status-done #64ba21; --color-team-killer #09e2ff; --hangar-highlight-shadow: 0rem 0rem 15rem rgba(23,23,23,0.4), 0rem 0rem 5rem rgba(23,23,23,0.4), 0rem 2rem rgba(0,0,0,0.3). Note the whole text palette is WARM OFF-WHITE (#ede6d9), never pure #ffffff.
+      src gui/gameface/_dist/production/mono/lobby/chunks/lib.css (lines 4-35) inside gui-part2.pkg
+  - Typography — family, weights, base size, tracking
+      = font-family: PFDINMax for body/button/input at font-weight 400 with letter-spacing: 0.02em; root font-size: 14rem; root colour var(--color-general-primary) #ede6d9. CJK/Vietnamese/Thai swap to Warhelios with letter-spacing: 0. Registered faces: PFDINMax-CompressedBook (light), -CompressedRegular (normal), -CompressedMedium (medium), -CompressedSemiBold (semi_bold), -CompressedBold (bold) under gui/gameface/fonts/pfdinmax/; Warhelios-Regular.ttf and Warhelios-Bold.ttf under gui/gameface/fonts/. Note the faces are all COMPRESSED (condensed) cuts.
+      src gui/gameface/_dist/production/mono/lobby/chunks/lib.css (lines 47-56) inside gui-part2.pkg; face list from res/gui/flash/fontconfig.xml at C:\Games\World_of_Tanks_EU\wot-src\sources\res\gui\flash\fontconfig.xml
+  - Motion constants actually used by the chrome
+      = Card fill and border, Tab background and border: 0.24s ease-out. Button background/border/overlay: 0.1s ease-out. CButton box-shadow: 0.16s ease-in-out. Scrollbar thumb and rail opacity: 0.2s ease-in; scrollbar bar fade: 200ms ease-in-out. Popover close button opacity: 0.2s ease-in-out. Battle slot transitions: 250ms (fitting), 250ms ease-in (fade).
+      src gui/gameface/_dist/production/mono/lobby/chunks/lib.css inside gui-part2.pkg and gui/gameface/_dist/production/battle/battle_page/EpicRespawnAmmunitionPanelView/EpicRespawnAmmunitionPanelView.css inside gui-part4.pkg
+  - Scroll area edge fade is a mask-image, not a gradient overlay
+      = mask-image: linear-gradient(to bottom, transparent, #000 3%, #000 97%, transparent) for both-ends; to top / to bottom at #000 97% for single-ended. So the content itself is masked at 3% / 97%, which no overlay rectangle can imitate over a moving 3D background.
+      src gui/gameface/_dist/production/mono/lobby/chunks/lib.css (lines 1401-1413) inside gui-part2.pkg
+  - The same concrete source is re-cut at 310x140 for four different controls [IMAGE]
+      = gui/maps/icons/ui_kit/patterns/concrete_texture.png (310x140), ui_kit/radio_button/bg_texture.png (310x140), ui_kit/toggle/fill.png (310x140) and ui_kit/scroll/horizontal_texture.png (309x140) are four DIFFERENT files (sha1 751b516640c5, 7536a0718ad3, 66753b257c48, 31ab3b49e2fb) at the same cut size — per-control crops of one concrete plate. ui_kit/scroll/vertical_texture.png is the 140x309 rotation. concrete_texture.png itself: opaque, mean #b1b1b1, luminance 128..206.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (lines 2251-2257) inside gui-part1.pkg; images across gui-part1/2/3.pkg
+  - Radio button and checkbox frames are textures too [IMAGE]
+      = IMAGES gui/maps/icons/ui_kit/radio_button/rdbn_border.png (24x24) — rendering it shows a hand-drawn RING, uneven in both colour and alpha, not a stroked circle; gui/maps/icons/ui_kit/checkbox/primary_checkbox_border.png (16x16); gui/maps/icons/ui_kit/switcher/primary_border_pattern.png (24x24); gui/maps/icons/ui_kit/checkbox/background.png (32x32), icon_check.png (24x24), primary_overlay.png (8x8). Disabled states have their own bitmaps at two sizes: radio_button/disabled_texture_16x16.png and disabled_texture_20x20.png, and dots at point_16x16.png / point_20x20.png plus _scale2 doubles (32x32 / 40x40) for high-DPI.
+      src gui/gameface/_dist/production/mono/pet_system/chunks/lib.css (lines 1319-1322); images under gui/maps/icons/ui_kit/radio_button/ and /checkbox/ across gui-part1..4.pkg
+  - Card status glows are stacked radial gradients, not a halo colour
+      = Done state: radial-gradient(82% 111% at 50% 145%, rgba(100,186,33,0.05) 0%, rgba(100,186,33,0) 100%), radial-gradient(69% 95% at 50% 145%, rgba(100,186,33,0.2) ...), radial-gradient(86% 117% at 50% 198%, rgba(100,186,33,0.6) ...), radial-gradient(47% 65% at 50% 156%, #64ba21 0%, ...) — FOUR stacked radials anchored below the card (145%/198%/156%). Alert state is the same geometry in #ee7000. Plus filter: blur(17.5rem) on a separate blur element and a 30rem x 1rem bottom shadow linear-gradient(90deg, rgba(0,0,0,0.3) 0%, rgba(0,0,0,0.6) 50%, rgba(0,0,0,0.3) 100%) at opacity 0.8.
+      src gui/gameface/_dist/production/mono/lobby/chunks/lib.css (lines 2460-2520) inside gui-part2.pkg
+
+IMAGES:
+  * res/packages/gui-part2.pkg :: gui/maps/icons/ui_kit/common/secondary_background.png (620x280)
+  * res/packages/gui-part3.pkg :: gui/maps/icons/ui_kit/common/secondary_border_pattern.png (32x32)
+  * res/packages/gui-part4.pkg :: gui/maps/icons/ui_kit/common/primary_background.png (554x258)
+  * res/packages/gui-part3.pkg :: gui/maps/icons/ui_kit/common/card_border.png (64x64)
+  * res/packages/gui-part1.pkg :: gui/maps/icons/ui_kit/common/disable_overlay_pattern_2.png (8x8)
+  * res/packages/gui-part3.pkg :: gui/maps/icons/ui_kit/button/primary_button_border_pattern.png (32x32)
+  * res/packages/gui-part2.pkg :: gui/maps/icons/ui_kit/button/primary_button_scratches.png (160x48)
+  * res/packages/gui-part3.pkg :: gui/maps/icons/ui_kit/patterns/default_background_pattern.png (1540x716)
+  * res/packages/gui-part2.pkg :: gui/maps/icons/ui_kit/patterns/default_border_pattern.png (64x64)
+  * res/packages/gui-part3.pkg :: gui/maps/icons/ui_kit/patterns/concrete_texture.png (310x140)
+  * res/packages/gui-part3.pkg :: gui/maps/icons/ui_kit/patterns/dark_noise.png (32x32)
+  * res/packages/gui-part2.pkg :: gui/maps/icons/ui_kit/patterns/disable_overlay_pattern.png (16x16)
+  * res/packages/gui-part1.pkg :: gui/maps/icons/ui_kit/card/noise_inner.png (102x57)
+  * res/packages/gui-part2.pkg :: gui/maps/icons/ui_kit/card/noise_center.png (297x166)
+  * res/packages/gui-part4.pkg :: gui/maps/icons/ui_kit/card/noise_outer.png (297x166)
+  * res/packages/gui-part3.pkg :: gui/maps/icons/ui_kit/card/disabled_pattern.png (16x16)
+  * res/packages/gui-part1.pkg :: gui/maps/icons/ui_kit/scroll/border.png (32x32)
+  * res/packages/gui-part1.pkg :: gui/maps/icons/ui_kit/scroll/vertical_texture.png (140x309)
+  * res/packages/gui-part2.pkg :: gui/maps/icons/ui_kit/scroll/horizontal_texture.png (309x140)
+  * res/packages/gui-part4.pkg :: gui/maps/icons/ui_kit/scroll/vertical_grip.png (5x9)
+  * res/packages/gui-part1.pkg :: gui/maps/icons/ui_kit/scroll/horizontal_grip.png (7x6)
+  * res/packages/gui-part4.pkg :: gui/maps/icons/ui_kit/toggle/border.png (32x32)
+  * res/packages/gui-part2.pkg :: gui/maps/icons/ui_kit/toggle/fill.png (310x140)
+  * res/packages/gui-part2.pkg :: gui/maps/icons/ui_kit/radio_button/rdbn_border.png (24x24)
+  * res/packages/gui-part1.pkg :: gui/maps/icons/ui_kit/radio_button/bg_texture.png (310x140)
+  * res/packages/gui-part1.pkg :: gui/maps/icons/ui_kit/checkbox/primary_checkbox_border.png (16x16)
+  * res/packages/gui-part3.pkg :: gui/maps/icons/ui_kit/checkbox/background.png (32x32)
+  * res/packages/gui-part1.pkg :: gui/maps/icons/ui_kit/switcher/primary_border_pattern.png (24x24)
+  * res/packages/gui-part2.pkg :: gui/maps/icons/ui_kit/horizontal_tabs/border_inner.png (72x32)
+  * res/packages/gui-part4.pkg :: gui/maps/icons/ui_kit/horizontal_tabs/border_outer.png (102x57)
+  * res/packages/gui-part1.pkg :: gui/maps/icons/ui_kit/close_button/icon_medium.png + _hover + _active (48x48, also 16/24/32/96 sizes)
+  * res/packages/gui-part2.pkg :: gui/maps/icons/components/button/back_secondary.png (155x31)
+  * res/packages/gui-part2.pkg :: gui/maps/icons/components/button/back_primary.png (155x31)
+  * res/packages/gui-part2.pkg :: gui/maps/icons/components/button/back_main.png (155x31)
+  * res/packages/gui-part2.pkg :: gui/maps/icons/components/button/back_primary_green.png (155x31)
+  * res/packages/gui-part2.pkg :: gui/maps/icons/components/button/back_primary_red.png (155x31)
+  * res/packages/gui-part2.pkg :: gui/maps/icons/components/button/standard_texture_file.png (155x31)
+  * res/packages/gui-part2.pkg :: gui/maps/icons/components/button/texture_disable.png (15x15)
+  * res/packages/gui-part*.pkg :: gui/maps/icons/ui/popover/background.png (280x543)
+  * res/packages/gui-part*.pkg :: gui/maps/icons/ui/popover/border.png (377x729)
+  * res/packages/gui-part*.pkg :: gui/maps/icons/ui/popover/popover_arrow.png
+  * res/packages/gui-part*.pkg :: gui/maps/icons/ui/noise_fill.png (48x48)
+  * res/packages/gui-part*.pkg :: gui/maps/icons/ui/background_noise.png (240x240)
+  * res/packages/gui-part*.pkg :: gui/maps/icons/ui/grey_noise.png (100x100) and ui/noise.png (100x100, same mask in black)
+  * res/packages/gui-part1.pkg :: gui/maps/icons/windows/background.dds (1920x1080, blurred photo backdrop)
+  * res/packages/gui-part*.pkg :: gui/maps/icons/windows/window_bg/window_form_bg_new.png (803x340)
+  * res/packages/gui-part*.pkg :: gui/maps/icons/windows/window_bg/Window_BGBitmap.png (826x390)
+  * res/packages/gui-part3.pkg :: gui/flash/atlases/components.dds (1024x1024 DXT5) — the Scaleform chrome atlas
+  * res/packages/gui-part3.pkg :: gui/flash/atlases/components.xml (137 SubTexture rects, index for the above)
+================================================================================================
+ANGLE: type
+EN UNE PHRASE: The modern client's typography is not a new system to reverse-engineer: gui/unbound/styles/text_styles.unbound and gui/html_templates.xml define the client's own current text styles IN the four Scaleform aliases, and the Gameface CSS values match them one for one (label #8C8C7E 14/400/1.3 == MainTextStyle $FieldFont 14 0x8C8C7E; value #E9E2BF == StatsTextStyle; section heading #E9E2BF 15/700/1.15 == MiddleTitleTextStyle $TitleFont 15; dialog title #F2F2F7 36/700 == GrandTitleTextStyle $TitleFont 36). Translation rule: weight 400 -> $FieldFont, weight 600/700 -> $TitleFont, and 1rem == 1px exactly (proven against four assets drawn at natural size), so every CSS number is already a usable px value. What you CANNOT reproduce is the face: the modern UI is PF DIN Max **Compressed**, 32% narrower than ZurichCond and Gameface-only, and the panel edges are 9-slice border-images (4px and 24px slices) over tiled noise with soft-light/overlay blends -- not flat fills with a 1px line. Also: the UI is not uppercase (7 uses of text-transform in the whole tree) and the current primary button is a LIGHT face with #353638 dark text.
+
+CORRECTIONS DE NOS HYPOTHESES:
+  ! "Flat dark panels with a thin light border" is wrong on the border: there is no 1px line anywhere in the modern chrome. Every panel edge is a 9-slice BORDER-IMAGE. Popover: `border-image: url(R.images.gui.maps.icons.ui.popover.border) 4/4rem round` (gui/maps/icons/ui/popover/border.png, 377x729). Vehicle tooltip: `border-image: url(R.images.gui.maps.icons.tooltip.background_with_border) 4 fill/4rem round` (364x139). Extended tooltip: `border-image-slice: 24 fill; border-image-width: 24rem` from the components atlas region tooltip_background (233x212 at x=646,y=624 in gui/flash/atlases/components.dds). Buttons: `border-image: url(...ui_kit.button.primary_button_border_pattern) 2/2rem repeat` (32x32) and `url(...ui_kit.common.secondary_border_pattern) 4/4rem round` (32x32). Tabs: `border-image-source: url(...ui_kit.horizontal_tabs.border_outer); border-image-slice: 1; border-image-width: 1rem; ... opacity: 0.3; mix-blend-mode: color-dodge`. On the Scaleform side the same thing is `scale9grid = "Rect(24, 18, 184, 170)"` on bitmap:FWToolTipBgBmp and `scale9grid="Rect(4,4,152,16)"` on the atlas button backgrounds. A 1px stroke cannot reproduce any of these.
+  ! "Flat" is wrong: nothing in the modern chrome is a solid fill. Every surface carries a tiled noise/grain texture plus a blend mode. Buttons: `background-image: url(R.images.gui.maps.icons.ui_kit.common.primary_background); opacity: 0.48` over a radial gradient, plus a scratch layer `border-image: url(...primary_button_scratches) 16/16rem repeat`, plus for the legacy button `.CButton_texture { background: url(...standard_texture_file); background-size: 155rem 31rem; mix-blend-mode: soft-light }`. Popovers tile `ui/popover/background`. The ui_kit ships a whole noise family: patterns/concrete_texture (310x140), patterns/dark_noise (32x32), card/noise_center, card/noise_inner, card/noise_outer, ui/background_noise, ui/grey_noise, ui/light_noise, ui/noise, ui/noise_fill, ui/widget_noise. Hover states are blended, not re-coloured: `mix-blend-mode: overlay` with `background-color:#fff; opacity:0.4`, and the Scaleform hover is `(hover source="R.atlases.components.indicator_over()" ... blend='add')`.
+  ! "Dark" is wrong for the current ui_kit primary button, which is the most visible control in the new screens: it is a LIGHT face with DARK text. `.Button_base__theme-primary { color: #353638; text-shadow: 0 1rem 0 rgba(255,255,255,0.7); }` over `background-image: radial-gradient(51% 50% at 50% 50%, #d9d2c5 0%, #afb1a4 100%)`. If the redraw makes every button a dark plate with pale text it will read as the old client, not the new one.
+  ! "Light border" misreads the depth model: the lift comes from large soft shadows, not from an edge highlight. Popover: `box-shadow: 0 8px 16px -4px rgba(18,17,15,0.2), 0 8px 24px -4px rgba(18,17,15,0.8)`. Vehicle tooltip: `box-shadow: 0 0 32px rgba(15,15,15,0.6)`. Buttons add a dark halo plus an inset: `box-shadow: 0 0 0 1rem rgba(13,14,16,0.4), inset 0 0 0 1rem rgba(13,14,16,0.32)`. Note these shadow blurs are written in `px`, not `rem`, while everything else in the same rule is `rem` -- so they do not scale with the UI.
+  ! The modern UI is NOT uppercase. `text-transform: uppercase` occurs 7 times in the entire shipped Gameface CSS tree, all of them one-off (a mapbox intro title, a reserves award title, a tech-tree column label, two close-button captions). Window titles, section headings, labels, values, button captions and tooltips are all mixed case. Forcing caps is the fastest way to look unlike the client.
+  ! Text is NOT white. Body copy is a warm olive grey #8C8C7E (646 occurrences of `14rem/400/1.3` in that colour family), values are cream #E9E2BF, headings are #E9E2BF or rgba(238,237,233,0.9), and pure #F2F2F7 is reserved for big titles and emphasised totals. The newer token set is warmer still: #ede6d9 / #b2afab / #8e867d.
+  ! The modern UI is NOT one font family at one weight. It is PF DIN Max **Compressed** -- a very narrow DIN -- in five real weights (Book 350, Regular 400, Medium 500, SemiBold 600, Bold 700), and the design uses 400/500/600/700 freely. The Scaleform aliases offer only ZurichCond and ZurichCondBold, which are two separate families, neither flagged bold in fonts_sd.swf. So weights 500 and 600 have nowhere to land, and `<b>` in Flash markup has no bold face to resolve to -- yet the client's own html_templates.xml writes `<b>` on $TitleFont anyway (e.g. `<font face='$TitleFont' size='22' color='#FFC363'><b>%(message)s</b></font>`). Plan for two weights, not four.
+  ! The Scaleform aliases are not a legacy dead end -- the modern native UI is written in them. gui/unbound/styles/text_styles.unbound defines the client's whole current text-style sheet in terms of $TitleFont / $FieldFont / $TextFont, and gui/html_templates.xml carries the same table in Flash markup. The Gameface CSS values match these one for one: Param_name #8C8C7E 14px == MainTextStyle ($FieldFont 14 0x8C8C7E); Param_value #E9E2BF 14px == StatsTextStyle ($FieldFont 14 0xE9E2BF); Group_name #E9E2BF 15px/700 == MiddleTitleTextStyle ($TitleFont 15 0xE9E2BF); DefaultDialog title #F2F2F7 36px/700 == GrandTitleTextStyle ($TitleFont 36 0xF2F2F7). The translation is mechanical: CSS weight 400 -> $FieldFont, weight 600/700 -> $TitleFont, rem value -> px value unchanged.
+  ! If anyone assumed the CSS `rem` numbers needed converting: they do not. 1rem == 1 logical pixel, verified against four assets drawn at natural size (32rem box / 32px PNG, 90x40rem / 90x40 PNG, 155x31rem / 155x31 PNG, 24rem / 24px PNG) and against the Python that re-emits Flash `<font size="N">` as `font-size: Nrem`. Every number in this report is already in pixels.
+  ! The font that makes the modern UI look modern cannot be reached from Scaleform as shipped. PF DIN Max Compressed and Warhelios exist only as TTFs under gui/gameface/fonts/, registered in the `<gameface>` half of fontconfig.xml; the Scaleform half points at fonts_sd.swf, which embeds only Tahoma, UniversCondC, ZurichCond, ZurichCondBold. A Scaleform redraw gets those four or ships its own font SWF -- there is no third option, and the closest of the four in proportion to PF DIN Max Compressed is $UniversCondC (0.514em 'H' vs 0.430em), the one alias the client itself never uses.
+  ! The window frame is a Flash symbol, not a styled box. The Unbound StandardWindow draws `(mc 'Window_BG')` for the outer frame and `(backgroundImage = 'symbol:Window_BGForm')` for the content well, with a 6px window padding and content margins 5px/5px/9px. Full-screen modern windows (the crew screens) go further and use a full-bleed photo: `background: url('R.images.gui.maps.icons.windows.background') no-repeat center / cover`. There is no panel rectangle to recolour.
+  ! Motion is part of the look and the durations are specific, not generic. ui_kit buttons: `transition: opacity 0.1s ease-out` and `background-color 0.1s ease-out`; cards, tabs and inputs: `0.24s ease-out`; legacy buttons: `0.16s ease-in-out`; popover close: `0.2s ease-in-out`; text-button glow: `.16s`. Dialog entry: `animation-duration: .5s` from `opacity 0 / scale(1.1)`. Scaleform side: background fade `duration=0.8 easing="Easing.cubic_out"`, content `delay=0.2 duration=0.2 from scale 1.1 easing="Easing.cubic_out" fixTextJitter=true`. Tooltips wait `(delay = "0.4")` and fade in over 0.1s.
+
+MESURES (34):
+  - Global text default for every modern (Gameface) view
+      = font-family: PF DIN Max **Compressed** (CSS family name `PFDINMax`), weight 400 = PFDINMax-CompressedRegular.ttf, letter-spacing 0.02em. CJK/TH/VI swap to `Warhelios`, letter-spacing 0.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css lines 50-56 (gui-part1.pkg); family->file resolved in res/gui/flash/fontconfig.xml
+  - Font-weight -> actual face map (declared weights are real files, not synthesis)
+      = 300/350 -> PFDINMax-CompressedBook (usWeightClass 350); 400 -> CompressedRegular (400); 500 -> CompressedMedium (500); 600 -> CompressedSemiBold (600); 700 -> CompressedBold (700). All five ship.
+      src res/gui/flash/fontconfig.xml (loose on disk, NOT packaged; verbatim XML copy at wot-src/sources/res/gui/flash/fontconfig.xml); OS/2 usWeightClass read from the TTFs in gui-part2/gui-part4.pkg
+  - The rem unit: 1rem == 1 logical pixel, exactly
+      = Root is `font-size: 14rem`; every size in every modern view is in `rem`, and `rem` resolves 1:1 to the assets' natural pixels. Proof: `.TextButton_icon { width: 32rem; height: 32rem }` with components/text_button/back.png = 32x32 px; `.TextButton_shine { width: 90rem; height: 40rem }` with text_button/shine.png = 90x40 px; `.CButton_texture { background-size: 155rem 31rem }` with components/button/standard_texture_file.png = 155x31 px; `.Popover_close { width: 24rem; height: 24rem }` with ui/popover/close_button.png = 24x24 px. Python confirms the same equivalence when it re-emits old Flash markup: `result['fontSize'] = ('{}rem').format(attrs.get('size'))`.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css lines 39-48 (gui-part1.pkg); PNG dimensions read from gui-part1..4.pkg; wot-src/sources/res/scripts/client/gui/impl/lobby/platoon/view/slot_label_html_handler.py:20
+  - Label (a parameter name) -- the single most reusable modern pair, half 1
+      = #8C8C7E, 14px, weight 400, line-height 1.3
+      src gui/gameface/_dist/production/lobby/hangar/subViews/VehicleParams/VehicleParams.css line 509 (gui-part2.pkg)
+  - Value -- the modern pair, half 2
+      = #E9E2BF, 14px, weight 400, line-height 1.3
+      src gui/gameface/_dist/production/lobby/hangar/subViews/VehicleParams/VehicleParams.css line 493 (gui-part2.pkg)
+  - Section heading
+      = #E9E2BF, 15px, weight 700, line-height 1.15
+      src gui/gameface/_dist/production/lobby/hangar/subViews/VehicleParams/VehicleParams.css line 583 (gui-part2.pkg)
+  - Emphasised value on a section heading row
+      = #F2F2F7, 15px, weight 700, line-height 1.15
+      src gui/gameface/_dist/production/lobby/hangar/subViews/VehicleParams/VehicleParams.css line 640 (gui-part2.pkg)
+  - Panel / popover title -- the closest modern analogue to a window title on a small panel
+      = rgba(238,237,233,0.9) = #EEEDE9 at 90%, 18px, weight 600 (the 700 is overridden on the next line), line-height 1 (the 1.3em is overridden), letter-spacing 0.02em. At the `mediaMedium` breakpoint it becomes 22px / 600; at `mediaLarge` the tracking tightens to 0.01em.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css line 1002 (gui-part1.pkg)
+  - Panel / popover subtitle
+      = var(--color-general-tertiary) = #8e867d, 16px, weight 400, line-height 1.3em, letter-spacing 0.02em. 18px at `mediaLarge`.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css line ~1022 (gui-part1.pkg); token defined line 9
+  - Big window / dialog title
+      = #F2F2F7, 36px, weight 700, line-height 1.1, margin-bottom 17px. At the short-dialog breakpoint: #F2F2F7, 24px, 700, 1.2.
+      src gui/gameface/_dist/production/dialogs/DefaultDialog/DefaultDialog.css (gui-part1.pkg)
+  - Dialog body and footer text
+      = body #8C8C7E, 16px, 400, line-height 1.25; footer #C9C9B6, 16px, 400, 1.25
+      src gui/gameface/_dist/production/dialogs/DefaultDialog/DefaultDialog.css (gui-part1.pkg)
+  - Tooltip body text and tooltip box metrics
+      = #8C8C7E, 14px, weight 400, line-height 1.3; box width 350px, padding 21px 20px 23px
+      src gui/gameface/_dist/production/lobby/common/tooltips/ExtendedTextTooltip/ExtendedTextTooltip.css (gui-part1.pkg)
+  - Tooltip row: label vs value vs block heading (the current vehicle tooltip)
+      = row label var(--color-general-tertiary) = #8e867d, 18px/400/1.3em; row value inherits var(--color-general-primary) = #ede6d9; block heading rgba(238,237,233,0.9), 18px, weight 600, 1.3em; tooltip header name 24px/600
+      src gui/gameface/_dist/production/mono/hangar/vehicle_tooltip/vehicle_tooltip.css (gui-part2.pkg)
+  - Button caption, CURRENT ui_kit button -- the primary button has DARK text on a LIGHT face
+      = primary: color #353638, weight 600, text-shadow 0 1px 0 rgba(255,255,255,0.7), letter-spacing 0.02em. secondary: color rgba(237,230,217,0.9), weight 500, text-shadow 0 1px 0 rgba(13,14,16,0.4). Sizes by button size: extraSmall 18px / small 20px / medium 24px / large 28px. Button box heights 24/32/40/48px, side padding 8/16/24/40px, border-radius 2px.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg)
+  - Button caption, legacy Gameface CButton (still used in dialogs)
+      = #f2f2e6, weight 700, line-height 1.2, letter-spacing 0.03em, text-shadow 0 -1px 1px #000 (and #600 for main/primaryRed, #1c2502 for primaryGreen), baseline nudged with transform: translateY(-1px). Sizes 12/14/15/18px for xs/s/m/l; secondary variant drops the colour to rgba(254,254,236,0.75).
+      src gui/gameface/_dist/production/dialogs/DefaultDialog/DefaultDialog.css (gui-part1.pkg)
+  - Button caption on the Scaleform/Unbound side (what the old screens actually run)
+      = $TitleFont, 0xFEFEEC, with a 1px hard drop shadow: angle 270, distance 1, blur 1x1, strength 1, quality 0, colour 0x660000 for the `Main` theme and 0x000000 for Primary/Secondary. Caption size comes from the button size preset, not the style.
+      src gui/unbound/styles/button_styles.unbound lines 134-148 (gui-part3.pkg)
+  - Button size presets on the Scaleform/Unbound side (height + caption size together)
+      = small 16px tall / 12px text; medium 24px / 14px; large 32px / 15px; extraLarge 64px / 24px. A `Small/Medium/Large` macro in the same file disagrees slightly (12/14/16px), so the SIZE_* dicts are the ones to trust -- they are what the dialog buttons pass.
+      src gui/unbound/styles/button_styles.unbound lines 243-246 (gui-part3.pkg)
+  - Window title on the Scaleform/Unbound side -- StandardWindow
+      = $TitleFont, 18px, 0xE9E9DA, left-aligned, padding-left 6px / padding-top 4px inside a 6px-padded window frame
+      src gui/unbound/views/common/standard_window/standard_window.unbound (gui-part4.pkg)
+  - Tooltip role map on the Scaleform/Unbound side -- header / body / note / alert, named styles
+      = header = MiddleTitleTextStyle ($TitleFont 15px 0xE9E2BF); body = MainTextStyle ($FieldFont 14px 0x8C8C7E); note = MainTextStyle with a 15px top gap; alert = AlertTextStyle ($FieldFont 14px 0xEE7000). Window padding 20/20/18/22px, fade-in 0.1s, hover delay 0.4s.
+      src gui/unbound/views/common/tooltip_window/simple_tooltip_content.unbound (gui-part1.pkg); styles in gui/unbound/styles/text_styles.unbound (gui-part3.pkg); window in gui/unbound/views/common/tooltip_window/tooltip_window.unbound (gui-part4.pkg)
+  - Dialog title and message on the Scaleform/Unbound side
+      = title = GrandTitleTextStyle ($TitleFont 36px 0xF2F2F7), centred, margin-top -20px; message = HighlightTextStyle ($FieldFont 16px 0xE9E2BF), centred. Divider 1px 0x19FFFFFF (white at 9.8%), margin 16px top / 24px bottom. Buttons BUTTON_SIZE_LARGE, min-width 160px, 12px gap.
+      src gui/unbound/views/common/dialog_view/dialog_window.unbound (gui-part4.pkg)
+  - The client's live Scaleform text-style table, written in the four aliases -- this is the authoritative bridge
+      = gui/html_templates.xml holds the `lobby/textStyle` set that gui/shared/formatters/text_styles.py resolves, and its values are byte-identical to text_styles.unbound and to the Gameface CSS. Excerpt (one entry per style, in order): $TitleFont 73 #F2F2F7 (epicTitle) / 73 #f5eed5 / 56 #F2F2F7 (heroTitle) / 56 #f5eed5 / 56 #09e2ff (TK) / 36 #F2F2F7 (grandTitle) / 36 #f5eed5 / 36 #ff2717 / 28 #F2F2F7 (superPromoTitle) / 24 #F2F2E7 (promoTitle); $FieldFont 24 #FEFEEC (promoSubTitle); $TitleFont 18 #E9E2BF (highTitle) / 18 #CBAC77 (accented) / 18 #8C8C7E (disabled) / 15 #E9E2BF (middleTitle); $FieldFont 14 #8C8C7E (main) / 16 #8C8C7E (mainBig) / 14 #595950 (standard) / 14 #37362E (disabled) / 16 #E9E2BF (highlight) / 14 #E9E2BF (stats) / 14 #EE7000 (alert) / 14 #ff2717 (error) / 14 #CBAC77 (neutral) / 14 #A29B70 (defRes) / 12 #8C8C7C (counter); $TextFont 11 #497212 and 11 #595950 (ping).
+      src gui/html_templates.xml (gui-part3.pkg, packed-section XML); consumer at wot-src/sources/res/scripts/client/gui/shared/formatters/text_styles.py
+  - How the client itself writes a title+label+value stack in Scaleform markup -- copy this shape
+      = Title $TitleFont 18 #fdf4ce, subtitle $FieldFont 14 #998f7c, numeric $TextFont 12 #fdf4ce, unit caption $TextFont 11 #7b7969. Note the mixed alias use in a single tooltip.
+      src gui/html_templates.xml (gui-part3.pkg)
+  - The client disables kerning and pins leading in its own Scaleform text -- do the same or your text will not line up with theirs
+      = KERNING="0" and LEADING="1" on every TEXTFORMAT the client emits; INDENT/LEFTMARGIN/RIGHTMARGIN all 0. Vertical spacing is done with a tiny invisible line, not with leading: <FONT FACE="$TextFont" SIZE="5">&nbsp;</FONT> or <font size='3' face='$TitleFont'>&nbsp;</font>.
+      src gui/html_templates.xml (gui-part3.pkg)
+  - The four Scaleform aliases, resolved
+      = $TitleFont -> ZurichCondBold; $FieldFont -> ZurichCond; $TextFont -> Tahoma; $UniversCondC -> UniversCondC. Font library is fonts_sd.swf. There is a single <config><name>All</name> block, so the mapping is the same in every locale. Gameface's default family is separately set to Warhelios via <deffontfamily>.
+      src res/gui/flash/fontconfig.xml (loose on disk; byte-identical content verified against the packed copy in the live install)
+  - What the Scaleform font library actually contains, with measured metrics
+      = Exactly four DefineFont3 families, none flagged bold: Tahoma (2804 glyphs, asc 1.001em desc 0.207em lead 0.208em, 'H' advance 0.676em), UniversCondC (389 glyphs, asc 0.888 desc 0.250 lead 0.139, 'H' 0.514em), ZurichCond (508 glyphs, asc 1.020 desc 0.237 lead 0.257, 'H' 0.569em), ZurichCondBold (508 glyphs, same vertical metrics, 'H' 0.593em). Only 389-508 glyphs in the condensed faces, so exotic characters will fall back.
+      src res/gui/flash/fonts_sd.swf, parsed DefineFont3/DefineFontName tags
+  - Width mismatch between the modern face and the aliases -- the number you need to calibrate a redraw
+      = PF DIN Max Compressed Regular: upem 1000, cap height 696 (0.696em), x-height 494, 'H' advance 430 (0.430em), ascender 1015 / descender -325. ZurichCond 'H' is 0.569em -- 32% WIDER at the same px size. UniversCondC 'H' is 0.514em -- 20% wider, the closest of the four. Warhelios Regular 'H' is 0.585em (upem 2048, cap 1475, x-height 1094). So setting $FieldFont at the modern CSS px size will render visibly wider and shorter-looking than the client's own modern text; the ratio to match apparent width with $UniversCondC is 0.430/0.514 = 0.84x.
+      src gui/gameface/fonts/pfdinmax/PFDINMax-CompressedRegular.ttf (gui-part4.pkg), head/hhea/OS2/cmap/hmtx tables; Zurich/Univers from res/gui/flash/fonts_sd.swf
+  - $UniversCondC is declared and shipped but the client never asks for it
+      = Zero references in any .xml / .unbound / .css / .json inside gui-part1..4.pkg (exhaustive scan), none in html_templates.xml, none in the formatters. It exists only in fontconfig.xml and as glyphs in fonts_sd.swf. It is also the one embedded face whose proportions are closest to the modern PF DIN Max Compressed -- free headroom nobody is using.
+      src res/gui/flash/fontconfig.xml; absence verified by scanning every .xml/.unbound/.css/.json in gui-part1.pkg..gui-part4.pkg for 'UniversCondC' and 'ZurichCond' (0 hits)
+  - $TextFont (Tahoma) has exactly two jobs in the modern client
+      = The ping readout at 11px (#497212 good / #595950 standard) and the whole drop-down menu at 12px (#969687 normal, #FFFFFF pressed/selected, #595950 disabled at alpha 0.6, selected gets a white 5x5 glow at strength 0.5). Nothing else uses it. Using Tahoma for body text is wrong for the modern look.
+      src gui/unbound/styles/text_styles.unbound (gui-part3.pkg); consumers in gui/unbound/styles/drop_down_styles.unbound (gui-part2.pkg)
+  - Control-label colours are set in code, not in a text style -- the exact three states
+      = checkbox/toggle label: normal 0x8C8C7E, hover 0xC8C8B6, selected-normal 0x8C8C7E, selected-hover 0xC8C8B6, disabled 0x37362E. Label font $FieldFont at 14px (16px for the 32px box). Box sizes 12/18/24/32px with label baseline offsets -5/-5/-5/-6px and an 8px text gap.
+      src gui/unbound/styles/checkbox_styles.unbound (gui-part4.pkg)
+  - Tab caption
+      = weight 600, line-height 1.15, 16/18/20px for small/medium/large, colour #ede6d9 with the content block at opacity 0.7 idle and 0.9 active-or-hover (so the effective idle colour is #ede6d9 at 70%). Tab row heights 44/50/54px, side padding 10px.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css (gui-part1.pkg)
+  - Semantic colour names the client uses for text, as literals
+      = white #F2F2F7, whiteOrange #FEFEEC, whiteSpanish #E9E2BF, par #8C8C7E, parSecondary #595950, parTertiary #37362E, red #FF2717, redDark #B70000, yellow #FEAB34, orange #EE7000, cream #FFDD99, brown #CBAC77, greenBright #80D43A, green #7AB300, greenDark #497212, blueBooster #CCFFFF, blueTeamkiller #09E2FF, cred #CED9D9, gold #FFC363, bond #C9C9B6, prom #A29B70. The newer token set adds: --color-general-primary #ede6d9, -secondary #b2afab, -tertiary #8e867d, -dark #353638, --color-status-error #f31201, --color-status-done #64ba21, --color-status-link #fcf6eb.
+      src gui/gameface/_dist/production/lobby/common/tooltips/ExtendedTextTooltip/ExtendedTextTooltip.css (gui-part1.pkg); tokens in gui/gameface/_dist/production/mono/hangar/chunks/lib.css lines 4-35 (gui-part1.pkg)
+  - Text-button / link caption -- the glow is the whole identity of this control
+      = $FieldFont 12px 0xFFDD99 with a red bloom: dropShadow blur 10x10, strength 1.5, distance 1, colour 0xFF0000, quality 0. Disabled and secondary label: $FieldFont 12px 0x8C8C7C at alpha 0.6. Gameface equivalent is #FFDD99 with a seven-layer rgba(255,42,0,...) text-shadow, hover #fffa9f; the info variant is #CCFFFF with a blue shadow.
+      src gui/unbound/styles/button_styles.unbound lines 182-196 (gui-part3.pkg); Gameface twin in gui/gameface/_dist/production/dialogs/DefaultDialog/DefaultDialog.css (gui-part1.pkg)
+  - Type size is responsive by resolution tier -- the modern UI changes size, the old screens cannot
+      = Breakpoint classes mediaMedium / mediaLarge / mediaLargeWidth / mediaExtraLargeWidth re-declare sizes on the same elements: the hangar nav bar goes 18 -> 22 -> 26px, the header currency value 18 -> 22 -> 26px, the popover title 18 -> 22px, the popover subtitle 16 -> 18px, the header button caption 23 -> 30px. If the redraw is fixed-size it will look right at exactly one resolution tier.
+      src gui/gameface/_dist/production/mono/hangar/header/header.css (gui-part1.pkg / gui-part2.pkg)
+  - Tooltip and popover panels are BORDER-IMAGES, so no text metric is enough -- you must honour the slice [IMAGE]
+      = Popover: `border-image: url(ui/popover/border) 4/4rem round` over a tiled `ui/popover/background`, border-radius 3px, box-shadow 0 8px 16px -4px rgba(18,17,15,0.2) + 0 8px 24px -4px rgba(18,17,15,0.8), header padding 12px, body padding 24px, divider 1px rgba(217,217,217,0.08), close 24x24px at top 8px / right 8px. Vehicle tooltip: `border-image: url(tooltip/background_with_border) 4 fill/4rem round`, width 420px, margin 18px 12px 20px, box-shadow 0 0 32px rgba(15,15,15,0.6). Extended tooltip: `border-image-source: url('R.atlases.components.tooltip_background'); border-image-slice: 24 fill; border-image-width: 24rem`. Scaleform side: `bitmap:FWToolTipBgBmp` with `scale9grid = "Rect(24, 18, 184, 170)"`.
+      src gui/gameface/_dist/production/mono/hangar/chunks/lib.css lines 1058-1071 (gui-part1.pkg); gui/gameface/_dist/production/mono/hangar/vehicle_tooltip/vehicle_tooltip.css (gui-part2.pkg); gui/gameface/_dist/production/lobby/common/tooltips/ExtendedTextTooltip/ExtendedTextTooltip.css (gui-part1.pkg); gui/unbound/views/common/tooltip_window/tooltip_window.unbound (gui-part4.pkg)
+
+IMAGES:
+  * gui/maps/icons/ui/popover/border.png (377x729) - gui-part1.pkg - popover/panel border, slice 4, repeat round
+  * gui/maps/icons/ui/popover/background.png (280x543) - gui-part4.pkg - popover fill, tiled center/contain
+  * gui/maps/icons/ui/popover/close_button.png (24x24) - gui-part2.pkg - popover close glyph
+  * gui/maps/icons/tooltip/background_with_border.png (364x139) - gui-part2.pkg - current tooltip frame, slice 4 fill
+  * gui/flash/atlases/components.dds + gui/flash/atlases/components.xml - gui-part3.pkg - the Scaleform control atlas; regions needed: tooltip_background (x646 y624 233x212), stroke (x547 y862 160x24), text_btn_stroke (x958 y46 60x40), back_main (x225 y781 160x24), back_primary (x225 y806 160x24), back_secondary (x386 y781 160x24), back_primary_red (x225 y881 160x24), back_primary_green (x225 y856 160x24), back_primary_gold (x225 y831 160x24), back_ghost (x865 y587 158x24), indicator_over (x543 y906 160x24), indicator_down (x382 y906 160x24), indicator_focus (x386 y856 160x24), indicator_selected (x201 y930 180x44), indicator_alert (x386 y831 160x24)
+  * gui/maps/icons/ui_kit/button/primary_button_border_pattern.png (32x32) - gui-part3.pkg - current primary button border, slice 2, repeat
+  * gui/maps/icons/ui_kit/button/primary_button_scratches.png (160x48) - gui-part2.pkg - primary button scratch overlay, slice 16, repeat
+  * gui/maps/icons/ui_kit/common/primary_background.png (554x258) - gui-part4.pkg - primary button grain, opacity 0.48
+  * gui/maps/icons/ui_kit/common/secondary_border_pattern.png (32x32) - gui-part3.pkg - secondary button + list border, slice 4, round
+  * gui/maps/icons/ui_kit/common/secondary_background.png (620x280) - gui-part2.pkg - secondary surface grain
+  * gui/maps/icons/ui_kit/common/card_border.png (64x64) - gui-part3.pkg - card border
+  * gui/maps/icons/ui_kit/patterns/concrete_texture.png (310x140) - gui-part3.pkg
+  * gui/maps/icons/ui_kit/patterns/dark_noise.png (32x32) - gui-part3.pkg
+  * gui/maps/icons/ui_kit/patterns/disable_overlay_pattern.png (16x16) - gui-part2.pkg - drawn at 10x10rem, opacity 0.12
+  * gui/maps/icons/ui_kit/horizontal_tabs/border_outer.png (102x57) - gui-part4.pkg - tab row border, slice 1, color-dodge, opacity 0.3
+  * gui/maps/icons/ui_kit/horizontal_tabs/border_inner.png (72x32) - gui-part2.pkg - per-tab border, slice 1
+  * gui/maps/icons/ui_kit/close_button/icon_small.png (24x24) - gui-part3.pkg - 1x close glyph
+  * gui/maps/icons/ui_kit/close_button/icon_medium.png (48x48) - gui-part1.pkg - the 'upscale' close glyph
+  * gui/maps/icons/components/button/back_main.png (155x31) - gui-part4.pkg - legacy button face, border-image-slice 4 fill
+  * gui/maps/icons/components/button/standard_texture_file.png (155x31) - gui-part1.pkg - legacy button grain, mix-blend-mode soft-light
+  * gui/maps/icons/components/button/texture_disable.png - gui-part1.pkg - disabled tile at 15x15rem
+  * gui/maps/icons/components/text_button/back.png, close.png, info.png (each 32x32) and back_hover.png, close_hover.png, info_hover.png, shine.png (90x40) - gui-part1/2/4.pkg - text-button icons and glow
+  * gui/maps/icons/windows/window_bg/Window_BGBitmap.png (826x390) and window_form_bg_new.png (803x340) - gui-part2/gui-part4.pkg - the Scaleform window frame and content well behind symbol:Window_BG / symbol:Window_BGForm
+  * gui/maps/icons/windows/background.dds - full-bleed backdrop used by the modern full-screen windows
+  * gui/gameface/fonts/pfdinmax/PFDINMax-CompressedRegular.ttf, -CompressedMedium.ttf, -CompressedSemiBold.ttf, -CompressedBold.ttf (gui-part4.pkg) and -CompressedBook.ttf (gui-part4.pkg), -CompressedBold.ttf also in gui-part2.pkg - the modern UI font; Gameface-only, not reachable from Scaleform
+  * gui/gameface/fonts/Warhelios-Regular.ttf, Warhelios-Bold.ttf - gui-part2.pkg - Gameface default family and CJK fallback
+  * res/gui/flash/fonts_sd.swf (loose on disk, not packaged) - the only Scaleform font library: Tahoma, UniversCondC, ZurichCond, ZurichCondBold

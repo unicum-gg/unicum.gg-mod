@@ -112,17 +112,62 @@ TEXTURES = {
 
 # ------------------------------------------------------------- the structure
 
-#: Rules read off the screens rather than off a stylesheet, because they are
-#: what makes a drawing read as native or not.
+#: Rules read out of the shipped stylesheets and the ui_kit bitmaps. Three of
+#: them correct what a first look at the screens suggested, and those are
+#: marked, because a wrong rule held confidently is what produced two frames
+#: that did not read as the client.
 STRUCTURE = (
-    'Sharp corners. Nothing in the modern interface is rounded.',
-    'One pixel borders. Never two, never a glow.',
-    'A selected thing gets a lighter fill AND a brighter border, nothing else.',
-    'Labels and tabs are uppercase, condensed, letter-spaced.',
-    'Values are mixed case and brighter than their labels.',
-    'A separator is one low-contrast line, not a gap.',
-    'Grain is present but never legible as a pattern.',
+    'NOTHING is an opaque fill. The dark surface is a grain bitmap at about '
+    '31% alpha over the live hangar, and a card sits at rgba(255,255,255,0) '
+    'until it is selected. An opaque rectangle kills the scene behind, which '
+    'is the first reason a copy reads as a mod.',
+    'NO border is a line. Every one is a border-image whose bitmap varies in '
+    'colour AND alpha pixel by pixel. A 1px stroke can only average that into '
+    'a dead even edge.',
+    'The corners are deliberately BROKEN. default_border_pattern.png has all '
+    'four corner pixels at alpha 0 and its edge midpoints at 184..198. The '
+    'frame fades at the angles. A closed rectangle is the opposite.',
+    'CORRECTED: there IS a radius, 2rem on a button, not sharp corners.',
+    'CORRECTED: the primary button is LIGHT with dark #353638 text on a '
+    'radial gradient #d9d2c5 to #afb1a4. Dark plates with pale text read as '
+    'the OLD client.',
+    'CORRECTED: the interface is NOT uppercase. Seven uses of text-transform '
+    'in the whole tree.',
+    'A state change is a blend, never a colour swap: hover is #fff at 40% in '
+    'mix-blend-mode overlay plus the texture going 0.48 to 0.70, and the '
+    'border-image opacity going 0.8 to 1. Transitions are 0.1s ease-out.',
+    '1rem is exactly 1 pixel, so every number in the CSS is already usable.',
 )
+
+#: The type, measured. The modern face is PF DIN Max Compressed, which the
+#: Scaleform side cannot ask for; what it CAN ask for maps one to one, because
+#: gui/unbound/styles/text_styles.unbound and gui/html_templates.xml define the
+#: same styles in the four aliases.
+TYPE = {
+    'family': 'PFDINMax (Compressed cuts only)',
+    'letter_spacing': '0.02em',
+    'base_size': '14rem, and 1rem is 1px',
+    'weight 400': '$FieldFont',
+    'weight 600 or 700': '$TitleFont',
+    'label': '#8C8C7E 14/400/1.3, the same as MainTextStyle',
+    'value': '#E9E2BF, the same as StatsTextStyle',
+    'section heading': '#E9E2BF 15/700/1.15, the same as MiddleTitleTextStyle',
+    'dialog title': '#F2F2F7 36/700, the same as GrandTitleTextStyle',
+}
+
+#: Button geometry, read off the kit.
+BUTTON = {
+    'radius': '2rem',
+    'heights': '24 / 32 / 40 / 48rem',
+    'padding': '0 8 / 0 16 / 0 24 / 0 40rem',
+    'font sizes': '18 / 20 / 24 / 28rem',
+    'primary face': 'radial-gradient(51% 50% at 50% 50%, #d9d2c5, #afb1a4)',
+    'primary text': '#353638 with text-shadow 0 1rem 0 rgba(255,255,255,.7)',
+    'primary texture': 'ui_kit/common/primary_background.png at opacity .48',
+    'border': 'border-image primary_button_border_pattern 2/2rem repeat',
+    'halo': 'box-shadow 0 0 0 1rem rgba(13,14,16,.4)',
+    'states': 'border-image opacity: rest .8, hover 1, active .9, disabled .5',
+}
 
 #: Fonts, as gui/flash/fontconfig.xml declares them. The four aliases are what
 #: every Scaleform text field asks for; the names resolve inside

@@ -1,37 +1,33 @@
-"""Draw the window frame in the client's own modern language.
+"""Draw the window frame the way the client draws its own: out of its textures.
 
-Replaces char 2 of gui/flash/windows.swf, the 826x390 olive brushed-metal panel
-that `Window_BG` stretches into the frame of every window in the game, old
+Replaces char 2 of gui/flash/windows.swf, the 826x390 olive panel that
+`Window_BG` stretches into the frame of every window in the game, old
 Scaleform screens and modern Unbound ones alike.
 
-THE GEOMETRY IS NOT FREE. Window_BG carries a nine-slice grid of left 24,
-right 799, top 30, bottom 347:
+TWO ATTEMPTS WERE WRONG BEFORE THIS ONE, and the measurements say why.
 
-    rows   0..29    the title bar, never stretched
-    rows  30..346   the body, stretched vertically
-    rows 347..389   the footer strip, never stretched
-    cols   0..23    the left edge, never stretched
-    cols 799..825   the right edge, never stretched
+  A flat fill. There is no opaque fill anywhere in the modern kit. The dark
+  surface is gui/maps/icons/ui_kit/common/secondary_background.png, a 620x280
+  grain bitmap whose own alpha averages 31%, composited over the LIVE hangar.
+  Cards go further and sit at rgba(255,255,255,0) until they are selected.
+  Painting an opaque rectangle kills the scene behind, and that is the first
+  reason a copy reads as a mod rather than as the client.
 
-A line that must stay one pixel belongs in a fixed band. A gradient may cross a
-stretched band, because scaling a gradient is invisible; a pattern may not,
-because scaling a pattern is a smear.
+  A one-pixel line. Every border in the kit is a border-image whose bitmap
+  varies in colour AND alpha pixel by pixel, and the corners are DELIBERATELY
+  BROKEN: measured on default_border_pattern.png, all four corner pixels are
+  at alpha 0 while the edge midpoints are at 184..198 of 255. The frame fades
+  out at the angles and is only firm along the sides. A closed rectangle is
+  the opposite of what the client does.
 
-WHAT CHANGED AFTER THE FIRST ATTEMPT, and why:
+So this composites the client's own bitmaps rather than drawing shapes:
+a tiled grain for the face, and a nine-sliced border-image for the edge, with
+the real per-pixel alpha of both.
 
-  The ground was flat. The client's is not: measured across three modern
-  screens it runs #1C1E1F cool at the top to #22201D warm at the bottom. It is
-  a vignette, and flat read as dead next to it.
-
-  There was one border weight. The client has three, and the choice is the
-  grammar: #1F2122 at rest, two levels off its ground and barely seen;
-  #545455 for a thing that CONTAINS; #959595 and brighter for a thing that is
-  SELECTED. A window frame is a container, so it takes the middle one.
-
-  The grain was invented, and a cheap generator made a visible checker. The
-  client ships its own, gui/maps/icons/ui_kit/card/noise_center.png, white
-  noise carried in the alpha channel. Using theirs is both more faithful and
-  one less thing of ours to be wrong.
+THE GEOMETRY IS STILL NOT FREE. Window_BG's nine-slice is left 24, right 799,
+top 30, bottom 347. The top 30 rows are the title bar and never stretch, so
+the edge bands and the divider live inside the fixed margins, while the middle
+may only hold things that survive being scaled.
 """
 import os
 import sys
@@ -43,73 +39,111 @@ from PIL import Image
 import tokens as T  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-NOISE = os.path.join(HERE, 'reference', 'ui_kit', 'card__noise_center.png')
+KIT = os.path.join(HERE, 'reference', 'ui_kit')
 
 _GRID = T.GRIDS['Window_BG']
 W, H = _GRID['image']
 TOP, BOTTOM = _GRID['top'], _GRID['bottom']
 
-#: How much of the client's grain to let through. Their cards use it as a
-#: border-image at a quarter opacity; a whole window face is far more area, so
-#: it takes much less before it stops being grain and starts being noise.
-GRAIN = 0.05
+#: The client's own dark surface and its own frame, by the names it ships them
+#: under. `4/4rem round` is how the CSS slices the border pattern, and 1rem is
+#: one pixel, proven against four assets drawn at natural size.
+GRAIN = 'common__secondary_background.png'
+BORDER = 'common__secondary_border_pattern.png'
+SLICE = 4
+
+#: How much of the grain to let through. Its own alpha is about 31% over the
+#: hangar, which is right for a card sitting on the scene. A window carries
+#: dense text, so it needs more body behind it: this is the one number that is
+#: a judgement rather than a measurement, and it is the one to tune.
+FACE_ALPHA = 0.82
 
 
-def gradient(y):
-    """The ground at a row, cool at the top and warm at the bottom."""
-    t = y / float(H - 1)
-    return tuple(int(round(a + (b - a) * t))
-                 for a, b in zip(T.SURFACE_TOP, T.SURFACE_BOTTOM))
+def load(name):
+    path = os.path.join(KIT, name)
+    if not os.path.isfile(path):
+        raise SystemExit('missing %s; run the ui_kit extraction first' % path)
+    return Image.open(path).convert('RGBA')
+
+
+def tiled(texture, w, h):
+    """The texture repeated to fill w by h, as the client tiles its grain."""
+    out = Image.new('RGBA', (w, h))
+    tw, th = texture.size
+    for y in range(0, h, th):
+        for x in range(0, w, tw):
+            out.paste(texture, (x, y))
+    return out
+
+
+def border_image(src, w, h, slice_px):
+    """A nine-sliced frame, the way `border-image: ... N/Nrem round` draws one.
+
+    The four corners are placed unscaled, and each edge is TILED along its
+    length rather than stretched, which is what `round` means and what keeps
+    the grain the same size everywhere. The middle is left empty: the frame is
+    an edge, not a fill.
+    """
+    sw, sh = src.size
+    s = slice_px
+    out = Image.new('RGBA', (w, h))
+
+    corners = {
+        (0, 0): src.crop((0, 0, s, s)),
+        (w - s, 0): src.crop((sw - s, 0, sw, s)),
+        (0, h - s): src.crop((0, sh - s, s, sh)),
+        (w - s, h - s): src.crop((sw - s, sh - s, sw, sh)),
+    }
+    top = src.crop((s, 0, sw - s, s))
+    bottom = src.crop((s, sh - s, sw - s, sh))
+    left = src.crop((0, s, s, sh - s))
+    right = src.crop((sw - s, s, sw, sh - s))
+
+    span = w - 2 * s
+    for x in range(s, s + span, top.size[0]):
+        out.paste(top, (x, 0))
+        out.paste(bottom, (x, h - s))
+    span = h - 2 * s
+    for y in range(s, s + span, left.size[1]):
+        out.paste(left, (0, y))
+        out.paste(right, (w - s, y))
+    for pos, piece in corners.items():
+        out.paste(piece, pos)
+    # The edges were tiled past the corners; put the corners back on top, which
+    # is also the order the renderer draws them in.
+    return out
 
 
 def main():
-    img = Image.new('RGBA', (W, H))
-    px = img.load()
+    grain = load(GRAIN)
+    frame = load(BORDER)
+
+    face = tiled(grain, W, H)
+    px = face.load()
     for y in range(H):
-        row = gradient(y) + (T.WINDOW_ALPHA,)
         for x in range(W):
-            px[x, y] = row
+            r, g, b, a = px[x, y]
+            px[x, y] = (r, g, b, min(255, int(a + (255 - a) * FACE_ALPHA)))
 
-    # The client's own grain, tiled and barely let through.
-    if os.path.isfile(NOISE):
-        noise = Image.open(NOISE).convert('RGBA')
-        nw, nh = noise.size
-        npx = noise.load()
-        for y in range(H):
-            for x in range(W):
-                a = npx[x % nw, y % nh][3]
-                lift = int(round((a - 128) * GRAIN / 4.0))
-                r, g, b, al = px[x, y]
-                px[x, y] = (max(0, min(255, r + lift)),
-                            max(0, min(255, g + lift)),
-                            max(0, min(255, b + lift)), al)
-    else:
-        print('  no %s; drawing without the client grain' % NOISE)
+    img = Image.alpha_composite(face, border_image(frame, W, H, SLICE))
 
-    def line(x0, y0, x1, y1, colour):
-        for x in range(x0, x1 + 1):
-            for y in range(y0, y1 + 1):
-                px[x, y] = colour + (T.LINE_ALPHA,)
-
-    # A window CONTAINS, so its edge takes the container weight.
-    edge = T.BORDER_CONTAINER
-    line(0, 0, W - 1, 0, edge)
-    line(0, H - 1, W - 1, H - 1, edge)
-    line(0, 0, 0, H - 1, edge)
-    line(W - 1, 0, W - 1, H - 1, edge)
-
-    # Under the title and over the footer: one low-contrast line, which is how
-    # the client separates a header from what it heads. Both in fixed bands, so
-    # they stay one pixel at any window height.
-    line(1, TOP - 1, W - 2, TOP - 1, T.DIVIDER)
-    line(1, BOTTOM, W - 2, BOTTOM, T.DIVIDER)
+    # The one line the client does draw: a divider between a header and what it
+    # heads. Taken from the border pattern's own midpoint, so it is the same
+    # material as the frame rather than a colour of ours. Both dividers sit in
+    # fixed bands, so they stay one pixel at any window height.
+    mid = frame.load()[frame.size[0] // 2, 0]
+    px = img.load()
+    for x in range(SLICE, W - SLICE):
+        for y in (TOP - 1, BOTTOM):
+            px[x, y] = mid
 
     out = os.path.join(HERE, 'frame_new.png')
     img.save(out)
+    alphas = [px[x, y][3] for y in range(0, H, 7) for x in range(0, W, 7)]
     print('  %s  %dx%d' % (out, W, H))
-    print('  ground %s -> %s, edge %s, divider %s'
-          % (T.hexed(T.SURFACE_TOP), T.hexed(T.SURFACE_BOTTOM),
-             T.hexed(edge), T.hexed(T.DIVIDER)))
+    print('  face from %s, frame from %s sliced %d' % (GRAIN, BORDER, SLICE))
+    print('  alpha min %d max %d mean %d  (it is NOT opaque, and that is the point)'
+          % (min(alphas), max(alphas), sum(alphas) // len(alphas)))
 
 
 if __name__ == '__main__':
