@@ -34,7 +34,28 @@ screen.
 
 The UI pass is what this window actually needed. Without it the garage's own
 interface, and the ESC menu the settings window opens over, stay perfectly
-sharp behind a translucent panel.
+sharp behind a translucent panel, and the menu's button plates read as grey
+blocks straight across the settings text.
+
+AND IT IS HUNG ON `__init__`, NOT ON `_populate`, which looks wrong and is the
+whole trick. ElementBlurAdapter blurs every CURRENT child of the container at
+`ownLayer`, so the answer depends on whether this window is a child of that
+container yet when the blur is built:
+
+    patched at _populate, ownLayer 10   the window blurs ITSELF, unreadable
+    patched at _populate, ownLayer 9    the window is sharp, the ESC menu is
+                                        sharp too: it sits at 10, with us
+    patched at __init__,  ownLayer 10   the window is sharp and the ESC menu
+                                        is a soft blur behind it
+
+All three were tried in the running client, in that order. The third is the
+one that does what the restyle is for, and it works because `__init__` runs
+before the window is attached: the children captured are the ones that were
+already there, which is exactly the menu this window opened from.
+
+That is an ordering fact about the client rather than a contract, so it is
+written down here and it fails quietly: a blur that cannot be built is logged
+and the window opens without it.
 
 A BLUR MUST BE FINISHED. BlurManager keeps weak references and nothing calls
 `fini` for you, so a dropped CachedBlur leaves the engine's blur switched on
@@ -46,18 +67,20 @@ import logging
 
 _logger = logging.getLogger(__name__)
 
-#: The Flash pass over the views beneath the window, and what it costs to get
-#: wrong. AS3's ElementBlurAdapter blurs every container whose `layer` is
-#: BELOW this one, plus every child of the container whose layer EQUALS it,
-#: and it reads `numChildren` off that container with no null check: a layer
-#: nothing sits on raises inside the client's own code.
+#: The Flash pass, and the layer it works from. Ten, because the settings
+#: window's own parent window reports layer 10, read out of the running client
+#: rather than assumed, and because of the ordering in the module docstring:
+#: at `__init__` time ten means everything that is ALREADY on that layer,
+#: which is the ESC menu, and not this window.
 #:
-#: Nine, because the settings window's own parent window reports layer 10,
-#: read out of the running client rather than assumed. Ten would blur the
-#: window along with everything else, which is why the client's own dialogs
-#: pass `layer - 1`. Watched at 9: the garage behind goes soft, the window
-#: stays sharp, nothing is raised.
-OWN_LAYER = 9
+#: The client's own dialogs pass `layer - 1`. They can: they are built after
+#: being attached, so they have to exclude themselves by layer. This one
+#: excludes itself by being early.
+#:
+#: Not a free number either way. ElementBlurAdapter reads `numChildren` off
+#: the container at this layer with no null check, so a layer nothing sits on
+#: raises inside the client's own code.
+OWN_LAYER = 10
 
 #: How soft, and how long it takes to get there. CachedBlur takes these
 #: directly and never reads gui/blur_settings.xml: the aliases in that file
@@ -79,13 +102,15 @@ class WindowBlur(object):
 
     def install(self):
         from gui.Scaleform.daapi.view.common.settings.SettingsWindow import SettingsWindow
-        self._session.patch(SettingsWindow, '_populate', self._wrap_populate)
+        # __init__ rather than _populate, and the docstring says why at length.
+        self._session.patch(SettingsWindow, '__init__', self._wrap_init)
         self._session.patch(SettingsWindow, '_dispose', self._wrap_dispose)
         self._session.on_close(self._release_all)
 
-    def _wrap_populate(self, original):
+    def _wrap_init(self, original):
+        """Before the window is attached, which is the point. See the module."""
 
-        def _populate(view, *args, **kwargs):
+        def __init__(view, *args, **kwargs):
             result = original(view, *args, **kwargs)
             try:
                 self._hold(view)
@@ -93,7 +118,7 @@ class WindowBlur(object):
                 _logger.exception('could not blur behind the settings window')
             return result
 
-        return _populate
+        return __init__
 
     def _wrap_dispose(self, original):
 
