@@ -131,7 +131,7 @@ were read.
 | `draw_buttons.py` | `ButtonNormal`, `ButtonBlack` | 161 184, 191 194 197 |
 | `draw_controls.py` | `CheckBox`, `ScrollBar` | 142 145 148, 64 69 73 77 |
 | `draw_lobby.py` | `DropdownMenuUI`, `Slider` | 504 507 513, 142 145 152 |
-| `recolour.py` | `FieldSet` | its one solid fill |
+| `recolour.py` | `FieldSet`, `FieldSet_Line`, `FieldSetBg` | the four sides of a group box, three symbols |
 
 ## Transparency: the knob is not where it looks
 
@@ -235,7 +235,11 @@ and wrong.
   wrong if forgotten.
 - `recolour.py` rewrites a vector control's fill colours in place and refuses
   to write unless the body came back the same length. A `FieldSet` is one
-  shape with one solid fill; no bitmap swap can reach it.
+  shape with one solid fill; no bitmap swap can reach it. The box round a
+  group of settings takes three rules, because the top line, the other three
+  sides and the legend's rule are three different symbols, and the second of
+  them keeps its colour in a style array declared halfway through its shape
+  records rather than in the tag's head.
 - `audit.py` asks the library what is left. It runs three tests, and each of
   the last two was added because the one before it reported a clean library
   while something was still wrong on screen:
