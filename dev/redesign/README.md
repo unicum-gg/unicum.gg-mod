@@ -67,10 +67,12 @@ instantiates `Window_BG`, `Window_BGForm`, `CloseButton` and `MinimizeButton`
 as Flash movie clips. There is no separate modern chrome to copy. The modern
 chrome **is** this one.
 
-## The four rules the drawing obeys
+## The five rules the drawing obeys
 
-They are not preferences. Each is read out of the stylesheets the client ships
-in `res/packages/gui-part*.pkg`, and each one overturned an earlier attempt.
+Four are read out of the stylesheets the client ships in
+`res/packages/gui-part*.pkg`, and each one overturned an earlier attempt. The
+fifth, **no grain**, is the one place this restyle deliberately departs from
+what the client does, and it says why.
 
 **Nothing is an opaque fill.** The dark surface of a modern panel is
 `ui_kit/common/secondary_background.png`, a 620x280 grain bitmap whose own
@@ -83,6 +85,36 @@ colour *and* alpha pixel by pixel, and the corners are deliberately broken:
 measured on `default_border_pattern.png`, all four corner pixels are at alpha 0
 while the edge midpoints are at 184..198. A one-pixel stroke can only average
 that into a dead even edge.
+
+**No grain.** This one is NOT read out of the client's stylesheets, it
+overrules them. The surface textures are dust, specks and hairline scratches:
+`secondary_background.png` runs from alpha 0 to 82, so every mark is a hole.
+That is invisible in the client, because behind every surface it uses sits the
+hangar, sharp and far louder than a scratch. Put a blurred backdrop behind a
+window instead and the field goes smooth, every speck becomes the most
+structured thing in it, and the window reads as dirty glass. Reported on
+2026-12-04 as stains and confirmed by matching the marks on screen against the
+texture's own alpha, scratch for scratch.
+
+So `kit.uniform` replaces a texture that is grain and nothing else with its own
+average, and `kit.degrain` keeps the gradient and takes only the high
+frequencies off one that has both. The alpha does not change, so the rule above
+still holds: the scene comes through exactly as much as it did.
+
+The line to not cross is between grain and SHAPE. A 32x32 border pattern varies
+enormously pixel to pixel because it is an edge, and a gradient across a 1540px
+plate is a decision. The test is a large surface plus a high spread in what a
+3px blur removes, measured on alpha and on luma:
+
+| texture | gradient | grain | |
+|---|---|---|---|
+| `common__secondary_background` | none | 3.90 a | `uniform` |
+| `patterns__dark_noise` | none | 3.34 a | `uniform` |
+| `checkbox__background` | none | 3.48 a | `uniform` |
+| `patterns__default_background_pattern` | 15.29 L | 10.15 L | `degrain` |
+| `common__primary_background` | 13.05 L | 8.62 L | `degrain` |
+| `scroll__vertical_texture` | 5.40 L | 3.17 L | `degrain` |
+| `popover__background` | none | 0.74 a | already clean |
 
 **A state change is a blend or an opacity, never a new colour.** A button on
 hover is the same plate with `rgba(237,230,217,.32)` over it and its border

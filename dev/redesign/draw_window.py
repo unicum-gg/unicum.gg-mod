@@ -21,8 +21,26 @@ TWO ATTEMPTS WERE WRONG BEFORE THIS ONE, and the measurements say why.
   the opposite of what the client does.
 
 So this composites the client's own bitmaps rather than drawing shapes:
-a tiled grain for the face, and a nine-sliced border-image for the edge, with
-the real per-pixel alpha of both.
+the face taken from the client's own surface texture, and a nine-sliced
+border-image for the edge, with the real per-pixel alpha of both.
+
+AND THE FACE IS NOW THAT TEXTURE'S AVERAGE, NOT THE TEXTURE. Read the
+argument above carefully: what it actually proves is that the face must not
+be OPAQUE. It says nothing about the grain, and the grain is what had to go.
+
+secondary_background.png is dust, specks and hairline scratches; its alpha
+runs from 0 to 82, so every mark is a hole. In the client that is invisible,
+because behind every surface it is used on sits the hangar, sharp and far
+louder than a scratch. Put a blurred backdrop behind the window instead and
+the field goes smooth, every speck becomes the most structured thing in it,
+and the window reads as dirty glass. Reported on 2026-12-04 as stains, and
+confirmed by matching the marks on screen against the texture's own alpha,
+scratch for scratch.
+
+kit.uniform keeps the colour and the density the client chose and drops the
+dirt. It is not a flat fill in the sense the paragraph above rejects: the
+alpha is the texture's own average, 80 of 255, so the scene still comes
+through exactly as much as it did.
 
 THE GEOMETRY IS STILL NOT FREE. Window_BG's nine-slice is left 24, right 799,
 top 30, bottom 347. The top 30 rows are the title bar and never stretch, so
@@ -138,7 +156,7 @@ def main():
     grain = load(GRAIN)
     frame = load(BORDER)
 
-    face = tiled(grain, W, H)
+    face = tiled(kit.uniform(grain), W, H)
     px = face.load()
     for y in range(H):
         for x in range(W):

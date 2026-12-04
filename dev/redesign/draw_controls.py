@@ -84,7 +84,7 @@ RAIL_OPACITY = 0.5
 def checkbox_box(w, h):
     """char 148: the box at rest."""
     layers = [
-        kit.tiled(kit.load('checkbox__background.png'), w, h),
+        kit.tiled(kit.uniform(kit.load('checkbox__background.png')), w, h),
         kit.inner_shadow(w, h, CHECK_INSET[0], CHECK_INSET[1], spread=1),
         kit.opacity(kit.border_image(kit.load('checkbox__primary_checkbox_border.png'),
                                      w, h, CHECK_SLICE), 0.9),
@@ -119,7 +119,7 @@ def checkbox_tick(w, h):
 def thumb(w, h):
     """char 73 and char 69's taller sibling: the draggable thumb."""
     layers = [
-        kit.opacity(kit.repeat_y(kit.load('scroll__vertical_texture.png'), w, h),
+        kit.opacity(kit.repeat_y(kit.degrain(kit.load('scroll__vertical_texture.png')), w, h),
                     THUMB_TEXTURE_OPACITY),
         kit.stroke(w, h, THUMB_INNER[0], THUMB_INNER[1], width=1, inset=1),
         kit.border_image(kit.load('scroll__border.png'), w, h, 1),
@@ -140,7 +140,7 @@ def rail(w, h):
     says the same thing from the other side: `.VerticalBar_rail { width: 1rem }`
     inside a `.VerticalBar { width: 9rem }`.
     """
-    line = kit.opacity(kit.tiled(kit.load('patterns__dark_noise.png'), w, h), RAIL_OPACITY)
+    line = kit.opacity(kit.tiled(kit.uniform(kit.load('patterns__dark_noise.png')), w, h), RAIL_OPACITY)
     return kit.flatten(w, h, [line], T.BACKDROP)
 
 

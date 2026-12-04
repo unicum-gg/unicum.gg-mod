@@ -72,7 +72,7 @@ BUTTONS = {
 
 def button(state, size):
     w, h = size
-    layers = [kit.cover(kit.load('common__secondary_background.png'), w, h)]
+    layers = [kit.cover(kit.uniform(kit.load('common__secondary_background.png')), w, h)]
     if state == 'over':
         layers.append(kit.solid(w, h, HOVER[0], HOVER[1]))
     if state == 'down':

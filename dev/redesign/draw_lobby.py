@@ -72,7 +72,7 @@ FILL = (0xB2, 0xAF, 0xAB)
 def field(w, h):
     """char 504: the dropdown at rest, which is a secondary button."""
     layers = [
-        kit.cover(kit.load('common__secondary_background.png'), w, h),
+        kit.cover(kit.uniform(kit.load('common__secondary_background.png')), w, h),
         kit.inner_shadow(w, h, INSET[0], INSET[1], spread=1),
         kit.opacity(kit.border_image(kit.load('common__secondary_border_pattern.png'),
                                      w, h, SLICE), 0.9),
@@ -115,7 +115,8 @@ def thumb(w, h):
     """char 152: the light primary button, with the kit's grip on it."""
     layers = [
         kit.radial_gradient(w, h, PRIMARY_FACE[0], PRIMARY_FACE[1]),
-        kit.opacity(kit.cover(kit.load('common__primary_background.png'), w, h),
+        kit.opacity(kit.cover(kit.degrain(kit.load('common__primary_background.png'),
+                                          wrap=False), w, h),
                     PRIMARY_TEXTURE_OPACITY),
         kit.border_image(kit.load('button__primary_button_border_pattern.png'), w, h, 2),
     ]
@@ -141,7 +142,7 @@ def field_disabled(w, h):
     """The same field with its border at .6, which is the kit's whole idea of
     disabled: an opacity, not a different drawing."""
     layers = [
-        kit.cover(kit.load('common__secondary_background.png'), w, h),
+        kit.cover(kit.uniform(kit.load('common__secondary_background.png')), w, h),
         kit.inner_shadow(w, h, INSET[0], INSET[1], spread=1),
         kit.opacity(kit.border_image(kit.load('common__secondary_border_pattern.png'),
                                      w, h, SLICE), 0.6),

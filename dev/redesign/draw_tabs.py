@@ -107,7 +107,7 @@ def window_tab(state, size):
     layers = [
         kit.stroke(w, h, BORDER[0], BORDER[1], width=1, inset=1),
         kit.solid(w, h, rgb, alpha),
-        (kit.opacity(kit.repeat_y(kit.load('patterns__default_background_pattern.png'), w, h),
+        (kit.opacity(kit.repeat_y(kit.degrain(kit.load('patterns__default_background_pattern.png')), w, h),
                      PATTERN_OPACITY), 'screen'),
         kit.opacity(kit.border_image(kit.load('horizontal_tabs__border_inner.png'), w, h, 1),
                     INNER_OPACITY[state]),
@@ -171,7 +171,7 @@ def tab(position, state, w, h):
     layers = [
         kit.stroke(w, h, BORDER[0], BORDER[1], width=1, inset=1),
         kit.solid(w, h, rgb, alpha),
-        (kit.opacity(kit.repeat_y(kit.load('patterns__default_background_pattern.png'), w, h),
+        (kit.opacity(kit.repeat_y(kit.degrain(kit.load('patterns__default_background_pattern.png')), w, h),
                      PATTERN_OPACITY), 'screen'),
     ]
     if state == 'down':

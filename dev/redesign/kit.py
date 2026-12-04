@@ -41,6 +41,68 @@ def load(name):
     return Image.open(path).convert('RGBA')
 
 
+# ------------------------------------------------------------------ cleaning
+#
+# The client's surface textures are not flat colour. They carry grain: dust,
+# specks, hairline scratches, scuffed patches. Measured as the spread of what
+# a 3px blur removes, on the assets this restyle composites:
+#
+#     common__secondary_background        3.90 alpha, no gradient under it
+#     patterns__default_background        5.55 alpha, 10.15 luma, over a real gradient
+#     common__primary_background          2.86 alpha,  8.62 luma, over a real gradient
+#     patterns__dark_noise                3.34 alpha, nothing under it
+#     checkbox__background                3.48 alpha, nothing under it
+#     popover__background                 0.74 alpha, already clean
+#
+# That grain is invisible in the client, because what sits behind every one of
+# those surfaces is the hangar: busy, sharp, and far louder than a scratch. It
+# stops being invisible the moment there IS no hangar behind it, which is what
+# the window's blurred backdrop did. Every speck then becomes the most
+# structured thing in a smooth field, and the window reads as dirty glass.
+#
+# The restyle is modern, and modern surfaces are clean. So the grain comes
+# out. The distinction that matters is between grain and SHAPE: a 32x32 border
+# pattern varies enormously from pixel to pixel because it is an edge, and a
+# gradient across a 1540px plate is a design decision. Only the high
+# frequencies go.
+
+
+def uniform(img):
+    """The texture replaced by its own average, at the same size.
+
+    For a texture that is grain and nothing else. What is left is the colour
+    and the density the client chose, with none of the dirt.
+    """
+    pixels = list(img.convert('RGBA').getdata())
+    n = float(len(pixels))
+    mean = tuple(int(round(sum(p[i] for p in pixels) / n)) for i in range(4))
+    return Image.new('RGBA', img.size, mean)
+
+
+def degrain(img, radius=10, wrap=True):
+    """The grain removed, the gradient kept.
+
+    For a texture whose low frequencies are a real gradient. A blur wide
+    enough to erase specks and scratches is still far narrower than anything
+    drawn on purpose across hundreds of pixels.
+
+    `wrap` tiles the texture three by three and blurs the middle copy, so a
+    texture meant to repeat has no seam at the join and no darkened edge from
+    the blur running off the end. Turn it off for one that is scaled to fill
+    rather than repeated.
+    """
+    from PIL import ImageFilter
+    img = img.convert('RGBA')
+    if not wrap:
+        return img.filter(ImageFilter.GaussianBlur(radius))
+    w, h = img.size
+    big = Image.new('RGBA', (w * 3, h * 3))
+    for j in range(3):
+        for i in range(3):
+            big.paste(img, (i * w, j * h))
+    return big.filter(ImageFilter.GaussianBlur(radius)).crop((w, h, w * 2, h * 2))
+
+
 def blank(w, h):
     return Image.new('RGBA', (w, h), (0, 0, 0, 0))
 
