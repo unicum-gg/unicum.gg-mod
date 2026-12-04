@@ -5,7 +5,7 @@ Half of the game's interface was rebuilt and the other half was not. Open the se
 **What it does**
 
 - Redraws the window frame, the title bar and the content area out of the client's own surface texture and its own border pattern, instead of the flat olive plate they have today.
-- Redraws the controls inside them: the tab strip, the boxes drawn round a group of options, the OK and Cancel buttons, the checkbox, the dropdown, the slider and the scrollbar. Each one follows the rule the modern client styles its own with, read out of the stylesheets the game ships.
+- Redraws the controls inside them: the tab strip, the boxes drawn round a group of options, the OK and Cancel buttons, the checkbox, the dropdown, the slider, the scrollbar and the menu a right click opens. Each one follows the rule the modern client styles its own with, read out of the stylesheets the game ships.
 - Lets the hangar through. An old window sat on an opaque plate over a curtain that hid the scene completely. The window is translucent now and the curtain is lifted, so your garage is still there behind it.
 - Gives the spacing back. The client's own art leaves a margin round each control, and that margin is what separates a control from the one beside it, so every replacement keeps the one the piece it replaces had.
 - Keeps the colours that mean something. A tab with news in it still glows, an alert is still orange, a gold toggle is still gold. Only the khaki goes.
@@ -18,15 +18,15 @@ That is what makes it small, and it is also what makes the next line true.
 
 **And it blurs the garage behind an open window**
 
-A window made translucent shows whatever is behind it, perfectly sharp, which looks like a mistake rather than a window. Flash cannot blur its own backdrop, so this asks the game to: the same blur the client already turns on behind its own screens, at the radius the new interface uses for frosted glass. It goes on when a window opens and off when it closes, and it never runs in a battle.
+A window made translucent shows whatever is behind it, perfectly sharp, which looks like a mistake rather than a window. Flash cannot blur its own backdrop, so this asks the game to, the way the client already does behind its own translucent panels: it hands the engine the window's box and the engine softens the garage inside it, at the radius the new interface uses for frosted glass. The box is the point. Nothing outside the window changes, so the rest of your garage stays exactly as sharp as it was. It goes on when a window opens and off when it closes, and it never runs in a battle.
 
 **Honest limits**
 
 - Those libraries are shared with the MODERN screens, so the windows the new interface draws change too. That is the point of the method and it is the thing to look at before deciding you want it.
 - It is built against one game version. After a game update it has to be rebuilt, like any mod that replaces a client file.
-- The right-click menus are not done yet. They come from a fourth library that is not rebuilt, so they stay as they are for now.
-- It does not change the typefaces. The text in an old window is the client's own font at the client's own size, and only the art behind it is redrawn.
+- The blur is the garage behind the window, which is the 3D scene. Any of the game's own interface sitting behind the glass, the pause menu's buttons for instance, stays sharp: that is drawn in Flash, and Flash has no box to confine a blur to.
 - The blur is the one part that is code rather than art: it attaches to the settings window opening and closing. Everything else is files the game reads.
+- It does not change the typefaces. The text in an old window is the client's own font at the client's own size, and only the art behind it is redrawn.
 - It has no settings. It is on when the archive is installed and off when it is not.
 
 **What it sends**
