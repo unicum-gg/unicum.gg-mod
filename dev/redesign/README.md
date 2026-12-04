@@ -173,13 +173,45 @@ keyed back on top, so a choice is made by looking rather than by guessing.
 And a second measurement decided the face. **The settings window opens on top
 of the ESC menu**, so a transparent face reveals not the hangar but the words
 *MENU*, *Combat Intelligence*, *Exit Game*, legibly, through the settings.
-Two curtains stack between them, so the menu behind is lit at 62%: a face at
-.55 passes 31% of that, which reads; .78 passes 14%, which is a ghost. The
-scene around the window is unaffected either way, because the curtain governs
-that and the face does not.
+Two curtains stack between them, and lifting only one of them buys nothing:
+`PopUpModal` is the window's, `LobbyMenuUI` is the menu's own, and the second
+was invisible until the first came down.
+
+What ships, and the arithmetic that goes with it: `CURTAIN_ALPHA` 40,
+`MENU_CURTAIN_ALPHA` 110, `FACE_ALPHA` .20. Two curtains at those values pass
+`(1 - 40/255) * (1 - 110/255)` = **48%** of the hangar, and the face's own
+grain carries alpha 79, so .20 makes it `79 + 176 * .20` = 114, which is
+**45% opaque**.
+
+An earlier draft of this paragraph said the menu behind was *lit at 62%* and
+compared a face at .55 against .78. None of those three numbers ships, and the
+62% did not even follow from the sentence it was in: 62% is ONE curtain at 96,
+which was a draft pair; two at 96 pass 39%. Arithmetic written beside a
+measurement gets believed, so getting it wrong is worse than leaving it out.
 
 Lowering the curtain changes **every** modal in the game, which is the intent
 and is worth knowing before it ships.
+
+### And the face assumes a blur that is code, not art
+
+This is the one place where the drawing depends on something outside
+`dev/redesign` entirely, and it was not written down anywhere until
+2026-12-04.
+
+`FACE_ALPHA` .20 is justified in `tokens.py` by the client's own frosted
+surface -- `backdrop-filter: blur(20px)` under `rgba(19,19,19,.4)` -- and that
+surface is 40% opaque *because something blurs behind it*. The same stylesheet
+ships the fallback for a player whose graphics cannot do a backdrop-filter,
+and it is `rgba(34,34,34,.9)`: **ninety** percent. With a blur the face is a
+tint; without one it is supposed to be a wall.
+
+The blur is `src/unicum/restyle/blur.py`, the only code this mod ships, and it
+asks the engine to soften the scene inside the window's own box. So if that
+file is ever refuted, disabled, or simply fails on a machine, the restyle is
+left drawing a 45%-opaque face over a perfectly sharp hangar -- which is the
+thing the first of the four rules above calls the first reason a copy reads as
+a mod. The two numbers are one decision and they are kept in two files; this
+paragraph is the link.
 
 ## What stays olive, on purpose
 

@@ -315,6 +315,13 @@ FACE_ALPHA = 0.20           # how much of the window's grain is opaque
 #: are not set high enough for a backdrop-filter, and it is `rgba(34,34,34,
 #: .9)`, ninety percent. That is the honest reading of what the face is for:
 #: with a blur it is a tint, without one it is a wall.
+#:
+#: SO THIS NUMBER IS NOT SELF-CONTAINED, and that is worth saying where it is
+#: chosen rather than only in the readme. .20 is the tint half of that pair,
+#: and it is only right while something is blurring behind it. The blur is
+#: src/unicum/restyle/blur.py, which is code and not art, lives outside this
+#: tooling, and can fail on a machine this file will never see. If it is off,
+#: the honest value here is the client's own fallback and not this one.
 #: The curtain's fill as it ships, so the recolour rule can name what it
 #: replaces rather than assume it.
 CURTAIN_WAS = 180
