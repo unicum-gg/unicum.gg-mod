@@ -140,13 +140,19 @@ _logger = logging.getLogger(__name__)
 #: `SceneBlurConfig.blurRadius` goes straight onto
 #: `GUI.WGUIBackgroundBlur.blurRadius`, whose unit is readable nowhere: there
 #: is no GUI stub in the decompiled tree. What IS readable is every value the
-#: client itself passes to that field, and there are exactly two in the whole
-#: client:
+#: client itself passes to that field, and there are five, across THREE script
+#: roots -- a census run only over res/scripts/client misses three of them and
+#: reports two:
 #:
-#:     maps_training_view      0.1   a panel, rect-confined, barely softened
-#:     base_exchange_window    0.8   a modal window over the hangar
+#:     res/scripts/client     maps_training_view      0.1
+#:     res/scripts/client     base_exchange_window    0.8
+#:     res/comp7              purchase_dialog         0.5
+#:     res/comp7              shop_page               0.5
+#:     res/comp7_core         prime_time_view         0.5
 #:
-#: Nothing above 1. The 20 that got written here is `uiBlurRadius`, whose
+#: Nothing above 1. The other field, uiBlurRadius, is passed 35, 35 and 50 in
+#: the same tree, on top of its default of 20. Two parameters, two disjoint
+#: scales, and that is the whole proof that 20 was written in the wrong one. The 20 that got written here is `uiBlurRadius`, whose
 #: default really is 20 and which really is measured in pixels -- and which
 #: belongs to the Flash pass this file deliberately removed. A number lifted
 #: from the measurement of a different parameter is worse than no number: the
@@ -196,10 +202,15 @@ OWN_LAYER = 10
 #:     12   the same, with the lobby noticeably further gone
 #:     20   the lobby is unreadable
 #:
-#: Nine is the smallest that does the job. And it does not drift with the
-#: screen: a BlurFilter works in the stage's own units, which are logical and
-#: already divided by the interface scale, so the same nine covers the same
-#: letters on any resolution.
+#: Nine is the smallest that does the job, and it is deliberately UNDER the
+#: client's own range: its three explicit uiBlurRadius values are 35, 35 and
+#: 50, on top of a default of 20. All three belong to dialogs that pass
+#: `ownLayer = layer - 1` and mean to soften the whole screen behind
+#: themselves. This one is not trying to do that.
+#:
+#: And it does not drift with the screen: a BlurFilter works in the stage's
+#: own units, which are logical and already divided by the interface scale,
+#: so the same nine covers the same letters on any resolution.
 UI_RADIUS = 9
 #: _DEFAULT_BLUR_ANIM_REPEAT_COUNT, how many frames the filter animates over.
 UI_REPEAT = 10
@@ -211,13 +222,20 @@ UI_REPEAT = 10
 LOOK_AGAIN = 0.05
 LOOKS = 20
 
-#: The interface scale is 2 ** (index - 1) with no upper bound in the client's
-#: own code, and InterfaceScaleSetting.get hands back the RAW stored index
-#: while a replay is playing instead of the corrected one. The index stored on
-#: a machine whose screen no longer offers that many steps can be far out of
-#: range -- 13 is a real value, and 2 ** 12 is 4096. A scale that cannot be
-#: true is a rect somewhere the window is not, so it is refused rather than
-#: multiplied.
+#: A GUARD, and deliberately not sold as a fix for a demonstrated bug.
+#:
+#: getScaleByIndex has no upper bound: 2 ** (index - 1), or 2 ** (len - 2) for
+#: the `auto` index, where len is how many steps the current screen offers. A
+#: stored index left over from a bigger screen can therefore be far out of
+#: range, and InterfaceScaleSetting.get does hand back the RAW uncorrected
+#: index while a replay plays.
+#:
+#: But that raw index does not reach here. This reads
+#: InterfaceScaleManager.get(), which is a cached value refreshed through
+#: scaleChanged(), and a replay has no hangar space, so _hold has already
+#: returned before any of this runs. The bound stays because it costs one
+#: comparison and because a scale that cannot be true is a frosted patch
+#: somewhere the window is not -- not because the path to it was found.
 SCALE_LIMIT = 8.0
 
 

@@ -284,12 +284,24 @@ GRIDS = {
 #:
 #: WHY THE FACE IS NOT LOWER, measured in the running client. The settings
 #: window opens ON TOP OF the ESC menu, so what a transparent face reveals is
-#: not the hangar, it is the words MENU, Combat Intelligence, Exit Game and
-#: Back to Game, legibly, right through the settings. Two curtains stack
-#: between them, each now at 96, so the menu behind is lit at 62% and a face
-#: at .55 passes 31% of that: enough to read. At .78 it passes 14%, which is
-#: a ghost. The scene around the window is unaffected either way, because the
-#: curtain is what governs it.
+#: not the hangar, it is the words MENU, Disconnect from Server, Combat
+#: Intelligence, Training Center, Exit Game and Back to Game, legibly, right
+#: through the settings, overlapping the option labels they sit on. The scene
+#: around the window is unaffected either way, because the curtain is what
+#: governs that and the face does not.
+#:
+#: WHAT ACTUALLY SOLVED IT WAS NOT THIS NUMBER. A face opaque enough to hide
+#: the menu is a face too opaque to show the hangar, which is the thing the
+#: transparency was for. src/unicum/restyle/blur.py softens the menu instead,
+#: with the client's own Flash pass, and that is what lets the face stay this
+#: low. Watched on screen on 2026-12-04: with that pass off, every one of
+#: those words reads through; with it on at radius 9, none of them does.
+#:
+#: An earlier draft of this comment compared a face at .55 against .78 and
+#: said two curtains at 96 left the menu lit at 62%. None of those four
+#: numbers ships, and the 62% did not follow from its own sentence: 62% is
+#: ONE curtain at 96. What ships is 40 and 110, which pass
+#: (1 - 40/255) * (1 - 110/255) = 48%.
 CURTAIN_ALPHA = 40          # PopUpModal, down from the client's 180
 MENU_CURTAIN_ALPHA = 110    # LobbyMenuUI, down from the client's 229
 FACE_ALPHA = 0.20           # how much of the window's grain is opaque
