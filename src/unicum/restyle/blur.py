@@ -1,133 +1,99 @@
-"""The hangar, blurred behind a restyled window.
+"""Frosted glass behind a restyled window, and only behind it.
 
 A Scaleform bitmap cannot blur what is behind it. There is no backdrop-filter
 in Flash and no way for a drawing baked into a library to read the frame under
 it, so the restyle's translucent windows sit on a perfectly sharp garage, which
 is the one thing that still says "old screen" once the colours are right.
 
-The client already has the missing half and already uses it behind its own
-legacy views. `CachedBlur` wraps two effects at once:
+The engine can, and the client already does it behind its own translucent
+panels. `CachedBlur` wraps two separate effects:
 
-    SceneBlurConfig    the 3D scene, through GUI.WGUIBackgroundBlur
-    UILayerBlurConfig  a Flash BlurFilter over every Scaleform view sitting
-                       below a given layer
+    SceneBlurConfig    the 3D scene, through GUI.WGUIBackgroundBlur, and it
+                       takes RECTS: a list of boxes to blur and leave the
+                       rest of the frame alone
+    UILayerBlurConfig  a Flash BlurFilter over whole Scaleform containers
+                       below a given layer, with no notion of a box
 
-and resolves the controller itself, so there is nothing to wire: constructing
-one turns it on, `fini()` turns it off.
+THE GLASS IS THE SCENE BLUR WITH ONE RECT, which is the client's own recipe
+and not an invention here. Both of its translucent panels do exactly this and
+neither passes an ownLayer:
 
-THE PRECEDENT IS EXACTLY THIS CASE. `WebViewTransparent`, a legacy Scaleform
-view, sets its own background to alpha .67 and then does
+    customization_style_info    CachedBlur(), then addRect of the panel column
+    maps_training_view          CachedBlur(blurAnimRepeatCount=1,
+                                blurRadius=0.1), then the panel's box
 
-    self.__blur = CachedBlur(enabled=True, ownLayer=window.layer)
+A rect is the region that IS blurred, which is what makes it glass rather than
+a hole; and no rects at all means the whole screen, measured by running one
+with no window in front, where the hangar dissolves completely.
 
-in `setParentWindow`, and `fini()`s it in `_dispose`. A translucent Scaleform
-window over a blurred backdrop is shipped behaviour, not an experiment.
+THE FLASH PASS IS GONE ON PURPOSE. It was here, at ownLayer 10, and it worked:
+the ESC menu behind the window went soft. But it filters whole containers, so
+it softened that menu right across the screen, inside the window's box and
+well outside it, and there is no rect to confine it to. A window with glass in
+it is wanted; a soft screen is not. What that costs is honest and visible: the
+menu's own button plates, being Flash and not scene, stay sharp behind the
+glass.
 
-BOTH HALVES ARE USED, and both were watched in the running client before
-being left on. The scene blur alone is invisible behind this particular
-window: the modal curtain has already flattened the hangar to near black, so
-blurring black gives black. It was proved to work by turning it on with no
-window in front of it at all, where the hangar dissolves completely and the
-interface over it stays sharp. That also settled a question no code here
-could answer, which is what a CachedBlur with no rects means: the whole
-screen.
+THE RECT IS IN SCREEN PIXELS, AND FLASH IS NOT. AbstractApplication.as settles
+it: given the real resolution `ow` and the interface scale, it stores
+`appWidth = round(ow / scale)` and sets `stage.scaleX = stage.scaleY = scale`.
+So the Flash stage is in logical units and a box on it reaches pixels by
+multiplying by that scale. CustomizationStyleInfo.as does precisely that
+before handing its rect over -- `onWidthUpdatedS(x * App.appScale, ...)` --
+and the same number is readable here, synchronously, as
+`settingsCore.interfaceScale.get()`.
 
-The UI pass is what this window actually needed. Without it the garage's own
-interface, and the ESC menu the settings window opens over, stay perfectly
-sharp behind a translucent panel, and the menu's button plates read as grey
-blocks straight across the settings text.
+THE BOX ARRIVES A FRAME OR TWO LATE. `as_getGeometry` answers
+`[x, y, width, height]` off the AS3 window wrapper, and `null` while that
+wrapper is still unset; the wrapper then centres itself in its own `draw()`.
+Neither has happened by the time `_populate` returns, so this looks again a
+few times and gives up without a blur rather than guessing a box. It is read
+once and never chased: VIEW_ALIAS.SETTINGS_WINDOW is registered `canDrag=False`,
+so the window cannot be moved out from under its glass.
 
-AND IT IS HUNG ON `__init__`, NOT ON `_populate`, which looks wrong and is the
-whole trick. ElementBlurAdapter blurs every CURRENT child of the container at
-`ownLayer`, so the answer depends on whether this window is a child of that
-container yet when the blur is built:
-
-    patched at _populate, ownLayer 10   the window blurs ITSELF, unreadable
-    patched at _populate, ownLayer 9    the window is sharp, the ESC menu is
-                                        sharp too: it sits at 10, with us
-    patched at __init__,  ownLayer 10   the window is sharp and the ESC menu
-                                        is a soft blur behind it
-
-All three were tried in the running client, in that order. The third is the
-one that does what the restyle is for, and it works because `__init__` runs
-before the window is attached: the children captured are the ones that were
-already there, which is exactly the menu this window opened from.
-
-That is an ordering fact about the client rather than a contract, so it is
-written down here and it fails quietly: a blur that cannot be built is logged
-and the window opens without it.
-
-ONE AT A TIME, AND THE OLD ONE GOES FIRST. The settings window is modal and
-there is only ever one, so holding a dictionary of them bought nothing and
-cost a leak: LoaderManager.viewLoadError pulls a failed item out of its queue
-WITHOUT destroying the pyEntity, so no _dispose runs and no onDispose fires.
-The view was constructed, so a blur was born; nothing is left to end it, and
-SceneBlur keeps its engine handle on a class global, so the hangar stays soft
-until the client restarts. A restyle that rebuilds windows.swf is exactly what
-makes a failed load plausible. Keeping a single slot and releasing it before
-taking a new one turns that from a permanent fault into one stale blur that
-the next open clears.
+AND IT HANGS ON `_populate`, which the Flash pass could not afford. That pass
+had to be built at `__init__`, before the window was attached, or it caught
+the window itself -- the whole trick of the previous version. With no Flash
+pass there is nothing to exclude, and `_populate` is strictly safer:
+LoaderManager.viewLoadError pulls a failed item out of its queue WITHOUT
+destroying the pyEntity, so a view can be constructed and then dropped with no
+_dispose and no onDispose ever running. A blur born in `__init__` would have
+nothing left to end it. A view that reaches `_populate` is a view that will be
+disposed.
 
 A BLUR MUST BE FINISHED. BlurManager keeps weak references and nothing calls
 `fini` for you, so a dropped CachedBlur leaves the engine's blur switched on
 with nothing left to switch it off: the hangar stays soft until the client
 restarts. Hence a release on dispose AND a release on the session closing,
-which is what a reload goes through.
+which is what a reload goes through. One slot, released before another is
+taken.
 """
 import logging
 
 _logger = logging.getLogger(__name__)
 
-#: AND IT IS NOT GENERALISABLE AS IT STANDS, which is worth knowing before
-#: anyone extends this to the other legacy windows. Ten is right here because
-#: the settings window is registered at WindowLayer.TOP_WINDOW. Thirty seven
-#: of the sixty one legacy windows are registered at WindowLayer.WINDOW, 7,
-#: and for those the AS3 takes the OTHER branch: a container whose layer is
-#: BELOW ownLayer is pushed as one DisplayObject and filtered whole, and a
-#: Flash filter on a container covers children added to it afterwards. Such a
-#: window would blur itself, the same failure this file already measured for
-#: _populate.
-#:
-#: Nor can the right layer simply be read here. ViewFactory builds the view
-#: and calls setSettings AFTER, so at __init__ `view.layer` is the default 0,
-#: and ownLayer 0 matches no container at all: the AS3 then dereferences null
-#: on the far side of the boundary, where no Python try can catch it. The
-#: layer is a property of the view's ALIAS rather than its class in any case
-#: -- LegalInfoWindow is TOP_WINDOW in the lobby and WINDOW at login.
-#:
-#: The seam that does carry it is `app.loaderManager.onViewLoadInit`, which
-#: fires after setSettings and before the AS3 is told, but it is an Event and
-#: not a SafeEvent: it re-raises, and a raise there leaves the alias in the
-#: loader's queue for ever, unopenable.
-
-#: The Flash pass, and the layer it works from. Ten, because the settings
-#: window's own parent window reports layer 10, read out of the running client
-#: rather than assumed, and because of the ordering in the module docstring:
-#: at `__init__` time ten means everything that is ALREADY on that layer,
-#: which is the ESC menu, and not this window.
-#:
-#: The client's own dialogs pass `layer - 1`. They can: they are built after
-#: being attached, so they have to exclude themselves by layer. This one
-#: excludes itself by being early.
-#:
-#: Not a free number either way. ElementBlurAdapter reads `numChildren` off
-#: the container at this layer with no null check, so a layer nothing sits on
-#: raises inside the client's own code.
-OWN_LAYER = 10
-
-#: How soft, and how long it takes to get there. CachedBlur takes these
-#: directly and never reads gui/blur_settings.xml: the aliases in that file
-#: belong to the other path, the one the battle results screen uses.
+#: How soft. CachedBlur takes this directly and never reads
+#: gui/blur_settings.xml: the aliases in that file belong to the other path,
+#: the one the battle results screen uses.
 #:
 #: 20 because that is the client's own frosted surface, measured:
 #: `backdrop-filter: blur(20px)` under `rgba(19,19,19,.4)`, in
 #: gui/gameface/.../mono/lootbox/chunks/home.css.
 BLUR_RADIUS = 20
+
+#: How long it takes to get there, so the glass fades in with the window
+#: instead of snapping.
 FADE_TIME = 0.3
+
+#: How often to look for the window's box, and how many times before giving
+#: up. A second in all: long enough for a frame the client spent loading the
+#: library, short enough that a failure is not a hang.
+LOOK_AGAIN = 0.05
+LOOKS = 20
 
 
 class WindowBlur(object):
-    """One blur per open window, released when that window goes."""
+    """One blur behind one open window, confined to that window's box."""
 
     def __init__(self, session):
         self._session = session
@@ -135,15 +101,14 @@ class WindowBlur(object):
 
     def install(self):
         from gui.Scaleform.daapi.view.common.settings.SettingsWindow import SettingsWindow
-        # __init__ rather than _populate, and the docstring says why at length.
-        self._session.patch(SettingsWindow, '__init__', self._wrap_init)
+        self._session.patch(SettingsWindow, '_populate', self._wrap_populate)
         self._session.patch(SettingsWindow, '_dispose', self._wrap_dispose)
         self._session.on_close(self._release)
+        _logger.info('installed on the settings window, radius %s', BLUR_RADIUS)
 
-    def _wrap_init(self, original):
-        """Before the window is attached, which is the point. See the module."""
+    def _wrap_populate(self, original):
 
-        def __init__(view, *args, **kwargs):
+        def _populate(view, *args, **kwargs):
             result = original(view, *args, **kwargs)
             try:
                 self._hold(view)
@@ -151,13 +116,14 @@ class WindowBlur(object):
                 _logger.exception('could not blur behind the settings window')
             return result
 
-        return __init__
+        return _populate
 
     def _wrap_dispose(self, original):
 
         def _dispose(view, *args, **kwargs):
-            # Before the client's own teardown, not after: the view is still
-            # a live object here and it is the key the blur is held under.
+            # Before the client's own teardown, not after: a look that is
+            # still pending has to find the slot empty, and the view is still
+            # a live object here.
             try:
                 self._release(view)
             except Exception:
@@ -167,26 +133,73 @@ class WindowBlur(object):
         return _dispose
 
     def _hold(self, view):
-        """Blur the scene behind one window, if there is a scene to blur."""
+        """Blur behind one window, if there is a scene to blur."""
         from unicum.core.battles.sending import garage_ready
         # The same window opens over a battle. There is no hangar space then,
-        # and a battlefield is not something to soften: the question is not
-        # "are we in a battle" but "is there a garage behind this", and the
-        # client answers it itself through IHangarSpace.spaceInited.
+        # and a battlefield is not something to soften, not even a box of it:
+        # the question is not "are we in a battle" but "is there a garage
+        # behind this", and the client answers it through
+        # IHangarSpace.spaceInited.
         if not garage_ready():
             _logger.debug('no hangar space, not blurring')
             return
         from gui.shared.view_helpers.blur_manager import CachedBlur
-        # Whatever was held is released first. See the module docstring: a
-        # window can be built and then dropped without ever being disposed.
+        # Whatever was held is released first. One slot, and the old one goes
+        # before the new one is taken.
         self._release()
-        self._blur = CachedBlur(enabled=True, fadeTime=FADE_TIME,
-                                blurRadius=BLUR_RADIUS, ownLayer=OWN_LAYER)
-        # Not getParentWindow(): there is no parent window yet, which is the
-        # whole reason this runs here. It was logged once to prove it, and it
-        # answered None.
-        _logger.debug('blur on behind %s, radius %s, ui layer %s',
-                      view.__class__.__name__, BLUR_RADIUS, OWN_LAYER)
+        # Disabled at birth, like the client's own two panels: there is
+        # nothing to show until the box is known, and a blur enabled with no
+        # rects is a blur over the whole screen, which is the thing this
+        # version exists to stop.
+        self._blur = CachedBlur(enabled=False, fadeTime=FADE_TIME,
+                                blurRadius=BLUR_RADIUS)
+        self._look(view, LOOKS)
+
+    def _look(self, view, left):
+        """Ask the AS3 for the window's box until it has one."""
+        if self._blur is None:
+            # Released while this look was pending: the window closed, or a
+            # second one opened and took the slot.
+            return
+        box = self._box(view)
+        if box is None:
+            if left > 0:
+                self._session.callback(LOOK_AGAIN,
+                                       lambda: self._look(view, left - 1))
+            else:
+                _logger.warning('the settings window never reported a box, '
+                                'no glass behind it')
+            return
+        # The rect first, then the switch: one engine apply, with the box
+        # already in the config it reads.
+        self._blur.addRect(box)
+        self._blur.enable()
+        _logger.debug('glass on %s, radius %s', box, BLUR_RADIUS)
+
+    def _box(self, view):
+        """The window's box in screen pixels, or None while the AS3 has none."""
+        geometry = view.as_getGeometryS()
+        if not geometry:
+            return None
+        x, y, width, height = [float(value) for value in geometry[:4]]
+        if width <= 0 or height <= 0:
+            # The wrapper exists but has not been laid out yet.
+            return None
+        scale = self._scale()
+        return (int(round(x * scale)), int(round(y * scale)),
+                int(round((x + width) * scale)),
+                int(round((y + height) * scale)))
+
+    @staticmethod
+    def _scale():
+        """The interface scale, which is what Flash units are short of pixels."""
+        from helpers import dependency
+        from skeletons.account_helpers.settings_core import ISettingsCore
+        scale = dependency.instance(ISettingsCore).interfaceScale.get()
+        # None before the setting has been read once, which is a state this
+        # cannot reach from an open window, but a wrong box is worse than no
+        # scaling at all.
+        return scale or 1.0
 
     def _release(self, _view=None):
         blur, self._blur = self._blur, None
