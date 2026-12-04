@@ -8,7 +8,7 @@ never leave the restyle rebuilding a stale file.
     python dev/redesign/build.py            draw, rebuild, report
     python dev/redesign/build.py --install  and copy into res_mods, for testing
 
-The three libraries land in `build/restyle/`, which is what the restyle mod's
+The five libraries land in `build/restyle/`, which is what the restyle mod's
 archive is built from: see SHIPS in tools/mods.py. `--install` is the shortcut
 past the packaging, for looking at a change without building a .wotmod, and it
 writes into res_mods, which paths.xml mounts above everything else.
@@ -43,7 +43,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'build')
 #: Where the finished libraries go, which is NOT where they are assembled.
 #: build/restyle is the repo's artefact directory, the one tools/mods.py
-#: hands to the restyle mod's archive, so it holds the three files that ship
+#: hands to the restyle mod's archive, so it holds the five files that ship
 #: and nothing else; OUT keeps the extracted originals, the drawn PNGs and
 #: the intermediate vector pass, which are working material.
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -74,7 +74,9 @@ BITMAPS = {
     'guiControlsLobbyBattle.swf': dict(
         [(cid, 'tab_%04d.png' % cid) for cid in
          (677, 683, 688, 693, 698, 702, 707, 712, 717, 721, 726, 731,
-          50, 53, 60, 76, 79, 86)] +
+          50, 53, 60, 76, 79, 86,
+          # ContentTabBar's own baseline, the strip the tabs sit on.
+          737)] +
         [(cid, 'lobby_%04d.png' % cid) for cid in
          (504, 507, 513, 142, 145, 152, 210, 375, 390, 163, 177, 180)] +
         [(cid, 'chrome_lobby_%04d.png' % cid) for cid in

@@ -41,6 +41,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import draw_chrome  # noqa: E402
 import kit  # noqa: E402
 import padding  # noqa: E402
 import tokens as T  # noqa: E402
@@ -114,6 +115,32 @@ def window_tab(state, size):
     return kit.flatten(w, h, layers, T.BACKDROP)
 
 
+#: AND THE STRIP ITSELF IS NOT A TAB. `ContentTabBar` carries its own
+#: baseline, char 737, a 936x3 bitmap, and it survived every build of this
+#: file because the generators were asked for tabs and this is the bar the
+#: tabs sit in. audit.py found it: 936x3 is a STRIP by its own test, and a
+#: long thin bitmap is always chrome and never an icon.
+#:
+#: It is retinted rather than redrawn, because the shape is already right and
+#: measuring it says why. Rows 0 and 2 are pure black from alpha 16 up, the
+#: soft halo above and below the line. Row 1 is the line: alpha 0 at each
+#: end, ramping up over the first fifty columns, and #39362D at full alpha
+#: across the middle. That ramp is what keeps the rule inside the strip
+#: instead of running out past it, so it is kept exactly and only the hue
+#: goes. The halo survives untouched because black has no luminance to
+#: retint.
+#:
+#: The target is the opaque HAIRLINE, #3F4041, which is the same value the
+#: build already writes into the group boxes: a line under a header is the
+#: one thing both of them are.
+BAR_RULE = 737
+
+
+def bar_rule(cid):
+    """ContentTabBar's baseline, kept shape for shape and moved off the khaki."""
+    return kit.retint_to(draw_chrome.original(LIB + '.swf', cid), T.HAIRLINE)
+
+
 #: char id per (position, state), read from the sprite's frame labels.
 TABS = {
     'middle': {'up': 677, 'over': 683, 'down': 688, 'selected_up': 693},
@@ -181,6 +208,12 @@ def main():
             made.append((cid, path))
             print('  %-15s %-12s char %-4d  margins %-14s %s'
                   % (name, state, cid, padding.measure(LIB, cid), kit.describe(img)))
+    img = bar_rule(BAR_RULE)
+    path = os.path.join(OUT, 'tab_%04d.png' % BAR_RULE)
+    img.save(path)
+    made.append((BAR_RULE, path))
+    print('  %-15s %-12s char %-4d  %s'
+          % ('ContentTabBar', 'baseline', BAR_RULE, kit.describe(img)))
     print('  %d bitmaps in %s' % (len(made), OUT))
 
 

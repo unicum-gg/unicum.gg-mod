@@ -284,6 +284,38 @@ def retint(img, rgb, gain=1.0):
     return out
 
 
+def retint_to(img, rgb):
+    """`retint` with the gain that lands the drawing's own brightest pixel on rgb.
+
+    For a piece whose shape is already right and only its hue is wrong: a rule
+    that fades out at both ends, a track with a falloff either side. `retint`
+    alone is no use there, because it multiplies the target by the pixel's own
+    luminance and a dark olive line has almost none: #39362D is luminance 53,
+    so the line would come out at a fifth of the colour asked for.
+
+    Anchoring the gain on the brightest pixel keeps every other pixel in
+    proportion to it, which is what preserves the ramp. And a pixel with no
+    luminance at all stays black, which matters more than it sounds: the
+    client draws these rules with a black halo above and below, and a halo
+    retinted to a grey would read as a second line.
+    """
+    px = img.load()
+    w, h = img.size
+    peak = 0
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if a <= 8:
+                continue
+            peak = max(peak, (r * 299 + g * 587 + b * 114) // 1000)
+    if peak <= 0:
+        # Nothing lit to anchor on. Returning the drawing unchanged is the
+        # honest answer; tinting it would be inventing a colour for an empty
+        # bitmap.
+        return img
+    return retint(img, rgb, gain=255.0 / peak)
+
+
 def neutralise(img):
     """Keep a drawing exactly as it is, minus the hue it was drawn in.
 
