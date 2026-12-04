@@ -46,9 +46,9 @@ package unicum
 
       // Copy what is behind the settings window, blur the copy and put it in
       // the window. Returns what it did, for Python to log.
-      public function raiseBackdrop(radius:int, cut:Boolean = true) : String
+      public function raiseBackdrop(radius:int, cut:Boolean = true, gain:Number = 1.0, lift:int = 0) : String
       {
-         return this._backdrop != null ? this._backdrop.raise(radius, cut) : "no backdrop";
+         return this._backdrop != null ? this._backdrop.raise(radius, cut, gain, lift) : "no backdrop";
       }
 
       public function dropBackdrop() : String

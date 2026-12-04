@@ -7,6 +7,7 @@ package unicum
    import flash.display.Shape;
    import flash.display.Sprite;
    import flash.filters.BlurFilter;
+   import flash.geom.ColorTransform;
    import flash.geom.Matrix;
    import flash.geom.Point;
    import flash.geom.Rectangle;
@@ -101,8 +102,22 @@ package unicum
       // itself: it masks components. Off, the blur is still there and the
       // sharp original reads faintly through the soft edges of the copy,
       // which is worse but harmless.
-      public function raise(radius:int, cut:Boolean = true) : String
+      // `gain` and `lift` are the frosting, and they are the difference
+      // between a blur and a piece of glass. A blur alone keeps the average
+      // brightness of what is behind it and throws away the peaks, so the
+      // region reads flatter and duller than it did while measuring exactly
+      // as light: on this window, luma 55.3 with the backdrop against 55.4
+      // without. What is missing is not light, it is the scattering. Real
+      // frosted glass compresses contrast and lifts the blacks, so every
+      // bright object behind it becomes part of one wash instead of a
+      // recognisable pale blob.
+      //
+      //     out = in * gain + lift
+      //
+      // gain 1 and lift 0 leave the copy alone.
+      public function raise(radius:int, cut:Boolean = true, gain:Number = 1.0, lift:int = 0) : String
       {
+         var bitmap:Bitmap = null;
          var win:DisplayObjectContainer = null;
          var below:Array = null;
          var origin:Point = null;
@@ -176,7 +191,19 @@ package unicum
          // goes on the one above it. Both on the same object is where Flash
          // starts applying them in an order that is not the one wanted.
          soft = new Sprite();
-         soft.addChild(new Bitmap(pixels));
+         bitmap = new Bitmap(pixels);
+         if(gain != 1.0 || lift != 0)
+         {
+            // On the bitmap and not on the sprite that carries the filter,
+            // so the frosting happens BEFORE the blur and the blur then
+            // works on an image that already has no peaks to smear. On the
+            // display object rather than on the BitmapData, because a
+            // colour offset written straight into premultiplied pixels
+            // tints the transparent ones, and the transparent ones are
+            // where the garage has to come through.
+            bitmap.transform.colorTransform = new ColorTransform(gain, gain, gain, 1, lift, lift, lift);
+         }
+         soft.addChild(bitmap);
          soft.filters = [new BlurFilter(radius, radius, QUALITY)];
          this._clip = new Sprite();
          this._clip.mouseEnabled = false;
@@ -216,7 +243,7 @@ package unicum
             this._masked.push(source);
             this._frames.push(frame);
          }
-         this._report = "blur " + radius + " over " + width + "x" + height + " at " + int(origin.x) + "," + int(origin.y) + ", " + below.length + " layers copied, " + skipped + " refused, " + this._masked.length + " cut";
+         this._report = "blur " + radius + " gain " + gain + " lift " + lift + " over " + width + "x" + height + " at " + int(origin.x) + "," + int(origin.y) + ", " + below.length + " layers copied, " + skipped + " refused, " + this._masked.length + " cut";
          return this._report;
       }
 

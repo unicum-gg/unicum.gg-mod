@@ -271,6 +271,30 @@ BACKDROP_RADIUS = 20
 #: clicks.
 BACKDROP_CUT = True
 
+#: The frosting: `out = in * BACKDROP_GAIN + BACKDROP_LIFT`, applied to the
+#: copy before it is blurred.
+#:
+#: WHY A BLUR ALONE IS NOT GLASS. A blur keeps the average brightness of what
+#: is behind it and throws the peaks away. Measured on this window with a
+#: screenshot either side, over the content area: luma 55.3 with the backdrop
+#: against 55.4 without. Identical. And yet it reads duller, because every
+#: highlight that gave the region its life has been spread out. The reflex is
+#: to answer that by taking blur away; that puts the sharp lobby back and
+#: solves nothing.
+#:
+#: What is missing is the SCATTERING. Real frosted glass does not only blur,
+#: it compresses contrast and lifts the blacks, which is why a bright object
+#: behind it becomes part of one even wash instead of a recognisable pale
+#: blob. The blobs reported on 2026-12-04 as stains were exactly that: the
+#: hangar's hexagonal loadout buttons, which read through SHARP before the
+#: backdrop existed and which a blur alone turns into two pale smudges.
+#:
+#: Gain under one with a matching lift pivots the image about its middle:
+#: darks rise, highlights come down, the average stays put and the region
+#: reads lighter because its floor is higher.
+BACKDROP_GAIN = 0.60
+BACKDROP_LIFT = 55
+
 #: How often to look at the window's box, and how many times. A second in
 #: all, which covers the frames the client spends laying the window out and
 #: the frames it spends re-centring it after a resolution change. Each look
@@ -489,7 +513,8 @@ class WindowBlur(object):
         if view is None:
             return
         try:
-            report = view.raiseBackdrop(int(BACKDROP_RADIUS), bool(BACKDROP_CUT))
+            report = view.raiseBackdrop(int(BACKDROP_RADIUS), bool(BACKDROP_CUT),
+                                        float(BACKDROP_GAIN), int(BACKDROP_LIFT))
         except Exception:
             _logger.exception('could not raise the backdrop')
             return
