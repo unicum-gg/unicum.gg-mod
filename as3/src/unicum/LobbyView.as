@@ -12,6 +12,7 @@ package unicum
    //   RoomTools   the skirmish room's members sort and average
    //   ContactColumns  the contacts list's flags and rating, right of each row
    //   SettingsTabs    the unicum.gg tab of the game's settings window
+   //   Backdrop        the blur behind the settings window
    //
    // Python reads and writes RoomTools' state through the GFx proxy, which
    // sees this view's public properties, so they are forwarded here.
@@ -25,9 +26,34 @@ package unicum
 
       private var _settingsTabs:SettingsTabs;
 
+      private var _backdrop:Backdrop;
+
       public function LobbyView()
       {
          super();
+      }
+
+      // Whether this view can blur what is behind the settings window.
+      // Asked rather than assumed, for the same reason as takesFlags: Python
+      // reloads when a file is saved and the view only at the next client
+      // start, so Python must not make the window translucent while the
+      // running view is too old to put anything behind it. A view that cannot
+      // answer raises, and raising means no.
+      public function takesBackdrop() : Boolean
+      {
+         return true;
+      }
+
+      // Copy what is behind the settings window, blur the copy and put it in
+      // the window. Returns what it did, for Python to log.
+      public function raiseBackdrop(radius:int, cut:Boolean = true) : String
+      {
+         return this._backdrop != null ? this._backdrop.raise(radius, cut) : "no backdrop";
+      }
+
+      public function dropBackdrop() : String
+      {
+         return this._backdrop != null ? this._backdrop.drop() : "no backdrop";
       }
 
       public function get sortMode() : String
@@ -200,6 +226,7 @@ package unicum
          this._room = new RoomTools(this);
          this._contacts = new ContactColumns(this);
          this._settingsTabs = new SettingsTabs(this);
+         this._backdrop = new Backdrop();
       }
 
       override protected function onDispose() : void
@@ -208,6 +235,7 @@ package unicum
          this._room.dispose();
          this._contacts.dispose();
          this._settingsTabs.dispose();
+         this._backdrop.dispose();
          super.onDispose();
       }
    }

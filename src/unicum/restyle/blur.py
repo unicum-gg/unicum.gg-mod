@@ -58,6 +58,25 @@ containers, so the ESC menu goes soft across the whole screen rather than
 only inside the window. There is no rect for Flash. The scene is what stops
 the GARAGE going with it.
 
+AND THE OBVIOUS WAY ROUND THAT COST DOES NOT WORK. If the trouble is that the
+ESC menu is in front of the garage, stand it aside: hide it while the window
+is open and put it back after. It was built and watched on 2026-12-04 and it
+looked exactly right -- the whole screen sharp, the garage softened inside
+the window's box and nothing else touched at all.
+
+Then the menu came back and its buttons were dead. `flashObject.visible` set
+to False and then back to True leaves the view drawing and hovering normally,
+because that is local AS3, and its calls never reach Python again. One cycle
+is enough, there is no error in game.log, and only a client restart repairs
+it: the player is left with an ESC menu that cannot open settings or return
+to the game.
+
+Diagnosing that is worth writing down too, because the first answer was
+wrong. The filter was blamed, and lifting it changed nothing; what settled it
+was calling `showSettingsWindow()` from Python, which opened the window
+perfectly while the button stayed dead. A view that opens from Python but not
+from its button means the CALLER's bridge is broken, not the callee.
+
 THE RECT IS IN SCREEN PIXELS, AND FLASH IS NOT. AbstractApplication.as settles
 it: given the real resolution `ow` and the interface scale, it stores
 `appWidth = round(ow / scale)` and sets `stage.scaleX = stage.scaleY = scale`.
@@ -161,6 +180,13 @@ _logger = logging.getLogger(__name__)
 #: 0.8 because base_exchange_window is the same situation as this one, a modal
 #: lobby window that wants the scene behind it softened, and because it is the
 #: strongest the client asks for, which is the most likely to be seen.
+#:
+#: AND BACK TO 0.8 AFTER A DETOUR THROUGH 5. Five was tried on screen and it
+#: is what produced the garage described as a dirty image: six times the
+#: strongest value the client ever asks for, through a bilateral filter
+#: (shaders/auxiliary/bilateral_blur.fx) that is not built to be driven that
+#: far. The census above was right and the experiment that overrode it was
+#: not.
 BLUR_RADIUS = 0.8
 
 #: How long it takes to get there, so the glass fades in with the window
@@ -211,9 +237,39 @@ OWN_LAYER = 10
 #: And it does not drift with the screen: a BlurFilter works in the stage's
 #: own units, which are logical and already divided by the interface scale,
 #: so the same nine covers the same letters on any resolution.
-UI_RADIUS = 9
+UI_RADIUS = 0
 #: _DEFAULT_BLUR_ANIM_REPEAT_COUNT, how many frames the filter animates over.
 UI_REPEAT = 10
+
+#: AND THE ONE THAT DOES THE JOB THE OTHER TWO CANNOT: the radius of the real
+#: backdrop, the copy of the interface that unicum.Backdrop takes, blurs and
+#: puts inside the window. See as3/src/unicum/Backdrop.as for how, and why
+#: neither of the client's own two blurs can be made to do it.
+#:
+#: 20 here IS the 20 of the client's CSS, and for once it is the right number
+#: in the right unit. The lootbox stylesheet asks for `backdrop-filter:
+#: blur(20px)` and this is the same thing in the same place: one element's
+#: own backdrop, nothing else on the screen touched. The objection that
+#: killed 20 for `uiBlurRadius` -- that a filter covering every container
+#: below the layer smears the whole lobby -- does not apply to a copy clipped
+#: to one window.
+#:
+#: A BlurFilter works in the stage's own units, which are already divided by
+#: the interface scale, so this does not drift with the resolution the way
+#: the scene rect does.
+BACKDROP_RADIUS = 20
+
+#: Whether to mask the sharp original out of the window's box.
+#:
+#: The step that actually answers the complaint -- the ammunition and the
+#: equipment read through the glass -- and the only step here that reaches
+#: into the client's own display list instead of adding to it. Masking a
+#: layer container is not something the client does to itself; it masks
+#: components. So it has a switch. Off, the blur is still there and the
+#: sharp original reads faintly through the soft edges of the copy, which is
+#: a known and much smaller fault than a lobby that has stopped taking
+#: clicks.
+BACKDROP_CUT = True
 
 #: How often to look at the window's box, and how many times. A second in
 #: all, which covers the frames the client spends laying the window out and
@@ -221,6 +277,10 @@ UI_REPEAT = 10
 #: is one external call into Flash and only while the window is open.
 LOOK_AGAIN = 0.05
 LOOKS = 20
+
+#: How long after the Flash pass goes up a window has to turn up and claim
+#: it. Generous: it only has to beat a view that is never coming.
+ABANDON_AFTER = 5.0
 
 #: A GUARD, and deliberately not sold as a fix for a demonstrated bug.
 #:
@@ -259,11 +319,43 @@ class WindowBlur(object):
         # __init__ for the Flash pass, which has to be on before the window
         # attaches; _populate for the box, which needs a view that exists.
         self._session.patch(SettingsWindow, '__init__', self._wrap_init)
+        # EXPERIMENT: close the ESC menu when it opens the settings, the way
+        # the client's own manualClick already does, so the window has the
+        # garage behind it instead of the menu's plates.
+        from gui.Scaleform.daapi.view.lobby.LobbyMenu import LobbyMenu
+        self._session.patch(LobbyMenu, 'settingsClick', self._wrap_settings_click)
         self._session.patch(SettingsWindow, '_populate', self._wrap_populate)
         self._session.patch(SettingsWindow, '_dispose', self._wrap_dispose)
         self._session.on_close(self._release)
         _logger.info('installed on the settings window, scene %s, flash %s at '
                      'layer %s', BLUR_RADIUS, UI_RADIUS, OWN_LAYER)
+        # AND LIFT ANYTHING LEFT OVER, unconditionally, before anything else.
+        # The Flash filter outlives the Python object that applied it. A
+        # reload, a second install, or a view built and never disposed all
+        # leave it up with no instance left that believes it owns it, and
+        # `_veiled` only ever records what THIS object did. The symptom is a
+        # lobby that stays softened with nothing left to sharpen it.
+        #
+        # unblurBackgroundViews is safe to call when nothing is blurred: the
+        # AS3 guards it on its own helper being present.
+        self._unveil(force=True)
+        # Same for the backdrop, and it matters more here: a reload while the
+        # window is open leaves its masks on the lobby's own layer
+        # containers, and nothing but this call takes them off.
+        self._drop_backdrop()
+
+    def _wrap_settings_click(self, original):
+
+        def settingsClick(menu, *args, **kwargs):
+            result = original(menu, *args, **kwargs)
+            try:
+                menu.destroy()
+                _logger.info('esc menu closed behind the settings window')
+            except Exception:
+                _logger.exception('could not close the esc menu')
+            return result
+
+        return settingsClick
 
     def _wrap_init(self, original):
         """Before the window is attached, which is the point. See the module."""
@@ -370,9 +462,77 @@ class WindowBlur(object):
             self._rect = self._blur.addRect(box)
             self._blur.enable()
             _logger.info('glass on %s, radius %s', box, BLUR_RADIUS)
+        else:
+            self._blur.changeRect(self._rect, box)
+            _logger.debug('glass moved to %s', box)
+        # And the half the engine cannot reach. Re-taken on every move of the
+        # box, because the copy is a snapshot of one position: a window that
+        # has been re-centred since would wear the backdrop of where it used
+        # to be.
+        self._raise_backdrop()
+
+    # ------------------------------------------------------- the real backdrop
+
+    def _raise_backdrop(self):
+        """Copy the interface behind the window, blur the copy, put it in.
+
+        The whole reason this file has an AS3 half. The engine's rect blurs
+        the 3D scene and draws it UNDER the movie, so it never touches the
+        lobby's own panels; the ammunition and the equipment read straight
+        through a translucent window. unicum.Backdrop takes those panels'
+        pixels, blurs them, and masks the sharp originals out of the window's
+        box so they cannot show through the soft edges of the copy.
+        """
+        if not BACKDROP_RADIUS:
             return
-        self._blur.changeRect(self._rect, box)
-        _logger.debug('glass moved to %s', box)
+        view = self._lobby_view()
+        if view is None:
+            return
+        try:
+            report = view.raiseBackdrop(int(BACKDROP_RADIUS), bool(BACKDROP_CUT))
+        except Exception:
+            _logger.exception('could not raise the backdrop')
+            return
+        _logger.info('backdrop: %s', report)
+
+    def _drop_backdrop(self):
+        view = self._lobby_view()
+        if view is None:
+            return
+        try:
+            report = view.dropBackdrop()
+        except Exception:
+            _logger.exception('could not drop the backdrop')
+            return
+        # INFO and not debug, deliberately. What can go wrong here is a layer
+        # left masked, which is a hole in the interface, and the only record
+        # that it was put back is this line.
+        _logger.info('backdrop: %s', report)
+
+    @staticmethod
+    def _lobby_view():
+        """The mod's own lobby view, if it is there and new enough.
+
+        ASKED, not assumed. The two halves of this mod do not arrive
+        together: Python reloads the moment a file is saved, the view only at
+        the next client start. A Python half that made the window translucent
+        while the running view was too old to put anything behind it would
+        hand over a window with the lobby reading clean through it, which is
+        exactly the complaint this is here to fix. A view that cannot answer
+        raises, and raising means no.
+        """
+        from unicum.core.views import lobby_view
+        view = lobby_view()
+        if view is None:
+            _logger.debug('no lobby view, no backdrop')
+            return None
+        try:
+            if not view.takesBackdrop():
+                return None
+        except Exception:
+            _logger.info('the loaded lobby view is too old to draw a backdrop')
+            return None
+        return view
 
     # -------------------------------------------------------- the Flash pass
 
@@ -396,15 +556,32 @@ class WindowBlur(object):
             return
         app = self._app()
         if app is None:
-            _logger.info('no lobby app, not softening')
+            _logger.debug('no lobby app, not softening')
+            return
+        if not UI_RADIUS:
+            # Off. Only the window's own box is softened, by the scene pass,
+            # and nothing else on the screen changes at all.
             return
         self._unveil()
         app.blurBackgroundViews(OWN_LAYER, UI_REPEAT, UI_RADIUS)
         self._veiled = True
+        # AND A DEAD MAN'S HANDLE. This runs at __init__; _populate is what
+        # sets self._view, and a view that fails to load reaches neither
+        # _populate nor _dispose. Without this the filter stays up until the
+        # next open, with the whole lobby softened behind a window that never
+        # appeared.
+        self._session.callback(ABANDON_AFTER, self._abandoned)
         _logger.debug('flash blur on, layer %s, radius %s', OWN_LAYER, UI_RADIUS)
 
-    def _unveil(self):
-        if not self._veiled:
+    def _abandoned(self):
+        """Veiled, but no window ever arrived. Put the interface back."""
+        if self._veiled and self._view is None:
+            _logger.warning('the settings window never populated, lifting the '
+                            'blur it was given')
+            self._unveil(force=True)
+
+    def _unveil(self, force=False):
+        if not (self._veiled or force):
             return
         self._veiled = False
         app = self._app()
@@ -415,6 +592,11 @@ class WindowBlur(object):
 
     def _drop_scene(self):
         """Let go of the scene blur alone, leaving the Flash pass as it is."""
+        # The backdrop first, while the view it hangs in is still there. It
+        # lives inside the window and would go with it, but its masks do not:
+        # those are on the lobby's own layer containers, and a layer left
+        # masked is a hole in the interface that nothing else will close.
+        self._drop_backdrop()
         self._view = None
         self._generation += 1
         if self._resetter is not None:
@@ -429,7 +611,9 @@ class WindowBlur(object):
 
     def _release(self, _view=None):
         self._drop_scene()
-        self._unveil()
+        # force, for the same reason install() does: the flag only records
+        # what THIS object did, and the filter is global.
+        self._unveil(force=True)
 
     # ----------------------------------------------------------- the reading
 
