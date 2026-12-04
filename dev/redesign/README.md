@@ -12,7 +12,7 @@ is. What it produces is the `restyle` mod of the pack, declared in
     python dev/redesign/build.py
 
 extracts the libraries from the INSTALLED client, draws every replacement and
-rebuilds the three SWFs into `build/restyle/`, which is what that mod's
+rebuilds the five SWFs into `build/restyle/`, which is what that mod's
 archive is assembled from. Extracting every run is the point: the output is
 always built against the version being played, so a game update cannot leave
 it rebuilding stale art.
@@ -31,30 +31,36 @@ in shared library SWFs, and a screen asks for a symbol by name. So one
 replaced library restyles every screen that uses it, and a control Wargaming
 adds later is one more instance of a symbol we already redrew.
 
-Three libraries are rebuilt:
+Five libraries are rebuilt:
 
 | symbols | file |
 |---|---|
 | `CheckBox`, `ButtonNormal`, `ButtonBlack`, `ScrollBar`, `SimpleScrollBar` | `gui/flash/guiControlsLoginBattle.swf` |
-| `TabButtonUI`, `SmallTabButton`, `ContentTabRendererUI`, `FieldSet`, `Slider`, `RangeSliderUI`, `DropdownMenuUI`, `SearchInputUI`, `LobbyMenuButton`, `NumericStepper`, `ArrowButtonUI` | `gui/flash/guiControlsLobbyBattle.swf` |
+| `TabButtonUI`, `SmallTabButton`, `ContentTabRendererUI`, `ContentTabBar`, `FieldSet`, `Slider`, `RangeSliderUI`, `DropdownMenuUI`, `SearchInputUI`, `LobbyMenuButton`, `NumericStepper`, `ArrowButtonUI` | `gui/flash/guiControlsLobbyBattle.swf` |
 | `WindowUI`, `Window_BG`, `Window_BGForm`, `CloseButton`, `MinimizeButton`, `ResizeButton`, `PopUpModal` | `gui/flash/windows.swf` |
+| `ContextMenu`, `ContextMenuItem` | `gui/flash/guiControlsLobbyBattleDynamic.swf` |
+| `LobbyMenuUI`, the ESC menu's own curtain | `gui/flash/LobbyMenu.swf` |
 
-**Three is not the whole surface, and this is the honest version of a claim an
-earlier draft of this file got wrong.** The client declares fifteen shared
-libraries by `ImportAssets2`, not four. `gui/flash/guiControlsLobbyBattleDynamic.swf`
-defines `ContextMenu` and `ContextMenuItem` and is **not rebuilt**, so every
-right-click menu in the game is still the old palette next to restyled
-buttons. By symbol count it is six bitmaps. Bigger again are
+**Five is not the whole surface, and this is the honest version of a claim an
+earlier draft of this file got wrong twice.** The client declares fifteen
+shared libraries by `ImportAssets2`. What is left and not started:
 `ub_components.swf`, `guiControlsLobby.swf`, `guiControlsLoginBattleDynamic.swf`
 (the tooltip background, preloaded in both lobby and battle) and
-`popovers.swf`. None of them is started.
+`popovers.swf`.
+
+The claim this file carried until 2026-12-04 was that
+`guiControlsLobbyBattleDynamic.swf` was *not* rebuilt and every right-click
+menu was still the old palette. It is rebuilt, by `draw_menu.py`, and has been
+for two builds. A README that overstates what is left to do is the same
+failure as one that overstates what is done: both send the next session to the
+wrong place.
 
 That a replaced library is read at all was proven on 2026-12-02 by painting
 `guiControlsLoginBattle.swf` magenta and watching the buttons change, while the
 server dropdown beside them, which comes from the other library, stayed
 untouched. Precedence holds, and it holds per file.
 
-`windows.swf` is the one to start with: it is the smallest of the four and the
+`windows.swf` is the one to start with: it is the smallest of the five and the
 widest reaching. Fourteen old Scaleform screens reference `Window_BGForm`, and
 so do the client's own modern windows -- `gui/unbound/views/common/standard_window/standard_window.unbound`
 instantiates `Window_BG`, `Window_BGForm`, `CloseButton` and `MinimizeButton`
@@ -138,6 +144,7 @@ were read.
 | `draw_window.py` | `Window_BG`, `Window_BGForm` | 2, 1, 9 |
 | `draw_tabs.py` | `ContentTabRendererUI` | 677 683 688 693 / 698 702 707 712 / 717 721 726 731 |
 | | `TabButtonUI`, `SmallTabButton` | 50 53 60, 76 79 86 |
+| | `ContentTabBar`, the strip's own baseline | 737 |
 | `draw_buttons.py` | `ButtonNormal`, `ButtonBlack` | 161 184, 191 194 197 |
 | `draw_controls.py` | `CheckBox`, `ScrollBar` | 142 145 148, 64 69 73 77 |
 | `draw_lobby.py` | `DropdownMenuUI`, `Slider` | 504 507 513, 142 145 152 |
@@ -176,11 +183,17 @@ and is worth knowing before it ships.
 
 ## What stays olive, on purpose
 
-`audit.py` reports zero in `windows.swf` and, in the other two, only symbols
-whose colour carries meaning: the gold toggle indicator, the green and lime
-button variants, the currency and experience icons, the green pagination
-badges. Those are status, not chrome, and the rule the whole restyle follows
-is that the accent belongs to meaning.
+`audit.py`, run on the five rebuilt libraries on 2026-12-04, reports zero
+olive in `windows.swf` and `LobbyMenu.swf`, and in the other three only
+symbols whose colour carries meaning: the gold toggle indicator, the green
+and lime button variants, the currency and experience icons, the green
+pagination badges, the progress dashes. Those are status, not chrome, and the
+rule the whole restyle follows is that the accent belongs to meaning.
+
+Every one of those is also ICON-SIZED -- 12x3, 16x16, 21x21, 24x24, 25x22,
+36x28, 48x48, 110x41, 157x22, 157x31 -- which is the check that matters more
+than the colour, and the one that was skipped for three builds. Nothing left
+in the five is a strip.
 
 One accent is kept for a different reason, and it is worth being explicit
 about because it bends the rule. `ContentTabBar` marks the selected tab with
@@ -195,6 +208,21 @@ The filled part of a slider's track does NOT get that exemption. It was a
 bright orange core with a red falloff, and all of that shape lives in the
 alpha channel, so it keeps its alpha exactly and takes the quiet text colour:
 marking a value is not an alert.
+
+And one piece was olive by OVERSIGHT rather than on purpose, which is worth
+writing down because the audit had been reporting it all along.
+`ContentTabBar` char 737 is the rule the whole tab strip sits on: 936x3,
+`#39362D` at full alpha across the middle, fading to nothing at both ends,
+with a black halo above and below. The audit flagged it as olive in every
+build. Its output was read as "icons only" from the colours alone, and nobody
+checked the sizes -- 936x3 is a *strip* by the audit's own test, and a long
+thin bitmap is always chrome and never an icon. It is retinted to the opaque
+`HAIRLINE`, `#3F4041`, with its ramp and its halo kept exactly: black has no
+luminance, so a retint leaves it black.
+
+The lesson is about reading the report, not about the report. An audit that
+names the character id, the size and the colour has already said everything
+needed; skimming the colours is what let this sit through three builds.
 
 Two heraldic crests in `windows.swf`, chars 13 and 15, stay gold and red. They
 are a window's title icon, ornament rather than chrome, and the modern kit has
