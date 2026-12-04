@@ -177,17 +177,47 @@ _logger = logging.getLogger(__name__)
 #: from the measurement of a different parameter is worse than no number: the
 #: docstring sounded like evidence.
 #:
-#: 0.8 because base_exchange_window is the same situation as this one, a modal
-#: lobby window that wants the scene behind it softened, and because it is the
-#: strongest the client asks for, which is the most likely to be seen.
+#: AND THE CENSUS IS A CENSUS, NOT A CEILING. That is the part this file got
+#: wrong twice, in both directions, and it is worth being exact about which
+#: half was right.
 #:
-#: AND BACK TO 0.8 AFTER A DETOUR THROUGH 5. Five was tried on screen and it
-#: is what produced the garage described as a dirty image: six times the
-#: strongest value the client ever asks for, through a bilateral filter
-#: (shaders/auxiliary/bilateral_blur.fx) that is not built to be driven that
-#: far. The census above was right and the experiment that overrode it was
-#: not.
-BLUR_RADIUS = 0.8
+#: Right: 20 belonged to the other parameter, and the reading that put it
+#: here was a number borrowed from the measurement of something else.
+#:
+#: Wrong: treating 0.8, the strongest value the client happens to pass, as
+#: the strongest value that MAY be passed. The client's five call sites all
+#: do the same thing, which is soften a scene behind a panel that is opaque
+#: or nearly so. Not one of them puts a translucent window over the hangar.
+#: So their range describes their taste, and says nothing about what this
+#: needs.
+#:
+#: What this needs was settled on screen, with the window open and the
+#: backdrop up, at 0.8, 3, 6 and 12:
+#:
+#:     0.8   a reddish mottled wash across the window, clearly the hangar
+#:           and plainly a stain
+#:     3     most of it gone, a warm tint left along one side
+#:     6     an even surface, nothing of the scene identifiable
+#:     12    no visible difference from 6
+#:
+#: Six, because it is where the scene stops being readable and because
+#: twelve buys nothing. It is confined to the window's rectangle: checked
+#: full screen, the hangar outside the box is untouched, sharp to the pixel
+#: at the boundary.
+#:
+#: THE REASON IT HAS TO BE THIS STRONG is the backdrop, and the two have to
+#: be read together. A BlurFilter spreads the ALPHA channel as well as the
+#: colour, so the copy unicum.Backdrop lays in the window is more
+#: transparent than the panels it copied. More of the hangar comes through
+#: than ever came through before. At 0.8 what comes through is a recognisable
+#: tank, and two blurs of wildly different strength stacked on each other is
+#: exactly what reads as an image floating over the glass.
+#:
+#: Which also explains the detour through 5 earlier the same day. Five did
+#: not produce a dirty garage; the sharp Flash interface reading through the
+#: window did, and that is what the mask in Backdrop.as fixed. The entry
+#: that blamed the radius was written before the mask existed.
+BLUR_RADIUS = 6.0
 
 #: How long it takes to get there, so the glass fades in with the window
 #: instead of snapping.
