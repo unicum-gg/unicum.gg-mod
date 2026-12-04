@@ -31,13 +31,32 @@ which is the band at the bottom where that view lays its map panel. And no
 rects at all means the whole screen, measured by running one with no window in
 front, where the hangar dissolves completely.
 
-THE FLASH PASS IS GONE ON PURPOSE. It was here, at ownLayer 10, and it worked:
-the ESC menu behind the window went soft. But it filters whole containers, so
-it softened that menu right across the screen, inside the window's box and
-well outside it, and there is no rect to confine it to. A window with glass in
-it is wanted; a soft screen is not. What that costs is honest and visible: the
-menu's own button plates, being Flash and not scene, stay sharp behind the
-glass.
+AND THE SCENE BLUR IS NOT ENOUGH ON ITS OWN, which was measured on screen
+rather than argued. With the Flash pass removed the settings window opened
+over a perfectly sharp ESC menu, and the words MENU, Disconnect from Server,
+Combat Intelligence, Training Center, Exit Game and Back to Game read
+straight through the glass, overlapping the settings text they sat on. A
+translucent face only works if everything behind it is softened, and half of
+what is behind this one is Flash, which the scene blur cannot touch.
+
+So BOTH passes run, and each is driven the way it has to be:
+
+    the scene     a CachedBlur with one rect, built late, when the box is
+                  known, so the manager's slot is left alone until then
+    the Flash     `app.blurBackgroundViews(...)` called DIRECTLY, at __init__,
+                  before the window is attached
+
+Calling the app method directly is not a shortcut around the manager, it is
+the way to avoid it. `UILayerBlur.apply` is exactly this one line, so nothing
+is being done that the client does not do; what is skipped is the
+REGISTRATION, which is what disables the blur underneath. The Flash pass has
+no rects to wait for and must be on before the window attaches, so it has no
+use for the manager's stack and no business disturbing it.
+
+What it still costs is real and worth knowing: the Flash filter covers whole
+containers, so the ESC menu goes soft across the whole screen rather than
+only inside the window. There is no rect for Flash. The scene is what stops
+the GARAGE going with it.
 
 THE RECT IS IN SCREEN PIXELS, AND FLASH IS NOT. AbstractApplication.as settles
 it: given the real resolution `ow` and the interface scale, it stores
@@ -80,14 +99,29 @@ would kill the queue's frost for the whole life of the window, and leave it
 dead even if no box was ever found. So the slot stays free while the box is
 being looked for.
 
-AND IT HANGS ON `_populate`, which the Flash pass could not afford. That pass
-had to be built at `__init__`, before the window was attached, or it caught
-the window itself. With no Flash pass there is nothing to exclude, and
-`_populate` is strictly safer: LoaderManager.viewLoadError pulls a failed item
-out of its queue WITHOUT destroying the pyEntity, so a view can be constructed
-and then dropped with no _dispose and no onDispose ever running. A blur born
-in `__init__` would have nothing left to end it. A view that reaches
-`_populate` is a view that will be disposed.
+TWO HOOKS, AND THE TIMING IS THE WHOLE REASON FOR BOTH.
+
+ElementBlurAdapter blurs every CURRENT child of the container at `ownLayer`,
+so whether the window blurs itself depends on whether it is a child yet.
+Measured in the running client, in this order:
+
+    at _populate, ownLayer 10   the window blurs ITSELF, unreadable
+    at _populate, ownLayer 9    the window is sharp, and so is the ESC menu:
+                                it sits at 10, with us
+    at __init__,  ownLayer 10   the window is sharp and the menu behind it
+                                is soft
+
+So the Flash pass hangs on `__init__`, and the box watch hangs on
+`_populate`, which is where it belongs anyway: it needs a view that exists.
+
+`__init__` is the riskier of the two and it is used only for what needs it.
+LoaderManager.viewLoadError pulls a failed item out of its queue WITHOUT
+destroying the pyEntity, so a view can be constructed and then dropped with
+no _dispose and no onDispose ever running, and whatever `__init__` turned on
+would stay on. A Flash blur survives that as a stale filter the next open
+clears, because the next `__init__` releases before it takes; a registered
+CachedBlur would not, which is the other half of why the scene blur is built
+late.
 
 A BLUR MUST BE FINISHED. BlurManager keeps weak references and nothing calls
 `fini` for you, so a dropped CachedBlur leaves the engine's blur switched on
@@ -127,6 +161,49 @@ BLUR_RADIUS = 0.8
 #: instead of snapping.
 FADE_TIME = 0.3
 
+#: The Flash pass, and the layer it works from. Ten, because the settings
+#: window is registered at WindowLayer.TOP_WINDOW, read out of the running
+#: client rather than assumed, and because of the ordering above: at
+#: `__init__` time ten means everything ALREADY on that layer, which is the
+#: ESC menu, and not this window.
+#:
+#: The client's own dialogs pass `layer - 1`. They can: they are built after
+#: being attached, so they have to exclude themselves by layer. This one
+#: excludes itself by being early.
+#:
+#: Not a free number either way. ElementBlurAdapter reads `numChildren` off
+#: the container at this layer with no null check, so a layer nothing sits on
+#: raises inside the client's own code.
+OWN_LAYER = 10
+
+#: How soft the Flash pass is, and NINE rather than the client's own default
+#: of twenty, which is where the CSS's `backdrop-filter: blur(20px)` belongs
+#: and what `_DEFAULT_UI_BLUR_RADIUS` is.
+#:
+#: Twenty is right for a backdrop-filter because a backdrop-filter only
+#: touches what is behind ONE element. This filter is not confined: it covers
+#: every container below the layer, which in the lobby is the whole
+#: interface. At twenty the carousel, the left menu and the top bar are
+#: smeared into mush, which is the thing this was asked not to do.
+#:
+#: The job it actually has to do is narrower: stop the ESC menu reading
+#: through the glass. Watched on screen, opening the window at each value:
+#:
+#:     6    the lobby is nearly crisp, but Back to Game and Combat
+#:          Intelligence are still legible through the settings text
+#:     9    nothing behind the glass can be read, the lobby is softened
+#:          rather than destroyed
+#:     12   the same, with the lobby noticeably further gone
+#:     20   the lobby is unreadable
+#:
+#: Nine is the smallest that does the job. And it does not drift with the
+#: screen: a BlurFilter works in the stage's own units, which are logical and
+#: already divided by the interface scale, so the same nine covers the same
+#: letters on any resolution.
+UI_RADIUS = 9
+#: _DEFAULT_BLUR_ANIM_REPEAT_COUNT, how many frames the filter animates over.
+UI_REPEAT = 10
+
 #: How often to look at the window's box, and how many times. A second in
 #: all, which covers the frames the client spends laying the window out and
 #: the frames it spends re-centring it after a resolution change. Each look
@@ -153,16 +230,35 @@ class WindowBlur(object):
         self._rect = None
         self._view = None
         self._resetter = None
+        #: Whether the Flash filter is ours to take down.
+        self._veiled = False
         #: Bumped on every open and every reset, so a look still in flight
         #: from the previous one stops rather than fighting the new chain.
         self._generation = 0
 
     def install(self):
         from gui.Scaleform.daapi.view.common.settings.SettingsWindow import SettingsWindow
+        # __init__ for the Flash pass, which has to be on before the window
+        # attaches; _populate for the box, which needs a view that exists.
+        self._session.patch(SettingsWindow, '__init__', self._wrap_init)
         self._session.patch(SettingsWindow, '_populate', self._wrap_populate)
         self._session.patch(SettingsWindow, '_dispose', self._wrap_dispose)
         self._session.on_close(self._release)
-        _logger.info('installed on the settings window, radius %s', BLUR_RADIUS)
+        _logger.info('installed on the settings window, scene %s, flash %s at '
+                     'layer %s', BLUR_RADIUS, UI_RADIUS, OWN_LAYER)
+
+    def _wrap_init(self, original):
+        """Before the window is attached, which is the point. See the module."""
+
+        def __init__(view, *args, **kwargs):
+            result = original(view, *args, **kwargs)
+            try:
+                self._veil()
+            except Exception:
+                _logger.exception('could not soften what is behind the window')
+            return result
+
+        return __init__
 
     def _wrap_populate(self, original):
 
@@ -197,9 +293,9 @@ class WindowBlur(object):
         # The same window opens over a battle. There is no hangar space then,
         # and a battlefield is not something to soften, not even a box of it.
         if not self._hangar():
-            _logger.debug('no hangar space, not blurring')
+            _logger.info('no hangar space, not blurring')
             return
-        self._release()
+        self._drop_scene()
         self._view = view
         # The same signal the window itself registers on, and for the same
         # reason: this is the screen where the resolution and the interface
@@ -255,12 +351,52 @@ class WindowBlur(object):
                                     blurRadius=BLUR_RADIUS)
             self._rect = self._blur.addRect(box)
             self._blur.enable()
-            _logger.debug('glass on %s, radius %s', box, BLUR_RADIUS)
+            _logger.info('glass on %s, radius %s', box, BLUR_RADIUS)
             return
         self._blur.changeRect(self._rect, box)
         _logger.debug('glass moved to %s', box)
 
-    def _release(self, _view=None):
+    # -------------------------------------------------------- the Flash pass
+
+    @staticmethod
+    def _app():
+        """The lobby's Scaleform application, or None outside the lobby."""
+        from helpers import dependency
+        from skeletons.gui.app_loader import IAppLoader
+        from gui.app_loader.settings import APP_NAME_SPACE
+        return dependency.instance(IAppLoader).getApp(APP_NAME_SPACE.SF_LOBBY)
+
+    def _veil(self):
+        """Soften the Scaleform views already under this window.
+
+        Done by hand rather than through a CachedBlur, and the module docstring
+        says why at length: this has to run before the window attaches, it has
+        no rect to wait for, and registering a blur with the manager would
+        switch off whatever was blurring underneath.
+        """
+        if not self._hangar():
+            return
+        app = self._app()
+        if app is None:
+            _logger.info('no lobby app, not softening')
+            return
+        self._unveil()
+        app.blurBackgroundViews(OWN_LAYER, UI_REPEAT, UI_RADIUS)
+        self._veiled = True
+        _logger.debug('flash blur on, layer %s, radius %s', OWN_LAYER, UI_RADIUS)
+
+    def _unveil(self):
+        if not self._veiled:
+            return
+        self._veiled = False
+        app = self._app()
+        if app is not None:
+            app.unblurBackgroundViews()
+
+    # ------------------------------------------------------------- teardown
+
+    def _drop_scene(self):
+        """Let go of the scene blur alone, leaving the Flash pass as it is."""
         self._view = None
         self._generation += 1
         if self._resetter is not None:
@@ -272,6 +408,10 @@ class WindowBlur(object):
             return
         blur.disable()
         blur.fini()
+
+    def _release(self, _view=None):
+        self._drop_scene()
+        self._unveil()
 
     # ----------------------------------------------------------- the reading
 
