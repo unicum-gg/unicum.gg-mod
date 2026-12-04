@@ -154,7 +154,7 @@ def main():
     # title; there is no room to move it, because both dividers have to stay
     # inside the fixed bands of the nine-slice or they stretch with the window.
     # So the line gets quieter instead. Both stay one pixel at any height.
-    rgb, alpha = T.DIVIDER
+    rgb, alpha = T.POPOVER_DIVIDER
     px = img.load()
     for x in range(SLICE, W - SLICE):
         for y in (TOP - 1, BOTTOM):

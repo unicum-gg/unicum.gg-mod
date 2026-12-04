@@ -63,8 +63,16 @@ BORDER_REST = (31, 33, 34)      # #1F2122 over #1C1D1E: two or three levels, fel
 BORDER_CONTAINER = (84, 84, 85)  # #545455: a mid grey, clearly a frame
 BORDER_SELECTED = (149, 149, 149)  # #959595 on a card
 BORDER_SELECTED_TAB = (181, 178, 175)  # #B5B2AF, the brightest edge in the interface
-#: The line that separates a header from what it heads.
-DIVIDER = (63, 64, 65)          # #3F4041, measured along a card's top edge
+#: The line that separates a header from what it heads, measured OPAQUE along
+#: a modern card's top edge. It is what VECTORS writes into the group boxes,
+#: where a DefineShape2 has nowhere to put an alpha, and what the tab strip's
+#: own baseline is retinted to.
+#:
+#: It is NOT the same value as POPOVER_DIVIDER further down, and for two
+#: builds it had the same NAME: the second assignment won, the opaque one was
+#: dead, and styleguide.py raised a TypeError trying to format a pair of a
+#: pair as a colour. Two measurements of one idea need two names.
+HAIRLINE = (63, 64, 65)         # #3F4041, measured along a card's top edge
 
 # ------------------------------------------------------------------ the text
 
@@ -336,7 +344,7 @@ MENU_CURTAIN_COLOUR = '171611'
 #: a faint line is the only honest thing to draw. The frame's own material is
 #: alpha 190 and lands two pixels under the descenders of the word Settings,
 #: which reads as a rule struck through the title rather than under it.
-DIVIDER = ((217, 217, 217), 0.08)
+POPOVER_DIVIDER = ((217, 217, 217), 0.08)
 
 #: The art each control is made of, from deps.py. A replacement must match the
 #: original size: the shape that fills with it has its own bounds, so a
@@ -367,3 +375,16 @@ ART = {
 
 def hexed(rgb):
     return '#%02X%02X%02X' % rgb
+
+
+def resolved(rgba, under=BACKDROP):
+    """What an (rgb, alpha) pair actually comes out as over a given ground.
+
+    So a value transcribed from CSS as rgba() can be shown beside one measured
+    off a screenshot without either being quietly misreported: .08 of #D9D9D9
+    over the window's own face is #1C1C1C, which is nothing like #D9D9D9 and
+    nothing like the opaque HAIRLINE either.
+    """
+    rgb, alpha = rgba
+    return tuple(int(round(rgb[i] * alpha + under[i] * (1 - alpha)))
+                 for i in range(3))

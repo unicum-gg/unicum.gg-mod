@@ -43,7 +43,9 @@ def main():
         ('border container', T.BORDER_CONTAINER, 'a thing that contains'),
         ('border selected', T.BORDER_SELECTED, 'a thing that is selected'),
         ('border selected tab', T.BORDER_SELECTED_TAB, 'the brightest edge there is'),
-        ('divider', T.DIVIDER, 'a header from what it heads'),
+        ('hairline', T.HAIRLINE, 'a header from what it heads, opaque'),
+        ('popover divider', T.resolved(T.POPOVER_DIVIDER),
+         'rgba(217,217,217,.08) as it lands on the window face'),
         ('text active', T.TEXT_ACTIVE, 'measured on a selected tab'),
         ('text quiet', T.TEXT_QUIET, 'measured on an unselected one'),
         ('accent', T.ACCENT, T.ACCENT_IS_FOR),
@@ -86,7 +88,7 @@ def main():
       --border: {T.hexed(T.BORDER_CONTAINER)};
       --border-rest: {T.hexed(T.BORDER_REST)};
       --border-selected: {T.hexed(T.BORDER_SELECTED_TAB)};
-      --hairline: {T.hexed(T.DIVIDER)};
+      --hairline: {T.hexed(T.HAIRLINE)};
     }}
     * {{ box-sizing: border-box; }}
     body {{

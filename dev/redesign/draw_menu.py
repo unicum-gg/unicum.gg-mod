@@ -165,7 +165,7 @@ def divider(cid):
     across the dense span, ramped to nothing at each edge.
     """
     def draw(w, h):
-        rgb, alpha = T.DIVIDER
+        rgb, alpha = T.POPOVER_DIVIDER
         left, _t, right, _b = padding.dense(LIB, cid)
         line = kit.blank(w, h)
         px = line.load()
