@@ -191,8 +191,11 @@ _logger = logging.getLogger(__name__)
 #: So their range describes their taste, and says nothing about what this
 #: needs.
 #:
-#: What this needs was settled on screen, with the window open and the
-#: backdrop up, at 0.8, 3, 6 and 12:
+#: What this needs was settled on screen, twice, and the second reading
+#: overturned the first. Both are kept, because the pair is the finding.
+#:
+#: FIRST READING, with the backdrop up and the panel face still carrying its
+#: grain, at 0.8, 3, 6 and 12:
 #:
 #:     0.8   a reddish mottled wash across the window, clearly the hangar
 #:           and plainly a stain
@@ -200,24 +203,46 @@ _logger = logging.getLogger(__name__)
 #:     6     an even surface, nothing of the scene identifiable
 #:     12    no visible difference from 6
 #:
-#: Six, because it is where the scene stops being readable and because
-#: twelve buys nothing. It is confined to the window's rectangle: checked
-#: full screen, the hangar outside the box is untouched, sharp to the pixel
-#: at the boundary.
+#: That set 6, and the reasoning was that the backdrop forced it: a
+#: BlurFilter spreads the ALPHA channel as well as the colour, so the copy
+#: unicum.Backdrop lays in the window is more transparent than the panels it
+#: copied, and more of the hangar comes through than ever came through
+#: before.
 #:
-#: THE REASON IT HAS TO BE THIS STRONG is the backdrop, and the two have to
-#: be read together. A BlurFilter spreads the ALPHA channel as well as the
-#: colour, so the copy unicum.Backdrop lays in the window is more
-#: transparent than the panels it copied. More of the hangar comes through
-#: than ever came through before. At 0.8 what comes through is a recognisable
-#: tank, and two blurs of wildly different strength stacked on each other is
-#: exactly what reads as an image floating over the glass.
+#: SECOND READING, an hour after the grain came off every surface, at 6, 4,
+#: 2.5 and 0.1. Six, 4 and 2.5 were called indistinguishable from one
+#: another -- which the first reading had already shown without anyone
+#: noticing, since everything from 3 upward is the flat part of this curve
+#: and the entire usable range sits BELOW 2.5. At 0.1, with no scene blur
+#: worth the name, the window was called better than any of them.
 #:
-#: Which also explains the detour through 5 earlier the same day. Five did
-#: not produce a dirty garage; the sharp Flash interface reading through the
-#: window did, and that is what the mask in Backdrop.as fixed. The entry
-#: that blamed the radius was written before the mask existed.
-BLUR_RADIUS = 6.0
+#: So the stain the first reading measured was not the hangar coming
+#: through. It was the hangar coming through a FACE THAT HAD TEXTURE. The
+#: grain modulated the face's alpha pixel by pixel, every grain was its own
+#: little aperture, and the scene recomposed itself through that screen as
+#: matter rather than as light. Make the face uniform and the same scene at
+#: the same strength reads as light. The radius was compensating for the
+#: surface in FRONT of it, not for the backdrop behind it.
+#:
+#: And it is not a question of how much light the face passes, which is the
+#: obvious objection: measured on the asset itself, the face's transmittance
+#: was 0.550 before the grain came off and 0.550 after, to three decimals.
+#: Only its DISTRIBUTION changed. 1.7% of the surface sat past 0.60 opacity
+#: in strokes one to three pixels wide, and that trame is what the scene
+#: recomposed through.
+#:
+#: Point one and not zero, so the field stays live and nearly off: the
+#: mechanism remains wired and anyone who wants to try a value has a dial
+#: rather than a dead branch. It is confined to the window's rectangle,
+#: checked full screen -- the hangar outside the box is untouched, sharp to
+#: the pixel at the boundary.
+#:
+#: Last, the intent, which governs this number more than any measurement
+#: does and was never written down: the hangar is MEANT to read through the
+#: glass. This is a translucent window over a live scene, not a cover over
+#: one. A reading that scores "nothing of the scene identifiable" as the
+#: goal is answering a different brief.
+BLUR_RADIUS = 0.1
 
 #: How long it takes to get there, so the glass fades in with the window
 #: instead of snapping.
