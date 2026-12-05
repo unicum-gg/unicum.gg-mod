@@ -1,5 +1,84 @@
 # Changelog
 
+## 0.13.0
+
+### Added
+
+- The screenshot list the five hub pages need
+- The restyle as a mod of the pack
+- The context menu to the restyle
+- The hangar blur behind the restyled windows
+- The ESC menu's own curtain, which was hiding the blur
+- A real backdrop filter behind the settings window
+- A local override to leave a mod uninstalled
+- The scroll pane shadow, and why it is not shipped
+- A check for replacements bigger than the art they replace
+- The radio button to the restyle
+- A check for khaki a bitmap's average hides
+
+### Improved
+
+- The screenshot list to ask for whole screens only
+- The window frame from measurements of the client's own screens
+- The frame to be built from the client's textures, not from shapes
+- The window to let the scene through, by lifting the right layer
+- The spacing by keeping the margins the client art leaves
+- The readme for the three symbols a group box takes
+- The tab note with what the screen actually shows
+- The restyle readme to the shape the other mods use
+- The restyle readme for the blur, and for the fourth library
+- The window to sit on a blurred garage, not a dark one
+- The restyle readme to what the archive actually ships
+- The redesign readme to the five libraries it builds
+- The backdrop into glass instead of a plain blur
+
+### Fixed
+
+- The statistics archive shipping without its flags or its markers
+- The shape parser, the tag headers, and two checks that could not fail
+- The shape parser to see the styles declared mid shape
+- The settings tabs to answer the pointer again
+- The context menu panel, which was 73 pixels too wide
+- The blur to catch the ESC menu instead of the window itself
+- The blur to hold one slot instead of leaking a dictionary
+- The blur to frost the window instead of the whole screen
+- The two dividers that shared one name
+- The olive rule the whole tab strip sits on
+- Three faults in the window blur, one of them mine twice over
+- The transparency arithmetic and name what the face depends on
+- The window showing a sharp ESC menu through its glass
+- A census that missed two script roots, and the last stale alphas
+- The hangar reading through the backdrop as a stain
+- The scene blur still compensating for grain that is gone
+- The tab hover covering only part of the tab
+- The slider handle filling its whole bitmap
+- The room flags never reaching the view
+- What the shipped libraries still drew in khaki
+- The settings window keeping the old window face
+
+### Removed
+
+- The grain and the scratches from every surface
+
+<!-- 16 commit(s) not shown, being invisible to a player:
+     the ratings product's name to statistics
+     the hub pages' text to the repo, and a check that it has not drifted
+     the hub page write sending the language as the object it reads back
+     the four product pages, and cross-link every page to the others
+     a generator for the pages' cross-links, and keep dead ones off the pack
+     the hub publisher to take any product, not only the pack
+     the product vocabulary to mod, and name the whole thing the pack
+     the tools that restyle the client's window chrome, and the frame
+     the style guide, generated from the tokens the build draws with
+     the restyle of every olive control, from the client's own recipes
+     the restyle to reach the slider patterns and the stepper
+     the audit to see what it had been reporting clean
+     the install path to come from version.xml, not from a sort
+     the extractor for the textures every drawing is built from
+     the blur log to stop asking for a window that is not there yet
+     the minimap labels into their own mod
+-->
+
 ## 0.12.0
 
 ### Added
