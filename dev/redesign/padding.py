@@ -188,7 +188,68 @@ def describe(library, cid):
     return '%s, dense only to %s' % (mean, dense)
 
 
-def fit(library, cid, size, draw):
-    """Draw at the size the original used, then pad back out to the bitmap."""
-    margins = measure(library, cid)
+def sides_only(library, cid):
+    """The measured margins with the top and bottom dropped.
+
+    For the case where copying the original's margin is the WRONG answer, and
+    it took a side-by-side of every tab state to see which one it was. On a
+    settings tab the three states do not agree with each other:
+
+        TabButtonUI 161x26     client      ours (before this)
+          up        char 50    26/26       26/26
+          gleam     char 53    13/26       15/26
+          selected  char 60    24/26       26/26
+
+    `up` and `selected` fill the tab. `gleam` fills a little over half of it,
+    so the wash that comes up under the pointer is a band floating inside the
+    tab with a gap above and below. Reported on 2026-12-05 as the hover
+    background not being the size of the component, which is exactly what it
+    is. SmallTabButton's gleam has the same shape, margins (1, 1, 1, 6).
+
+    In the olive original this never showed: the plates are opaque and nearly
+    the same colour, so a half-height wash reads as a patch getting lighter,
+    not as a band. Translucent over a blurred hangar it is a rectangle.
+
+    The modern kit settles the direction: a tab's state there is `#000` at .2
+    going to `#b2afab` at .3, and the fill never changes SIZE, only colour and
+    opacity. So the vertical margin goes. The horizontal one stays, because
+    left and right are what still separates one tab from the next.
+    """
+    left, _top, right, _bottom = measure(library, cid)
+    return (left, 0, right, 0)
+
+
+def centred(library, cid, size, rows):
+    """The measured side margins, with the drawing centred at `rows` tall.
+
+    Keeps `sides_only`'s reasoning horizontally and takes a decision
+    vertically, for the case where NEITHER the original's margin nor filling
+    the box is right. Measured on a screenshot of the sub-tabs, Screen and
+    Details, on 2026-12-05: the client gives the tab a 39-row box with its own
+    baseline rules drawn across the first and last of them, and the original
+    art draws 25 rows in the middle, leaving 7 empty either side.
+
+    At 25 the plate reads as a rectangle floating inside the tab. At 39 it
+    touches both baseline rules, and the row reads as one thick bar -- which
+    is the same complaint, from the other end. 33 is the chosen middle: three
+    rows of air either side, enough to clear the rules, not enough to float.
+
+    The number is a judgement, taken on screen against six rendered options,
+    and it is written here rather than inlined so that changing it is one
+    edit and so that the next person knows it was chosen rather than measured.
+    """
+    left, _top, right, _bottom = measure(library, cid)
+    top = (size[1] - rows) // 2
+    return (left, top, right, size[1] - rows - top)
+
+
+def fit(library, cid, size, draw, margins=None):
+    """Draw at the size the original used, then pad back out to the bitmap.
+
+    `margins` overrides what the original leaves empty. Fidelity is the
+    default for the reason this module exists; see `sides_only` for the case
+    that earns the exception.
+    """
+    if margins is None:
+        margins = measure(library, cid)
     return kit.pad(draw(*kit.inner(size, margins)), size, margins)

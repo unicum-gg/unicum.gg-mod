@@ -75,8 +75,10 @@ BITMAPS = {
         [(cid, 'tab_%04d.png' % cid) for cid in
          (677, 683, 688, 693, 698, 702, 707, 712, 717, 721, 726, 731,
           50, 53, 60, 76, 79, 86,
-          # ContentTabBar's own baseline, the strip the tabs sit on.
-          737)] +
+          # ContentTabBar's own baseline, the strip the tabs sit on,
+          # and the selected tab's orange rule and glow, which belong to the
+          # bar rather than to the tab and so survived every earlier pass.
+          737, 740, 743)] +
         [(cid, 'lobby_%04d.png' % cid) for cid in
          (504, 507, 513, 142, 145, 152, 210, 375, 390, 163, 177, 180)] +
         [(cid, 'chrome_lobby_%04d.png' % cid) for cid in

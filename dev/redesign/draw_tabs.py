@@ -135,11 +135,61 @@ def window_tab(state, size):
 #: one thing both of them are.
 BAR_RULE = 737
 
+#: The selected tab's own marker, and the piece this file claimed to have
+#: dropped without ever touching it.
+#:
+#: The docstring above says the olive original marks the selected tab with an
+#: orange underline and that the modern client does not, so the restyle keeps
+#: orange for alerts. True, and the plate and edge were redrawn accordingly --
+#: but the underline is NOT part of the tab. It belongs to `ContentTabBar`,
+#: two bitmaps the tab art cannot reach:
+#:
+#:     740   133x4    #D93E00   the rule itself
+#:     743    64x64   #7B0800   the glow under it, whose lower half is the
+#:                              chevron a player sees pointing at the tab
+#:
+#: On screen the two compose into a 59px rule with a triangle beneath it,
+#: which is why hunting for a chevron-shaped drawing found nothing: neither
+#: bitmap is chevron-shaped on its own. Reported on 2026-12-05.
+#:
+#: Retinted rather than removed. The marker earns its place -- a selected tab
+#: is worth pointing at -- so what is wrong is only its hue, and the kit has
+#: a colour for exactly this job: BORDER_SELECTED_TAB, "the brightest edge in
+#: the interface", which is what the modern client marks a selected tab with.
+#: retint_to keeps the ramp and leaves the black halo black, so the shape and
+#: the falloff survive and only the colour changes.
+SELECTION = (740, 743)
+
+
+def selection_mark(cid):
+    """The selected tab's rule and glow, off the orange and onto the kit."""
+    return kit.retint_to(draw_chrome.original(LIB + '.swf', cid),
+                         T.BORDER_SELECTED_TAB)
+
 
 def bar_rule(cid):
     """ContentTabBar's baseline, kept shape for shape and moved off the khaki."""
     return kit.retint_to(draw_chrome.original(LIB + '.swf', cid), T.HAIRLINE)
 
+
+#: How tall the plate is drawn inside the 39-row bitmap, every state alike.
+#:
+#: TWENTY-FIVE, which is what the client's own art draws, and the number this
+#: file spent a night walking away from and back to.
+#:
+#: The report was "a height problem on the sub-tabs", and it was read as "the
+#: plate floats with a gap around it" when it meant "the plate is taller than
+#: it should be". So the plate was enlarged, twice, and each time the answer
+#: came back that it was worse. The measurement that settles it needs no
+#: calibration, because it is the same bitmap in both cases: the client fills
+#: 25 of the 39 rows on the hover, pressed and selected states, and the
+#: restyle had grown to 33. Eight rows taller than the thing it replaces.
+#:
+#: Every state is still drawn at ONE height, which was the right half of the
+#: wrong change: the row should not get thicker depending on which tab is
+#: selected. `up` therefore comes down from 39 to 25 as well, and that is the
+#: only part of this value that is not simply the client's own.
+PLATE_ROWS = 25
 
 #: char id per (position, state), read from the sprite's frame labels.
 TABS = {
@@ -190,8 +240,12 @@ def main():
     for position in ('middle', 'first', 'last'):
         for state in ('up', 'over', 'down', 'selected_up'):
             cid = TABS[position][state]
+            # Every state at the same height, so the row does not change
+            # thickness with which tab is selected. See padding.centred.
+            margins = padding.centred(LIB, cid, SIZE[position], PLATE_ROWS)
             img = padding.fit(LIB, cid, SIZE[position],
-                              lambda w, h, p=position, s=state: tab(p, s, w, h))
+                              lambda w, h, p=position, s=state: tab(p, s, w, h),
+                              margins=margins)
             path = os.path.join(OUT, 'tab_%04d.png' % cid)
             img.save(path)
             made.append((cid, path))
@@ -201,8 +255,12 @@ def main():
         spec = WINDOW_TABS[name]
         for state in ('up', 'gleam', 'selected_up'):
             cid = spec[state]
+            # The hover wash fills the tab; `up` and `selected` already do.
+            # See padding.sides_only for the three-state measurement.
+            margins = padding.sides_only(LIB, cid) if state == 'gleam' else None
             img = padding.fit(LIB, cid, spec['size'],
-                              lambda w, h, s=state: window_tab(s, (w, h)))
+                              lambda w, h, s=state: window_tab(s, (w, h)),
+                              margins=margins)
             path = os.path.join(OUT, 'tab_%04d.png' % cid)
             img.save(path)
             made.append((cid, path))
@@ -214,6 +272,13 @@ def main():
     made.append((BAR_RULE, path))
     print('  %-15s %-12s char %-4d  %s'
           % ('ContentTabBar', 'baseline', BAR_RULE, kit.describe(img)))
+    for cid in SELECTION:
+        img = selection_mark(cid)
+        path = os.path.join(OUT, 'tab_%04d.png' % cid)
+        img.save(path)
+        made.append((cid, path))
+        print('  %-15s %-12s char %-4d  %s'
+              % ('ContentTabBar', 'selection', cid, kit.describe(img)))
     print('  %d bitmaps in %s' % (len(made), OUT))
 
 
