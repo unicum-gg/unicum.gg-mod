@@ -382,3 +382,48 @@ possible once `emit()` stopped choosing a header form of its own.
 
 It changes the modern windows too, not only the old ones. That is the whole
 point of the leverage, and it is also the thing to be sure about.
+
+### The scroll pane's shadow, and what it costs to remove
+
+Reported on 2026-12-05 as a dark band spoiling the top of the settings window,
+measured off the screenshot at RGB (17,17,11) flat for eight rows and then a
+fourteen-row fade back to the ground.
+
+It is the client's own `BorderShadowScrollPane`, which lays a `topShadow` at
+the top of its viewport and a `bottomShadow` at the bottom:
+
+    public var topShadow:MovieClip;
+    public var bottomShadow:MovieClip;
+    ...
+    this.topShadow.y = 0;
+    this.bottomShadow.y = height - this.bottomShadow.height;
+
+Both fill from ONE bitmap, char 85 of `gui/flash/settingsWindow.swf`
+(gui-part4.pkg): 1024x40, opaque RGB (17,17,11) for fourteen rows and then an
+alpha ramp 252 -> 7 over the remaining twenty-six. The colour matches the
+screenshot exactly, which is what identifies it. Sprite 87 is the top shadow
+and sprite 110 the bottom; both are DefineShape fills, and both point at 85,
+so replacing that one bitmap with a transparent 1024x40 removes both at once.
+`restyle.py` does it cleanly -- 188 bytes, tag stream identical, SymbolClass
+byte-identical.
+
+AND THAT IS WHERE IT STOPS, because of what carrying it would cost.
+`settingsWindow.swf` is 6.3 MB. The restyle archive is 3.5 MB. Shipping this
+would very nearly TRIPLE it to remove one shadow, and would carry six 798x498
+graphics-settings screenshots along for nothing. Scaleform loads the whole
+file, so there is no way to ship one symbol.
+
+It is installed into this developer's own `res_mods` and deliberately NOT in
+`SOURCES` or `BITMAPS`: `build.py` does not know about this library and will
+not package it. Reproduce with
+
+    python dev/redesign/restyle.py <extracted>.swf out.swf 85=<transparent 1024x40>.png
+
+then drop the result in `res_mods/<version>/gui/flash/`. Undo by deleting it.
+
+THE WIDER POINT, which the section above gets slightly wrong: a screen
+defines none of its CONTROLS, but it does define its own decoration.
+settingsWindow.swf carries 61 bitmaps and 77 shapes of its own. Anything that
+survives a pass over the shared libraries is likely to be sitting in the
+screen's own file, where the leverage this whole approach is built on does
+not apply and the price is the file's full weight.
