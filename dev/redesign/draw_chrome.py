@@ -74,10 +74,21 @@ RETINT = {
 #: slider's end caps, a numeric stepper's arrows and its field, an arrow
 #: button. They keep their drawing and lose their hue, nothing more, because
 #: anything more would be invention.
+#:
+#: FOUR OF THESE WERE FOUND ONLY AFTER audit.py LEARNED TO COUNT KHAKI BY THE
+#: PIXEL, and three of the four are the second half of a pair whose first half
+#: was already here, which is the part worth noticing: a drawing does not come
+#: alone. char 333 is the stepper's arrows and 322, the same 361 pixels, was
+#: neutralised a pass ago. char 247 is the slim button's plate and its heavy
+#: twin 268 is the only entry the login library had. char 861 is the page
+#: button's frame in its `inactive` state, 141 lit pixels against char 850's
+#: identical 141, and 850 is already neutral in the client's own art, so the
+#: khaki one is a variant nobody looked for. char 167 is the search field's
+#: magnifier, sitting beside a clear-cross at 0% khaki.
 NEUTRALISE = {
-    'guiControlsLobbyBattle.swf': (2, 3, 198, 203, 205, 221, 223, 225,
-                                  319, 322, 342, 840),
-    'guiControlsLoginBattle.swf': (268,),
+    'guiControlsLobbyBattle.swf': (2, 3, 160, 167, 198, 203, 205, 221, 223,
+                                   225, 319, 322, 333, 342, 840, 861),
+    'guiControlsLoginBattle.swf': (247, 268),
 }
 #: The second scrollbar, drawn exactly like the first one.
 SIMPLE_SCROLLBAR = {45: 'rail', 50: 'arrow_plate', 54: 'thumb', 58: 'arrow_glyph'}

@@ -87,12 +87,16 @@ BITMAPS = {
           232, 235, 242)] +
         [(cid, 'chrome_lobby_%04d.png' % cid) for cid in
          (212, 325, 2, 3, 4, 198, 203, 205, 221, 223, 225,
-          319, 322, 342, 840)]
+          319, 322, 342, 840,
+          # Found by the khaki-by-the-pixel test: the stepper's other arrow
+          # plate, the search field's magnifier, a page button's frame in
+          # one state, and a tile nothing in the sources names.
+          333, 167, 861, 160)]
     ),
     'guiControlsLoginBattle.swf': dict(
         [(cid, 'button_%04d.png' % cid) for cid in (161, 184, 191, 194, 197, 100, 115)] +
         [(cid, 'control_%04d.png' % cid) for cid in (142, 145, 148, 64, 69, 73, 77)] +
-        [(cid, 'chrome_login_%04d.png' % cid) for cid in (45, 50, 54, 58, 268)]
+        [(cid, 'chrome_login_%04d.png' % cid) for cid in (45, 50, 54, 58, 268, 247)]
     ),
     # The context menu, which is the last old palette a player meets often:
     # the first right-click on a tank in the carousel opens it next to
@@ -142,6 +146,18 @@ VECTORS = {
         # different opacities, and the shorthand assumes 255: writing the rule
         # once left the translucent one olive and said nothing.
         'DropDownListItemRendererSound:2B2B20FF=neutral',
+        # AND THE OTHER FOUR, which is the whole row rather than its hem.
+        # Each state of this renderer is THREE stacked bands in one shape --
+        # a bottom hairline, an eighteen-row body, a top highlight -- and
+        # #2B2B20 is only the hairline. The two rules above recoloured one
+        # pixel of twenty and left the body khaki under the pointer, in a
+        # control the settings window is full of. Written with the alpha,
+        # because the same colour exists at 177 for hover and 255 for press
+        # and a rule matches on RGBA.
+        'DropDownListItemRendererSound:424231B1=neutral',
+        'DropDownListItemRendererSound:5B5B44B1=neutral',
+        'DropDownListItemRendererSound:3F3F33FF=neutral',
+        'DropDownListItemRendererSound:5B5B44FF=neutral',
         'DropDownListItemRendererSound:2B2B20B1=neutral',
     ],
     'LobbyMenu.swf': [
