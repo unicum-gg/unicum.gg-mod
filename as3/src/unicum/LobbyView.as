@@ -150,6 +150,24 @@ package unicum
          }
       }
 
+      // The flags column travels the same way as the badges one, and needs
+      // the same relay. Without it the write lands on this class, which is
+      // sealed, so Flash raises #1056 and the flags never reach RoomTools:
+      // 742 of them in one room on 2026-12-05, and a column that drew
+      // nothing while the log said the rows had been sent.
+      public function get flagsHtmlByPlayer() : String
+      {
+         return this._room != null ? this._room.flagsHtmlByPlayer : "";
+      }
+
+      public function set flagsHtmlByPlayer(value:String) : void
+      {
+         if(this._room != null)
+         {
+            this._room.flagsHtmlByPlayer = value;
+         }
+      }
+
       public function get ratingHeader() : String
       {
          return this._room != null ? this._room.ratingHeader : "";
