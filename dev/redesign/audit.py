@@ -9,7 +9,8 @@ because the two need different tools.
 
     python dev/redesign/audit.py <library.swf> [--all]
 
-TWO TESTS, because one was not enough and the gap cost a build.
+THREE TESTS, because each of the first two reported a clean library while
+something khaki was on screen, and each time the gap cost a build.
 
 OLIVE is red and green close together with blue well below them, which is what
 brushed khaki is. The same test catches the warm greys of the old plates, which
@@ -20,6 +21,22 @@ clean library while a slider still drew an orange bar across the screen:
 RangeSliderPattern is #FF4B00, which is as far from khaki as a colour gets.
 Unlike olive, red is not automatically wrong -- an alert is supposed to be
 orange -- so these are reported separately and judged one at a time.
+
+INK is the share of a bitmap's lit pixels that are khaki ONE BY ONE, and it
+was added on 2026-12-05 after the radio button was reported by the player
+rather than found here. Both tests above weigh a bitmap's colour as an
+AVERAGE, and an average is the wrong question for art that is mostly dark:
+the radio's ring is a khaki hairline, #565645 and #6E6E59, drawn round a
+near-black disc, and over the whole 20x20 file that averages to #10100C --
+sixteen points of red, under the floor where hue stops being tested. Its
+selected dot is worse, because #CFD6A3 is as khaki as a pixel gets and twelve
+of them among four hundred transparent ones average to #211D15.
+
+A share cannot be diluted that way: the dark pixels are not counted, only
+divided by. It is deliberately NOT the brightest-tenth test applied to
+everything -- that one always answers, which is why it is fenced off to
+strips, and unfenced it nearly doubles the report with gold coins and cream
+medals. This one answers only when khaki is really there.
 """
 import os
 import sys
@@ -49,6 +66,16 @@ WARMTH = 0.15
 
 #: Red this far above green, as a fraction of the red, is an accent.
 HEAT = 0.30
+
+#: What share of a bitmap's LIT pixels must be khaki one by one before the
+#: bitmap counts as khaki art, whatever its average says.
+#:
+#: .15, measured and not picked. The radio's three states sit at .19, .23 and
+#: .18, so .20 loses two of them and .33 loses all three. At .15 this library
+#: gains five symbols, and four of those are art already on build.py's
+#: replacement list: the test finding what was known to be khaki is the
+#: calibration, and the one genuinely new judgement is Shell_ico_bg.
+INK = 0.15
 
 
 def olive(rgb):
@@ -82,6 +109,26 @@ def bitmap_mean(img):
     n = len(lit)
     return (sum(p[0] for p in lit) // n, sum(p[1] for p in lit) // n,
             sum(p[2] for p in lit) // n)
+
+
+def bitmap_ink(img):
+    """How much of a bitmap is khaki PIXEL BY PIXEL, and that part's mean.
+
+    Returns (share, mean of the khaki part), or (0.0, None). The mean is of
+    the khaki pixels alone on purpose: it is what the report should print,
+    because the flat mean of the whole bitmap is precisely the number that
+    hid this art in the first place.
+    """
+    lit = [p for p in img.getdata() if p[3] > 8]
+    if not lit:
+        return 0.0, None
+    khaki = [p for p in lit if olive(p)]
+    if not khaki:
+        return 0.0, None
+    n = len(khaki)
+    return len(khaki) / float(len(lit)), (sum(p[0] for p in khaki) // n,
+                                          sum(p[1] for p in khaki) // n,
+                                          sum(p[2] for p in khaki) // n)
 
 
 def bitmap_brightest(img):
@@ -125,6 +172,7 @@ def main():
                     # tool exists to prevent.
                     skipped.add((c, code))
                     continue
+                size = '%dx%d' % img.size
                 mean = bitmap_mean(img)
                 kind = classify(mean) if mean else None
                 shown = mean
@@ -137,8 +185,17 @@ def main():
                     peak = bitmap_brightest(img)
                     kind = classify(peak) if peak else None
                     shown = peak
+                if not kind:
+                    # Khaki by the pixel, for the art an average buries. The
+                    # share goes in the line rather than into a variable: a
+                    # measurement that only ever lands in a log is not a
+                    # check, and one that lands nowhere is not a measurement.
+                    share, inked = bitmap_ink(img)
+                    if share >= INK:
+                        kind, shown = 'olive', inked
+                        size = '%dx%d %d%%' % (img.size + (round(share * 100),))
                 if kind:
-                    hits.append((kind, 'bitmap', c, '%dx%d' % img.size, shown))
+                    hits.append((kind, 'bitmap', c, size, shown))
             elif code in SHAPE_TAGS:
                 found = colours(body, code, ds, None, de)
                 for off, width in found or ():
@@ -160,6 +217,8 @@ def main():
     for name in sorted(flagged, key=lambda n: (-len(flagged[n]), n)):
         hits = flagged[name]
         if not hits:
+            if show_all:
+                print('  %s: clean' % name)
             continue
         print('  %s' % name)
         seen = set()

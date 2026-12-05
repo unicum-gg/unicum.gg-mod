@@ -291,6 +291,56 @@ bitmap, because the groove it fills is three rows tall, and ours filled all
 five. It is three rows now, which is the largest it can be without spilling
 over the groove's own edges.
 
+## An average is not a colour
+
+The radio button was never redrawn at all, and the player found it before the
+tool did. That is the same shape of failure as the one above, from the other
+side: there the measurement was of SIZE and the art hid behind a shadow, here
+the measurement is of COLOUR and the art hides behind its own background.
+
+`audit.py` tests a bitmap's mean. The radio's ring is a khaki hairline drawn
+round a near-black disc:
+
+    char 232   20x20, 180 lit pixels, 34 of them khaki -- #565645, #6E6E59
+               flat mean #10100C, sixteen points of red
+               FLOOR is 40, so the hue test never even runs
+
+The selected dot is worse, because `#CFD6A3` is as khaki as a pixel gets and
+twelve of them among four hundred transparent ones average to `#211D15`.
+
+The safety net was already there and already fenced off. `bitmap_brightest`
+judges the brightest tenth instead of the mean, and it would have flagged all
+three -- but it runs only on strips, because a fixed share of every bitmap
+ALWAYS answers, and unfenced it nearly doubles the report with gold coins and
+cream medals. The fence was right; the net was simply in the wrong place.
+
+So there is a fourth test, and it is the colour version of the ink above: the
+SHARE of a bitmap's lit pixels that are khaki one by one. A dark background
+cannot dilute it, because the dark pixels are not counted, only divided by,
+and unlike the brightest tenth it answers only when khaki is really there.
+The threshold is .15, which is measured and not picked: the radio's three
+states sit at .19, .23 and .18, so .20 loses two of them. It costs five extra
+symbols on `guiControlsLobbyBattle`, and four of those are art already on
+`build.py`'s replacement list -- the test finding what was known to be khaki
+is the calibration.
+
+Two things were done differently this time, both of them because of the
+slider:
+
+**The duplicate check came first.** All 468 bitmaps of the six libraries were
+fingerprinted before anything was drawn. Chars 232, 235 and 242 each occur
+exactly once, in `guiControlsLobbyBattle` alone, and `settingsWindow` holds no
+radio art and no vector stand-in for one -- it copied the slider, not this.
+So one redraw reaches every screen, which is the thing that was assumed last
+time and turned out to be false.
+
+**The state table was read off the display list, not the frame labels.** A
+label says what ARRIVES on a state; it does not say what stays. Read depth by
+depth, char 232 is placed on `up` and is still there on all ten states, and
+char 235 is added from `over` onwards and stays through `selected_up`. So the
+hover ring is worn permanently by every chosen radio, and anything opaque in
+it would have made a selected radio darker than an unselected one.
+
 ## What stays olive, on purpose
 
 `audit.py`, run on the five rebuilt libraries on 2026-12-04, reports zero
@@ -395,8 +445,8 @@ and wrong.
   sides and the legend's rule are three different symbols, and the second of
   them keeps its colour in a style array declared halfway through its shape
   records rather than in the tag's head.
-- `audit.py` asks the library what is left. It runs three tests, and each of
-  the last two was added because the one before it reported a clean library
+- `audit.py` asks the library what is left. It runs four tests, and each of
+  the last three was added because the ones before it reported a clean library
   while something was still wrong on screen:
   - **olive**, red and green together with blue below them, as a fraction of
     the red rather than an absolute. The modern kit's own neutrals are warm,
@@ -413,6 +463,12 @@ and wrong.
     bitmap is also judged on the brightest tenth of its pixels. Only a strip:
     a track or a rail is always chrome, an icon never is, and running the same
     test on icons flags every gold coin in the library.
+  - **khaki by the pixel**, the share of the lit pixels that are olive one at
+    a time, at or above .15. The radio button's ring is a khaki hairline on a
+    near-black disc and averages `#10100C`, under the floor, so the first test
+    never looked and the third was fenced away from a 20x20 icon. A share
+    cannot be diluted by a dark background. The share goes in the report line,
+    because a measurement that lands nowhere is not a measurement.
 
 Both rewriting tools now fail rather than under-deliver: `restyle.py` on a
 character it never found, `recolour.py` on a rule that matched no fill. Each
