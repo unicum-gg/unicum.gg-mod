@@ -217,8 +217,8 @@ def _install_probe(session):
 
 def _start_statistics(session, shared):
     """Ratings and language flags, wherever a player's name is drawn."""
-    from unicum.statistics import battle, battle_results, browser, lobby, minimap_names, tab_screen
-    from unicum.statistics.extended_info import ExtendedInfo
+    from unicum.statistics import battle, battle_results, browser, lobby, tab_screen
+    from unicum.core.extended_info import ExtendedInfo
     # One reader of the extended info key for every surface that can wait for
     # it: the battle screens, the skirmish room and the stronghold.
     alt = ExtendedInfo(session)
@@ -230,7 +230,6 @@ def _start_statistics(session, shared):
     tab_screen.install(session, shared.lookup, shared.flags, shared.badges, shared.scales,
                        shared.settings, alt)
     lobby.install(session, shared.lookup, shared.flags, shared.badges, shared.settings, alt)
-    minimap_names.install(session, shared.settings, alt)
 
 
 def _start_twitch(session, shared):
@@ -275,6 +274,22 @@ def _start_skirmish(session, shared):
     sorting.install(session, shared.settings)
 
 
+def _start_minimap(session, shared):
+    """The minimap's labels, written with the player as well as the tank."""
+    from unicum import minimap
+    from unicum.core.extended_info import ExtendedInfo
+    # Its own reader of the extended info key, and not the one Statistics
+    # builds, because a mod may not see another mod: this archive installs
+    # without that one. The cost is two boolean assignments per key event,
+    # and the two readers always agree because they read the same two
+    # sources. Sharing one would mean lifting it into the core, which is a
+    # separate job: `watch_outside_battle` counts up with nothing to count
+    # it back down, and today only the mod session ending bounds it.
+    alt = ExtendedInfo(session)
+    alt.install()
+    minimap.install(session, shared.settings, alt)
+
+
 #: Every mod, in the order they are installed. Ratings first, because it is
 #: the one a player is most likely to be looking at while the rest come up.
 _ORDERED = (
@@ -282,6 +297,7 @@ _ORDERED = (
     ('twitch', _start_twitch),
     ('reload', _start_reload),
     ('skirmish', _start_skirmish),
+    ('minimap', _start_minimap),
     # Last, and it costs nothing to be: its archive is art the client has
     # already mounted by the time anything here runs.
     ('restyle', _start_restyle),

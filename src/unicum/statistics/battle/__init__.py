@@ -54,7 +54,7 @@ _logger = logging.getLogger('unicum.statistics.battle')
 
 def install(session, lookup, flags, badges, settings, alt=None):
     if alt is None:
-        from unicum.statistics.extended_info import ExtendedInfo
+        from unicum.core.extended_info import ExtendedInfo
         alt = ExtendedInfo(session)
         alt.install()
     battle_flags = BattleFlags(session, lookup, flags, badges, settings)

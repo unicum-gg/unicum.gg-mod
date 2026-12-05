@@ -95,7 +95,7 @@ class BrowserBridge(object):
 
     def _script_state(self):
         """Everything the page's script is built from, as one value."""
-        from unicum.statistics.extended_info import waits
+        from unicum.core.extended_info import waits
         return (self._settings.shows('stronghold'),
                 waits(self._alt, self._settings, 'stronghold'),
                 self._settings.label('stronghold') or '',
@@ -162,7 +162,7 @@ class BrowserBridge(object):
     def _inject(self, ref, url):
         # Checked again on every load: a browser that started on a Stronghold
         # page can navigate somewhere else.
-        from unicum.statistics.extended_info import waits
+        from unicum.core.extended_info import waits
         if not is_stronghold_page(url) or not self._settings.shows('stronghold'):
             return
         if waits(self._alt, self._settings, 'stronghold'):

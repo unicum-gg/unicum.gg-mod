@@ -128,6 +128,17 @@ MODS = collections.OrderedDict((mod.key, mod) for mod in (
         owns=('unicum/skirmish',),
     ),
     Mod(
+        key='minimap',
+        # WORKING TITLE, for the same reason restyle's below is one: it is
+        # the name a player reads on the hub, so it is not mine to settle.
+        title='unicum.gg Minimap Labels',
+        mod_id='gg.unicum.minimap',
+        entry='mod_unicum_minimap',
+        # No page yet, and none until the title and the text are decided.
+        hub=None,
+        owns=('unicum/minimap',),
+    ),
+    Mod(
         key='restyle',
         # WORKING TITLE. It is the name a player reads on the hub, so it is
         # not mine to settle.
@@ -251,6 +262,7 @@ SHIPS = {
     ),
     'reload': (),
     'skirmish': (),
+    'minimap': (),
     'restyle': (
         # Three of the client's OWN shared libraries, rebuilt from the copies
         # the installed client ships: the window frame and title bar, the tab

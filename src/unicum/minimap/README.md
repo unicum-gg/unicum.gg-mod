@@ -1,0 +1,41 @@
+# unicum.gg Minimap Labels: Who, Not Just What
+
+The minimap writes the vehicle under each blip and nothing else. This lets you choose what it writes instead: the vehicle as the game has always written it, the player's name, or both together. Calling out who is pushing a flank wants the name of the person, not the model of their tank.
+
+**What it does**
+
+- Adds a choice of minimap label: the vehicle, the player, or the vehicle with the player in brackets, written as "Conqueror (_Winnie)".
+- Applies everywhere the minimap draws a vehicle: the first time it appears, every respawn, and each time one is spotted again.
+- Takes effect immediately when you change it, including in the middle of a battle. Without that, a tank sitting still in the open would keep its old label for the rest of the game.
+- Uses the name the client itself shows, through the client's own call. That keeps the game's handling of bots, of players with no name, and of whatever it decides to show in a replay, rather than reading the raw name and showing something the game had chosen to hide.
+- Can be held back behind the extended info key, like every other surface of the mod, if you set "Only with Alt" for the minimap.
+
+**Settings**
+
+One dropdown, "Minimap labels", with three choices: **Vehicle**, **Player**, **Vehicle and player**.
+
+It is set to **Vehicle** when you install it, which is exactly what the game does on its own. Nothing changes on your minimap until you choose otherwise.
+
+**Honest limits**
+
+- It only ever replaces a label the game was going to write anyway. If you have turned minimap labels off in the game's own settings, the client never asks for a label and this stays silent: it cannot put names on a minimap that was meant to stay bare.
+- It changes the text and nothing else. The blips, their shapes, their colours, their positions and the minimap itself are the client's, untouched.
+- It reads nothing the game hides. The name it writes is the one the client was already prepared to show for that vehicle.
+- Long names make long labels. A minimap is small, and "Vehicle and player" writes the most of the three.
+
+**What it sends**
+
+- Nothing. This mod reads a name the client already has and writes it back on the minimap. It makes no request of its own.
+- The unicum.gg core ships inside this archive and is not optional. The core does send the battles this client plays, your vehicle setups and the replay file the client already wrote, which is what puts them on your unicum.gg page.
+
+**Fair play**
+
+It rewrites a label the game had already decided to draw, using the name the game had already decided to show. It reveals nothing the game hides.
+
+## Installation
+
+1. Unzip the archive into your World of Tanks folder. Everything it holds goes into mods/{client}/.
+2. Start the game.
+3. Open the unicum.gg settings and set "Minimap labels". It writes the vehicle, as the game does, until you change it.
+
+Settings: the unicum.gg tab in the game's own settings window.

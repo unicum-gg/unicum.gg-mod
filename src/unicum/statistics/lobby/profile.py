@@ -149,5 +149,5 @@ class Profile(object):
         self._redraw_rooms()
 
     def _waits_for_alt(self, surface):
-        from unicum.statistics.extended_info import waits
+        from unicum.core.extended_info import waits
         return waits(self._alt, self._settings, surface)

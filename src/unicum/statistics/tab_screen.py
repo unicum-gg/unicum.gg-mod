@@ -48,7 +48,7 @@ from gui.impl.pub.view_component import ViewComponent
 
 from unicum.core import badges, figures, modes, resources
 
-from unicum.statistics import extended_info
+from unicum.core import extended_info
 from unicum.core.api.entry import PLAYERS
 from unicum.core.layouts import layout_id
 from unicum.core.tank_button import FEATURE, LAYOUT, compose
