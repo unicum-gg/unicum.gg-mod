@@ -24,12 +24,39 @@ THE SLIDER THUMB is the one place in this whole restyle where the LIGHT button
 is correct, and it is worth saying why, because the rule everywhere else is the
 opposite. A button's label is coloured by the screen, so a light plate under a
 pale label is unreadable. A thumb has no label: what sits on it is the kit's
-own grip, two one-pixel bars of #353638 each with a white highlight under it,
-drawn dark precisely because the plate beneath them is light. So here the
-primary button, radial gradient and all, is what the client itself draws.
+own grip, a one-pixel bar of #353638 with a white highlight under it, drawn
+dark precisely because the plate beneath it is light. So here the primary
+button, radial gradient and all, is what the client itself draws.
 
     .Thumb_base__medium .Thumb_grip  4x16rem, ::before and ::after each
     1rem wide, #353638, box-shadow 0 1rem 0 0 rgba(255,255,255,.7)
+
+AND IT MUST BE DRAWN AT THE SIZE THE CLIENT'S HANDLE COVERS, not at the size
+of its bitmap, which is the whole of what went wrong here. Reported three
+times over two days as the slider handle being enormous, last on 2026-12-05
+after a build that scaled the WRONG character down -- settingsWindow.swf has
+its own copy of this art and the step sliders use that one, so the handle that
+was reported never moved.
+
+    char 152   20x28 in the file
+               the client draws a 7x14 block at x 5..11, y 5..18 and fills
+               every other pixel with a drop shadow reaching all four edges
+               ink 0.26; ours was 1.00, a solid rectangle, 3.9 times heavier
+
+padding.measure cannot see it: the shadow puts a pixel above the threshold in
+every row and column, so the margin comes back (0, 0, 0, 0) and the drawing
+fills the bitmap. padding.dense can, and said so in the build log every
+build -- `(0, 0, 0, 0), dense only to (5, 5, 7, 8)` -- which nobody read. So
+the handle and the fill below take their box from `dense`, and audit_size.py
+now weighs ink as well as bounding the box, because the box alone called this
+one `+0`.
+
+THE FILLED PART of the track is the same mistake at another size. char 145 is
+163x5 and the client draws ONE opaque row down the middle of it with a faint
+glow either side, because the groove it sits in (char 142) is three rows tall
+and a fill cannot be thicker than what it fills. Ours filled all five. It is
+drawn three rows tall now: the groove's own thickness, which is the largest
+it can be without spilling over the edges of the groove.
 
 EVERY ONE OF THEM KEEPS THE EMPTY BORDER ITS BITMAP CAME WITH. The field is
 134x28 in the file and 132x25 of drawing inside it, and those few pixels are
@@ -107,34 +134,44 @@ def track_fill(w, h):
 
     Not orange. --color-status-alert means something is wrong or waiting, and
     a slider sitting at a value is neither.
+
+    Three rows, handed down from GROOVE_ROWS, not the five the bitmap holds.
     """
     return kit.solid(w, h, FILL, 0.9)
 
 
 def thumb(w, h):
-    """char 152: the light primary button, with the kit's grip on it."""
+    """char 152: the light primary button, with the kit's grip on it.
+
+    Handed the box the client's handle actually covers -- eight by fifteen,
+    not the bitmap's twenty by twenty-eight -- so everything here is sized off
+    `w` and `h` and nothing assumes there is room.
+
+    ONE bar, not two. The kit's grip is 4rem wide and holds two of them, and
+    four pixels of grip inside eight pixels of handle is half the control.
+    The client draws one bar down the middle of its own handle, in its alert
+    red; this draws one in the kit's dark, which is the same decision in the
+    new palette.
+    """
     layers = [
         kit.radial_gradient(w, h, PRIMARY_FACE[0], PRIMARY_FACE[1]),
         kit.opacity(kit.cover(kit.degrain(kit.load('common__primary_background.png'),
                                           wrap=False), w, h),
                     PRIMARY_TEXTURE_OPACITY),
-        kit.border_image(kit.load('button__primary_button_border_pattern.png'), w, h, 2),
+        kit.border_image(kit.load('button__primary_button_border_pattern.png'), w, h, 1),
     ]
     face = kit.stack(w, h, layers)
 
-    # The grip: two bars, each with its highlight one pixel below, exactly as
-    # ::before and ::after draw them.
-    grip_h = min(h - 8, 16)
-    top = (h - grip_h) // 2
+    # The bar runs the height of the handle less its border, and its highlight
+    # sits one pixel below the bar exactly as ::after draws it.
     bars = kit.blank(w, h)
     px = bars.load()
-    for x in (w // 2 - 2, w // 2 + 1):
-        if not (0 <= x < w):
-            continue
-        for y in range(top, top + grip_h):
-            px[x, y] = GRIP + (255,)
-        if top + grip_h < h:
-            px[x, top + grip_h] = GRIP_HIGHLIGHT[0] + (int(255 * GRIP_HIGHLIGHT[1]),)
+    x = (w - 1) // 2
+    bottom = h - 2
+    for y in range(1, bottom):
+        px[x, y] = GRIP + (255,)
+    if bottom < h:
+        px[x, bottom] = GRIP_HIGHLIGHT[0] + (int(255 * GRIP_HIGHLIGHT[1]),)
     return kit.over(face, bars)
 
 
@@ -148,6 +185,11 @@ def field_disabled(w, h):
                                      w, h, SLICE), 0.6),
     ]
     return kit.flatten(w, h, layers, T.BACKDROP)
+
+
+#: How thick the groove is, measured off char 142 rather than typed: the
+#: fill that sits in it may be this tall and no taller.
+GROOVE_ROWS = 3
 
 
 DRAW = {
@@ -171,17 +213,39 @@ DRAW = {
     152: ('slider, thumb', (20, 28), thumb),
 }
 
+#: Characters whose margin is CHOSEN rather than measured, because what the
+#: original leaves empty is not what the drawing should fill. Both are the
+#: slider, and the reasoning is in the module docstring.
+#:
+#: The handle takes the dense box straight: the client's own handle is what it
+#: should be the size of, and `dense` is the measurement of that. The fill
+#: takes the groove's thickness instead, because its own dense box is a single
+#: row -- true to the original, and a value nobody can see.
+CHOSEN = {}
+
+
+def chosen():
+    """The margins above, resolved against the library each build."""
+    if CHOSEN:
+        return CHOSEN
+    CHOSEN[152] = padding.dense(LIB, 152)
+    CHOSEN[145] = padding.centred(LIB, 145, DRAW[145][1], GROOVE_ROWS)
+    return CHOSEN
+
 
 def main():
     if not os.path.isdir(OUT):
         os.makedirs(OUT)
+    picked = chosen()
     for cid in sorted(DRAW):
         label, size, fn = DRAW[cid]
-        img = padding.fit(LIB, cid, size, fn)
+        margins = picked.get(cid) or padding.measure(LIB, cid)
+        img = padding.fit(LIB, cid, size, fn, margins)
         path = os.path.join(OUT, 'lobby_%04d.png' % cid)
         img.save(path)
-        print('  char %-4d %-20s margins %-14s %s'
-              % (cid, label, padding.measure(LIB, cid), kit.describe(img)))
+        note = ' CHOSEN, measured %s' % (padding.describe(LIB, cid),) if cid in picked else ''
+        print('  char %-4d %-20s margins %-14s %s%s'
+              % (cid, label, margins, kit.describe(img), note))
     print('  %d bitmaps in %s' % (len(DRAW), OUT))
 
 

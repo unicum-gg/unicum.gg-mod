@@ -245,6 +245,52 @@ thing the first of the four rules above calls the first reason a copy reads as
 a mod. The two numbers are one decision and they are kept in two files; this
 paragraph is the link.
 
+## A bounding box is not a size
+
+Three reports over two days said the slider handle was enormous, and each fix
+missed, which is worth writing down because the measurements all looked sound.
+
+`padding.measure` finds the border the client's art leaves EMPTY, by taking
+the box that holds every pixel above alpha 8. That is the right question for
+a tab, whose bitmap really is transparent around the plate. It is the wrong
+question for anything the client gives a drop shadow, and the slider handle is
+the clearest case in the library:
+
+    char 152   20x28 in the file
+               a 7x14 opaque block at x 5..11, y 5..18
+               a shadow filling every remaining pixel, out to all four edges
+
+So the margin came back `(0, 0, 0, 0)`, the replacement filled 20 by 28, and
+on screen a handle that should cover a fifth of its bitmap covered all of it.
+Ink -- the mean alpha over the whole bitmap -- puts a number on it: 0.26 for
+the client, 1.00 for ours.
+
+Two things had to change, and only one of them is the drawing.
+
+`padding.dense` already measured the right box and `padding.describe` already
+printed it, every build, as `(0, 0, 0, 0), dense only to (5, 5, 7, 8)`. The
+line was there and nobody read it. A measurement that only lands in a log is
+not a check, so `audit_size.py` now weighs ink as well as bounding the box,
+ranks by whichever is worse, and would have failed this handle at `x3.9` on
+the first build. The box catches a drawing that grew; the ink catches one that
+got heavier; neither subsumes the other.
+
+The middle miss is its own lesson. The handle was first scaled down inside
+`settingsWindow.swf`, which has its own copy of the slider art, because the
+step sliders use that copy and the one that was reported does not. Shrinking
+it changed handles nobody had complained about and left the reported one
+exactly as it was. **The same control can be defined in more than one
+library**, and the leverage this directory is built on -- redraw the shared
+library, reach every screen -- stops at a screen that carries its own copy.
+`census.py` answers which, in one command, and asking it costs less than a
+build.
+
+The filled part of the groove, `char 145`, was the same mistake at another
+size: the client draws one bright row with a glow either side inside a 163x5
+bitmap, because the groove it fills is three rows tall, and ours filled all
+five. It is three rows now, which is the largest it can be without spilling
+over the groove's own edges.
+
 ## What stays olive, on purpose
 
 `audit.py`, run on the five rebuilt libraries on 2026-12-04, reports zero
@@ -329,7 +375,12 @@ and wrong.
 - `dumpart.py` extracts a symbol's bitmaps as PNGs, un-premultiplied.
 - `padding.py` measures the transparent border of the client's own art and
   hands it back as margins, so a replacement occupies the same footprint as
-  the drawing it replaces rather than its whole bitmap.
+  the drawing it replaces rather than its whole bitmap. It reports TWO boxes:
+  the one holding anything drawn, and the one the art is solid in. Where they
+  disagree the build log says so, and a generator picks.
+- `audit_size.py` asks which replacements are bigger or heavier than the art
+  they replace. The measurement needs no calibration, because it is the same
+  bitmap on both sides.
 - `sheet.py` and `preview.py` show them: the first on a checkerboard, the
   second over the window face they will really sit on. The second is the one
   worth trusting.
