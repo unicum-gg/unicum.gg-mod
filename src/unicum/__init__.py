@@ -80,6 +80,9 @@ def start(generation=0, mod=None):
         _start_core(generation)
         try:
             for key in _PRODUCTS:
+                if key in config.DISABLED_MODS:
+                    _logger.info('%s disabled in local_settings, not installed', key)
+                    continue
                 _start_product(key, generation)
         except Exception:
             # Rolled back for the reason `_start_core` rolls itself back, and

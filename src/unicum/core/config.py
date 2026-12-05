@@ -57,6 +57,19 @@ API_TIMEOUT = 10.0
 # no channel, to see the garage as a new player does, without forgetting the
 # real links. Set in local_settings.py; takes effect on the next reload.
 PREVIEW_SIGNED_OUT = bool(getattr(local_settings, 'PREVIEW_SIGNED_OUT', False))
+
+# Development only: mods to leave uninstalled, by their key in tools/mods.py.
+# Set in local_settings.py; takes effect on the next reload.
+#
+# It exists because a checkout is also somebody's live install. Playing or
+# measuring without one mod otherwise means editing `_ORDERED`, which is a
+# change to the tree that has to be remembered and reverted, and which a
+# reload carries straight into the running client. This is gitignored, so it
+# cannot be committed by accident and it cannot reach a release.
+#
+# `installed()` is read at render time, so a disabled mod simply has no
+# sub-tab in the settings window, the same as one whose archive is absent.
+DISABLED_MODS = frozenset(getattr(local_settings, 'DISABLED_MODS', None) or ())
 # Resolving a battle's players can take the site longer than the rest, and a
 # timeout leaves the whole batch without ratings until it is asked again.
 RESOLVE_TIMEOUT = 30.0
