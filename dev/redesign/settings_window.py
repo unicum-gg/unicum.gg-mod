@@ -71,11 +71,37 @@ PIECES = {
     # The slider's filled track reads the VALUE, so it stays the brightest
     # thing in the control and takes the kit's primary.
     94: T.PRIMARY,
-    130: T.PRIMARY,
+    # char 130 WAS HERE, recorded as "a red teardrop marker" and retinted to
+    # the same primary. It is not a marker: it is the 32x32 WARNING TRIANGLE,
+    # #F13B07 with a black exclamation in it and not one khaki pixel, and
+    # painting it cream took the warning out of a warning. A restyle neutral
+    # everything it does not recognise is how an alert stops being one. It is
+    # left alone now, and it is the reason the rule got written down: status
+    # keeps its colour, and the test for status is what the art SAYS, not
+    # what a table says it is.
     # A notch and a frame are structure, not value: they take the quieter
     # tokens rather than competing with the track.
     220: T.SECONDARY,
     44: T.BORDER_CONTAINER,
+    # FOUND BY THE KHAKI-BY-THE-PIXEL TEST, 2026-12-05. Four of them are a
+    # hairline or a small drawing, which is exactly the shape of art a mean
+    # over a whole bitmap cannot see.
+    #
+    # The groove of every STEP slider, 24% khaki: sixteen rows holding three,
+    # two near-black and one warm bevel under them. char 94 fills it and was
+    # done long ago; the groove it fills was not.
+    91: T.HAIRLINE,
+    # The one-pixel frame round each key-binding box, 100% khaki, dozens on
+    # screen at once in the Controls tab. char 44 beside it already takes
+    # this token.
+    40: T.BORDER_CONTAINER,
+    # The drawn `Alt` keycap of the marker forms, 78% khaki. retint_to keeps
+    # luminance, so the bevel and the black letters survive.
+    67: T.SECONDARY,
+    # A 48x1 dotted rule, 87% khaki, one pixel lit in three.
+    113: T.HAIRLINE,
+    # The window's own face: see WINDOW_FACE.
+    227: T.SURFACE_TOP,
 }
 
 #: The slider handle of THIS window, and the one piece here that is DRAWN
@@ -100,6 +126,33 @@ PIECES = {
 #: libraries' handles match again. Nothing here is scaled.
 THUMB = 103
 
+#: The window's face, which this library carries its own COPY of -- the same
+#: trap as the slider handle, found the same way and one build later.
+#:
+#: char 227 is windows.swf char 2 drawn twice: the same 826x390 bitmap, and
+#: the scaling grid on char 230 is the same four numbers as the one on
+#: windows.swf char 8 (24 / 798.95 / 30 / 347). Replacing the shared library
+#: never reached it, so every other window lost the old leather plate and the
+#: settings window kept it, 92% khaki across 311200 opaque pixels.
+#:
+#: It takes draw_window.py's output rather than a second drawing of the same
+#: surface, because two drawings of one thing drift and nothing here would
+#: notice.
+WINDOW_FACE = 227
+
+#: The vector pass, which runs BEFORE the bitmap one for the same reason it
+#: does in build.py: each tool's self-check then still covers the whole file
+#: at the moment it runs.
+#:
+#: DisabledTabsOverlay is the veil this window lays over its content when
+#: some tabs cannot be used -- in battle, in a replay -- and it was khaki at
+#: 80% across the whole content area, which is as visible as a surface gets.
+#: The alpha is written out because a rule matches on RGBA and the shorthand
+#: assumes 255: the same trap that left four of the dropdown's fills khaki.
+VECTORS = (
+    'DisabledTabsOverlayUI:37362ECC=1C1E1FCC',
+)
+
 
 def extract():
     dst = os.path.join(OUT, LIB.replace('.swf', '.orig.swf'))
@@ -121,9 +174,28 @@ def thumb(cid, _rgb):
     return out
 
 
+def window_face(cid, _rgb):
+    """char 227: the face draw_window.py has already drawn for windows.swf."""
+    path = os.path.join(OUT, 'window_0002.png')
+    if not os.path.isfile(path):
+        raise SystemExit('%s is missing: this takes the face build.py draws, so '
+                         'run build.py (or draw_window.py) first' % path)
+    face = Image.open(path).convert('RGBA')
+    size = draw_chrome.original(LIB, cid).size
+    if face.size != size:
+        raise SystemExit('window_0002.png is %dx%d and char %d of %s is %dx%d: '
+                         'the two copies of this face are no longer the same '
+                         'art, so one drawing can no longer serve both'
+                         % (face.size + (cid, LIB) + size))
+    print('  char %-5s %-10s taken from window_0002.png' % (cid, '%dx%d' % size))
+    return face
+
+
 def draw(cid, rgb):
     if cid == THUMB:
         return thumb(cid, rgb)
+    if cid == WINDOW_FACE:
+        return window_face(cid, rgb)
 
     original = draw_chrome.original(LIB, cid)
     if rgb is None:
@@ -152,8 +224,14 @@ def main():
 
     final = os.path.join(OUT, LIB)
     print('\nrebuilding')
+    source = original
+    if VECTORS:
+        source = os.path.join(OUT, LIB.replace('.swf', '.vector.swf'))
+        if subprocess.call([sys.executable, os.path.join(HERE, 'recolour.py'),
+                            original, source] + list(VECTORS)):
+            raise SystemExit('recolour.py failed')
     code = subprocess.call([sys.executable, os.path.join(HERE, 'restyle.py'),
-                            original, final] + args)
+                            source, final] + args)
     if code:
         raise SystemExit('restyle.py failed')
 
