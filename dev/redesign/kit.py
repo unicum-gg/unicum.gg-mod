@@ -176,6 +176,36 @@ def centred(texture, w, h, size=None):
     return out
 
 
+# --------------------------------------------------------- border-radius
+
+def circle_mask(w, h, oversample=8):
+    """`border-radius: 50%`: the coverage of the disc that fills the box.
+
+    Drawn eight times too big and averaged down, because a disc fourteen
+    pixels across has no good hard-edged answer: aliased it reads as a
+    polygon, and the client's own ring is antialiased the whole way round. The
+    reduction is a box filter, which is the average of the pixels it covers
+    and nothing else -- a sharper filter rings, and a ring here is a bright
+    halo outside the circle.
+    """
+    from PIL import ImageDraw
+    big = Image.new('L', (w * oversample, h * oversample), 0)
+    ImageDraw.Draw(big).ellipse((0, 0, w * oversample - 1, h * oversample - 1), fill=255)
+    return big.resize((w, h), Image.BOX)
+
+
+def clip(img, mask):
+    """`img` kept only where `mask` is lit.
+
+    What a radius does to a background: the layers are drawn square, as the
+    CSS declares them, and the box cuts them at the end.
+    """
+    from PIL import ImageChops
+    out = img.convert('RGBA').copy()
+    out.putalpha(ImageChops.multiply(out.getchannel('A'), mask))
+    return out
+
+
 # ---------------------------------------------------------- border-image
 
 def border_image(src, w, h, slice_px, width=None, sides='trbl'):

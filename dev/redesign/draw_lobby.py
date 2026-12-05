@@ -1,7 +1,7 @@
-"""Redraw the dropdown and the slider.
+"""Redraw the dropdown, the slider and the radio button.
 
-Both live in gui/flash/guiControlsLobbyBattle.swf, and both are three bitmaps
-whose roles were read from the sprites' frame labels:
+All three live in gui/flash/guiControlsLobbyBattle.swf, and each is a handful
+of bitmaps whose roles were read from the sprites' frame labels:
 
     DropdownMenuUI  504  the plate at rest
                     513  the frame laid over it on hover and when open
@@ -9,6 +9,9 @@ whose roles were read from the sprites' frame labels:
     Slider          142  the track
                     145  the filled part of the track
                     152  the thumb
+    RadioButton     232  the ring at rest, which every other state keeps
+                    235  the brighter ring laid over it from hover onwards
+                    242  the selected dot
 
 THE DROPDOWN is an input, and the modern kit draws inputs with the secondary
 button's material: the same texture, the same border pattern, the same inset
@@ -63,6 +66,50 @@ EVERY ONE OF THEM KEEPS THE EMPTY BORDER ITS BITMAP CAME WITH. The field is
 the air between the field and the label above it. padding.py measures them off
 the extracted original, so this file never has to carry the numbers.
 
+THE RADIO BUTTON was not redrawn at all until 2026-12-05, and it was reported
+rather than found, which is the part worth fixing. audit.py walks this very
+library every build and called it clean: it averages a bitmap before testing
+the hue, and a ring of khaki pixels -- #565645, #6E6E59, #424234 -- around a
+transparent middle averages, over the whole 20x20 file, to #10100C. Dark, not
+olive. The dot is worse: #CFD6A3 is as olive as a pixel gets, and twelve of
+them inside four hundred transparent ones average to #211D15.
+
+ITS STATES STACK, and that decides what each bitmap may hold. Read off the
+sprite's own display list rather than its frame labels, because a label says
+what arrives and not what stays: 232 is placed at depth 2 on `up` and is
+still there on all ten states, 235 is ADDED at depth 6 from `over` onwards
+and stays through `selected_up`, and 242 arrives above both at depth 8. So
+232 carries the fill and 235 must not -- a second dark disc over the first
+would make a selected radio darker than an unselected one, which is backwards.
+
+    .RadioButton_input       20rem, border-radius 50%
+    .RadioButton_background  rgba(13,14,16,.4) under radio_button/bg_texture
+    .RadioButton_border      radio_button/rdbn_border at 19rem, a DRAWN circle
+    .RadioButton_overlay     inset 2rem, rgba(237,230,217,.24) on hover and
+                             rgba(0,0,0,.24) in `overlay` blend while pressed
+    .RadioButton_icon        radio_button/point_16x16 at 16rem
+
+Three of those have no bitmap to land on and so are not drawn: the pressed
+wash and the disabled hatch are states Scaleform draws with a shape rather
+than art of their own (chars 240 and 241), and `opacity` on the whole input
+is something the sprite does, not something a bitmap can hold.
+
+THE RING IS CROPPED OUT OF ITS FILE before it is scaled, which is the one
+place this departs from the CSS. rdbn_border.png is 24x24 holding a 20 pixel
+circle with two pixels of air round it, and the kit shows the file whole at
+19rem on a 20rem input, air included. Here the air has already been counted:
+padding.py hands these functions the box the client's own ring fills, measured
+off its art, so keeping the file's margin as well would charge it twice and
+draw a ring smaller than the one it replaces.
+
+THE DOT IS NOT RESIZED TO THE BOX, and that is a coincidence worth using
+rather than a decision. The CSS puts the 16rem icon on the 20rem input, the
+kit's file holds a 6 pixel dot inside its 16 pixels, and the client's char 242
+holds a 6 pixel core inside a soft halo twice that size -- so the kit's file,
+centred in the 20x20 bitmap at its own size, lands the same dot at the same
+size in the same place. The ink comes out at 0.086 against the client's 0.101.
+What IS resized is the density: see radio_dot.
+
 THE FILLED PART of the track stops being orange. Orange is the client's own
 alert colour and the kit keeps it for status, so a slider that is simply set
 to a value should not be shouting: it takes --color-general-secondary instead.
@@ -94,6 +141,16 @@ GRIP_HIGHLIGHT = ((255, 255, 255), 0.7)
 #: The track's groove, and what fills it.
 TRACK = ((0, 0, 0), 0.40)
 FILL = (0xB2, 0xAF, 0xAB)
+#: .RadioButton_input: a dark disc with the kit's own grime over it. The edge
+#: is a drawn circle, not a border: `border-radius` plus a stroke has never
+#: looked like this, and the kit ships the circle as a bitmap for that reason.
+RADIO_FACE = ((13, 14, 16), 0.40)
+#: .RadioButton_base:hover .RadioButton_overlay -- the warm wash, never #fff.
+RADIO_HOVER = ((237, 230, 217), 0.24)
+#: .RadioButton_overlay sits `top/right/bottom/left: 2rem` inside a 20rem
+#: input, so the wash is a SMALLER circle and not the same one faded: it
+#: stops at the inside of the ring instead of running under it.
+RADIO_INSET = 2 / 20.0
 
 
 def field(w, h):
@@ -175,6 +232,62 @@ def thumb(w, h):
     return kit.over(face, bars)
 
 
+def _ring(w, h):
+    """The kit's drawn circle, cropped out of its file and sized to the box."""
+    art = kit.load('radio_button__rdbn_border.png')
+    art = art.crop(art.getbbox())
+    d = min(w, h)
+    return kit.centred(art, w, h, size=(d, d))
+
+
+def _round(w, h, layers, inset=0):
+    """`layers` drawn square at the side `inset` leaves, cut to a circle.
+
+    `layers` is a function of that side rather than a list, because nothing
+    can be drawn until the inset is taken off: the wash has its own box, and
+    it is a smaller circle, not the same one at lower opacity.
+    """
+    d = min(w, h) - 2 * inset
+    face = kit.clip(kit.flatten(d, d, layers(d), T.BACKDROP), kit.circle_mask(d, d))
+    out = kit.blank(w, h)
+    out.paste(face, ((w - d) // 2, (h - d) // 2))
+    return out
+
+
+def radio(w, h):
+    """char 232: the radio at rest, and the one bitmap every state keeps."""
+    return kit.over(_round(w, h, lambda d: [
+        kit.solid(d, d, RADIO_FACE[0], RADIO_FACE[1]),
+        kit.tiled(kit.uniform(kit.load('radio_button__bg_texture.png')), d, d),
+    ]), _ring(w, h))
+
+
+def radio_hover(w, h):
+    """char 235: the warm wash and the ring again, laid OVER char 232.
+
+    No fill of its own, and this is the bitmap where that matters most: the
+    display list keeps it up for `selected` as well as for `over`, so a radio
+    that is merely chosen wears it permanently. Anything opaque here darkens
+    the state it is meant to lift.
+    """
+    return kit.over(_round(w, h, lambda d: [kit.solid(d, d, RADIO_HOVER[0], RADIO_HOVER[1])],
+                           inset=int(round(min(w, h) * RADIO_INSET))),
+                    _ring(w, h))
+
+
+def radio_dot(w, h):
+    """char 242: the kit's own dot, centred, taken from the dense file.
+
+    `point_16x16.png` has NO antialiasing -- every pixel is either opaque or
+    empty -- and a six pixel disc drawn that way is an octagon. The client
+    ships the same dot at twice the density for high-DPI screens, so halving
+    that one gives the same drawing with soft edges: identical ink, 0.135
+    either way, and a one pixel fade where the hard file has a corner.
+    """
+    art = kit.load('radio_button__point_16x16_scale2.png')
+    return kit.centred(art, w, h, size=tuple(v // 2 for v in art.size))
+
+
 def field_disabled(w, h):
     """The same field with its border at .6, which is the kit's whole idea of
     disabled: an opacity, not a different drawing."""
@@ -211,6 +324,9 @@ DRAW = {
     210: ('range slider, track', (155, 7), track),
     145: ('slider, fill', (163, 5), track_fill),
     152: ('slider, thumb', (20, 28), thumb),
+    232: ('radio, at rest', (20, 20), radio),
+    235: ('radio, hover ring', (20, 20), radio_hover),
+    242: ('radio, dot', (20, 20), radio_dot),
 }
 
 #: Characters whose margin is CHOSEN rather than measured, because what the
@@ -221,6 +337,13 @@ DRAW = {
 #: should be the size of, and `dense` is the measurement of that. The fill
 #: takes the groove's thickness instead, because its own dense box is a single
 #: row -- true to the original, and a value nobody can see.
+#: The radio's ring takes the measured box squared off, because a circle in a
+#: 14 by 15 box is an ellipse; padding.circle says why that is a measurement
+#: and not a nudge. Its dot takes the WHOLE bitmap, which is the one margin
+#: here that is a decision: the kit's own file is 16x16 against the bitmap's
+#: 20x20 and the CSS centres it on the input, so centring the file in the
+#: bitmap IS the kit's layout. Fitting it to the measured box instead would
+#: scale a 6 pixel dot up to 12 and lose the point of using the kit's art.
 CHOSEN = {}
 
 
@@ -230,6 +353,9 @@ def chosen():
         return CHOSEN
     CHOSEN[152] = padding.dense(LIB, 152)
     CHOSEN[145] = padding.centred(LIB, 145, DRAW[145][1], GROOVE_ROWS)
+    CHOSEN[232] = padding.circle(LIB, 232)
+    CHOSEN[235] = padding.circle(LIB, 235)
+    CHOSEN[242] = (0, 0, 0, 0)
     return CHOSEN
 
 

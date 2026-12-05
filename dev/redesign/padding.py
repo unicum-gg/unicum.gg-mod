@@ -219,6 +219,35 @@ def sides_only(library, cid):
     return (left, 0, right, 0)
 
 
+def circle(library, cid):
+    """The measured box squared off and centred on the art's own centre.
+
+    For a control the kit draws with `border-radius: 50%`. The measured box of
+    a circle is NOT square: char 232 of the lobby library comes back 14 wide
+    and 15 tall, because one row of the client's own antialiasing clears the
+    threshold and the row opposite it does not. A circle drawn into that box
+    is either an ellipse or half a pixel off centre, and at fourteen pixels
+    across both of those are visible.
+
+    So the side is the smaller of the two measurements, and it is centred on
+    the middle of the DENSE box, which is the circle's own centre rather than
+    the centre of its halo. On char 232 the two agree exactly -- the dense box
+    is (5, 5, 5, 5), so the centre is (9.5, 9.5), and the fourteen pixel
+    square around it is (3, 3, 3, 3) -- which is the measurement saying the
+    extra row was antialiasing all along.
+    """
+    present = measure(library, cid)
+    img = art(library, cid)
+    w, h = img.size
+    box = dense(library, cid)
+    cx = (box[0] + (w - 1 - box[2])) / 2.0
+    cy = (box[1] + (h - 1 - box[3])) / 2.0
+    side = min(w - present[0] - present[2], h - present[1] - present[3])
+    left = int(round(cx - (side - 1) / 2.0))
+    top = int(round(cy - (side - 1) / 2.0))
+    return (left, top, w - side - left, h - side - top)
+
+
 def centred(library, cid, size, rows):
     """The measured side margins, with the drawing centred at `rows` tall.
 

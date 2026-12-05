@@ -80,7 +80,11 @@ BITMAPS = {
           # bar rather than to the tab and so survived every earlier pass.
           737, 740, 743)] +
         [(cid, 'lobby_%04d.png' % cid) for cid in
-         (504, 507, 513, 142, 145, 152, 210, 375, 390, 163, 177, 180)] +
+         (504, 507, 513, 142, 145, 152, 210, 375, 390, 163, 177, 180,
+          # RadioButton, which no pass before 2026-12-05 touched: its art is
+          # khaki pixels around a transparent middle, which averages dark
+          # enough that audit.py reported the library clean.
+          232, 235, 242)] +
         [(cid, 'chrome_lobby_%04d.png' % cid) for cid in
          (212, 325, 2, 3, 4, 198, 203, 205, 221, 223, 225,
           319, 322, 342, 840)]
