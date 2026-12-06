@@ -16,6 +16,7 @@ from unicum.core.settings_window.labels import (BATTLE_CHAT_LABEL, BATTLE_CHAT_L
                                                 HIDE_BATTLES_LABEL, HIDE_BATTLES_VAR, HIDE_LABEL,
                                                 HIDE_VAR, LINKS, MEASURE_LABEL, PANEL_TEXT_LABEL,
                                                 RESET_BUTTON, RESET_LABEL,
+                                                REVIEW_PROMPT_LABEL,
                                                 RESET_VAR, RESULTS_FIGURES_LABEL, TEXT_SIZE_LABELS)
 from unicum.core.settings_window.page import (EXTRAS, FIGURE_LABELS, MAX_FLAGS, METRICS,
                                               MINIMAP_NAME_LABEL, MINIMAP_NAME_LABELS,
@@ -92,6 +93,7 @@ def native_page(values, channel=u'', linked=False, card_shown=True,
     # skirmish room, so a heading that says garage is wrong about them.
     group(0, u'General')
     checkbox(u'Tank menu button', 'tankButton')
+    checkbox(REVIEW_PROMPT_LABEL, 'reviewPrompt')
     checkbox(u'Right-click a player', _menu_key('players'))
     checkbox(u'Right-click a tank', _menu_key('vehicles'))
     checkbox(MEASURE_LABEL, 'measurePerformance')

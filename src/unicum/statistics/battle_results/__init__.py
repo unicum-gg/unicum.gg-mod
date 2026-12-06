@@ -41,10 +41,11 @@ import zlib
 from frameworks.wulf import ViewModel
 from gui.impl.pub.view_component import ViewComponent
 
-from unicum.core import config, resources
+from unicum.core import config, resources, results_canvas
 from unicum.core.api.entry import PLAYERS
+from unicum.statistics.battle_results.replay import Replays
 from unicum.statistics.battle_results.rows import (SURFACE, averages, decorations,
-                                        mode_of, players_of)
+                                                   own_tank, roster)
 from unicum.core.layouts import layout_id
 from unicum.core.tank_button import FEATURE, LAYOUT, compose
 
@@ -76,14 +77,10 @@ _SCRIPT_TEXT = 3
 _STYLE_TEXT = 4
 _DATA = 5
 _REPLAY = 6
-
-# One position a second per vehicle. See `_want_replay`.
-_REPLAY_EVERY = 1
-# A battle reaches the site about a minute after it ends, so the first ask
-# almost always misses. Measured over ten battles: 66 to 79 seconds for most,
-# a few minutes for the stragglers.
-_REPLAY_RETRY = 15.0
-_REPLAY_TRIES = 12
+# What the CORE leaves on this screen (`core/results_canvas.py`), kept apart
+# from `data` for the reason the replay is: the two change on different clocks
+# and neither should push the other's bytes again.
+_EXTRA = 7
 
 # The loader's log lines, as the hangar's.
 _ON_ITEM = functools.partial(
@@ -93,7 +90,7 @@ _ON_ITEM = functools.partial(
 class ResultsModel(ViewModel):
     __slots__ = ('onItemClick', )
 
-    def __init__(self, properties=6, commands=1):
+    def __init__(self, properties=7, commands=1):
         super(ResultsModel, self).__init__(properties=properties, commands=commands)
 
     def _initialize(self):
@@ -110,6 +107,9 @@ class ResultsModel(ViewModel):
         # a hundred kilobytes. Sharing one property would mean pushing those
         # hundred kilobytes again every time a flag turned up.
         self._addStringProperty('replay', '')
+        # The core's share of this screen: whatever it registered to draw
+        # here, as one JSON string (results_canvas.py).
+        self._addStringProperty('extra', '')
         self.onItemClick = self._addCommand('onItemClick')
 
 
@@ -126,9 +126,13 @@ class BattleResults(object):
         self._script = self._style = u''
         self._revision = 0
         self._holder = None
-        # Which models already have their replay, or are still asking. Weak:
-        # a model dies with the screen that owns it.
-        self._replays = weakref.WeakKeyDictionary()
+        self._replays = Replays(session, _REPLAY)
+        # What each model was last given of the core's share.
+        self._extra = weakref.WeakKeyDictionary()
+        # What the core is told about each screen: the tank that battle was
+        # fought in. Read once per screen because it cannot change, and a core
+        # surface asking per publish would be a service lookup a second.
+        self._screens = weakref.WeakKeyDictionary()
         self._alt = False
 
     def install(self):
@@ -211,9 +215,10 @@ class BattleResults(object):
         model = view.getViewModel()
         model.onItemClick += _ON_ITEM
         self._models()[model] = (arena_id, None)
+        self._screens[model] = {'vehicle': own_tank(arena_id)}
         self._load_code(model)
-        self._want_replay(model, arena_id)
-        players, _ = self._roster(arena_id)
+        self._replays.want(model, arena_id)
+        players, _ = roster(arena_id)
         if players:
             wanted = [account_id for account_id, _, _, _ in players
                       if account_id and self._lookup.needs_fetch(PLAYERS, account_id)]
@@ -222,36 +227,21 @@ class BattleResults(object):
         self._publish(model)
         return view
 
-    @staticmethod
-    def _roster(arena_id):
-        """([players], the per-vehicle mode key) of a battle, or ([], None).
-
-        The two together because they come from one object that costs a
-        service lookup to reach, and because a roster without its mode
-        cannot be asked about tanks.
-        """
-        from helpers import dependency
-        from skeletons.gui.battle_results import IBattleResultsService
-        try:
-            ctrl = dependency.instance(IBattleResultsService).getStatsCtrl(arena_id)
-            if ctrl is None:
-                return ([], None)
-            results = ctrl.getResults()
-            return (players_of(results), mode_of(results))
-        except Exception:
-            _logger.exception('could not read the players of battle %s', arena_id)
-            return ([], None)
-
     def _check(self):
         """New code when a source changes, and the data again: a flag may have landed since."""
-        stamps = tuple(resources.stamp(path) for path in (_SCRIPT, _REPLAY_SCRIPT, _STYLE))
+        # The core's registered parts count here too: a core surface added
+        # after this screen was built is a file this has to notice changing,
+        # exactly like its own two.
+        sources = (_SCRIPT, _REPLAY_SCRIPT, _STYLE) + tuple(results_canvas.asset_sources())
+        stamps = tuple(resources.stamp(path) for path in sources)
         if stamps != self._stamps:
             self._stamps = stamps
-            self._script = compose([
-                ('battle results', resources.read(_SCRIPT).decode('utf-8')),
-                ('replay tab', resources.read(_REPLAY_SCRIPT).decode('utf-8')),
-            ])
-            self._style = resources.read(_STYLE).decode('utf-8')
+            parts = [('battle results', resources.read(_SCRIPT).decode('utf-8')),
+                     ('replay tab', resources.read(_REPLAY_SCRIPT).decode('utf-8'))]
+            parts += results_canvas.parts()
+            styles = [resources.read(_STYLE).decode('utf-8')] + results_canvas.styles()
+            self._script = compose(parts)
+            self._style = u'\n'.join(styles)
             self._revision = zlib.crc32((self._script + self._style).encode('utf-8')) & 0x3fffffff
             for model in list(self._models().keys()):
                 self._load_code(model)
@@ -264,58 +254,6 @@ class BattleResults(object):
             model._setNumber(_REVISION, self._revision)
         except Exception:
             _logger.exception('could not give the battle results their code')
-
-    def _want_replay(self, model, arena_id):
-        """Ask the site for this battle's replay, once, and hand it over.
-
-        **Through Python and not from the page.** The results screen is
-        Coherent Gameface, which hands a script the body of a same-origin
-        response and an empty string for anything else -- measured, not
-        assumed: a local file came back with its 526 characters while our own
-        API came back 200 and nothing, with and without CORS. Python has no
-        such limit.
-
-        **Thinned on the way out.** `every=1` asks for one position a second
-        per vehicle instead of four, which is 100 KB rather than 730. A map
-        this size cannot show the difference, and the full answer is still
-        what the site's own viewer gets.
-
-        **A battle takes about a minute to reach the site**, so the first ask
-        usually finds nothing. That is why this retries a few times rather
-        than giving up: the screen is open for longer than that, and a tab
-        that fills itself while the player reads their credits is the whole
-        point. It stops asking once it has an answer, or after the last try.
-        """
-        state = self._replays.get(model)
-        if state is not None and (state['done'] or state['tries'] >= _REPLAY_TRIES):
-            return
-        if state is None:
-            state = {'tries': 0, 'done': False}
-            self._replays[model] = state
-        state['tries'] += 1
-        url = '%s/api/%s/battles/%s/replay?every=%d' % (
-            config.API_BASE.rstrip('/'), config.REGION, arena_id, _REPLAY_EVERY)
-
-        def answered(response):
-            code = getattr(response, 'responseCode', None)
-            body = getattr(response, 'body', '') or ''
-            if code != 200 or not body:
-                # 404 is the ordinary case for the first minute: the battle is
-                # on its way up. Anything else is worth a line, once.
-                if code not in (200, 404):
-                    _logger.info('replay for %s: HTTP %s', arena_id, code)
-                self._session.callback(_REPLAY_RETRY, lambda: self._want_replay(model, arena_id))
-                return
-            state['done'] = True
-            try:
-                model._setString(_REPLAY, body)
-            except Exception:
-                _logger.debug('a results model gone before its replay', exc_info=True)
-
-        try:
-            self._session.fetch(url, answered, timeout=config.API_TIMEOUT)
-        except Exception:
-            _logger.exception('could not ask for the replay of %s', arena_id)
 
     def _want_vehicles(self, players, mode):
         """Ask for the records of the tanks on screen, once each.
@@ -343,13 +281,14 @@ class BattleResults(object):
             return
         shown, means = {}, {'allies': None, 'enemies': None}
         if self._settings.shows(SURFACE):
-            players, mode = self._roster(arena_id)
+            players, mode = roster(arena_id)
             entry_of = lambda account_id: self._lookup.get(PLAYERS, account_id)
             vehicle_of = lambda account_id, tank_id: self._lookup.vehicle(account_id, tank_id, mode)
             shown = decorations(players, entry_of, self._settings, self._flags,
                                 self._scales, self._badges, vehicle_of)
             means = averages(players, entry_of, self._settings, self._scales)
             self._want_vehicles(players, mode)
+        self._publish_extra(model)
         hidden = self._settings.alt_only('results') and not self._alt
         text = json.dumps({'hidden': hidden, 'players': shown, 'averages': means}, sort_keys=True)
         if text == published:
@@ -359,6 +298,42 @@ class BattleResults(object):
             models[model] = (arena_id, text)
         except Exception:
             _logger.debug('a results model gone', exc_info=True)
+
+    def _screen_of(self, model):
+        """What this screen is about, read again if this load has not read it.
+
+        The models outlive the package: a reload mid-screen leaves a registry
+        full of views and a `_screens` that is empty, and handing the core
+        `None` there hides its card until the player reopens the results. The
+        arena id is in the registry, so the answer is one lookup away.
+        """
+        known = self._screens.get(model)
+        if known is None:
+            arena_id, _published = self._models().get(model, (None, None))
+            if arena_id is None:
+                return None
+            known = self._screens[model] = {'vehicle': own_tank(arena_id)}
+        return known
+
+    def _publish_extra(self, model):
+        """Hand over whatever the core left for this screen, when it changed.
+
+        Per model rather than per state, like the hangar's: a view that
+        appeared after the last change still gets the current one, and each is
+        told which battle it is -- a core surface about the tank just played
+        cannot be drawn from a state that is the same on every screen. A model
+        made by an earlier load of the package has no such property, and saying
+        so once is the whole handling: the next hangar builds a model that has
+        it.
+        """
+        text = results_canvas.state_text(self._screen_of(model))
+        if self._extra.get(model) == text:
+            return
+        try:
+            model._setString(_EXTRA, text)
+            self._extra[model] = text
+        except Exception:
+            _logger.debug('a results model without the extra property', exc_info=True)
 
 
 def _import(module, name):

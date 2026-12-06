@@ -83,7 +83,9 @@ const c = (...names) => names.map((name) => CLASSES[name]).join(" ");
 
 const GAME_ICON = (name) => `img://gui/maps/icons/hangar/vehicleMenu/large/${name}.png`;
 
-// Groups of [id, label, icon]; ids are what tank_button.py understands.
+// Groups of [id, label, icon]; ids are what tank_button.py understands, and
+// anything else goes to whoever registered its prefix (`follow_items`), which
+// is how "Rate this tank" reaches the rating panel rather than a URL.
 const MENU = [
     [
         ["specifications", "Specifications", GAME_ICON("aboutVehicle")],
@@ -92,6 +94,11 @@ const MENU = [
         ["history", "History", ICONS.history],
         ["videos", "Videos", ICONS.videos],
         ["community", "Community", ICONS.community],
+        // Under Community and wearing its icon, because they are the two
+        // halves of one thing: what everybody said, and what you say. It is
+        // the only entry here that opens nothing in a browser -- the form is
+        // in the garage (core/reviews/).
+        ["reviewOpen", "Rate this tank", ICONS.community],
     ],
     [
         ["chatgpt", "Open in ChatGPT", ICONS.chatgpt],

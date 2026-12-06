@@ -43,6 +43,14 @@ class Settings(object):
     def shows_tank_button(self):
         return self._values['enabled'] and self._values['tankButton']
 
+    def shows_review_prompt(self):
+        """Whether the garage may offer to collect an opinion on the selected tank.
+
+        Only the offer. The editor opens from the tank menu whatever this says,
+        because that is a player asking rather than the mod asking.
+        """
+        return self._values['enabled'] and self._values['reviews']['prompt']
+
     def shows_context_menu(self, kind):
         """Whether the right-click entries are drawn on 'players' or on 'vehicles' menus."""
         return self._values['enabled'] and self._values['contextMenu'].get(kind, True)
