@@ -394,14 +394,24 @@ class WindowBlur(object):
         self._generation = 0
 
     def install(self):
-        from gui.Scaleform.daapi.view.common.settings.SettingsWindow import SettingsWindow
+        # A client that does not have these two classes where this expects
+        # them costs the blur and nothing else, which is the rule every other
+        # surface of the mod already follows (unicum/minimap/names.py): an
+        # ImportError let out of here takes down the whole restyle, and the
+        # fake client of the checks has no settings window at all, so the
+        # suite could not reach anything that runs after this line.
+        try:
+            from gui.Scaleform.daapi.view.common.settings.SettingsWindow import SettingsWindow
+            # EXPERIMENT: close the ESC menu when it opens the settings, the
+            # way the client's own manualClick already does, so the window has
+            # the garage behind it instead of the menu's plates.
+            from gui.Scaleform.daapi.view.lobby.LobbyMenu import LobbyMenu
+        except ImportError:
+            _logger.info('no settings window in this client, nothing is blurred behind it')
+            return
         # __init__ for the Flash pass, which has to be on before the window
         # attaches; _populate for the box, which needs a view that exists.
         self._session.patch(SettingsWindow, '__init__', self._wrap_init)
-        # EXPERIMENT: close the ESC menu when it opens the settings, the way
-        # the client's own manualClick already does, so the window has the
-        # garage behind it instead of the menu's plates.
-        from gui.Scaleform.daapi.view.lobby.LobbyMenu import LobbyMenu
         self._session.patch(LobbyMenu, 'settingsClick', self._wrap_settings_click)
         self._session.patch(SettingsWindow, '_populate', self._wrap_populate)
         self._session.patch(SettingsWindow, '_dispose', self._wrap_dispose)
