@@ -16,6 +16,8 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import mods
+
 from checks.api import (check_browser_scope, check_entries, check_lookup, check_request_pacing,
                         check_scales)
 from checks.battle_options import check_alt_only, check_battle_modes, check_battle_results, check_reload_announcer
@@ -86,9 +88,16 @@ def main():
     workdir = tempfile.mkdtemp(prefix='unicum-selftest-')
     original_cwd = os.getcwd()
     try:
-        # A copy, so a test run never writes .pyc into the checkout.
+        # A copy, so a test run never writes .pyc into the checkout. Without
+        # what is never shipped, read from the manifest the release build
+        # reads: a developer who turned a mod off in their own
+        # `local_settings.py` otherwise tested a package no player has, and
+        # the first assertion of this file failed on a hook the suite had
+        # itself asked not to install.
         src_root = os.path.join(workdir, 'src')
-        shutil.copytree(os.path.join(REPO, 'src'), src_root)
+        unshipped = [path.split('/')[-1] for path in mods.UNSHIPPED]
+        shutil.copytree(os.path.join(REPO, 'src'), src_root,
+                        ignore=shutil.ignore_patterns(*unshipped))
 
         # The mod resolves its caches against the client's working directory.
         # Running from a scratch one keeps a test run from reading or writing
