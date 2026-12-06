@@ -33,7 +33,30 @@ TEMPLATE = REPO / 'dev' / 'mod_unicum_dev.py.in'
 SRC = REPO / 'src'
 STUB_NAME = 'mod_unicum_dev.py'
 MOD_ID = 'gg.unicum.dev'
-MOD_VERSION = '0.1.0'
+
+
+def _package_version() -> str:
+    """What the package says it is, read off its own source.
+
+    One source, because the stub's `__version__` is the only thing an error
+    reporter can see of a mod and a second literal drifted from this one: the
+    template carried 0.0.0-dev for long enough to install a bootstrap that
+    reported a version which never existed, while the package it loaded logged
+    0.1.0-dev in the same session. The two release builders rewrite the same
+    line and fail loudly when they cannot find it (tools/build_release.py);
+    this one did not rewrite it at all.
+    """
+    source = SRC / 'unicum' / '__init__.py'
+    found = re.search(r"^VERSION = '([^']+)'$", source.read_text(encoding='utf-8'), flags=re.M)
+    if not found:
+        raise SystemExit(f'no VERSION in {source}')
+    return found.group(1)
+
+
+#: What the stub reports, and the .wotmod version beside it. A .wotmod version
+#: decides which copy of an id the client keeps, so it carries no suffix.
+STUB_VERSION = _package_version()
+MOD_VERSION = STUB_VERSION.split('-')[0]
 
 # The client's loader only picks up files named mod_*.py or mod_*.pyc, and
 # only from this path inside a res_mods version folder or a .wotmod root.
@@ -97,8 +120,13 @@ def find_python27(explicit: str | None) -> list[str]:
 def render_stub() -> str:
     # A raw string holds the path in the stub, so a trailing backslash would
     # escape the closing quote. Forward slashes work fine on Windows here.
-    return TEMPLATE.read_text(encoding='utf-8').replace(
+    text = TEMPLATE.read_text(encoding='utf-8').replace(
         '__SRC_ROOT__', SRC.as_posix())
+    text, count = re.subn(r"^__version__ = '[^']*'$", f"__version__ = '{STUB_VERSION}'",
+                          text, flags=re.M)
+    if count != 1:
+        raise SystemExit(f'__version__ not found in {TEMPLATE}')
+    return text
 
 
 def compile_stub(python27: list[str], stub: Path) -> Path:
