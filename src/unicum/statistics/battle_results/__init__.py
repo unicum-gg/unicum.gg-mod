@@ -137,9 +137,9 @@ class BattleResults(object):
         except ImportError:
             _logger.info('openwg_gameface not installed, no ratings in the battle results')
             return
-        self._layout = layout_id(LAYOUT, FEATURE)
+        self._layout = layout_id(LAYOUT)
         if self._layout is None:
-            _logger.info('%s not in the resource map yet, no ratings in the battle results', FEATURE)
+            _logger.info('%s has no layout id in this client yet, no ratings in the battle results', FEATURE)
             return
         patched = []
         for module, name in _VIEWS:

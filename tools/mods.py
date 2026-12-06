@@ -230,13 +230,12 @@ SHIPS = {
         'build/as3/unicum.lobby.swf',
         'build/as3/unicum.battle.swf',
         'build/as3/unicum.settings.swf',
-        # Both Gameface declarations, including the Twitch window's. They are
-        # one file each and a file may never ship from two archives, so the
-        # core declares every layout; the Twitch entry simply resolves to
-        # nothing until that archive is installed, and the core is mandatory,
-        # so a player never pays for the entries they do not use.
+        # The Gameface declaration, the Twitch window's layout included. It is
+        # one file and a file may never ship from two archives, so the core
+        # declares every layout; the Twitch entry simply resolves to nothing
+        # until that archive is installed, and the core is mandatory, so a
+        # player never pays for the entries they do not use.
         'res/gui/gen_resources/unicum.json',
-        'res/mods/configs/res_map/unicum.json',
         'res/gui/gameface/mods/unicum/TankButton',
         'build/icon/unicum.png',
         'build/icon/tankButton',

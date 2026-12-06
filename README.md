@@ -148,13 +148,15 @@ python tools/install_dev.py --game "C:/Games/World_of_Tanks_EU"
 ```
 
 That installs the bootstrap into `mods/<version>/`, and the flags, icons,
-SWFs and `res/` (the hangar button's Gameface files and `res_map` entry) into
-`res_mods/<version>/`. The rating badges are not installed: the client draws
-each one the first time it shows a value (`src/unicum/badge_png.py`, from the
-digit masks `cd tools/badges && npm run glyphs` renders), into a folder
-`install_dev.py` creates. openwg_gameface restarts the client by itself the
-first time it finds a new `res_map` entry. Start the client once; after that,
-saving a file under `src/` reloads the mod in place within half a second.
+SWFs and `res/` (the hangar button's Gameface files and its layout
+declaration) into `res_mods/<version>/`. The rating badges are not installed:
+the client draws each one the first time it shows a value
+(`src/unicum/badge_png.py`, from the digit masks `cd tools/badges && npm run
+glyphs` renders), into a folder `install_dev.py` creates. The mod asks for one
+client restart on a run that had to create those folders, because the client
+indexes its resource tree as it starts (`src/unicum/core/first_run.py`). Start
+the client once; after that, saving a file under `src/` reloads the mod in
+place within half a second.
 
 `build_as3.py` downloads Apache Royale (about 200 MB) and `playerglobal.swc`
 into `build/as3` on first run, and compiles against the client's own `.swc`

@@ -33,8 +33,8 @@ what keeps a gesture from starting.
 
 The window is a Gameface view of our own, UnicumTwitchWindow
 (res/gui/gameface/mods/unicum/TwitchWindow/, declared in
-res/mods/configs/res_map/unicum.json, so openwg_gameface restarts the client
-once to add it), in a Wulf window the panel's size: a window as large as the
+res/gui/gen_resources/unicum.json, which the client reads itself as it
+starts), in a Wulf window the panel's size: a window as large as the
 screen would take every click from the queue screen under it. It sits on the
 WINDOW layer, above the queue screen and under the game's own menus, and
 opens without taking the keyboard.

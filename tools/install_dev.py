@@ -205,10 +205,11 @@ def install_icons(game: Path, version: str) -> int:
 
 
 def install_res(game: Path, version: str) -> int:
-    """Copy res/ as it is: the Gameface modules (the hangar button, the Twitch window) and their res_map entries.
+    """Copy res/ as it is: the Gameface modules (the hangar button, the Twitch window) and their layout declaration.
 
-    openwg_gameface merges res_map entries into the client's resource map at
-    startup, and restarts the client once when that map changes.
+    The client reads gui/gen_resources itself, in C++, as it starts, so a
+    declaration installed under a running client is picked up on the next
+    start (src/unicum/core/layouts.py).
     """
     count = 0
     for source in sorted(p for p in RES.rglob('*') if p.is_file()):

@@ -4,10 +4,10 @@ The row of hexagons above the crew is Gameface, so the button is a module of
 our own (res/gui/gameface/mods/unicum/TankButton/) that openwg_gameface
 injects into the hangar, the way skill4ltu adds its own button there:
 
-  res_map   res/mods/configs/res_map/unicum.json declares the layout
-            UnicumTankButton; openwg_gameface adds it to the client's
-            resource map at startup and restarts the client once when the
-            map changes
+  layout    res/gui/gen_resources/unicum.json declares the layout
+            UnicumTankButton, and the client reads that file itself, in C++,
+            as it starts. openwg's own resource map used to answer for it and
+            no longer does on any WG realm (unicum/core/layouts.py)
   view      a child of VehicleMenuPresenter, added through its
             _getChildComponents, with a model that carries the injection
             (gf_mod_inject), the onItemClick command, and the menu's code
@@ -33,8 +33,16 @@ account card above it (twitch/garage.py): their scripts and styles are put in
 the model after the menu's, each script wrapped in a function of its own, and
 their state rides in the model's `twitch` string.
 
-Optional: without openwg_gameface, or before the client has restarted with
-the layout in its resource map, there is no button and nothing else changes.
+What openwg_gameface actually supplies, now that the layout id comes from the
+client: the injector, which is a `gui/gameface/js/index.js` of its own
+overlaying the client's and reading `ModInjectModel` off the view, and the
+three `gui/gameface/mods/libs/*.js` modules TankButton.js and
+TwitchWindow.js import by relative path. Neither the client nor this
+repository ships those three files, which is why the archive travels beside
+ours in the published zip (tools/build_release.py).
+
+Optional: without openwg_gameface, or before a client that started without
+the declaration has restarted, there is no button and nothing else changes.
 
 A hangar view outlives a reload of this package, so the command's handler
 holds no code of it: like mods_list.py, it is eval of a string importing the

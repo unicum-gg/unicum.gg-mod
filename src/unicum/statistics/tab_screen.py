@@ -144,9 +144,9 @@ class TabScreen(object):
         except ImportError:
             _logger.info('no Tab view in this client, no ratings on that screen')
             return
-        self._layout = layout_id(LAYOUT, FEATURE)
+        self._layout = layout_id(LAYOUT)
         if self._layout is None:
-            _logger.info('%s not in the resource map yet, no ratings on the Tab screen', FEATURE)
+            _logger.info('%s has no layout id in this client yet, no ratings on the Tab screen', FEATURE)
             return
         self._host = TabView
         self._session.patch(TabView, '_onLoaded', self._wrap_loaded)

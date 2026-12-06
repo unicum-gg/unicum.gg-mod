@@ -61,13 +61,18 @@ class TwitchWindowHost(Watching, Gestures):
 
     def install(self):
         try:
-            import openwg_gameface  # the injector the window's model needs
+            # Not the injector: this window's page loads TwitchWindow.js by
+            # its own script tag. It is the three gui/gameface/mods/libs/*.js
+            # that file imports, which only this archive ships. Without them
+            # the window would open and the page would die on a module import
+            # Gameface does not report anywhere (unicum/core/tank_button).
+            import openwg_gameface
         except ImportError:
             _logger.info('openwg_gameface not installed, no Twitch window')
             return
-        self._layout = layout_id(LAYOUT, FEATURE)
+        self._layout = layout_id(LAYOUT)
         if self._layout is None:
-            _logger.info('%s not in the resource map yet; there is a Twitch window after the next client start',
+            _logger.info('%s has no layout id in this client yet; there is a Twitch window after the next client start',
                          FEATURE)
             return
         from PlayerEvents import g_playerEvents

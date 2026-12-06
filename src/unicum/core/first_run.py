@@ -23,8 +23,10 @@ to go:
                       back `Cannot load protocol image` and the ratings showed
                       nothing at all. Bare numbers are better than that.
   make them and
-  restart             What this module does, and what openwg_gameface already
-                      does beside us for its resource map.
+  restart             What this module does, and the only restart the install
+                      costs: openwg used to ask for one of its own when it put
+                      a layout in its resource map, and stopped on every WG
+                      realm at 1.2.2 (src/unicum/core/layouts.py).
 
 The restart cannot loop: it is asked for only when a folder was created, and
 a folder is created only once. The second start finds them and says nothing.

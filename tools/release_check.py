@@ -138,14 +138,13 @@ def main():
         check('a packaged flag is drawn though the disk holds none',
               flags.source('FR') == 'img://gui/maps/icons/unicum/flags/FR.png'
               and flags.data_uri('FR').startswith('data:image/png;base64,'))
-        # Both declarations, because which one a client reads is the client's
-        # choice: 2.4.1.0 and later read gui/gen_resources itself, in C++,
-        # before any mod runs; earlier ones are served by openwg_gameface out
-        # of mods/configs/res_map. Shipping one of the two is how the tank page
-        # button and the Twitch window silently fail to appear.
-        check('the hangar module and both res_map entries ship',
+        # The declaration, because the client reads gui/gen_resources itself,
+        # in C++, before any mod runs, and leaving it out is how the tank page
+        # button and the Twitch window silently fail to appear. There is no
+        # second road to check any more: openwg's res_map half answers -1 on
+        # every WG realm (src/unicum/core/layouts.py).
+        check('the hangar module and the layout declaration ship',
               PackageResMgr.isFile('gui/gameface/mods/unicum/TankButton/TankButton.js')
-              and PackageResMgr.isFile('mods/configs/res_map/unicum.json')
               and PackageResMgr.isFile('gui/gen_resources/unicum.json'))
 
         entry.fini()

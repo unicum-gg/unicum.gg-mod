@@ -22,8 +22,8 @@ The .wotmod holds:
                                                there (src/unicum/resources.py)
   res/gui/flash/*.swf                          the AS3 views and the patched markers app
   res/gui/maps/icons/unicum/...                flags, the mod's icons
-  res/gui/gameface/..., res/mods/configs/...   res/ as it is: the Gameface modules (the hangar
-                                               button, the Twitch window) and their res_map entries
+  res/gui/gameface/..., res/gui/gen_resources/ res/ as it is: the Gameface modules (the hangar
+                                               button, the Twitch window) and their layout declaration
 
 Build its inputs first, as for development:
 
@@ -86,9 +86,9 @@ EXCLUDED = {path.split('/')[-1] for path in mods.UNSHIPPED}
 #
 # They are not shipped any more, and nothing was lost. `badges.py` creates
 # them itself on the first run (its `_write` makes the directory), so the only
-# thing the shipped folders ever bought was one client start -- and that start
-# already happens, because openwg_gameface restarts the client once on a fresh
-# install when it puts the hangar button in the resource map. The flags are
+# thing the shipped folders ever bought was one client start -- and the mod
+# asks for that start itself, on a run that had to create a folder
+# (src/unicum/core/first_run.py). The flags are
 # unaffected either way: all 252 of them ride inside the .wotmod, under
 # res/gui/maps/icons, where ResMgr has them from the first second.
 #

@@ -225,9 +225,9 @@ class TankButton(object):
         except ImportError:
             _logger.info('openwg_gameface not installed, no tank page button')
             return
-        self._layout = layout_id(LAYOUT, FEATURE)
+        self._layout = layout_id(LAYOUT)
         if self._layout is None:
-            _logger.info('%s not in the resource map yet; there is a button after the next client start',
+            _logger.info('%s has no layout id in this client yet; there is a button after the next client start',
                          FEATURE)
             return
         self._session.patch(VehicleMenuPresenter, '_getChildComponents', self._wrap)
