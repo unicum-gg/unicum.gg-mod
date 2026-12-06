@@ -90,7 +90,7 @@ jobs:
       - name: Check the package
         run: |
           tools/ci/python27 tools/selftest.py
-          tools/ci/python27 tools/release_check.py dist/gg.unicum_0.0.0.wotmod
+          tools/ci/python27 tools/release_check.py 'dist/mods/*.wotmod'
 
       # Read-only and unauthenticated: the hub serves a mod's page to anyone
       # with the X-Requested-With header, so this needs no secret and can run

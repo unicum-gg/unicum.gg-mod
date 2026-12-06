@@ -123,16 +123,20 @@ cd tools/flags && npm install && npm run build && cd ../..
 cd tools/badges && npm install && npm run icon && cd ../..
 python tools/build_as3.py --game "C:/Games/World_of_Tanks_EU"
 python tools/build_release.py --version 1.0.0
-python2.7 tools/release_check.py dist/gg.unicum_1.0.0.wotmod
+python2.7 tools/release_check.py 'dist/mods/*.wotmod'
 ```
 
-`release_check.py` loads that package the way the client does, from its compiled
-modules and with ResMgr answering from its own tree, outside the game. The
-build writes `dist/gg.unicum_<version>.wotmod`, the one file a player drops
-into `mods/<game version>/`: the package compiled for the client's Python,
-its resources (read through ResMgr inside the package, `src/unicum/resources.py`),
-the SWFs, flags, icons and `res/`. It needs openwg_gameface for the hangar
-features; modsSettingsApi and modsListApi are optional. Never install it
+`release_check.py` loads those archives the way the client does, from their
+compiled modules and with ResMgr answering from the tree they merge into,
+outside the game. The build writes one archive per mod into `dist/mods/`, and
+`dist/unicum.gg_<version>_wot_<client>.zip`, which is what a player downloads:
+the seven archives and openwg_gameface, laid out under `mods/<game version>/`.
+`gg.unicum_<version>.wotmod` is the core, and only ever the core, so no two
+archives of a release can mean the same name. Each holds the package compiled
+for the client's Python and its resources (read through ResMgr inside the
+archive, `src/unicum/resources.py`), plus the SWFs, flags, icons and `res/`
+the manifest gives that mod. openwg_gameface is needed by the Gameface
+surfaces and travels in the zip; modsSettingsApi and modsListApi are optional. Never install it
 beside the dev bootstrap: both would load.
 
 ## Development

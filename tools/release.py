@@ -208,8 +208,11 @@ def build(version, py27, game):
     run([sys.executable, os.path.join('tools', 'build_release.py'),
          '--version', version, '--python27', py27, '--game', game])
     run([py27, os.path.join('tools', 'selftest.py')])
+    # Every archive of the release, and the wildcard is passed through: the
+    # check expands it itself, so this one line works from cmd.exe as well as
+    # from a shell that would have expanded it first.
     run([py27, os.path.join('tools', 'release_check.py'),
-         os.path.join('dist', 'gg.unicum_%s.wotmod' % version)])
+         os.path.join('dist', 'mods', '*.wotmod')])
 
 
 def publish(version, notes):
@@ -222,8 +225,10 @@ def publish(version, notes):
     os.close(handle)
     with open(path, 'w', encoding='utf-8') as out:
         out.write(notes)
+    # The zip and nothing else: it carries all seven archives, so attaching
+    # them beside it would publish the same bytes twice. It is also the asset
+    # the hub publisher looks for, by name (apps/wgmods in unicum-gg/unicum.gg).
     run(['gh', 'release', 'create', 'v%s' % version,
-         os.path.join('dist', 'gg.unicum_%s.wotmod' % version),
          glob.glob(os.path.join('dist', 'unicum.gg_%s_wot_*.zip' % version))[0],
          '--title', version, '--notes-file', path])
     os.unlink(path)
@@ -236,7 +241,8 @@ def hand_over(version, notes):
         subprocess.run(['explorer', DIST])
     webbrowser.open(WGMODS_UPLOAD)
     print('\n  wgmods is the one step that stays manual: it publishes no upload API.')
-    print('  dist/gg.unicum_%s.wotmod and dist/unicum.gg_%s_wot_<client>.zip are built.' % (version, version))
+    print('  dist/unicum.gg_%s_wot_<client>.zip is built, carrying the seven archives' % version)
+    print('  that dist/mods/ holds one by one.')
     print('  The notes are %s.' % ('in your clipboard' if copied else 'in CHANGELOG.md'))
     print('  The GitHub release is live now; wgmods follows once it has reviewed it')
     print('  (0.1.1 took six days), which is why nothing announces a version on its own.\n')
