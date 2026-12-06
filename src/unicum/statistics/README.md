@@ -7,7 +7,6 @@ Every player's rating and the languages their clan speaks, from unicum.gg, on th
 - Each player's rating badge and language flags in the players panel, beside the vehicle icon, outside the row so no name is cut shorter.
 - The same on the Tab screen and on the loading screen, with each team's average rating after the team's name.
 - Rating and flags by the names above vehicles in the 3D world.
-- Optionally, the player's name on the minimap instead of the vehicle name, or after it.
 - Five ratings to choose from: WN7, WN8 and WNx, which unicum.gg computes from per-vehicle records, plus PR and WTR, which are Wargaming's own career figures. Over the last 30 days or the whole career.
 - A win rate badge and a battle count badge beside the rating, each with its own period.
 - Career figures, or what that player has done on the tank they brought in the mode being played, or both: the career at rest and the tank while Alt is held.
