@@ -27,6 +27,28 @@ Read `README.md` for the feature table and setup, `CONTRIBUTING.md` for commits.
 | `cd tools/flags && npm install && npm run build` | Rasterises the flags into `build/flags`. |
 | `python tools/build_as3.py --game "C:/Games/World_of_Tanks_EU"` | Fetches Apache Royale and the client's `.swc` files into `build/as3`, compiles the SWFs and the patched `battleVehicleMarkersApp.swf` (from the client's own packages); `--install` copies them into the client, where a running client reloads them, except the patched app, which needs a restart. Needs Java 11+. |
 | `python2.7 tools/selftest.py` | The test suite, Python 2.7, against fake client modules and a real API. Set `UNICUM_API_BASE` to test against another server than production. |
+| `powershell -File tools/multilaunch/new_instance.ps1 -Name <worktree>` | Builds a second game directory under `C:/Games/wot-instances`, so this worktree gets a client of its own instead of taking over the one client. Junctions the 97 GB of `res`, copies only `mods` and `res_mods`: 393 MB. Then `install_dev.py --game <instance>`. |
+| `powershell -File tools/multilaunch/launch.ps1 -Instance <dir>` | Starts that instance's client, releasing the two WGC locks that otherwise refuse a second one. Reports which `src/` its stub watches, because a client bound to the wrong worktree looks exactly like a mod that will not load. |
+
+## One client per worktree
+
+Several worktrees share one game install, and the installed bootstrap holds ONE
+absolute `src/` path, so whoever ran `install_dev.py` last owns the client.
+Worse, the priority stub is the loose one in `res_mods`, not the `.wotmod`, so
+reinstalling only the archive silently leaves the client on someone else's
+branch.
+
+An instance directory fixes it for good. Measured on 2026-12-06: the engine
+takes its root from WHERE THE EXE LIVES, not from the working directory, and a
+`mklink /J` junction is enough for it to root itself at the junction's path. So
+an instance launched through its own junctioned `win64/WorldOfTanks.exe` gets
+its own `res_mods`, `mods`, `game.log`, `settings.json` and API cache, while
+sharing the heavy data. Two clients then run side by side on two branches, each
+with a log only its own agent reads.
+
+What it does not solve: one Wargaming account holds one session, so a second
+client signing in drops the first. A second instance wants a second account,
+selected in WGC before launching.
 
 Logs go to `game.log` in the game directory (not `python.log`), under loggers named `unicum.*`. Read it after every change: a reload that failed says so there and nowhere else.
 
@@ -49,6 +71,14 @@ The whole design rests on one property: after `stop()`, every game function is b
 - battle: `VehicleInfoComponent.addVehicleInfo`, not `player_format.getRegionCode`, which also feeds the damage panel
 - vehicle markers: `MarkersManager.createMarker`, swapping the client's marker symbol for our subclass of it
 - profile title: `ProfileWindow.as_setInitDataS`, and only when `views.html_titles()` says the SWF made the title HTML
+
+**The client's Python has no ctypes.** `import ctypes` raises `No module named
+_ctypes`, and there is no `win32api` either, so no mod can call a single Win32
+entry point in the client's own process. Measured on 2026-12-06 on 2.4.2.1,
+from inside: what it does have is `subprocess`, `msvcrt`, `tempfile` and
+`socket`, and a spawned child reaches named kernel objects normally. So
+anything needing the operating system is a child process, not an FFI call.
+`sys.argv` is `['']` there; `sys.executable` is the real binary.
 
 **Leave a field untouched when there is nothing to add.** Some VOs type `region` as Object, and `''` is a cast error where `None` is not. Onslaught logs `incorrect cast value` for a string there but assigns it anyway, so flags still draw.
 
