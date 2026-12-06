@@ -46,7 +46,7 @@ Links
 
 ## Installation
 
-1. Unzip the archive into your World of Tanks folder. It puts two files in mods/{client}/.
+1. Unzip the archive into your World of Tanks folder. Everything it holds goes into mods/{client}/.
 2. Start the game. The first start restarts it once, to register the folders it draws into.
 
 Settings: the unicum.gg tab in the game's own settings window.
