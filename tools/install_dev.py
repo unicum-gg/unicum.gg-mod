@@ -28,6 +28,8 @@ import sys
 import zipfile
 from pathlib import Path
 
+import mods
+
 REPO = Path(__file__).resolve().parent.parent
 TEMPLATE = REPO / 'dev' / 'mod_unicum_dev.py.in'
 SRC = REPO / 'src'
@@ -258,7 +260,12 @@ def install_swfs(game: Path, version: str) -> list[Path]:
     """
     target_dir = game / 'res_mods' / version / 'gui' / 'flash'
     installed = []
-    swfs = [swf for swf in AS3_BUILD.glob('unicum.*.swf') if not swf.name.endswith('.boot.swf')]
+    # Asked of the manifest rather than tested by name: `build/as3` holds the
+    # boot SWF that only the markers patch reads, and mods.NOT_SHIPPED is where
+    # a build input is declared. Three copies of a `.boot.swf` name test lived
+    # in this repo and none of them could say why the file was there.
+    swfs = [swf for swf in AS3_BUILD.glob('unicum.*.swf')
+            if not mods.not_shipped('build/as3/' + swf.name)]
     swfs += list(AS3_BUILD.glob('battleVehicleMarkersApp.swf'))
     for swf in sorted(swfs):
         target_dir.mkdir(parents=True, exist_ok=True)

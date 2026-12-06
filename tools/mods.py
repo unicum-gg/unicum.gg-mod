@@ -248,7 +248,6 @@ SHIPS = {
         'build/as3/battleVehicleMarkersApp.swf',
         'build/as3/unicum.markers.swf',
         'build/as3/unicum.markers.classes.swf',
-        'build/as3/unicum.markers.boot.swf',
         # 252 flags, drawn only by ratings surfaces. The core's FlagCache is
         # the service that reads them; the files are this mod's data, and
         # keeping them out of the core keeps the archive everybody downloads
@@ -277,7 +276,15 @@ SHIPS = {
 }
 
 #: Build outputs that are inputs to another build step, never shipped.
-NOT_SHIPPED = ('build/as3/libs', 'build/as3/royale', 'build/as3/royale.zip')
+#:
+#: `unicum.markers.boot.swf` is here rather than under `statistics` because it
+#: is what tools/build_as3.py compiles on its way to the patched copy of the
+#: client's markers app, and only that copy ships. Claimed by a mod instead, it
+#: made three separate places test for the name to keep it out of an archive
+#: (the two builders and the release check), and none of the three could say
+#: why it was claimed in the first place.
+NOT_SHIPPED = ('build/as3/libs', 'build/as3/royale', 'build/as3/royale.zip',
+               'build/as3/unicum.markers.boot.swf')
 
 
 #: The rename of `ratings` to `statistics` reached MODS and left this

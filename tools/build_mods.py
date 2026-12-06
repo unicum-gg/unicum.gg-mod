@@ -4,13 +4,33 @@
 
 Writes, for the mods declared in tools/mods.py:
 
-  dist/gg.unicum_<version>.wotmod            the core: every mod needs it
-  dist/gg.unicum.statistics_<version>.wotmod    one per mod
+  dist/mods/gg.unicum_<version>.wotmod             the core: every mod needs it
+  dist/mods/gg.unicum.statistics_<version>.wotmod  one per mod
   ...
-  dist/<mod>_<version>_wot_<client>.zip  one per hub page, laid out as the
-                                             game folder and carrying THREE
-                                             archives: the mod, the core,
-                                             and openwg_gameface
+  dist/mods/gg.unicum.<mod>_<version>_wot_<client>.zip
+                                                   one per hub page, laid out
+                                                   as the game folder and
+                                                   carrying THREE archives:
+                                                   the mod, the core, and
+                                                   openwg_gameface
+
+This module is also where "what a mod's archive holds" is decided, ONCE.
+`tools/build_release.py` imports `build_all` from here and wraps the same
+archives in the pack's zip, which carries all seven of them instead of a
+page's three; it holds no copy of the staging, the member list or the meta.xml.
+Through 0.12.0 it held its own copy, and built an eighth archive -- one fat
+`gg.unicum_<version>.wotmod` with every mod inside it, under the same file
+name and the same id as the core's archive here. That archive is gone, and
+`gg.unicum_<version>.wotmod` now means one thing everywhere: the core.
+
+WHY dist/mods/ AND NOT dist/
+
+dist/ holds the pack's zip, the one download the pack's page serves. Everything
+a per-mod page needs -- its zip, and the archives that zip is assembled from --
+sits under dist/mods/. That is the split `tools/publish_hub.py` already reads
+when it picks the file to upload ("The pack's zip sits in dist/, a mod's in
+dist/mods/"), so keeping it means the publisher needs no change to reach any of
+the seven pages.
 
 WHY THE CORE RIDES IN EVERY ZIP AND HAS NO PAGE OF ITS OWN
 
@@ -27,15 +47,19 @@ the entry points check `unicum.API` rather than trusting the core to be the
 one they shipped with (dev/mod_unicum_entry.py.in says what happens when it
 is not).
 
-WHAT THIS CANNOT DO YET
+WHAT THE SPLIT DOES, MEASURED
 
-The core's `unicum/__init__.py` still installs all 30 features and imports
-every mod to do it, which `mods.DEBTS` records. Until that is one
-entry per mod, a core archive built here imports modules it does not
-ship, so these archives assemble but do not run. The splitting of the
-features is the src/ half of the work; this is the build half, and it is kept
-out of build_release.py so the single-archive path that ships today stays
-untouched.
+It runs, which is the one thing a build this shape had never been shown to do.
+Measured in the live client on 2026-12-07: the core's archive on its own
+starts, reports `installed() == ['core']` and stops cleanly; core +
+statistics + reload install and unwind together; the statistics archive
+WITHOUT the core refuses with its own message rather than an exception; and a
+mod's entry point loading BEFORE the core's still ends up correct, because the
+core comes up on first use and the client's loader iterates a `set`
+(tools/mods.py records both measurements). `mods.DEBTS` is empty, and the
+imports that still cross between mods are inside the installer functions in
+`src/unicum/__init__.py`, where an ImportError means "that archive is not
+installed" rather than taking the core down.
 
 Runs on Python 3; compiling needs the client's Python 2.7 (--python27).
 """
@@ -44,22 +68,36 @@ from __future__ import annotations
 import argparse
 import re
 import shutil
+import subprocess
 import tempfile
+import urllib.error
+import urllib.request
 import zipfile
 from pathlib import Path
 
 import mods
-from build_release import GAMEFACE, VERSION, compile_all, game_version, python27
-from install_dev import AS3_BUILD, FLAGS_BUILD, ICON_BUILD, RES, RESTYLE_BUILD
+from install_dev import (AS3_BUILD, FLAGS_BUILD, ICON_BUILD, PYTHON27_CANDIDATES, RES,
+                         RESTYLE_BUILD)
 
 REPO = Path(__file__).resolve().parent.parent
 SRC = REPO / 'src'
-# A subfolder of its own: the CORE's archive is named from its mod id, which
-# is the mod's, so it would overwrite the single archive build_release.py
-# still writes beside it. It did, once, and sent me looking for a missing
-# mod in the wrong file.
+#: A subfolder of its own, for the reason the header gives: dist/ is the pack's
+#: zip, dist/mods/ is every per-page archive and zip.
 DIST = REPO / 'dist' / 'mods'
 TEMPLATE = REPO / 'dev' / 'mod_unicum_entry.py.in'
+
+GAMEFACE = REPO / 'vendor' / 'openwg'
+
+# Where the client's own paths.xml is published, to read the folder it looks in.
+#
+# unicum-gg/wot.src mirrors the client's game root off the update CDN, so this
+# names the folder the live client will actually read, rather than a constant
+# somebody has to remember to bump. It is a build's whole dependence on a
+# client version: nothing inside a .wotmod names one.
+PATHS_XML = 'https://raw.githubusercontent.com/unicum-gg/wot.src/EU/sources/paths.xml'
+PATHS_MODS = re.compile(r'\./mods/([0-9][0-9.]*)')
+
+VERSION = re.compile(r'^\d+\.\d+\.\d+$')
 
 #: A mod's description comes from its README, which is also its hub page.
 #:
@@ -80,6 +118,49 @@ ICONS = {
     'unicum.png': 'res/gui/maps/icons/unicum/icon.png',
     'twitch.png': 'res/gui/maps/icons/unicum/twitch.png',
 }
+
+
+def game_version(given: str | None, game: Path | None = None) -> str:
+    """The client version a zip puts the archives under.
+
+    Here rather than in build_release.py because every zip written in this
+    repo names that folder, and this module is the one the other imports: one
+    copy of the rule, and the import goes one way only.
+
+    The installed client first, when one is to hand: its own paths.xml names
+    the folder it will read, and it is right the moment the update lands.
+
+    The mirror is the fallback, and only ever a fallback, because it is copied
+    off the CDN some time after a release: on the day 2.4.1.0 shipped it still
+    read 2.4.0.2, which would have put the mod in the folder the client had
+    just stopped looking at -- a package that installs and does nothing, which
+    is the one failure a release must not ship.
+    """
+    if given:
+        return given
+    if game is not None:
+        local = Path(game) / 'paths.xml'
+        if local.is_file():
+            found = PATHS_MODS.search(local.read_text(encoding='utf-8', errors='replace'))
+            if found:
+                return found.group(1)
+    try:
+        with urllib.request.urlopen(PATHS_XML, timeout=30) as response:
+            text = response.read().decode('utf-8', 'replace')
+    except urllib.error.URLError as error:
+        raise SystemExit(f'{PATHS_XML}: {error.reason}; pass --game-version')
+    found = PATHS_MODS.search(text)
+    if not found:
+        raise SystemExit(f'no mods folder in {PATHS_XML}; pass --game-version')
+    return found.group(1)
+
+
+def python27(given: str | None) -> list[str]:
+    candidates = [Path(given)] if given else PYTHON27_CANDIDATES
+    for candidate in candidates:
+        if candidate.is_file():
+            return [str(candidate)]
+    raise SystemExit('Python 2.7 not found; pass --python27')
 
 
 def description(mod) -> str:
@@ -146,6 +227,17 @@ def stage(mod, scratch: Path, version: str) -> Path:
     return root
 
 
+def compile_all(py27: list[str], stage: Path) -> None:
+    """Every .py to .pyc with the client's Python, so the magic matches; the sources are not shipped."""
+    result = subprocess.run(
+        py27 + ['-c',
+                'import compileall, sys; sys.exit(0 if compileall.compile_dir(sys.argv[1], quiet=1, force=1) '
+                'else 1)', str(stage)],
+        capture_output=True, text=True)
+    if result.returncode != 0:
+        raise SystemExit(f'compiling failed:\n{result.stdout}\n{result.stderr}')
+
+
 def members(mod, root: Path) -> list[tuple[Path, str]]:
     """(file on disk, path inside the .wotmod), in a stable order."""
     out: list[tuple[Path, str]] = [
@@ -154,13 +246,24 @@ def members(mod, root: Path) -> list[tuple[Path, str]]:
     package = root / 'unicum'
     if package.is_dir():
         for path in sorted(package.rglob('*')):
-            if path.is_file() and path.suffix != '.py':
+            # .py because the sources are compiled and never shipped; .md
+            # because a mod's README is its hub page's text -- read by
+            # `description` above and by tools/hub_pages.py, written for
+            # players reading the portal, not a runtime asset. Measured: the
+            # first archives built here carried all eight READMEs, 35419
+            # bytes of page text, into the client, while the fat archive
+            # build_release.py used to write never did. Everything else under
+            # the package IS an asset and ships.
+            if path.is_file() and path.suffix not in ('.py', '.md'):
                 out.append((path, 'res/scripts/client/unicum/'
                             + path.relative_to(package).as_posix()))
 
     mine = lambda rel: mods.shipper(rel) == mod.key
 
     for swf in sorted(AS3_BUILD.glob('*.swf')):
+        # No name test for unicum.markers.boot.swf: the manifest names it in
+        # mods.NOT_SHIPPED, so `mine()` answers no for it like it does for
+        # anything else no mod claims.
         if mine(f'build/as3/{swf.name}'):
             out.append((swf, f'res/gui/flash/{swf.name}'))
 
@@ -221,6 +324,39 @@ def archive(mod, root: Path, version: str) -> Path:
     return target
 
 
+def build_all(wanted, py27: list[str], version: str) -> dict:
+    """Every wanted mod's archive, into dist/mods/. -> {mod key: path}
+
+    The one implementation of "build a mod's archive", called by both command
+    lines: this one wraps what comes back in a zip per hub page, and
+    build_release.py wraps all of it in the pack's zip.
+
+    One scratch tree and ONE run of the client's Python for the lot, which is
+    why staging and compiling are separate steps: per mod it would start that
+    interpreter seven times to compile the same files.
+    """
+    # Asked for every mod before anything is built: finding out that the
+    # fourth has no description after three archives are on disk is a worse
+    # failure than refusing up front.
+    for key in sorted(wanted):
+        description(mods.MODS[key])
+
+    DIST.mkdir(parents=True, exist_ok=True)
+    built: dict = {}
+    with tempfile.TemporaryDirectory() as scratch:
+        roots = {}
+        # mods.MODS's order, not the caller's: it is the order they are meant
+        # to ship in, and it is what the zips and the printed lines follow.
+        for key in mods.MODS:
+            if key in wanted:
+                roots[key] = stage(mods.MODS[key], Path(scratch), version)
+        compile_all(py27, Path(scratch))
+        print('archives')
+        for key, root in roots.items():
+            built[key] = archive(mods.MODS[key], root, version)
+    return built
+
+
 def bundle(mod, built: dict, version: str, client: str) -> Path:
     """The zip a player unzips: this mod, the core it needs, and openwg."""
     gameface = sorted(GAMEFACE.glob('net.openwg.gameface_*.wotmod'))
@@ -257,33 +393,16 @@ def main() -> None:
     if unknown:
         raise SystemExit(f'unknown mod(s): {", ".join(sorted(unknown))}')
 
-    # Asked for every mod before anything is built: finding out that the
-    # fourth has no description after three archives are on disk is a worse
-    # failure than refusing up front.
-    for key in sorted(wanted):
-        description(mods.MODS[key])
-
     py27 = python27(args.python27)
     client = game_version(args.game_version, Path(args.game) if args.game else None)
     print(f'client   {client}')
-    DIST.mkdir(exist_ok=True)
 
-    built: dict = {}
-    with tempfile.TemporaryDirectory() as scratch:
-        roots = {}
-        for key in mods.MODS:
-            if key not in wanted:
-                continue
-            roots[key] = stage(mods.MODS[key], Path(scratch), args.version)
-        compile_all(py27, Path(scratch))
-        print('archives')
-        for key, root in roots.items():
-            built[key] = archive(mods.MODS[key], root, args.version)
-        print('zips')
-        for key in roots:
-            if key == 'core':
-                continue
-            bundle(mods.MODS[key], built, args.version, client)
+    built = build_all(wanted, py27, args.version)
+    print('zips')
+    for key in built:
+        if key == 'core':
+            continue
+        bundle(mods.MODS[key], built, args.version, client)
 
 
 if __name__ == '__main__':
