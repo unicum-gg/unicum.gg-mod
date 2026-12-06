@@ -266,6 +266,12 @@ def check_core_alone():
                 if rel.endswith('.pyc'):
                     os.remove(path)
                     continue
+                if mods.unshipped(rel):
+                    # Unclaimed is not the same as the core's: a player's
+                    # install has no developer probe, and running one here is
+                    # not free either.
+                    os.remove(path)
+                    continue
                 if mods.owner(rel) in (None, 'core'):
                     kept += 1
                 else:

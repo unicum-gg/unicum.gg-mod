@@ -48,6 +48,7 @@ from checks.surfaces import (
     check_room_sort,
     check_skirmish_room)
 from checks.imports import check_imports
+from checks.probes import check_probes
 from checks.sizes import check_file_sizes
 from checks.settings import (check_api_page_follows_products, check_live_settings,
                              check_res_mods_version, check_settings,
@@ -95,7 +96,13 @@ def main():
         # the first assertion of this file failed on a hook the suite had
         # itself asked not to install.
         src_root = os.path.join(workdir, 'src')
-        unshipped = [path.split('/')[-1] for path in mods.UNSHIPPED]
+        # Both spellings of each one. Python 2 imports a lone .pyc, and
+        # `imp.load_source` leaves one beside the source, so excluding the
+        # module by name alone let a developer's probe install itself into
+        # every run of the suite -- where its own cost then landed in the
+        # table the measuring check reads.
+        names = [path.split('/')[-1] for path in mods.UNSHIPPED]
+        unshipped = names + [name + 'c' for name in names if name.endswith('.py')]
         shutil.copytree(os.path.join(REPO, 'src'), src_root,
                         ignore=shutil.ignore_patterns(*unshipped))
 
@@ -194,6 +201,7 @@ def main():
         check_battle_blame()
         check_announced_battles()
         check_file_sizes()
+        check_probes()
         check_imports()
         check_products()
         check_package_assets()

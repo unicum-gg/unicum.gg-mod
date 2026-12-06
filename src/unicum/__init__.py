@@ -203,19 +203,44 @@ def _start_core(generation):
         raise
 
 
-def _install_probe(session):
-    """A developer's own probe, if this checkout has one.
+#: A developer's own throwaway probes, by module name under `unicum`.
+#:
+#: Each is present on one machine and absent everywhere else, the released
+#: archives included, because `tools/mods.py` ships them with no mod.
+_PROBES = ('maneuvers_probe',)
 
-    Read like `config.py` reads `local_settings`: present on one machine and
-    absent everywhere else, the released archives included, because
-    `tools/mods.py` ships it with no mod. Its absence is the case this
-    is written for, not a break.
+
+def _install_probe(session):
+    """Whichever probes this checkout has.
+
+    Read like `config.py` reads `local_settings`: an absent module is the case
+    this is written for, not a break. A probe that RAISES is logged and
+    skipped rather than rolling the core back, which is the opposite of the
+    rule every feature here follows, and deliberate: a throwaway module that
+    answers one question is never worth a player's client coming up without
+    its flags.
     """
-    try:
-        from unicum import maneuvers_probe
-    except ImportError:
-        return
-    maneuvers_probe.install(session)
+    for name in _PROBES:
+        try:
+            module = __import__('unicum.' + name, fromlist=['install'])
+        except Exception as exc:
+            # Absent is the normal case, so this is not a warning. It is
+            # still logged: a probe whose own imports do not resolve in the
+            # client -- ctypes, say -- is skipped by this very branch, and a
+            # silent skip cost a client restart to tell apart from a module
+            # that ran and found nothing.
+            #
+            # EVERY exception, not just ImportError, because a probe's module
+            # BODY runs here too: one that touched ctypes at class-definition
+            # time raised TypeError straight through this handler and took the
+            # whole mod down with it, which is the exact opposite of what the
+            # exemption below is for.
+            _logger.info('probe %s not loaded: %s', name, exc)
+            continue
+        try:
+            module.install(session)
+        except Exception:
+            _logger.exception('probe %s failed to install', name)
 
 
 def _start_statistics(session, shared):
