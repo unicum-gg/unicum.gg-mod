@@ -94,6 +94,9 @@ def validate(raw, sections=()):
                                  for key, default in DEFAULTS['contextMenu'].items())
     values['measurePerformance'] = _bool(raw.get('measurePerformance'),
                                          DEFAULTS['measurePerformance'])
+    reviews = raw.get('reviews') if isinstance(raw.get('reviews'), dict) else {}
+    values['reviews'] = dict((key, _bool(reviews.get(key), default))
+                             for key, default in DEFAULTS['reviews'].items())
     # The three uploads, per Wargaming account. Only accounts that have
     # answered are kept, and only the kinds they answered: an account absent
     # from the map sends all three, which is what every install did before

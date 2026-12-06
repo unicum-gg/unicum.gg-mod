@@ -1,0 +1,78 @@
+/* The card that asks for an opinion on the battle results screen
+   (review_prompt.js).
+
+   Reads like the garage's own card (core/web/hangar/review_card.css): the same
+   font, the same two text sizes, the same quiet border over a dark panel. Two
+   buttons rather than a whole card to click, because this screen is full of
+   things to click and a large silent target among them invites the wrong one.
+
+   1rem is one view pixel (the screen's own scale), as in the results
+   stylesheet beside it. */
+
+.UnicumReviewPrompt {
+    position: fixed;
+    /* Bottom left: the tab strip and the tables own the top and the middle,
+       the screen's own buttons the bottom right, and the replay tab's panel
+       the centre. This is the one corner nothing of the game is in. */
+    left: 40rem;
+    bottom: 40rem;
+    z-index: 900;
+    width: 360rem;
+    display: flex;
+    flex-direction: column;
+    padding: 12rem 14rem;
+    font-family: PFDINMax, sans-serif;
+    color: #e6e2d8;
+    background-color: rgba(10, 10, 10, 0.72);
+    border: 1rem solid rgba(255, 255, 255, 0.14);
+    pointer-events: auto;
+}
+
+.UnicumReviewPrompt_title {
+    font-size: 16rem;
+    line-height: 20rem;
+    color: #e9e4d6;
+    white-space: normal;
+}
+
+.UnicumReviewPrompt_note {
+    margin-top: 2rem;
+    font-size: 14rem;
+    line-height: 18rem;
+    color: #9a968c;
+    white-space: normal;
+}
+
+.UnicumReviewPrompt_buttons {
+    display: flex;
+    flex-direction: row;
+    margin-top: 10rem;
+}
+
+.UnicumReviewPrompt_button {
+    padding: 5rem 14rem;
+    margin-right: 8rem;
+    font-size: 13rem;
+    line-height: 17rem;
+    letter-spacing: 1rem;
+    color: #e9e4d6;
+    background-color: rgba(255, 255, 255, 0.08);
+    border: 1rem solid rgba(255, 255, 255, 0.18);
+    transition: background-color 0.18s ease-out;
+    cursor: pointer;
+}
+
+.UnicumReviewPrompt_button:hover {
+    background-color: rgba(255, 255, 255, 0.16);
+}
+
+/* The way out of the card, which must be visible without competing with the
+   way in: the same shape, none of the fill. */
+.UnicumReviewPrompt_button--quiet {
+    color: #9a968c;
+    background-color: transparent;
+}
+
+.UnicumReviewPrompt_button--quiet:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+}

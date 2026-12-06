@@ -1,0 +1,83 @@
+/* The card that asks for an opinion (review_card.js), under the account card.
+
+   Drawn plainly rather than in the hangar's borrowed decor, unlike the account
+   card beside it: that card wears the client's own Card_* classes, read off a
+   real mission card at runtime, and the borrowed hover is three transitions
+   deep. This one is a smaller thing that appears and goes away as the player
+   clicks through the carousel, so it states its own few numbers, the same ones
+   the account card falls back to when the hangar has nothing to lend. The two
+   therefore read alike when the hangar is bare and nearly alike when it is not,
+   which is the trade made on purpose.
+
+   1rem is one hangar pixel (the view's own scale), as everywhere in this
+   folder. */
+
+.UnicumReviewCard {
+    position: absolute;
+    /* Replaced by review_card.js with the account card's own edges whenever
+       there is one on screen; these are where it sits when there is not. */
+    right: 46rem;
+    top: 890rem;
+    width: 322rem;
+    min-height: 44rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 9rem 10rem;
+    font-family: PFDINMax, sans-serif;
+    color: #e6e2d8;
+    background-color: rgba(23, 23, 23, 0.2);
+    border: 1rem solid rgba(255, 255, 255, 0.12);
+    transition: border-color 0.24s ease-out;
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+.UnicumReviewCard:hover {
+    border-color: rgba(255, 255, 255, 0.18);
+}
+
+.UnicumReviewCard_row {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+}
+
+.UnicumReviewCard_logo {
+    flex-shrink: 0;
+    margin-top: 2rem;
+    width: 22rem;
+    height: 22rem;
+    margin-right: 10rem;
+}
+
+.UnicumReviewCard_text {
+    flex: 1 1 0;
+    min-width: 0;
+    white-space: normal;
+}
+
+.UnicumReviewCard_title {
+    font-size: 16rem;
+    line-height: 20rem;
+    color: #e9e4d6;
+}
+
+.UnicumReviewCard_subtitle {
+    font-size: 14rem;
+    line-height: 18rem;
+    color: #9a968c;
+}
+
+.UnicumReviewCard_button {
+    opacity: 0.9;
+    flex-shrink: 0;
+    width: 14rem;
+    height: 14rem;
+    margin: 4rem 0 0 12rem;
+    cursor: pointer;
+}
+
+.UnicumReviewCard_button:hover {
+    opacity: 1;
+}
