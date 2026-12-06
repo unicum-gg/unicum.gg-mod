@@ -2,7 +2,7 @@
 
 The row of hexagons above the crew is Gameface, so the button is a module of
 our own (res/gui/gameface/mods/unicum/TankButton/) that openwg_gameface
-injects into the hangar, the way skill4ltu adds its own button there:
+injects into the hangar:
 
   layout    res/gui/gen_resources/unicum.json declares the layout
             UnicumTankButton, and the client reads that file itself, in C++,
