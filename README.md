@@ -17,6 +17,7 @@ Not affiliated with Wargaming.net.
 | Vehicle markers above the tanks | rating badge and flags right of the player's name | `MarkersManager.createMarker`, a patched `battleVehicleMarkersApp.swf` |
 | Skirmish room members and volunteers | flags and rating after the name; members sort dropdown (the special battles' orders, plus the rating and personal rating) and average rating beside the title | `StrongholdBattleRoom.as_setMembersS` / `as_updateRallyS`, `SortieCandidatesLegionariesDP._makePlayerVO` |
 | Hangar vehicle menu | a unicum.gg button with a menu for the selected tank, opened in the browser: its tabs on unicum.gg (specifications, performances, marks, history, videos, community), handing its page to ChatGPT, Claude or Scira AI as the site's own menu does, and opening or copying the build as the site's `?setup=` link (with openwg_gameface) | `VehicleMenuPresenter._getChildComponents`, `res/gui/gameface/mods/unicum/TankButton/` |
+| Tank ratings, in the garage and after the battle | a form for the site's community verdict on the selected tank: two stars, seven optional axes, a written review, cast from the game; a card offering it for a tank played enough and never judged, in the garage and on the battle results screen | the hangar's and the results screen's Gameface loaders, `POST /api/game/tanks/{tankId}/rating` |
 | Stronghold detachment list (web page) | flags after the clan tag; a rating column; "Places" folded into "Members"; sort by personal rating or rating | `src/unicum/web/stronghold/`, injected by `src/unicum/browser.py` |
 
 Every surface shows a player's or clan's flags, up to three, in the order the
@@ -38,6 +39,7 @@ API gives them.
 | `skirmishRoom`, `battle` | `{"flags": true, "rating": true, "average": true}` | the same, plus the detachment's or team's average |
 | `modes` | every mode `{"allies": true, "enemies": true}` | in battle, per kind of battle (`random`, `ranked`, `onslaught`, `stronghold`, `frontline`, `training`, `other`), whether the allies' and the enemies' ratings and flags show, on every battle surface |
 | `autoReload` | `true` | sends the "Reloading!" chat command by itself, as F8 does: after each shot of a single-shot gun, once a magazine is empty; not for reloads under the chat's 5-second limit |
+| `reviews.prompt` | `true` | asks what the player thinks of a tank they have played enough and never rated: a card in the garage and one on the battle results screen. The form itself is always in the unicum.gg menu ("Rate this tank"), and needs the game linked to a unicum.gg account |
 | `twitch.channel` | `""` | the Twitch channel whose chat shows in the battle chat, as a name, `#name` or link; left empty, the channel linked to the account on unicum.gg |
 | `twitch.battleChat` | `true` | shows that chat's messages in the battle chat, on this screen only, behind the Twitch logo and each viewer's badges (downloaded from the channel's set as they appear) |
 

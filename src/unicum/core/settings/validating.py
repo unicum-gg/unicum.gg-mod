@@ -78,6 +78,9 @@ def validate(raw):
                                  for key, default in DEFAULTS['contextMenu'].items())
     values['measurePerformance'] = _bool(raw.get('measurePerformance'),
                                          DEFAULTS['measurePerformance'])
+    reviews = raw.get('reviews') if isinstance(raw.get('reviews'), dict) else {}
+    values['reviews'] = dict((key, _bool(reviews.get(key), default))
+                             for key, default in DEFAULTS['reviews'].items())
     twitch = raw.get('twitch') if isinstance(raw.get('twitch'), dict) else {}
     values['twitch'] = {'channel': twitch_channel(twitch.get('channel')),
                         'battle': _battle_chat(twitch),

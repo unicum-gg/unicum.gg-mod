@@ -34,6 +34,7 @@ from unicum.core.settings_window.labels import (_ALT_SCREENS, _CHOICE_WIDTH,
                                            _GARAGE_SURFACES, _MODE_LABELS,
                                            _SPACER, HIDE_BATTLES_TOOLTIP,
                                            GARAGE_CHAT_LABEL, HIDE_LABEL,
+                                           REVIEW_PROMPT_LABEL,
                                            PANEL_TEXT_LABEL, BATTLE_TEXT_LABEL,
                                            TEXT_SIZE_LABELS)
 from unicum.core.settings_window.codec import (_alt_key, _figures_key, _menu_key,
@@ -208,6 +209,12 @@ def template(values, channel=u'', linked=False, card_shown=True,
                  tooltip='{HEADER}Tank menu button{/HEADER}{BODY}A unicum.gg button beside the vehicle menu, '
                          'with links for the selected tank: its unicum.gg tabs, AI assistants and its '
                          'build.{/BODY}'),
+        checkbox(REVIEW_PROMPT_LABEL, 'reviewPrompt',
+                 tooltip='{HEADER}' + REVIEW_PROMPT_LABEL + '{/HEADER}{BODY}A card in the garage when the '
+                         'tank you have selected is one you have played enough to judge and have never '
+                         'rated on unicum.gg. Rating one takes two clicks, and a few words make it worth '
+                         'reading. Turning this off never asks; the tank menu still has "Rate this '
+                         'tank".{/BODY}'),
         checkbox('Right-click a player', _menu_key('players'),
                  tooltip='{HEADER}Right-click a player{/HEADER}{BODY}Adds unicum.gg entries to the menu the '
                          'game opens on a player: their page, and the AI assistants. In battle, in the battle '

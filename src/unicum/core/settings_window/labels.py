@@ -211,6 +211,7 @@ CARD_VAR = 'accountCard'
 # pointed at "Twitch chat in the garage", a box that never existed.
 CARD_LABEL = 'unicum.gg account card'
 GARAGE_CHAT_LABEL = 'Chat panel in the garage'
+REVIEW_PROMPT_LABEL = 'Ask me what I think of a tank'
 BATTLE_CHAT_LABEL = 'Twitch chat in battle'
 # Named after what draws the chat rather than where the player is: the
 # panel is the same panel in the garage and in the window over a battle.

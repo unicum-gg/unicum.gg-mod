@@ -29,7 +29,7 @@ not installed.
 """
 import logging
 
-from unicum.core import account_card, config, first_run, loadouts, measuring, mods_list, motion, replays, reporting, settings_tab, settings_window, tank_button, context_menu, battles, views
+from unicum.core import account_card, config, first_run, loadouts, measuring, mods_list, motion, replays, reporting, reviews, settings_tab, settings_window, tank_button, context_menu, battles, views
 from unicum.core.badges import Badges
 from unicum.core.game_link import GameLink
 from unicum.core.api.resolve import Lookup
@@ -184,6 +184,10 @@ def _start_core(generation):
         views.install(_core)
         tank_button.install(_core, shared.settings)
         context_menu.install(_core, shared.settings)
+        # After the button, whose registries it writes into: the menu entry
+        # that opens the editor and the card that offers it are both drawn by
+        # the hangar loader the button installs.
+        reviews.install(_core, shared.settings, shared.link)
         loadouts.install(_core, shared.settings, shared.link)
         # Before the reporter: it hands the samples over when a battle ends.
         tracks = motion.install(_core)

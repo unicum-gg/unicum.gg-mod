@@ -165,6 +165,12 @@ DEFAULTS = dict({
     # What the minimap writes beside a vehicle: the client's own choice (the
     # vehicle), the player, or both. 'vehicle' leaves the client alone.
     'minimapNames': 'vehicle',
+    # Whether the garage OFFERS to collect an opinion on the tank selected:
+    # the card that says "you have 168 battles in this and have never rated
+    # it". The editor itself is not a setting, because it is only ever opened
+    # on purpose, from the tank menu; this is the one half that speaks first,
+    # and anything that speaks first needs a way to be told not to.
+    'reviews': {'prompt': True},
 }, **dict((surface, _surface(surface)) for surface in SURFACES))
 
 # What is announced: nothing, every reload, or only an autoloader's.

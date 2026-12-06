@@ -36,6 +36,67 @@ def tank_of(vehicles, account_id):
         return None
 
 
+def roster(arena_id):
+    """([players], the per-vehicle mode key) of a battle, or ([], None).
+
+    The two together because they come from one object that costs a service
+    lookup to reach, and because a roster without its mode cannot be asked
+    about tanks.
+    """
+    from helpers import dependency
+    from skeletons.gui.battle_results import IBattleResultsService
+    try:
+        ctrl = dependency.instance(IBattleResultsService).getStatsCtrl(arena_id)
+        if ctrl is None:
+            return ([], None)
+        results = ctrl.getResults()
+        return (players_of(results), mode_of(results))
+    except Exception:
+        _logger.exception('could not read the players of battle %s', arena_id)
+        return ([], None)
+
+
+def own_tank(arena_id):
+    """The compact descriptor of the vehicle the reader brought, or None.
+
+    The one thing a core surface drawing on this screen needs and cannot work
+    out for itself: which tank this battle was fought in. The hangar's
+    selection is not that tank -- it is after the screen that opens by itself,
+    and it is whatever the player clicked last for a result reopened from the
+    notification centre, which is the case the offer to rate a tank must not
+    get wrong.
+    """
+    from helpers import dependency
+    from skeletons.gui.battle_results import IBattleResultsService
+    try:
+        ctrl = dependency.instance(IBattleResultsService).getStatsCtrl(arena_id)
+        if ctrl is None:
+            return None
+        results = ctrl.getResults()
+        account_id = _own_account(results)
+        if account_id is None:
+            return None
+        return tank_of(results.reusable.vehicles, account_id)
+    except Exception:
+        _logger.exception('could not read the vehicle of battle %s', arena_id)
+        return None
+
+
+def _own_account(results):
+    """The reader's own account id, as these results name it.
+
+    Two ways round, because this is the one field here a client patch can
+    move: the personal half of the results carries it, and failing that the
+    client itself answers -- the same `current_account_id` the account link
+    reads, for the same reason.
+    """
+    account_id = getattr(results.reusable.personal.avatar, 'accountDBID', None)
+    if account_id:
+        return account_id
+    from unicum.core.game_link.proof import current_account_id
+    return current_account_id()
+
+
 def mode_of(results):
     """The per-vehicle mode key of the battle these results are of, or None.
 

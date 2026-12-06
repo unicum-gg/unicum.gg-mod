@@ -117,6 +117,7 @@ def to_window(values, card_shown=True, loadouts_hidden=False, battles_hidden=Fal
               'twitchPanelText': TEXT_SIZE_CHOICES.index(values['twitch']['panelText']),
               'twitchBattleText': TEXT_SIZE_CHOICES.index(values['twitch']['battleText']),
               'twitchGarage': values['twitch']['garage'],
+              'reviewPrompt': values['reviews']['prompt'],
               'metric': METRICS.index(values['metric']), 'window': WINDOWS.index(values['window']),
               'winrate': EXTRAS.index(values['winrate']), 'battles': EXTRAS.index(values['battles']),
               'winrateDecimal': values['winrateDecimal']}
@@ -168,6 +169,8 @@ def from_window(raw):
             twitch[key] = TEXT_SIZE_CHOICES[step]
     if twitch:
         changes['twitch'] = twitch
+    if isinstance(raw.get('reviewPrompt'), bool):
+        changes['reviews'] = {'prompt': raw['reviewPrompt']}
     if _index(raw.get('metric'), METRICS) is not None:
         changes['metric'] = METRICS[raw['metric']]
     if _index(raw.get('window'), WINDOWS) is not None:
