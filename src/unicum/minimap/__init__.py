@@ -5,11 +5,18 @@ each blip and nothing else, and one method decides it:
 `ArenaVehiclesPlugin._getDisplayedName`. `names.py` wraps that method, so the
 choice becomes the player's own.
 
-It owns no setting. `minimapNames` lives in the core with the rest of the
-settings window, so the line stays where a player already looks for it
-whether or not this archive is installed -- the arrangement the core already
-uses for the Twitch window's layout. A core without this archive simply
-never relabels anything.
+`minimapNames` and `altOnly['minimap']` are STORED in the core, with every
+other setting, because the settings window is the core's and one file holds
+them all. But they are DRAWN on this mod's own page: its sub-tab of the game's
+settings window and its entry in the third-party one, both keyed 'minimap'
+(settings_window/native.py, settings_window/window.py).
+
+Those two are not the same question, and answering the first one twice is the
+mistake this paragraph used to make: the lines were drawn under the ratings'
+own guard, so the one mod whose whole purpose is that dropdown showed it only
+to a player who had also installed the ratings archive, while its README told
+them to go and set it. A core without this archive still stores the value and
+simply never relabels anything.
 """
 
 

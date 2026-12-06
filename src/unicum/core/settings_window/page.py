@@ -21,7 +21,8 @@ from unicum.core.settings_window.labels import (_ALT_SCREENS, _CHOICE_WIDTH,
                                            CARD_VAR, CONNECT_VAR,
                                            DISCORD_VAR, HIDE_BATTLES_VAR,
                                            HIDE_VAR, LINKS,
-                                           MEASURE_LABEL, MINIMAP_NAME_LABELS,
+                                           MEASURE_LABEL, MINIMAP_NAME_LABEL,
+                                           MINIMAP_NAME_LABELS, MINIMAP_WHEN_LABEL,
                                            RELOAD_LABELS, RESET_BUTTON, RESET_LABEL,
                                            FIGURE_LABELS, FIGURES_LABEL,
                                            RESULTS_FIGURES_LABEL,
@@ -304,13 +305,20 @@ def template(values, channel=u'', linked=False, card_shown=True,
                            'magazine is empty, which is far less talking. Reloads shorter than the 5-second limit '
                            'of the chat are never announced.{/BODY}'),
         ])
-    if has('statistics'):
+    # The minimap's own two lines, on the minimap's own entry in the sidebar.
+    # They were drawn under `has('statistics')`, so the mod that owns them had
+    # no page at all and its setting came with somebody else's archive.
+    if has('minimap'):
         battle.extend([
-            choice('Minimap labels', 'minimapNames', MINIMAP_NAME_LABELS,
+            choice(MINIMAP_NAME_LABEL, 'minimapNames', MINIMAP_NAME_LABELS,
                    tooltip='{HEADER}Minimap labels{/HEADER}{BODY}What is written beside a vehicle on the minimap. '
                            'The game writes the vehicle; calling out a flank usually wants the player. This only '
                            'changes a label the game was already going to write, so it stays off entirely while '
                            'the game\'s own minimap names are turned off.{/BODY}'),
+            choice(MINIMAP_WHEN_LABEL, _alt_key('minimap'), WHEN_CHOICES,
+                   tooltip='{HEADER}' + MINIMAP_WHEN_LABEL + '{/HEADER}{BODY}Whether the label waits for the '
+                           'extended info key, as every screen of the ratings can. While Alt is held puts the '
+                           'vehicle back under each blip the moment you let go.{/BODY}'),
         ])
     # No heading for the column itself: every chunk names its own section, as
     # the sub-tabs do in the game's own window, and one GARAGE rule over the

@@ -396,7 +396,7 @@ def check_settings_window():
                         if line.startswith(u'tab\t')]
     check('the settings tab draws one sub-tab per mod it knows',
           [line[1] for line in lines if line[0] == u'tab']
-          == [u'Main', u'Statistics', u'Twitch', u'Reload'])
+          == [u'Main', u'Statistics', u'Twitch', u'Reload', u'Minimap'])
     # The point of the split, and what a player with one archive sees: the
     # core's own sub-tab and that mod's, and not the three others' options.
     alone = native_page(values, installed={'core', 'reload'})
@@ -515,7 +515,7 @@ def check_settings_registration(workdir):
         check('and the sidebar names them so they sit together in it',
               [title for _key, _linkage, title in PRODUCT_ENTRIES]
               == [u'unicum.gg [Main]', u'unicum.gg [Statistics]', u'unicum.gg [Twitch]',
-                  u'unicum.gg [Reload]', u'unicum.gg [Skirmish]'])
+                  u'unicum.gg [Reload]', u'unicum.gg [Skirmish]', u'unicum.gg [Minimap]'])
         check('and draws it before the link has answered, as its seed says',
               drawn[-1][:2] == (False, None))
 
@@ -668,6 +668,8 @@ def check_api_page_follows_products():
               vars_of(pages['reload']) == {'autoReload'})
         check('the detachment sort has no setting, so it has no page at all',
               not (pages['skirmish']['column1'] or pages['skirmish']['column2']))
+        check('and the minimap labels are a page of exactly their two',
+              vars_of(pages['minimap']) == {'minimapNames', 'altOnlyMinimap'})
         # The two windows are written separately and drift: the tab grew
         # sections while this page kept one GARAGE heading over everything,
         # and a setting removed from one survived in the other. What must hold
@@ -692,6 +694,35 @@ def check_api_page_follows_products():
             reachable |= vars_of(pages[key])
         check('both windows reach the same settings, taken together',
               reachable == tab_vars(native_page(values)))
+        # THE HOLE THE CHECK ABOVE LEAVES, and what it cost: the minimap's two
+        # settings were drawn under the ratings' guard in BOTH windows, so the
+        # union matched, every assertion here passed, and the one mod whose
+        # whole purpose is that dropdown showed it only to a player who had
+        # also installed the ratings archive -- while its own page told them to
+        # open the settings and set it.
+        #
+        # Taken together is not enough: each mod's own settings have to be
+        # reachable with THAT archive and the core, which is what a player who
+        # bought one mod has. Ownership is written down here because nothing
+        # else knows it: a variable name does not say which code reads it, and
+        # both renderers would happily draw a line for a mod that is not there.
+        owned = {
+            'statistics': {'metric', 'window', 'maxFlags', 'altOnlyPanel'},
+            'twitch': {'twitchGarage', 'twitchBattle', 'twitchPanelText', 'twitchBattleText'},
+            'reload': {'autoReload'},
+            'minimap': {'minimapNames', 'altOnlyMinimap'},
+        }
+        for key in sorted(owned):
+            mine, alone = owned[key], native_page(values, installed={'core', key})
+            check('the %s settings are reachable with that archive and the core alone' % key,
+                  mine <= vars_of(pages[key]) and mine <= tab_vars(alone))
+        # And the other way round, which is the same mistake read backwards: a
+        # mod's page may not carry another mod's settings.
+        for key in sorted(owned):
+            others = set().union(*[owned[other] for other in owned if other != key])
+            check('while the %s page carries nothing another mod owns' % key,
+                  not (others & vars_of(pages[key]))
+                  and not (others & tab_vars(native_page(values, installed={'core', key}))))
         check('and each page is named for its own line in the sidebar',
               [pages[key]['modDisplayName'] for key, _l, _t in PRODUCT_ENTRIES]
               == [title for _k, _l, title in PRODUCT_ENTRIES])

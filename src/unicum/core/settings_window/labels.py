@@ -70,6 +70,13 @@ RELOAD_LABELS = ('Never', 'Every gun', 'Autoloaders only')
 # What the minimap writes beside a vehicle. "Vehicle" is the client untouched.
 MINIMAP_NAME_LABELS = ('Vehicle', 'Player', 'Vehicle and player')
 
+# Its two lines, worded as a pair because they sit together on a page of their
+# own: what is written, and whether it waits for Alt. "Minimap labels: when"
+# rather than the bare "Minimap" the Alt list gave it, which only read as a
+# screen while it stood among four other screens.
+MINIMAP_NAME_LABEL = 'Minimap labels'
+MINIMAP_WHEN_LABEL = 'Minimap labels: when'
+
 # Where the Twitch chat shows in battle, in the order of BATTLE_CHAT_CHOICES.
 # "In a window" is the chat window of the queue screen, kept up over the
 # battle; "In both" shows every message twice, which some players want.
@@ -124,8 +131,14 @@ _SURFACE_LABELS = {
 _GARAGE_SURFACES = ('contacts', 'profile', 'skirmishRoom', 'stronghold', 'battleResults')
 
 # The battle's screens that can wait for Alt, and the altOnly key of each.
+#
+# The minimap is NOT among them, though `altOnly` holds its key like the rest:
+# the labels it draws are their own mod (tools/mods.py), and the only reader of
+# that key is unicum/minimap/names.py. A screen listed here is drawn wherever
+# the ratings are, so its line belongs to the ratings; the minimap's two lines
+# belong to the minimap's own page, which is where MINIMAP_WHEN_LABEL is used.
 _ALT_SCREENS = (('markers', 'Above tanks'), ('panel', 'Players list'), ('tab', 'Tab screen'),
-                ('loading', 'Loading screen'), ('minimap', 'Minimap'))
+                ('loading', 'Loading screen'))
 _ALT_KEYS = ('markers', 'panel', 'tab', 'loading', 'results', 'skirmishRoom', 'stronghold',
              'minimap')
 

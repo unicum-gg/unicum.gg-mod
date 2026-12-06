@@ -2,10 +2,11 @@
 
 The tab is drawn by the mod's AS3 views (as3/src/unicum/SettingsTab.as, added
 to the window by SettingsTabs.as), with the game's own controls, in one
-sub-tab per installed mod: unicum.gg for the core, then Ratings, Twitch
-and Reloading if their archives are there. It holds the very settings of the modsSettingsApi
-page (settings_window/page.py), the same variables with the same choices, and both
-write settings.json, so either shows what the other changed.
+sub-tab per installed mod: unicum.gg for the core, then Statistics, Twitch,
+Reload and Minimap if their archives are there. It holds the very settings
+of the modsSettingsApi page (settings_window/page.py), the same variables
+with the same choices, and both write settings.json, so either shows what
+the other changed.
 
 The views are handed the page as text (settings_window.native.native_page) in their
 `settingsTab` property, again whenever the settings or the Twitch link change.

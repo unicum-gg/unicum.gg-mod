@@ -18,7 +18,8 @@ from unicum.core.settings_window.labels import (BATTLE_CHAT_LABEL, BATTLE_CHAT_L
                                                 RESET_BUTTON, RESET_LABEL,
                                                 RESET_VAR, RESULTS_FIGURES_LABEL, TEXT_SIZE_LABELS)
 from unicum.core.settings_window.page import (EXTRAS, FIGURE_LABELS, MAX_FLAGS, METRICS,
-                                              MINIMAP_NAME_LABELS, MODES, RELOAD_LABELS,
+                                              MINIMAP_NAME_LABEL, MINIMAP_NAME_LABELS,
+                                              MINIMAP_WHEN_LABEL, MODES, RELOAD_LABELS,
                                               SHOW_CHOICES, TEAM_CHOICES, WHEN_CHOICES, WINDOWS,
                                               _ALT_SCREENS, _EXTRA_LABELS, _GARAGE_SURFACES,
                                               _MODE_LABELS, _SURFACE_LABELS, _WINDOW_LABELS,
@@ -115,7 +116,6 @@ def native_page(values, channel=u'', linked=False, card_shown=True,
         preview_rows(preview_lines(drawing))
         for key, label in _ALT_SCREENS:
             dropdown(label, _alt_key(key), WHEN_CHOICES)
-        dropdown(u'Minimap labels', 'minimapNames', MINIMAP_NAME_LABELS)
         group(1, u'In the garage')
         for surface in _GARAGE_SURFACES:
             show(surface)
@@ -144,5 +144,15 @@ def native_page(values, channel=u'', linked=False, card_shown=True,
         tab(u'Reload')
         group(0, u'Announce your reload')
         dropdown(u'Announce reloading', 'autoReload', RELOAD_LABELS)
+
+    # Its own sub-tab, where both of its lines used to sit in the Statistics
+    # one: that tab is not drawn without the ratings archive, so a player who
+    # installed the minimap labels alone had a mod whose only setting could not
+    # be reached, while its own page told them to go and set it.
+    if has('minimap'):
+        tab(u'Minimap')
+        group(0, u'The labels on the minimap')
+        dropdown(MINIMAP_NAME_LABEL, 'minimapNames', MINIMAP_NAME_LABELS)
+        dropdown(MINIMAP_WHEN_LABEL, _alt_key('minimap'), WHEN_CHOICES)
 
     return u'\n'.join(line.replace(u'\n', u' ') for line in lines)
