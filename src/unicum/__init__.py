@@ -302,6 +302,17 @@ def _start_skirmish(session, shared):
     sorting.install(session, shared.settings)
 
 
+def _start_accounts(session, shared):
+    """The accounts this PC signs in with, listed on the login screen.
+
+    It asks the site for nothing, so it takes neither the lookup nor the
+    link: the settings are the whole of what it needs from the core, plus
+    the Gameface canvas, which it reaches through the core's own layouts.
+    """
+    from unicum import accounts
+    accounts.install(session, shared.settings)
+
+
 def _start_minimap(session, shared):
     """The minimap's labels, written with the player as well as the tank."""
     from unicum import minimap
@@ -326,6 +337,10 @@ _ORDERED = (
     ('reload', _start_reload),
     ('skirmish', _start_skirmish),
     ('minimap', _start_minimap),
+    # Before restyle and after the rest: it is the only mod whose surface is
+    # the LOGIN screen, so it is the first thing a player sees of the pack and
+    # the one most worth having up before the form is drawn.
+    ('accounts', _start_accounts),
     # Last, and it costs nothing to be: its archive is art the client has
     # already mounted by the time anything here runs.
     ('restyle', _start_restyle),

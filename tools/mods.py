@@ -139,6 +139,17 @@ MODS = collections.OrderedDict((mod.key, mod) for mod in (
         owns=('unicum/minimap',),
     ),
     Mod(
+        key='accounts',
+        # WORKING TITLE, for the reason the two below are: it is the name a
+        # player reads on the hub, so it is not mine to settle.
+        title='unicum.gg Account Selector',
+        mod_id='gg.unicum.accounts',
+        entry='mod_unicum_accounts',
+        # No page yet, and none until the title and the text are decided.
+        hub=None,
+        owns=('unicum/accounts',),
+    ),
+    Mod(
         key='restyle',
         # WORKING TITLE. It is the name a player reads on the hub, so it is
         # not mine to settle.
@@ -260,9 +271,11 @@ def unshipped(path):
 #: not run rather than a file nobody claims.
 SHIPS = {
     'core': (
-        # The canvas. `unicum.lobby.swf` carries four features in one movie
+        # The canvas. `unicum.lobby.swf` carries six features in one movie
         # and `unicum.battle.swf` two, because an app's service layer holds a
-        # single view, so both belong to whoever owns the canvas.
+        # single view, so both belong to whoever owns the canvas. The login
+        # screen's account selector is one of the six: the form is a view of
+        # the same `scaleform/lobby` app.
         'build/as3/unicum.lobby.swf',
         'build/as3/unicum.battle.swf',
         'build/as3/unicum.settings.swf',
@@ -297,6 +310,11 @@ SHIPS = {
     'reload': (),
     'skirmish': (),
     'minimap': (),
+    # Nothing of its own. The selector it draws is the client's own dropdown,
+    # added to the client's own login form by `unicum.lobby.swf`, which is the
+    # core's canvas -- the same bargain the skirmish room's sort dropdown
+    # makes.
+    'accounts': (),
     'restyle': (
         # Three of the client's OWN shared libraries, rebuilt from the copies
         # the installed client ships: the window frame and title bar, the tab
