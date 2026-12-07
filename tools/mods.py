@@ -129,12 +129,12 @@ MODS = collections.OrderedDict((mod.key, mod) for mod in (
     ),
     Mod(
         key='minimap',
-        # WORKING TITLE, for the same reason restyle's below is one: it is
-        # the name a player reads on the hub, so it is not mine to settle.
-        title='unicum.gg Minimap Labels',
+        title='unicum.gg Player names on Minimap',
         mod_id='gg.unicum.minimap',
         entry='mod_unicum_minimap',
-        # No page yet, and none until the title and the text are decided.
+        # The title is settled and the text is written; what is missing is
+        # the page itself, which only a logged-in browser can create. Put the
+        # id here the day it exists and every tool picks the mod up at once.
         hub=None,
         owns=('unicum/minimap',),
     ),

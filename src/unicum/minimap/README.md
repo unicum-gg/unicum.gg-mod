@@ -1,4 +1,4 @@
-# unicum.gg Minimap Labels: Who, Not Just What
+# unicum.gg Player names on Minimap: Who, Not Just What
 
 The minimap writes the vehicle under each blip and nothing else. This lets you choose what it writes instead: the vehicle as the game has always written it, the player's name, or both together. Calling out who is pushing a flank wants the name of the person, not the model of their tank.
 
