@@ -16,6 +16,10 @@ links; with `--public` a page is listed only once an unauthenticated read can
 see it. Run it again when the drafts are approved and the pack picks them up by
 itself.
 
+THE PACK HAS NO ROOM FOR THIS. `block` returns nothing for the core, because
+its description spends what it has on saying what the mod sends. See the
+ceiling below.
+
 THE HUB'S CEILING. A description stops at about 3000 characters, and past it
 the hub keeps the old text and says nothing -- no error, no truncation
 visible in the form. So this writes the link NAMES and not the sentence each
@@ -96,6 +100,13 @@ def block(for_key, only_public=False):
         # same absence as a finished mod still waiting for its page: one is
         # fixed by shipping it, the other by writing the page.
         if key == for_key or not mods.ships(key) or not mod.hub:
+            continue
+        if for_key == 'core':
+            # The pack's page has no room. Its description carries the whole
+            # of what the mod sends, which is the one section that may not be
+            # cut, and that leaves it within a hundred characters of the
+            # hub's ceiling: measured 3084 refused, 2977 accepted, and this
+            # block costs 111. The other pages are smaller and keep theirs.
             continue
         if only_public and not public(mod.hub):
             continue

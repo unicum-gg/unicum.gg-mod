@@ -33,14 +33,6 @@ Player ratings and language flags across the game, straight from unicum.gg, and 
 
 Public statistics and your own reload only: nothing about enemy positions, reload timers or anything the game hides.
 
-**More from unicum.gg**
-
-- [Statistics](https://wgmods.net/8265/)
-- [Twitch](https://wgmods.net/8266/)
-- [Reload Announcer](https://wgmods.net/8264/)
-- [Detachment Sort](https://wgmods.net/8267/)
-- [Player names on Minimap](https://wgmods.net/8311/)
-
 Links
 [Website](https://unicum.gg)
 [Discord](https://discord.gg/Hqbfb8YPbU)
