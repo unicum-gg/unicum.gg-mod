@@ -8,13 +8,13 @@ The minimap writes the vehicle under each blip and nothing else. This lets you c
 - Applies everywhere the minimap draws a vehicle: the first time it appears, every respawn, and each time one is spotted again.
 - Takes effect immediately when you change it, including in the middle of a battle. Without that, a tank sitting still in the open would keep its old label for the rest of the game.
 - Uses the name the client itself shows, through the client's own call. That keeps the game's handling of bots, of players with no name, and of whatever it decides to show in a replay, rather than reading the raw name and showing something the game had chosen to hide.
-- Can be held back behind the extended info key, like every other surface of the mod, if you set "Only with Alt" for the minimap.
+- Starts behind the extended info key, the way the rest of the mod's battle surfaces can be put: "Minimap labels: when" chooses between **Always** and **While Alt is held**.
 
 **Settings**
 
-One dropdown, "Minimap labels", with three choices: **Vehicle**, **Player**, **Vehicle and player**.
+Two dropdowns. **Minimap labels**, with three choices: **Vehicle**, **Player**, **Vehicle and player**. And **Minimap labels: when**, with two: **Always**, or **While Alt is held**.
 
-It is set to **Vehicle** when you install it, which is exactly what the game does on its own. Nothing changes on your minimap until you choose otherwise.
+It starts on **Player**, **While Alt is held**: hold Alt in your first battle and the names are there, and the minimap is the game's own the rest of the time. A minimap is small and read in a glance, which is why the names wait for the key rather than sit on it. Set it to **Always** if you would rather have them up the whole time.
 
 **Honest limits**
 
@@ -36,6 +36,6 @@ It rewrites a label the game had already decided to draw, using the name the gam
 
 1. Unzip the archive into your World of Tanks folder. Everything it holds goes into mods/{client}/.
 2. Start the game.
-3. Open the unicum.gg settings and set "Minimap labels". It writes the vehicle, as the game does, until you change it.
+3. Hold **Alt** in battle: the player names are on the minimap. The unicum.gg settings change what is written and whether it waits for the key.
 
 Settings: the unicum.gg tab in the game's own settings window.

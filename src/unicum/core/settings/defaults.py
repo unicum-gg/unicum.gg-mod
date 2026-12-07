@@ -147,8 +147,15 @@ DEFAULTS = dict({
     'autoReload': 'off',
     # Ratings shown only while the extended info key (Alt) is held: the battle
     # ones, and the skirmish room, which is the one outside a battle.
+    #
+    # `minimap` is the one that starts True, because it is the one whose
+    # surface is already full: the minimap is small, it is read in a glance
+    # mid-fight, and a name beside every tank all the time covers the thing
+    # the player is actually looking at. Alt is where a WoT player already
+    # goes for "tell me more about what I am seeing", so the labels live
+    # there and the minimap stays readable the rest of the time.
     'altOnly': {'markers': False, 'panel': False, 'tab': False, 'loading': False, 'results': False,
-                'skirmishRoom': False, 'stronghold': False, 'minimap': False},
+                'skirmishRoom': False, 'stronghold': False, 'minimap': True},
     # `battle` is where the Twitch chat shows in battle, a checkbox before it
     # was a choice: 'chat' is the True it used to be. `battlePosition` is
     # where the player dragged the chat window in battle, which is its own
@@ -163,8 +170,15 @@ DEFAULTS = dict({
                'panelText': 'normal', 'battleText': 'normal'},
     'modes': dict((mode, {'allies': True, 'enemies': True}) for mode in MODES),
     # What the minimap writes beside a vehicle: the client's own choice (the
-    # vehicle), the player, or both. 'vehicle' leaves the client alone.
-    'minimapNames': 'vehicle',
+    # vehicle), the player, or both.
+    #
+    # 'player', and not the 'vehicle' this started at, because 'vehicle' IS
+    # the client left alone: a player who installed a mod called "Player
+    # names on Minimap" and saw the vehicle names it already had would have
+    # every reason to think it was broken. A mod's default has to be the
+    # thing the mod is for. Paired with `altOnly['minimap']` above, which
+    # keeps it behind the key rather than on the screen at all times.
+    'minimapNames': 'player',
     # Whether the accounts signed in on this PC are kept, so the login screen
     # can offer them back (accounts/).
     #

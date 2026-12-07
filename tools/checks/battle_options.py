@@ -267,10 +267,19 @@ def check_alt_only():
     from unicum.core.settings_window.codec import from_window, to_window
 
     values = validate({})
-    check('ratings show without Alt by default',
+    check('the ratings show without Alt by default',
           values['altOnly'] == {'markers': False, 'panel': False, 'tab': False, 'loading': False,
                                 'results': False, 'skirmishRoom': False, 'stronghold': False,
-                                'minimap': False})
+                                'minimap': True})
+    # The one surface that starts behind the key, and the only one here that
+    # is not a rating: a rating sits in a row that was already there, where
+    # the minimap label covers the map the player is reading.
+    check('the minimap labels wait for Alt by default', values['altOnly']['minimap'] is True)
+    # Its pair, and the reason the two are checked together: a mod sold as
+    # "Player names on Minimap" that starts on the vehicle names the client
+    # already drew does nothing at all until the player finds the dropdown.
+    check('the minimap starts on the player name, which is what the mod is for',
+          values['minimapNames'] == 'player')
     check('the skirmish room waits for Alt like a battle screen, the contacts never do',
           'skirmishRoom' in values['altOnly'] and 'stronghold' in values['altOnly']
           and 'contacts' not in values['altOnly'])
@@ -278,7 +287,7 @@ def check_alt_only():
     check('waiting for Alt is set per surface, a bad value keeps the default',
           values['altOnly'] == {'markers': True, 'panel': False, 'tab': False, 'loading': True,
                                 'results': False, 'skirmishRoom': False, 'stronghold': False,
-                                'minimap': False})
+                                'minimap': True})
     window = to_window(values)
     check('the Alt choices go to the window and back',
           window['altOnlyMarkers'] == 1 and window['altOnlyPanel'] == 0 and window['altOnlyLoading'] == 1
