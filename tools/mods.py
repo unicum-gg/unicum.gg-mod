@@ -198,6 +198,22 @@ IN_DEVELOPMENT = frozenset(['restyle'])
 #: install. With this, 46.
 WORKSHOP = {'restyle': ('dev/redesign',)}
 
+#: A developer's workbench: paths that belong to no mod and reach no player.
+#:
+#: `WORKSHOP` just above places a folder on a MOD, which is what the restyle
+#: needs. These belong to nobody, because they are not about a mod at all:
+#: they are how a hub page is made and how this repository builds itself.
+#: `dev/screenshots.md` lists the shots to take in the game and
+#: `tools/visuals` draws the covers from them; nothing either produces enters
+#: an archive, which the assertion below keeps true.
+#:
+#: Measured on the span that becomes 0.13.0, before this existed: the player
+#: notes offered "The screenshot list the five hub pages need", "The minimap
+#: shots to the screenshot list" and "One cover template the six hub pages
+#: share" under Added, to players who receive none of the three. A note that
+#: announces the making of the notes is worse than no note.
+BENCH = ('dev/screenshots.md', 'tools/visuals', '.github')
+
 #: Files that belong to no mod and are not meant to ship.
 #:
 #: `local_settings.py` is a developer's own overrides, gitignored, read the way
@@ -260,6 +276,12 @@ def unshipped(path):
     """Whether a path is deliberately not part of any mod."""
     path = path.replace(os.sep, '/')
     return any(path == entry or path.startswith(entry + '/') for entry in UNSHIPPED)
+
+
+def bench(path):
+    """Whether a repo-relative path is a developer's workbench, shipping nothing."""
+    path = path.replace(os.sep, '/')
+    return any(path == entry or path.startswith(entry + '/') for entry in BENCH)
 
 
 #: What each mod ships from OUTSIDE src/, by repo-relative path prefix.
@@ -365,6 +387,13 @@ if _NO_SUCH:
 #: And the one thing the two statuses may never say at once. A public page is a
 #: promise a player can act on, so a mod that reaches nobody must not have one;
 #: the day it ships, the page comes with it and this line is what asks.
+# A workbench that ships would silence a note a player should have read, and
+# the silence is the kind nobody can notice. So the two lists may never meet.
+_SHIPPED_BENCH = sorted(path for paths in SHIPS.values() for path in paths if bench(path))
+if _SHIPPED_BENCH:
+    raise AssertionError('BENCH says these reach no player, and SHIPS puts them in an '
+                         'archive: %s' % ', '.join(_SHIPPED_BENCH))
+
 _PROMISED = sorted(key for key in IN_DEVELOPMENT if MODS[key].hub is not None)
 if _PROMISED:
     raise AssertionError('in development and still carrying a hub page: %s; a page nobody '

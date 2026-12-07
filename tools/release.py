@@ -107,34 +107,51 @@ def last_tag():
     return tags[0] if tags else None
 
 
-def development_only(paths):
-    """Whether every path a commit touched belongs to a mod still in development.
+def reaches_no_player(paths):
+    """Whether nothing a commit touched can arrive on anybody's machine.
 
     Strict on purpose: one path this cannot place makes the answer no, so a
     commit that touched the restyle and the core at once is still announced.
     Erring the other way would hide a change a player did receive, and nobody
     reading the notes can notice a line that is not there.
 
-    Two ways a path can belong to a mod, and both are read from the manifest
-    rather than guessed here. `mods.owner()` places what runs, for paths under
-    `src/`. `mods.workshop()` places a mod's developer-side half, which the
-    restyle has and most mods do not: its libraries are drawn and audited in
-    `dev/redesign/` instead of written as code. Measured on the span that
-    becomes 0.13.0: `src/` alone recognises 13 of its commits, and reading both
-    recognises 46. The rest touched something else as well and stay visible,
-    which is the strictness above doing its job.
+    Four ways a path reaches nobody, every one of them read from the manifest
+    rather than guessed here:
 
-    No paths at all is not development-only. `--name-only` describes a merge as
-    nothing, and emptiness here has to mean "it did not say", never "all of
-    them": the alternative is a merge commit silently dropped from the notes.
+      `mods.owner()`     under `src/`, places what runs, and the mod it places
+                         it on may be one still IN DEVELOPMENT
+      `mods.workshop()`  a mod's developer-side half, which the restyle has
+                         and most mods do not: its libraries are drawn and
+                         audited in `dev/redesign/` instead of written as code
+      `mods.unshipped()` under `src/` and deliberately in no archive, such as
+                         a developer's own gitignored overrides
+      `mods.bench()`     the workbench itself, belonging to no mod: the
+                         screenshot list and the covers built from it
+
+    Measured on the span that becomes 0.13.0. Reading `src/` alone recognised
+    13 of the restyle's commits and the workshop took that to 46. The last two
+    were added after reading what the notes still offered players: a screenshot
+    list, a cover template, and a developer's own override file, three lines
+    under Added for things nobody receives. The rest touched something else as
+    well and stay visible, which is the strictness above doing its job.
+
+    No paths at all reaches somebody, as far as this is concerned.
+    `--name-only` describes a merge as nothing, and emptiness here has to mean
+    "it did not say", never "all of them": the alternative is a merge commit
+    silently dropped from the notes.
     """
     if not paths:
         return False
     inside = mods.SRC + '/'
     for path in paths:
         if path.startswith(inside):
-            key = mods.owner(path[len(inside):])
+            rest = path[len(inside):]
+            if mods.unshipped(rest):
+                continue
+            key = mods.owner(rest)
         else:
+            if mods.bench(path):
+                continue
             key = mods.workshop(path)
         if key is None or mods.ships(key):
             return False
@@ -178,7 +195,7 @@ def commits_since(tag):
         subject = lines[0].strip()
         paths = [line.strip() for line in lines[1:] if line.strip()]
         found = SUBJECT.match(subject)
-        if development_only(paths):
+        if reaches_no_player(paths):
             read.append((DEVELOPMENT, found.group(2) if found else subject))
         elif found and subject.split()[0] in TOOLING:
             read.append(('tooling', found.group(2)))
