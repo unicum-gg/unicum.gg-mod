@@ -4,18 +4,23 @@ import sys
 import types
 
 from checks.fakes import (
+    FakeAppLoader,
     FakeBrowserController,
+    FakeConnectionManager,
     FakeContactConverter,
     FakeContactsDataProvider,
     FakeEntitiesFactories,
     FakeGuiLoader,
     FakeLobbyContext,
+    FakeLoginManager,
+    FakeLoginView,
     FakeProfileWindow,
     FakeResMgr,
     FakeSortieCandidatesLegionariesDP,
     FakeStrongholdBattleRoom,
     FakeStatisticsController,
-    FakeVehicleInfoComponent)
+    FakeVehicleInfoComponent,
+    FakeWaiting)
 from checks.engine import FakeEvent, FakeEventBus
 from checks.surfaces import check_profile_title
 
@@ -85,7 +90,8 @@ def install_fake_client(bigworld):
     _package('frameworks')
     wulf = types.ModuleType('frameworks.wulf')
     wulf.WindowLayer = type('WindowLayer', (object,), {'SERVICE_LAYOUT': 'service'})
-    wulf.WindowStatus = type('WindowStatus', (object,), {'DESTROYING': 4, 'DESTROYED': 5})
+    wulf.WindowStatus = type('WindowStatus', (object,),
+                             {'LOADED': 3, 'DESTROYING': 4, 'DESTROYED': 5})
     wulf.ViewModel = type('ViewModel', (object,), {})
     _attach('frameworks', 'frameworks.wulf', wulf)
     for name in ('gui.app_loader', 'gui.Scaleform.framework',
@@ -191,6 +197,62 @@ def install_fake_client(bigworld):
     _attach('messenger.gui.Scaleform.data',
             'messenger.gui.Scaleform.data.contacts_data_provider', provider)
 
+    # accounts/: the sign-in screen, the two services behind it, and the
+    # realm a relogin token is scoped to.
+    constants = types.ModuleType('constants')
+    constants.AUTH_REALM = 'EU'
+    constants.CURRENT_REALM = 'EU'
+    sys.modules['constants'] = constants
+    connection = types.ModuleType('connection_mgr')
+    connection.CONNECTION_METHOD = type('CONNECTION_METHOD', (object,), {
+        'BASIC': 'basic', 'TOKEN': 'token', 'TOKEN2': 'token2'})
+    connection.LOGIN_STATUS = type('LOGIN_STATUS', (object,), {
+        'LOGGED_ON': 'LOGGED_ON',
+        'SESSION_END': 'SESSION_END',
+        'LOGIN_REJECTED_INVALID_PASSWORD': 'LOGIN_REJECTED_INVALID_PASSWORD',
+        'LOGIN_REJECTED_BAN': 'LOGIN_REJECTED_BAN',
+        'LOGIN_REJECTED_RATE_LIMITED': 'LOGIN_REJECTED_RATE_LIMITED'})
+    sys.modules['connection_mgr'] = connection
+    hosts = types.ModuleType('predefined_hosts')
+    hosts.AUTO_LOGIN_QUERY_URL = 'auto_login'
+    sys.modules['predefined_hosts'] = hosts
+    waiting = types.ModuleType('gui.Scaleform.Waiting')
+    waiting.Waiting = FakeWaiting
+    _attach('gui.Scaleform', 'gui.Scaleform.Waiting', waiting)
+    _package('gui.Scaleform.daapi.view.login')
+    login_view = types.ModuleType('gui.Scaleform.daapi.view.login.LoginView')
+    login_view.LoginView = FakeLoginView
+    _attach('gui.Scaleform.daapi.view.login',
+            'gui.Scaleform.daapi.view.login.LoginView', login_view)
+    # The alias the windows manager keys the login window by. Here so the
+    # mod takes the path it takes in the client and not its fallback.
+    _package('gui.Scaleform.daapi.settings')
+    views = types.ModuleType('gui.Scaleform.daapi.settings.views')
+    views.VIEW_ALIAS = type('VIEW_ALIAS', (object,), {'LOGIN': 'login'})
+    _attach('gui.Scaleform.daapi.settings',
+            'gui.Scaleform.daapi.settings.views', views)
+
+    # restyle/blur.py: the settings window it softens and the ESC menu entry
+    # that opens it. Without these the archive does not import at all, which
+    # `check_one_product` reads as "that mod is not installed".
+    for name in ('gui.Scaleform.daapi.view.common',
+                 'gui.Scaleform.daapi.view.common.settings'):
+        _package(name)
+    window_module = types.ModuleType(
+        'gui.Scaleform.daapi.view.common.settings.SettingsWindow')
+    window_module.SettingsWindow = type('SettingsWindow', (object,), {
+        '__init__': lambda self, *args, **kwargs: None,
+        '_populate': lambda self: None,
+        '_dispose': lambda self: None})
+    _attach('gui.Scaleform.daapi.view.common.settings',
+            window_module.__name__, window_module)
+    menu_module = types.ModuleType('gui.Scaleform.daapi.view.lobby.LobbyMenu')
+    menu_module.LobbyMenu = type('LobbyMenu', (object,), {
+        'settingsClick': lambda self, *args, **kwargs: None})
+    _attach('gui.Scaleform.daapi.view.lobby', menu_module.__name__, menu_module)
+    # The client's own set of "call me when the window is resized" callbacks.
+    sys.modules['gui'].g_guiResetters = set()
+
     skeleton = types.ModuleType('skeletons.gui.lobby_context')
     skeleton.ILobbyContext = type('ILobbyContext', (object,), {})
     _attach('skeletons.gui', 'skeletons.gui.lobby_context', skeleton)
@@ -198,11 +260,15 @@ def install_fake_client(bigworld):
     control = types.ModuleType('skeletons.gui.game_control')
     control.IBrowserController = type('IBrowserController', (object,), {})
     _attach('skeletons.gui', 'skeletons.gui.game_control', control)
-    for interface in ('app_loader:IAppLoader', 'impl:IGuiLoader'):
+    for interface in ('app_loader:IAppLoader', 'impl:IGuiLoader',
+                      'login_manager:ILoginManager'):
         module_name, class_name = interface.split(':')
         module = types.ModuleType('skeletons.gui.' + module_name)
         setattr(module, class_name, type(class_name, (object,), {}))
         _attach('skeletons.gui', 'skeletons.gui.' + module_name, module)
+    connection_skeleton = types.ModuleType('skeletons.connection_mgr')
+    connection_skeleton.IConnectionManager = type('IConnectionManager', (object,), {})
+    _attach('skeletons', 'skeletons.connection_mgr', connection_skeleton)
 
     # Keyed by interface, because handing every caller the same object hides
     # a whole class of mistake: asking for the wrong service still "works".
@@ -210,9 +276,22 @@ def install_fake_client(bigworld):
         skeleton.ILobbyContext: FakeLobbyContext(),
         control.IBrowserController: FakeBrowserController(),
         sys.modules['skeletons.gui.impl'].IGuiLoader: FakeGuiLoader(factories),
+        sys.modules['skeletons.gui.login_manager'].ILoginManager: FakeLoginManager(),
+        connection_skeleton.IConnectionManager: FakeConnectionManager(),
+        sys.modules['skeletons.gui.app_loader'].IAppLoader: FakeAppLoader(),
     }
     dependency = types.ModuleType('helpers.dependency')
     dependency.instance = lambda interface: services[interface]
     _attach('helpers', 'helpers.dependency', dependency)
 
     return FakeVehicleInfoComponent
+
+
+def service(interface_module, interface_name):
+    """The stand-in registered for one client service, for a check to drive.
+
+    Reached through `helpers.dependency` rather than kept here, so a check
+    always sees the same object the mod sees.
+    """
+    from helpers import dependency
+    return dependency.instance(getattr(sys.modules[interface_module], interface_name))

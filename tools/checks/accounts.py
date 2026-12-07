@@ -1,0 +1,904 @@
+"""The account selector: the store, the capture, the switch, and the screen.
+
+What matters here is not that a list renders. It is that a credential is
+handled correctly, and three of these checks exist because getting one of
+them wrong would be invisible from inside the game:
+
+  * the file on disk must not be readable as the list it holds, or the mod
+    would have traded a password for a plaintext token and nobody would know;
+  * the token must never reach the log, which is the one place in this repo
+    where everything else is written down on purpose;
+  * the login the client ends up sending must carry `auth_method: token2` and
+    an EMPTY password, because a token2 login that falls back to `basic` with
+    an empty password is a login attempt with a blank password.
+"""
+from __future__ import absolute_import
+
+import json
+import logging
+import os
+import re
+
+from checks.client import service
+from checks.common import check, REPO
+from checks.fakes import FakeLoginView, FakeWaiting
+
+#: A token shaped like the real thing: the LoginApp returns
+#: `<dbid>:<number>:<number>`, observed in game.log. Only its shape matters,
+#: and that it is a long distinctive string the log can be searched for.
+TOKEN = '554095149:5285782835120793702:33197676258142274051188995070758496781'
+OTHER = '518080300:1111111111111111111:22222222222222222222222222222222222222'
+
+
+class _Catcher(logging.Handler):
+    """Everything the mod logs, as text, so a secret can be searched for."""
+
+    def __init__(self):
+        logging.Handler.__init__(self)
+        self.lines = []
+
+    def emit(self, record):
+        # getMessage() is the formatted line, arguments and all, which is the
+        # only form worth searching: a token passed as an argument would not
+        # appear in record.msg.
+        try:
+            self.lines.append(record.getMessage())
+        except Exception:
+            self.lines.append(str(record.msg))
+
+
+class _Player(object):
+    def __init__(self, dbid):
+        self.databaseID = dbid
+
+
+def _login_manager():
+    return service('skeletons.gui.login_manager', 'ILoginManager')
+
+
+def _connection():
+    return service('skeletons.connection_mgr', 'IConnectionManager')
+
+
+def _settings(remember):
+    """A settings stand-in: the one key this mod reads, and `update`."""
+
+    class _Settings(object):
+        def __init__(self):
+            self.values = {'accounts': {'remember': remember}, 'enabled': True}
+            self.listeners = []
+
+        def __getitem__(self, key):
+            return self.values[key]
+
+        def update(self, changes):
+            for key, value in changes.items():
+                self.values[key].update(value)
+            for listener in self.listeners:
+                listener()
+
+        def on_change(self, listener):
+            self.listeners.append(listener)
+
+    return _Settings()
+
+
+def check_account_store(workdir):
+    """The list survives a round trip, rotates, is capped, and is unreadable."""
+    from unicum.accounts import store
+
+    os.chdir(workdir)
+    store.forget_all()
+
+    check('this client can encrypt, so the mod can work', store.available())
+    check('an account is remembered',
+          store.remember('554095149', '_Winnie', 'who@example.com', 'EU', 'eu1', TOKEN))
+    kept = store.load()
+    check('and comes back whole',
+          len(kept) == 1 and kept[0]['name'] == '_Winnie'
+          and kept[0]['token2'] == TOKEN and kept[0]['realm'] == 'EU')
+
+    with open(store.PATH, 'rb') as handle:
+        raw = handle.read()
+    check('the file is not the list it holds',
+          TOKEN not in raw and 'who@example.com' not in raw and '_Winnie' not in raw)
+    try:
+        json.loads(raw)
+        plain = True
+    except ValueError:
+        plain = False
+    check('and is not JSON at all', not plain)
+
+    # The LoginApp issues a new token with every login, so the row has to be
+    # replaced rather than added to. A second row for one account would mean
+    # the list offering a token the server had already rotated away.
+    store.remember('554095149', '_Winnie', 'who@example.com', 'EU', 'eu2', OTHER)
+    kept = store.load()
+    check('signing in again replaces the token rather than adding a row',
+          len(kept) == 1 and kept[0]['token2'] == OTHER and kept[0]['server'] == 'eu2')
+
+    store.remember('518080300', 'Someone', 'two@example.com', 'ASIA', 'asia1', OTHER)
+    check('another realm is stored but never offered to this client',
+          len(store.load()) == 2 and [row['dbid'] for row in store.for_realm('EU')]
+          == ['554095149'])
+
+    for index in range(store.MAX_ACCOUNTS + 3):
+        store.remember('900%d' % index, 'N%d' % index, 'n%d@example.com' % index,
+                       'EU', 'eu1', OTHER)
+    check('the list is capped at %d, the Game Center ceiling' % store.MAX_ACCOUNTS,
+          len(store.load()) == store.MAX_ACCOUNTS)
+
+    # A token that the server refused: the account is still worth offering as
+    # a name to fill the form with, so only the token goes.
+    store.forget_all()
+    store.remember('554095149', '_Winnie', 'who@example.com', 'EU', 'eu1', TOKEN)
+    store.expired('554095149')
+    kept = store.load()
+    check('an expired token leaves the account and takes only the token',
+          len(kept) == 1 and kept[0]['token2'] == '' and kept[0]['login'] == 'who@example.com')
+
+    store.forget('554095149')
+    check('forgetting one drops it', not store.load())
+
+    store.remember('554095149', '_Winnie', 'who@example.com', 'EU', 'eu1', TOKEN)
+    store.forget_all()
+    check('and forgetting them all takes the file with them',
+          not store.load() and not os.path.isfile(store.PATH))
+
+
+def check_account_capture(workdir, bigworld):
+    """An account is written down at the garage, not at the login answer."""
+    from unicum.accounts import capture, store
+    from unicum.core.runtime.session import Session
+
+    os.chdir(workdir)
+    store.forget_all()
+    manager = _login_manager()
+    connection = _connection()
+    manager._preferences.clear()
+    manager._preferences['login'] = 'who@example.com'
+    manager._preferences['server_name'] = 'eu1'
+
+    session = Session(0)
+    held = capture.Capture(session, _settings(True))
+    check('the capture installs', held.install())
+
+    from PlayerEvents import g_playerEvents
+    connection.onLoggedOn({'name': '_Winnie', 'token2': TOKEN})
+    check('the login answer alone stores nothing', not store.load())
+
+    bigworld.entity = _Player(554095149)
+    g_playerEvents.onAccountShowGUI()
+    kept = store.load()
+    check('the garage is what writes it down, against the account id',
+          len(kept) == 1 and kept[0]['dbid'] == '554095149'
+          and kept[0]['token2'] == TOKEN and kept[0]['name'] == '_Winnie')
+    check('and the realm is the one a token2 is scoped to', kept[0]['realm'] == 'EU')
+
+    # A login that never reaches the garage leaves nothing behind: a token
+    # that was not good for a session is not worth keeping, and a held token
+    # must not outlive its own connection waiting for somebody else's garage.
+    store.forget_all()
+    connection.onLoggedOn({'name': '_Winnie', 'token2': TOKEN})
+    connection.onDisconnected()
+    g_playerEvents.onAccountShowGUI()
+    check('a login dropped before the garage is not remembered', not store.load())
+
+    # An answer with no token cannot be replayed, and that is not a failure:
+    # an offline login and a social one both do it.
+    connection.onLoggedOn({'name': '_Winnie'})
+    g_playerEvents.onAccountShowGUI()
+    check('an answer with no token is not remembered', not store.load())
+
+    # The Game Center never fills `_preferences['login']` -- the whole point
+    # of it is that the player typed nothing -- so without WGC.getUserName()
+    # the only accounts this mod could learn are the hand-typed ones.
+    import sys
+    import types
+    wgc = types.ModuleType('WGC')
+    wgc.getUserName = lambda: 'gamecenter@example.com'
+    sys.modules['WGC'] = wgc
+    manager._preferences['login'] = ''
+    try:
+        connection.onLoggedOn({'name': '_Winnie', 'token2': TOKEN})
+        g_playerEvents.onAccountShowGUI()
+        kept = store.load()
+        check('a Game Center login is remembered under the name it gives',
+              len(kept) == 1 and kept[0]['login'] == 'gamecenter@example.com')
+    finally:
+        del sys.modules['WGC']
+
+    store.forget_all()
+    session.close()
+    connection.onLoggedOn({'name': '_Winnie', 'token2': TOKEN})
+    bigworld.entity = _Player(554095149)
+    g_playerEvents.onAccountShowGUI()
+    check('and a closed session remembers nothing at all', not store.load())
+
+    # Off is off: the switch has to stop the capture, not just hide the list.
+    session = Session(0)
+    capture.Capture(session, _settings(False)).install()
+    connection.onLoggedOn({'name': '_Winnie', 'token2': TOKEN})
+    g_playerEvents.onAccountShowGUI()
+    check('with the switch off nothing is written', not store.load())
+    session.close()
+    bigworld.entity = None
+
+
+def check_account_login(workdir):
+    """Choosing sets the form; the client's own button sends the token2 login.
+
+    The button is not this mod's, and that is the point of the design: what
+    is checked here is that `initiateLogin` leaves with the chosen account's
+    credentials whatever the form happened to hold, because the form's own
+    fields are not trustworthy -- the Game Center's mode ignores them
+    entirely.
+    """
+    from unicum.accounts import store, switching
+    from unicum.core.runtime.session import Session
+    from checks.fakes import WgcMode
+
+    os.chdir(workdir)
+    store.forget_all()
+    store.remember('554095149', '_Winnie', 'who@example.com', 'EU', 'eu1', TOKEN)
+    manager = _login_manager()
+    manager._preferences.clear()
+    manager.params = None
+
+    original = type(manager).__dict__['initiateLogin']
+    mended = WgcMode.__dict__['login']
+    session = Session(0)
+    switcher = switching.Switcher(session)
+    switcher.install()
+    mode = WgcMode()
+    view = FakeLoginView(mode)
+    switcher.follow_view(view)
+
+    check('nothing is chosen to begin with', switcher.chosen == '')
+
+    # The one thing `WgcMode` does NOT delegate once the login is handed
+    # back. `LoginView.update` builds the Email field from it, so without
+    # this an account whose token has expired comes up with an empty
+    # address and the player types it after all. See `_mend_wgc_login`.
+    mode._fallbackMode.login = 'typed@example.com'
+    check("the Game Center's own account is still its answer while it holds it",
+          mode.login == 'gamecenter@example.com')
+    mode._WgcMode__wgcStoredUserSelected = False
+    check('and the form\'s own login once it has let go', mode.login == 'typed@example.com')
+    mode._WgcMode__wgcStoredUserSelected = True
+
+    check('choosing a stored account is taken', switcher.select('554095149'))
+    # `WgcMode.doLogin` ends at `tryWgcLogin`, which asks the Game Center for
+    # ITS token and never reads the form. So the login is handed back first,
+    # through the client's own "Switch Account".
+    check('and the Game Center is asked to hand the login back',
+          mode.handed_back == 1)
+    # The account is shown by the selector on the e-mail form, not by drawing
+    # the Game Center (filled) card: that card has no selector on it, and
+    # forcing it from every tick flip-flopped with the client's own e-mail
+    # form. So choosing seeds the login and token for the client's CONNECT and
+    # leaves the form where it is.
+    check('the chosen account is seeded for the client\'s CONNECT, not drawn on a card',
+          manager._preferences['login'] == 'who@example.com'
+          and manager._preferences['token2'] == TOKEN
+          and view.filled is None)
+    check('but nothing is sent: the player presses CONNECT', manager.params is None)
+
+    # The client's own button, with whatever the form happened to hold.
+    manager.initiateLogin('typed@example.com', 'typed', 'eu9', False, False)
+    params = manager.params
+    check('the client is asked for a token2 login',
+          params is not None and params['auth_method'] == 'token2'
+          and params['token2'] == TOKEN)
+    check('as the account chosen, not whatever the form carried',
+          params['login'] == 'who@example.com')
+    check('with no password, whatever the method', params['password'] == '')
+    # rememberUser True is what makes the LoginApp issue a LASTING token2. A
+    # temporary one would sign in once and leave nothing to store, so the
+    # list would quietly stop working after each use.
+    check('and asking to be remembered, so the next token lasts',
+          params['temporary'] == '0')
+    check('the server chosen on screen wins over the stored one',
+          params['server_name'] == 'login.p1.worldoftanks.eu:20016')
+    check('while an attempt is in flight the list says so', switcher.busy)
+
+    _connection().onLoggedOn({'name': '_Winnie', 'token2': OTHER})
+    check('a login that lands ends the attempt', not switcher.busy)
+
+    # The rejection that means the token, not the player.
+    switcher.select('554095149')
+    manager.initiateLogin('', '', 'eu1', False, False)
+    _connection().onRejected('SESSION_END', {})
+    kept = store.load()
+    check('a rejected token is dropped and the account kept',
+          len(kept) == 1 and kept[0]['token2'] == '' and kept[0]['name'] == '_Winnie')
+    check('and the form is filled with its login for the player to finish',
+          manager._preferences['login'] == 'who@example.com' and view.redrawn)
+    check('with no token left in the preferences to replay',
+          manager._preferences['token2'] == '')
+
+    # A row with no token is a name, not a login: it fills the form and the
+    # player types the password, which must then be sent as a password.
+    manager.params = None
+    check('an account whose token is gone is still chooseable',
+          switcher.select('554095149') and manager._preferences['token2'] == ''
+          and manager.params is None)
+    manager.initiateLogin('who@example.com', 'typed', 'eu1', False, True)
+    check('and the client sends what the player typed, as a basic login',
+          manager.params['auth_method'] == 'basic'
+          and manager.params['password'] == 'typed')
+
+    # The Email is filled once, on the choice, not on every tick. `show` runs
+    # every tick to keep the login seeded; a redraw each time wiped the
+    # password the player was typing (the "rollback" on the password box).
+    before = view.redrawn
+    switcher.show()
+    switcher.show()
+    check('a token-less account is redrawn once, not on every tick',
+          view.redrawn == before)
+
+    # Everything else is about the server or the account, not the token: a
+    # queue, a ban, a periphery that is down. The client has already told the
+    # player, and the token must survive it.
+    store.remember('554095149', '_Winnie', 'who@example.com', 'EU', 'eu1', TOKEN)
+    switcher.select('554095149')
+    manager.initiateLogin('', '', 'eu1', False, False)
+    _connection().onRejected('LOGIN_REJECTED_BAN', {})
+    check('a ban leaves the token alone', store.load()[0]['token2'] == TOKEN)
+    # `Manager.initiateLogin` picks the method with
+    # `isToken2Login = isSocialToken2Login or self._preferences['token2']`,
+    # so a token left in there after a failed attempt would make the next
+    # sign-in a token2 login whatever the player typed -- their own login and
+    # password replaying somebody else's dead ticket.
+    check('and the preferences keep no token from the attempt either',
+          manager._preferences['token2'] == '')
+
+    switcher.select('554095149')
+    switcher.select(switching.OTHER)
+    check('the row that hands the form back clears the choice and the token',
+          switcher.chosen == '' and manager._preferences['token2'] == '')
+
+    # A screen that goes away takes the choice with it: a seeded token must
+    # never outlive the form it was seeded for.
+    switcher.select('554095149')
+    switcher.follow_view(None)
+    check('and so does the login screen closing',
+          switcher.chosen == '' and manager._preferences['token2'] == '')
+
+    switcher.follow_view(view)
+    switcher.select('554095149')
+    session.close()
+    check('a reload leaves no seeded token behind',
+          manager._preferences['token2'] == '')
+    check('and the client has its own login call back, by identity',
+          type(manager).__dict__['initiateLogin'] is original)
+    check("and the Game Center mode its own `login`, by identity",
+          type(mode).__dict__['login'] is mended)
+    mode._WgcMode__wgcStoredUserSelected = False
+    check('so it answers the client\'s own empty address again after a reload',
+          mode.login == '')
+    mode._WgcMode__wgcStoredUserSelected = True
+    manager.params = None
+    manager.initiateLogin('typed@example.com', 'typed', 'eu9', False, False)
+    check('so a login after the reload is the player\'s own again',
+          manager.params['login'] == 'typed@example.com')
+
+    store.forget_all()
+
+
+def check_account_default(workdir):
+    """The selector opens on the newest account, until the player picks one.
+
+    "The first choice selected by default": on the first draw the most-recent
+    stored account -- the first row -- is chosen for the player and the form is
+    seeded for it, so the client's own CONNECT is one press away. The player's
+    own pick wins from the moment they make one, the typed-login row included.
+    """
+    from unicum.accounts import screen, selector, store, switching
+    from unicum.core.runtime.session import Session
+
+    os.chdir(workdir)
+    store.forget_all()
+    store.remember('554095149', '_Winnie', 'who@example.com', 'EU', 'eu1', TOKEN)
+    store.remember('518080300', 'Someone', 'two@example.com', 'EU', 'eu2', OTHER)
+    manager = _login_manager()
+    manager._preferences.clear()
+
+    session = Session(0)
+    switcher = switching.Switcher(session)
+    switcher.install()
+    view = FakeLoginView()
+    form = screen.LoginScreen(session)
+    form._view = view
+    chooser = selector.AccountSelector(session, _settings(True), form, switcher)
+    first = chooser._rows()[0][0]
+
+    # Before the switcher has the form the default cannot seed, so it is not
+    # marked as taken: a tick too early is tried again on the next one, not
+    # lost for good.
+    chooser._default_pick()
+    check('with no form yet, the default is held back rather than lost',
+          chooser._picked_dbid is None and switcher.chosen == '')
+
+    switcher.follow_view(view)
+    chooser._default_pick()
+    check('the newest stored account is chosen for the player on the first draw',
+          chooser._picked_dbid == first and switcher.chosen == first)
+    check('and the form is seeded for it, so CONNECT is one press away',
+          manager._preferences['login'])
+    check('the selector shows that row as the chosen one',
+          chooser._chosen_dbid(chooser._rows()) == first)
+
+    # Twice is once: the default stands aside the moment anything is chosen.
+    chooser._default_pick()
+    check('the default is taken only once', switcher.chosen == first)
+
+    # The player's own pick wins -- the typed-login row included -- and the
+    # default never reasserts over it.
+    chooser._on_pick(selector.CLIENT)
+    chooser._default_pick()
+    check('the player picking the typed-login row is not overridden',
+          chooser._picked_dbid == selector.CLIENT and switcher.chosen == '')
+
+    session.close()
+    store.forget_all()
+
+
+def check_account_screen(bigworld):
+    """The login screen is found by asking, and nothing is taken from the client.
+
+    The patch this replaced leaked in a real client: another mod re-hooks
+    `LoginView._populate` every time the form is built, so ours stopped being
+    the top of the chain and `Session.close` had to leave it there. Hence the
+    last assertion, which is the whole point of the design: the client's class
+    comes out of a session exactly as it went in, because nothing was ever
+    taken from it.
+    """
+    from frameworks.wulf import WindowStatus
+    from helpers import dependency
+    from skeletons.gui.impl import IGuiLoader
+    from unicum.accounts import screen
+    from unicum.core.runtime.session import Session
+    from gui.Scaleform.daapi.view.login.LoginView import LoginView
+    from checks.fakes import FakeWindow
+
+    manager = dependency.instance(IGuiLoader).windowsManager
+    manager.windows = []
+    before = dict(LoginView.__dict__)
+
+    session = Session(0)
+    form = screen.LoginScreen(session)
+    seen = []
+    form.on_change(seen.append)
+    form.install()
+    check('with no login window the screen is down',
+          not form.up and form.view is None and not seen)
+
+    view = LoginView()
+    # Still loading: the form is not up until the client says it is, and a
+    # view handed over mid-load is a view with nothing in it yet.
+    manager.windows = [FakeWindow('login', view, WindowStatus.DESTROYING)]
+    bigworld.run_pending()
+    check('a window that is not loaded is not the login screen', not form.up)
+
+    manager.windows = [FakeWindow('login', view, WindowStatus.LOADED)]
+    bigworld.run_pending()
+    check('the form the client opened is found on the next look',
+          form.up and form.view is view and seen[-1] is view)
+
+    manager.windows = [FakeWindow('lobby', LoginView(), WindowStatus.LOADED)]
+    bigworld.run_pending()
+    check('another window of the client is not it',
+          not form.up and seen[-1] is None)
+
+    manager.windows = [FakeWindow('login', view, WindowStatus.LOADED)]
+    bigworld.run_pending()
+    check('and the form is picked up again when it comes back', form.view is view)
+
+    session.close()
+    check('after the session the screen lets go', not form.up)
+    check('and the view class of the client was never touched',
+          dict(LoginView.__dict__) == before)
+    manager.windows = []
+
+
+def check_account_secrecy(workdir):
+    """No token reaches the log, and none reaches the dropdown's rows."""
+    from unicum.accounts import capture, screen, selector, store, switching
+    from unicum.core.runtime.session import Session
+
+    os.chdir(workdir)
+    store.forget_all()
+    catcher = _Catcher()
+    root = logging.getLogger('unicum.accounts')
+    root.addHandler(catcher)
+    try:
+        manager = _login_manager()
+        manager._preferences.clear()
+        manager._preferences['login'] = 'who@example.com'
+        session = Session(0)
+        capture.Capture(session, _settings(True)).install()
+        switcher = switching.Switcher(session)
+        switcher.install()
+        from PlayerEvents import g_playerEvents
+        _connection().onLoggedOn({'name': '_Winnie', 'token2': TOKEN})
+        import BigWorld
+        BigWorld.entity = _Player(554095149)
+        g_playerEvents.onAccountShowGUI()
+        switcher.select('554095149')
+        _connection().onRejected('SESSION_END', {})
+        BigWorld.entity = None
+        written = '\n'.join(catcher.lines)
+        check('nothing the mod logs carries a token',
+              TOKEN not in written and written)
+        session.close()
+    finally:
+        root.removeHandler(catcher)
+
+    # What reaches the dropdown is a list of rows to draw. A token has no
+    # business being drawable, and a full address no more: the login screen is
+    # the one screen a player films without thinking about it. The e-mail is
+    # drawn masked -- enough to tell two accounts apart, and no more.
+    store.forget_all()
+    store.remember('554095149', '_Winnie', 'who@example.com', 'EU', 'eu1', TOKEN)
+    session = Session(0)
+    switcher = switching.Switcher(session)
+    form = screen.LoginScreen(session)
+    form._view = FakeLoginView()
+    chooser = selector.AccountSelector(session, _settings(True), form, switcher)
+    rows = chooser._rows()
+    flat = ''.join(dbid + label for dbid, label in rows)
+    check('the rows carry no token', TOKEN not in flat)
+    check('the full address is never drawn, only a masked one',
+          'who@example.com' not in flat and 'w***@example.com' in flat)
+    check('the stored account comes first, the way out to a typed login last',
+          rows[0][0] == '554095149' and rows[-1][0] == selector.CLIENT)
+    check('and it is named by its nickname beside the masked e-mail',
+          rows[0] == ('554095149', '_Winnie - w***@example.com'))
+
+    # A Game Center account carries no e-mail: WGC hands back only the
+    # nickname, which capture stored as the login. With nothing to show and
+    # nothing to tell it apart -- and its own card and button elsewhere -- it
+    # is left out of the list entirely. This is the live _Winnie case.
+    store.forget_all()
+    store.remember('554095149', '_Winnie', '_Winnie', 'EU', 'eu1', TOKEN)
+    check('an account with no e-mail is left out of the list', chooser._rows() == [])
+
+    store.forget_all()
+    store.remember('554095149', '_Winnie', 'who@example.com', 'EU', 'eu1', TOKEN)
+    store.expired('554095149')
+    check('an account with no token left says so rather than vanishing',
+          chooser._rows()[0][0] == '554095149'
+          and 'password needed' in chooser._rows()[0][1])
+
+    store.forget_all()
+    check('and with nothing stored there is no dropdown at all',
+          chooser._rows() == [])
+    session.close()
+
+
+def check_account_selector():
+    """Every name the Python half pushes is a name the view actually has.
+
+    This is the failure the GFx proxy makes invisible. Writing to a property
+    the view does not declare is not an error and raises nothing: the write
+    simply goes nowhere, the dropdown stays empty, and the log says not one
+    word about it. The same is true of calling a method that is not there,
+    except that one at least raises -- into the `except` of a tick, which
+    logs it once every half second and is its own kind of silence.
+
+    So the two halves are compared as text. They cannot be compared any other
+    way from outside the game: one is Python and the other is a movie, and
+    nothing short of a running client links them.
+    """
+    source = os.path.join(REPO, 'src', 'unicum', 'accounts', 'selector.py')
+    with open(source) as handle:
+        python = handle.read()
+    with open(os.path.join(REPO, 'as3', 'src', 'unicum', 'LobbyView.as')) as handle:
+        view = handle.read()
+    with open(os.path.join(REPO, 'as3', 'src', 'unicum', 'LoginAccounts.as')) as handle:
+        row = handle.read()
+
+    written = sorted(set(re.findall(r'view\.(\w+)\s*=(?!=)', python)))
+    check('the Python half pushes something at all', len(written) >= 4)
+    missing = [name for name in written if 'function set %s(' % name not in view]
+    check('every property it writes is declared on the view%s'
+          % ('' if not missing else ': ' + ', '.join(missing)), not missing)
+
+    called = sorted(set(re.findall(r'view\.(\w+)\(', python)))
+    absent = [name for name in called if 'function %s(' % name not in view]
+    check('and every method it calls is answered by the view%s'
+          % ('' if not absent else ': ' + ', '.join(absent)), not absent)
+
+    # The form is found by what it carries, not by what it is called: a
+    # renamed client class must fail loudly at one place rather than quietly
+    # everywhere. `server` is also the thing the row sits under, so the test
+    # and the purpose are the same fact.
+    #
+    # Named here as well as there because the first name tried, `serversDD`,
+    # was a real member of a different window (`lobby.window.PrimeTime`) and
+    # the sweep silently never matched: a wrong name here is a feature that
+    # draws nothing, in a client that has to be restarted to find out.
+    check('the form is found by its server dropdown',
+          'field(target, "server") is DisplayObject' in row)
+    check('and by a second field, so another screen cannot pass for it',
+          'field(target, "submit") is DisplayObject' in row)
+    check('the row sits under that same dropdown',
+          'field(form, "server")' in row)
+    check('and nothing imports a client login class to do it',
+          'import net.wg.gui.login' not in row)
+    # The view stack hides the form it is leaving instead of removing it, so
+    # both forms answer the test above and only one is in front of the
+    # player. Without this the row stayed on the Game Center form and
+    # vanished the moment the email form came up.
+    check('a form the stack has put away is let go',
+          'hidden(this._form)' in row)
+    check('and a form that is not on screen is never taken',
+          '!hidden(DisplayObject(target))' in row)
+    # The client's own component, so the row is the client's dropdown rather
+    # than a drawing of one. The skirmish room's sort uses the same two names.
+    check("the row is the client's own dropdown, with its own skins",
+          'getComponent("DropdownMenuUI", DropdownMenu)' in row
+          and '"DropdownMenu_ScrollingList"' in row)
+    # The selector is the e-mail form's alone, not the Game Center card's: the
+    # card has no password box and does carry a changeAccount button, so the
+    # row is kept off it. Without this the selector drew on the card too, under
+    # its "Account:" line -- a selector the mockup never puts there.
+    check('the row is taken only on the form with a password box',
+          'field(target, "pass") is DisplayObject' in row)
+    check('and never on the Game Center card',
+          '!(field(target, "changeAccount") is DisplayObject)' in row)
+    # The line the selector stands on, and the line that opens below it for a
+    # typed login, are the e-mail form's own e-mail box.
+    check('the line the row stands on is the form\'s own e-mail box',
+          'field(form, "login")' in row)
+    # The e-mail line opens only for "Other account...", matched by VALUE so
+    # the row may sit at the bottom of the list rather than at a fixed place.
+    check('the e-mail line is keyed to the Other-account row by value',
+          'this.accountChosen == this.accountOther' in row)
+    check('the e-mail box is shown only when that row is chosen',
+          'this._theirRow.visible = this._other' in row)
+    check('and given back when the row goes',
+          'this._theirRow.visible = true' in row)
+    # The native offsets are measured only from truly-native positions --
+    # collapsed AND not shifted the frame before -- so switching Other-account
+    # and a stored account back and forth cannot walk the form down a line each
+    # time, which it did when the measure keyed on `!_other` alone.
+    check('the shift is measured only when nothing is shifted, so it cannot pile up',
+          '!this._other && !this._shifted' in row)
+    # Only the e-mail/password stack moves down with the line: password, its
+    # label, the remember tick and submit. The "Create account" and "Unable to
+    # login" links stay put -- moving them read as the form's corner shifting.
+    check('only the e-mail/password stack shifts with the line, not the links',
+          '["pass", "passwordTF", "rememberPwdCheckbox", "submit"]' in row)
+    # The selector draws its own line and is always on screen when there are
+    # rows, rather than standing in for the e-mail box as it once did.
+    check('the selector is shown whenever there are rows',
+          'this._dropdown.visible = hasRows' in row)
+    # Python names which row is the Other-account one, so the view need not
+    # hardcode a position for it.
+    check('and Python tells the view which row that is',
+          'view.accountOther' in python)
+
+
+def check_account_wgc(workdir):
+    """The Game Center one-click: prepareToken, wait for the state, then connect.
+
+    The only token2 login that works is the client's own, through the LIVE
+    Game Center token -- a stored token is refused without the session it was
+    paired with. So this checks that `one_click_login` drives the Game Center
+    the way `_WgcModeManager.__wgcConnect` does, and that `open_game_center`
+    opens the app (the WGC module cannot pick an account; the app does).
+    """
+    import sys
+    import types
+    from unicum.accounts import wgc
+
+    params = {'token2': TOKEN, 'session': 'abc',
+              'allowed_peripheries': '201,202,203', 'auth_method': 'token2', 'login': ''}
+    state = {'value': 2}  # LOGIN_IN_PROGRESS straight away, as measured in game
+    calls = {'prepareToken': 0}
+
+    class _Stub(object):
+        alive = True
+        def callback(self, delay, fn):
+            pass
+
+    fake = types.ModuleType('WGC')
+    fake.getUserId = lambda: 501872956
+    fake.getUserName = lambda: 'Easily'
+    fake.getRealm = lambda: 'eu'
+    fake.prepare = lambda: None
+    fake.prepareToken = lambda: calls.__setitem__('prepareToken', calls['prepareToken'] + 1)
+    fake.processingState = lambda: state['value']
+    fake.loginData = lambda: dict(params)
+    fake.printLastError = lambda: None
+
+    consts = types.ModuleType('constants')
+
+    class _S(object):
+        OFF = 0
+        READY_TO_LOGIN = 1
+        LOGIN_IN_PROGRESS = 2
+        WAITING_TOKEN_1 = 3
+        DISABLED = 4
+        ERROR = 5
+        LOGGEDIN = 6
+    consts.WGC_STATE = _S
+
+    prev_wgc = sys.modules.get('WGC')
+    prev_const = sys.modules.get('constants')
+    sys.modules['WGC'] = fake
+    sys.modules['constants'] = consts
+    try:
+        check('the current Game Center account reads id, name and realm',
+              wgc.current_account() == {'dbid': '501872956', 'name': 'Easily', 'realm': 'EU'})
+        check('the Game Center is available when it holds an account', wgc.available())
+
+        sent = []
+
+        class _Conn(object):
+            def initiateConnection(self, p, password, server):
+                sent.append((p, password, server))
+
+        done = []
+        wgc.one_click_login(_Stub(), _Conn(), 'login.eu:20016', done.append)
+        check('a fresh token is asked for with prepareToken', calls['prepareToken'] == 1)
+        check('the connect carries the Game Center loginData, with a blank password',
+              len(sent) == 1 and sent[0][0].get('token2') == TOKEN
+              and sent[0][1] == '' and sent[0][2] == 'login.eu:20016')
+        check('and the one-click reports success', done == [True])
+
+        # No token to hand over: no connection attempt, reported as a failure.
+        stripped = dict(params)
+        stripped.pop('token2')
+        fake.loginData = lambda: stripped
+        sent2 = []
+
+        class _Conn2(object):
+            def initiateConnection(self, p, pw, s):
+                sent2.append(1)
+
+        done2 = []
+        wgc.one_click_login(_Stub(), _Conn2(), 'h', done2.append)
+        check('no token means no connection attempt and a reported failure',
+              not sent2 and done2 == [False])
+
+        # Opening the Game Center is the shell-open of wgc://, not an account pick.
+        opened = []
+        import os as _os
+        held = getattr(_os, 'startfile', None)
+        _os.startfile = lambda url: opened.append(url)
+        try:
+            check('opening the Game Center shells out to wgc://',
+                  wgc.open_game_center() and opened == ['wgc://'])
+        finally:
+            if held is not None:
+                _os.startfile = held
+            else:
+                try:
+                    del _os.startfile
+                except AttributeError:
+                    pass
+    finally:
+        if prev_wgc is not None:
+            sys.modules['WGC'] = prev_wgc
+        else:
+            sys.modules.pop('WGC', None)
+        if prev_const is not None:
+            sys.modules['constants'] = prev_const
+        else:
+            sys.modules.pop('constants', None)
+
+
+def check_account_game_center(workdir):
+    """The two Game Center buttons on the login screen, and the card they reach.
+
+    The native client goes Game Center -> e-mail and never back, and cannot
+    change which Game Center account is active. `use_gc` adds the way back -- a
+    button that draws the card with its one-click CONNECT armed -- and
+    `game_center` adds the way to change account -- a button that opens the
+    Game Center app. Both are AS3-bridged, so the first failure is the GFx one
+    `check_account_selector` describes: a property the view does not declare is
+    written to nowhere and says nothing. So the two halves are compared as
+    text, and the one-click wiring is then exercised against the login view.
+    """
+    import sys
+    import types
+    from unicum.core.runtime.session import Session
+    from unicum.accounts import screen, switching, use_gc
+    from checks.fakes import WgcMode
+
+    # Every property the Python half writes, and every method it calls, is
+    # answered by the view -- the contract that quietly draws nothing when it
+    # breaks. Both buttons forward through LobbyView, so that is the one view.
+    with open(os.path.join(REPO, 'as3', 'src', 'unicum', 'LobbyView.as')) as handle:
+        view = handle.read()
+    for module in ('use_gc', 'game_center'):
+        with open(os.path.join(REPO, 'src', 'unicum', 'accounts',
+                               module + '.py')) as handle:
+            python = handle.read()
+        written = sorted(set(re.findall(r'view\.(\w+)\s*=(?!=)', python)))
+        missing = [name for name in written if 'function set %s(' % name not in view]
+        check('%s: every property it writes is declared on the view%s'
+              % (module, '' if not missing else ': ' + ', '.join(missing)),
+              written and not missing)
+        called = sorted(set(re.findall(r'view\.(\w+)\(', python)))
+        absent = [name for name in called if 'function %s(' % name not in view]
+        check('%s: every method it calls is answered by the view%s'
+              % (module, '' if not absent else ': ' + ', '.join(absent)),
+              not absent)
+
+    # The way back: clicking "use the Game Center account" draws the card for
+    # the account the Game Center holds now, arms its one-click CONNECT, and
+    # sends nothing until the player presses it.
+    os.chdir(workdir)
+
+    class _Settings(object):
+        def __getitem__(self, key):
+            return {'enabled': True, 'accounts': {'remember': False}}[key]
+
+        def on_change(self, listener):
+            pass
+
+    fake = types.ModuleType('WGC')
+    fake.getUserId = lambda: 501872956
+    fake.getUserName = lambda: 'Easily'
+    fake.getRealm = lambda: 'eu'
+    fake.prepare = lambda: None
+    fake.prepareLogin = lambda: None
+    prev_wgc = sys.modules.get('WGC')
+    sys.modules['WGC'] = fake
+    try:
+        session = Session(0)
+        switcher = switching.Switcher(session)
+        switcher.install()
+        # One live view, as in production: the screen's view and the switcher's
+        # are the same object, and `show_gc` draws on the switcher's.
+        view = FakeLoginView(WgcMode())
+        switcher.follow_view(view)
+        form = screen.LoginScreen(session)
+        button = use_gc.UseGameCenterButton(session, _Settings(), form, switcher)
+
+        button._on_click()
+        check('clicking it draws the Game Center card', view.filled is not None)
+        check('named after the account the Game Center holds now',
+              view.filled.get('userName') == 'Easily')
+        check('with its one-click CONNECT armed, and the card up for the player',
+              switcher.card.armed and button._showing_card)
+
+        # Leaving the card -- the native Switch Account brings the e-mail form
+        # back, which use_gc sees -- disarms it: CONNECT is the client's login
+        # again.
+        switcher.card.disarm()
+        check('leaving the card disarms the one-click', not switcher.card.armed)
+        session.close()
+    finally:
+        if prev_wgc is not None:
+            sys.modules['WGC'] = prev_wgc
+        else:
+            sys.modules.pop('WGC', None)
+
+
+def check_accounts_without_crypt(workdir):
+    """A client that cannot encrypt stores nothing, rather than storing plainly."""
+    import BigWorld
+    from unicum.accounts import store
+
+    os.chdir(workdir)
+    store.forget_all()
+    # Taken off the CLASS and put back as the plain function it is there:
+    # restoring the bound method read off the instance would leave a class
+    # attribute that binds a second time.
+    engine = BigWorld.__class__
+    held = engine.__dict__['wg_cpdata']
+    del engine.wg_cpdata
+    try:
+        check('a client with no crypt call cannot store', not store.available())
+        check('and writes nothing at all',
+              not store.remember('1', 'n', 'l@example.com', 'EU', 'eu1', TOKEN)
+              and not os.path.isfile(store.PATH))
+        check('and offers nothing', not store.load() and not store.for_realm('EU'))
+    finally:
+        engine.wg_cpdata = held
+    check('with the call back, it works again', store.available())

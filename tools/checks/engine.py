@@ -11,6 +11,10 @@ class FakeBigWorld(object):
         self.deliveries = set()
         self.fetched = []
         self._next = 1
+        # What `player()` answers. None is the lobby before any battle, which
+        # is what every check but the account capture's wants; that one needs
+        # an account with a databaseID, the way the garage has one.
+        self.entity = None
 
     def callback(self, delay, func):
         handle = self._next
@@ -23,7 +27,22 @@ class FakeBigWorld(object):
 
     def player(self):
         """No player entity: the lobby, before any battle."""
-        return None
+        return self.entity
+
+    def wg_cpdata(self, text):
+        """Stand in for the client's DPAPI wrapper: reversible, and ASCII.
+
+        ASCII matters and is not decoration. The real one returns base64 --
+        measured, from the `<loginInfo><data>` the client writes into
+        preferences.xml, which decodes to a buffer beginning
+        `01 00 00 00 D0 8C 9D DF`, the CryptProtectData header. So anything
+        reading it back may decode it as ASCII, which `accounts/store.py`
+        does, and a fake returning raw bytes would hide that.
+        """
+        return text.encode('base64').replace('\n', '')
+
+    def wg_ucpdata(self, text):
+        return text.decode('base64')
 
     def fetchURL(self, url, callback, headers, timeout, method, postData):
         """Real HTTP, delivered the way the client delivers it: deferred.
@@ -86,6 +105,15 @@ class FakeEvent(object):
         if handler in self.handlers:
             self.handlers.remove(handler)
         return self
+
+    def __call__(self, *args, **kwargs):
+        """Fire it, as the client's own `Event.__call__` does.
+
+        Over a copy of the list, because a handler is allowed to detach
+        itself or another while the event is being fired.
+        """
+        for handler in list(self.handlers):
+            handler(*args, **kwargs)
 
 
 class FakeEventBus(object):

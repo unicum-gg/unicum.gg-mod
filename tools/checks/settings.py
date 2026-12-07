@@ -396,7 +396,7 @@ def check_settings_window():
                         if line.startswith(u'tab\t')]
     check('the settings tab draws one sub-tab per mod it knows',
           [line[1] for line in lines if line[0] == u'tab']
-          == [u'Main', u'Statistics', u'Twitch', u'Reload', u'Minimap'])
+          == [u'Main', u'Statistics', u'Twitch', u'Reload', u'Minimap', u'Accounts'])
     # The point of the split, and what a player with one archive sees: the
     # core's own sub-tab and that mod's, and not the three others' options.
     alone = native_page(values, installed={'core', 'reload'})
@@ -515,7 +515,8 @@ def check_settings_registration(workdir):
         check('and the sidebar names them so they sit together in it',
               [title for _key, _linkage, title in PRODUCT_ENTRIES]
               == [u'unicum.gg [Main]', u'unicum.gg [Statistics]', u'unicum.gg [Twitch]',
-                  u'unicum.gg [Reload]', u'unicum.gg [Skirmish]', u'unicum.gg [Minimap]'])
+                  u'unicum.gg [Reload]', u'unicum.gg [Skirmish]', u'unicum.gg [Minimap]',
+                  u'unicum.gg [Accounts]'])
         check('and draws it before the link has answered, as its seed says',
               drawn[-1][:2] == (False, None))
 
@@ -670,6 +671,8 @@ def check_api_page_follows_products():
               not (pages['skirmish']['column1'] or pages['skirmish']['column2']))
         check('and the minimap labels are a page of exactly their two',
               vars_of(pages['minimap']) == {'minimapNames', 'altOnlyMinimap'})
+        check('and the account selector a page of exactly its one',
+              vars_of(pages['accounts']) == {'rememberAccounts'})
         # The two windows are written separately and drift: the tab grew
         # sections while this page kept one GARAGE heading over everything,
         # and a setting removed from one survived in the other. What must hold
@@ -711,6 +714,7 @@ def check_api_page_follows_products():
             'twitch': {'twitchGarage', 'twitchBattle', 'twitchPanelText', 'twitchBattleText'},
             'reload': {'autoReload'},
             'minimap': {'minimapNames', 'altOnlyMinimap'},
+            'accounts': {'rememberAccounts'},
         }
         for key in sorted(owned):
             mine, alone = owned[key], native_page(values, installed={'core', key})

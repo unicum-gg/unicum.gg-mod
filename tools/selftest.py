@@ -18,6 +18,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import mods
 
+from checks.accounts import (check_account_capture, check_account_default,
+                            check_account_game_center,
+                            check_account_login,
+                            check_account_selector, check_account_screen,
+                            check_account_secrecy, check_account_store,
+                            check_account_wgc, check_accounts_without_crypt)
 from checks.api import (check_browser_scope, check_entries, check_lookup, check_request_pacing,
                         check_scales)
 from checks.battle_options import check_alt_only, check_battle_modes, check_battle_results, check_reload_announcer
@@ -148,6 +154,16 @@ def main():
         check_team_order()
         check_badges(workdir)
         check_room_sort(workdir)
+        check_account_store(workdir)
+        check_accounts_without_crypt(workdir)
+        check_account_capture(workdir, bigworld)
+        check_account_login(workdir)
+        check_account_default(workdir)
+        check_account_screen(bigworld)
+        check_account_secrecy(workdir)
+        check_account_wgc(workdir)
+        check_account_game_center(workdir)
+        check_account_selector()
         check_settings(workdir)
         check_settings_window()
         check_api_page_follows_products()
