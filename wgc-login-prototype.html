@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Prototype connexion comptes</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --steel-0: #0e1114;
+        --steel-1: #151a1f;
+        --steel-2: #1c232a;
+        --steel-3: #262f38;
+        --line: #333e49;
+        --text: #e6ebef;
+        --muted: #8c99a6;
+        --orange: #e07b1f;
+        --orange-hi: #f29a3a;
+        --gold: #e4a93a;
+        --green: #58b368;
+        --blue: #5aa0d8;
+        --font-head: "Rajdhani", system-ui, sans-serif;
+        --font-body: "Inter", system-ui, sans-serif;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background:
+          radial-gradient(1200px 600px at 50% -10%, #1b2630 0%, var(--steel-0) 60%),
+          var(--steel-0);
+        color: var(--text);
+        font-family: var(--font-body);
+        -webkit-font-smoothing: antialiased;
+        line-height: 1.55;
+      }
+      .wrap { max-width: 1040px; margin: 0 auto; padding: 32px 16px 72px; }
+      .intro h1 {
+        font-family: var(--font-head);
+        font-weight: 700;
+        letter-spacing: .5px;
+        font-size: clamp(26px, 4vw, 38px);
+        margin: 0 0 6px;
+      }
+      .intro .lede { color: var(--muted); max-width: 68ch; margin: 0 0 4px; }
+      .intro .lede b { color: var(--text); font-weight: 600; }
+      .intro .tag {
+        display: inline-block; margin-top: 10px; padding: 3px 10px;
+        border: 1px solid var(--line); border-radius: 999px;
+        font-size: 12px; color: var(--gold); letter-spacing: .4px; text-transform: uppercase;
+      }
+
+      .stage {
+        margin-top: 28px;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        overflow: hidden;
+        background:
+          linear-gradient(180deg, rgba(20,28,36,.6), rgba(10,13,16,.9)),
+          repeating-linear-gradient(135deg, #10151a 0 22px, #0d1217 22px 44px);
+        box-shadow: 0 30px 80px -40px #000;
+      }
+      .stage-bar {
+        display: flex; align-items: center; gap: 10px;
+        padding: 10px 14px; border-bottom: 1px solid var(--line);
+        background: rgba(0,0,0,.25); color: var(--muted); font-size: 12.5px;
+        letter-spacing: .3px;
+      }
+      .dot { width: 10px; height: 10px; border-radius: 50%; background: #2a333c; }
+      .stage-bar b { color: var(--text); font-weight: 600; font-family: var(--font-head); letter-spacing: .5px; }
+      .stage-bar .idle { margin-left: auto; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+      .stage-bar .idle i { width: 7px; height: 7px; border-radius: 50%; background: #3a4653; }
+
+      .screen {
+        min-height: 560px;
+        display: grid; place-items: center;
+        padding: 46px 18px;
+        position: relative;
+      }
+      .screen::before {
+        content: "WORLD OF TANKS";
+        position: absolute; top: 26px; left: 0; right: 0; text-align: center;
+        font-family: var(--font-head); font-weight: 700; letter-spacing: 6px;
+        font-size: 15px; color: #4a5560;
+      }
+
+      /* the client's own login panel */
+      .panel {
+        width: min(430px, 100%);
+        background: linear-gradient(180deg, var(--steel-2), var(--steel-1));
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        box-shadow: 0 24px 60px -30px #000, inset 0 1px 0 rgba(255,255,255,.03);
+      }
+      .panel-head { padding: 16px 18px 0; display: flex; align-items: flex-start; justify-content: space-between; }
+      .panel-head h2 {
+        font-family: var(--font-head); font-weight: 600; letter-spacing: .6px;
+        font-size: 18px; margin: 0 0 2px;
+      }
+      .panel-head p { color: var(--muted); font-size: 12.5px; margin: 0; }
+      .form-flag {
+        font-size: 9.5px; letter-spacing: .5px; color: var(--muted); text-transform: uppercase;
+        border: 1px solid var(--line); border-radius: 6px; padding: 2px 7px; white-space: nowrap;
+      }
+
+      .body { padding: 18px; }
+
+      /* Game Center account card (native FilledLoginForm) */
+      .acct-card {
+        display: flex; align-items: center; gap: 12px;
+        padding: 14px; border-radius: 10px;
+        background: linear-gradient(180deg, #202a33, #1a222a);
+        border: 1px solid var(--line);
+      }
+      .avatar {
+        width: 44px; height: 44px; border-radius: 9px; flex: none;
+        display: grid; place-items: center;
+        background: radial-gradient(circle at 30% 25%, #3a4653, #232c35);
+        border: 1px solid #44525f;
+        font-family: var(--font-head); font-weight: 700; font-size: 20px; color: #cdd7e0;
+      }
+      .acct-meta { min-width: 0; flex: 1; }
+      .acct-name { font-family: var(--font-head); font-weight: 600; font-size: 17px; letter-spacing: .3px; display: flex; align-items: center; gap: 8px; }
+      .realm {
+        font-size: 10.5px; letter-spacing: .6px; color: var(--gold);
+        border: 1px solid #5a4a22; background: #221d10; padding: 1px 6px; border-radius: 5px;
+      }
+      .acct-sub { color: var(--muted); font-size: 12px; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .live { display: inline-flex; align-items: center; gap: 5px; color: var(--green); font-size: 11px; margin-top: 7px; }
+      .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 rgba(88,179,104,.6); animation: pulse 1.8s infinite; }
+      @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(88,179,104,.5)} 70%{box-shadow:0 0 0 7px rgba(88,179,104,0)} 100%{box-shadow:0 0 0 0 rgba(88,179,104,0)} }
+
+      .btn {
+        appearance: none; cursor: pointer; width: 100%;
+        font-family: var(--font-head); font-weight: 700; letter-spacing: .8px;
+        font-size: 15px; text-transform: uppercase;
+        padding: 13px; border-radius: 9px; border: 0; color: #140d04;
+        background: linear-gradient(180deg, var(--orange-hi), var(--orange));
+        box-shadow: 0 10px 24px -10px rgba(224,123,31,.7), inset 0 1px 0 rgba(255,255,255,.25);
+        transition: .12s; margin-top: 14px;
+      }
+      .btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
+      .btn:active { transform: translateY(0); }
+
+      /* the switch button that lives UNDER connect */
+      .switch {
+        appearance: none; cursor: pointer; width: 100%;
+        margin-top: 10px; color: var(--text);
+        font-family: var(--font-head); font-weight: 600; letter-spacing: .5px; font-size: 13.5px;
+        padding: 11px; border-radius: 9px; border: 0;
+        background: linear-gradient(180deg, #2b353f, #212a32);
+        box-shadow: inset 0 0 0 1px var(--line);
+        display: flex; align-items: center; justify-content: center; gap: 9px;
+        transition: .12s;
+      }
+      .switch:hover { filter: brightness(1.14); }
+      .switch .arrow { color: var(--muted); font-size: 15px; }
+      .switch .wgc-ico { width: 15px; height: 15px; border-radius: 4px; background: conic-gradient(from 210deg, #e07b1f, #e4a93a, #e07b1f); flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.3); }
+      .origin {
+        display: inline-block; margin-top: 8px; font-size: 10px; letter-spacing: .4px;
+        text-transform: uppercase; padding: 2px 7px; border-radius: 6px; border: 1px solid var(--line);
+      }
+      .origin.native { color: var(--muted); }
+      .origin.mod { color: var(--gold); border-color: #5a4a22; background: #1d190f; }
+      .origin-wrap { text-align: center; }
+
+      .hint { color: var(--muted); font-size: 11.5px; text-align: center; margin: 12px 2px 0; }
+      .hint b { color: var(--text); font-weight: 600; }
+
+      /* email form (native SimpleForm) */
+      .field { margin-top: 12px; }
+      .field label { display: block; font-size: 11px; letter-spacing: .5px; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+      .field label .modtag { font-size: 9px; color: var(--gold); border: 1px solid #5a4a22; border-radius: 5px; padding: 1px 5px; margin-left: 6px; letter-spacing: .3px; }
+      .field input, .field select, .selector {
+        width: 100%; padding: 11px 12px; border-radius: 8px;
+        background: #0f141a; border: 1px solid var(--line); color: var(--text);
+        font-family: var(--font-body); font-size: 14px; outline: none;
+      }
+      .field input:focus, .selector:focus-within { border-color: #4b5b68; box-shadow: 0 0 0 3px rgba(75,91,104,.25); }
+      .field.free input { border-color: #46586a; }
+      .field.free { position: relative; }
+      .field.free .freetag { position: absolute; top: 0; right: 0; font-size: 9px; color: var(--green); letter-spacing: .3px; text-transform: uppercase; }
+      .selector { display: flex; align-items: center; gap: 10px; cursor: pointer; justify-content: space-between; }
+      .selector .caret { color: var(--muted); }
+      .sel-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+      .sel-badge { width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; background: #263039; font-family: var(--font-head); font-weight: 700; font-size: 13px; flex: none; }
+      .check { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--muted); font-size: 12.5px; }
+      .check input { width: 15px; height: 15px; accent-color: var(--orange); }
+
+      /* memorised-accounts dropdown (optional, never covers the e-mail field) */
+      .menu {
+        margin-top: 6px; border: 1px solid var(--line); border-radius: 9px; overflow: hidden;
+        background: #121820; box-shadow: 0 18px 40px -22px #000;
+      }
+      .menu.hidden { display: none; }
+      .menu-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; cursor: pointer; border-bottom: 1px solid #1b222a; }
+      .menu-item:last-child { border-bottom: 0; }
+      .menu-item:hover { background: #18212b; }
+      .menu-item .mi-name { font-family: var(--font-head); font-weight: 600; font-size: 14px; }
+      .menu-item .mi-sub { color: var(--muted); font-size: 11.5px; }
+
+      /* connecting overlay + toast */
+      .connecting { position: absolute; inset: 0; background: rgba(6,9,12,.82); display: grid; place-items: center; z-index: 30; }
+      .connecting.hidden { display: none; }
+      .conn-box { text-align: center; }
+      .spinner { width: 42px; height: 42px; border-radius: 50%; border: 3px solid #2a333c; border-top-color: var(--orange); margin: 0 auto 14px; animation: spin .8s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      .conn-box .t1 { font-family: var(--font-head); font-size: 16px; letter-spacing: .5px; }
+      .conn-box .t2 { color: var(--muted); font-size: 12px; margin-top: 6px; font-family: monospace; }
+
+      .toast {
+        position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(20px);
+        background: #12181e; border: 1px solid var(--line); color: var(--text);
+        padding: 11px 16px; border-radius: 9px; font-size: 13.5px; z-index: 50;
+        box-shadow: 0 20px 40px -20px #000; opacity: 0; transition: .25s; pointer-events: none;
+        display: flex; align-items: center; gap: 9px;
+      }
+      .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+      .toast .ok { color: var(--green); font-weight: 700; }
+
+      /* feasibility / design notes */
+      .notes { margin-top: 34px; display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+      .note { border: 1px solid var(--line); border-radius: 11px; padding: 16px; background: linear-gradient(180deg, var(--steel-1), #0f1419); }
+      .note h3 { font-family: var(--font-head); font-size: 15px; letter-spacing: .4px; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
+      .note.ok h3 { color: var(--green); }
+      .note.add h3 { color: var(--gold); }
+      .note.warn h3 { color: var(--gold); }
+      .note.no h3 { color: #d98a8a; }
+      .note p { margin: 0; color: #b4bec7; font-size: 13px; }
+      .note p + p { margin-top: 8px; }
+      .note code { background: #0e1319; border: 1px solid var(--line); padding: 1px 5px; border-radius: 4px; font-size: 12px; color: #cfd8e0; }
+      .flow { margin-top: 10px; font-size: 12px; color: var(--muted); }
+      .flow b { color: var(--text); font-weight: 600; }
+      .foot { margin-top: 26px; color: var(--muted); font-size: 12px; text-align: center; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="intro">
+        <h1>Sélecteur de comptes &mdash; prototype</h1>
+        <p class="lede">
+          Écran de connexion de World of Tanks. Le client a déjà <b>deux formulaires natifs</b> :
+          la carte du compte Game Center et le formulaire e&#8209;mail / mot de passe.
+          Le seul chemin manquant, <b>revenir au Game Center</b> depuis l'e&#8209;mail, est un
+          <b>bouton que le mod ajoute sous CONNECT</b>. <b>Rien ne se connecte avant le clic sur CONNECT.</b>
+        </p>
+        <span class="tag">Design révisé &middot; on réutilise les formulaires du jeu</span>
+      </div>
+
+      <div class="stage">
+        <div class="stage-bar">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+          <b>WoT Client</b> &mdash; écran de connexion
+          <span class="idle"><i></i> au repos &middot; aucune connexion lancée</span>
+        </div>
+        <div class="screen" id="screen">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Connexion</h2>
+                <p>World of Tanks Europe</p>
+              </div>
+              <span class="form-flag" id="form-flag">formulaire natif</span>
+            </div>
+
+            <!-- Game Center form (native FilledLoginForm) -->
+            <div class="body" id="state-wgc">
+              <div class="field" style="margin-top:0">
+                <label>Serveur</label>
+                <select>
+                  <option>WOT EU1</option><option>WOT EU2</option><option>WOT EU3</option>
+                </select>
+              </div>
+              <div class="acct-card" style="margin-top:12px">
+                <div class="avatar">E</div>
+                <div class="acct-meta">
+                  <div class="acct-name"><span>Easily</span> <span class="realm">EU</span></div>
+                  <div class="acct-sub">compte actif du Game Center</div>
+                  <div class="live"><i></i> ticket prêt &middot; connexion sans mot de passe</div>
+                </div>
+              </div>
+              <button class="btn" id="btn-gc-connect">CONNECT!</button>
+              <button class="switch" id="btn-open-wgc"><span class="wgc-ico"></span> Ouvrir le Game Center</button>
+              <div class="origin-wrap"><span class="origin mod">ajouté par le mod &mdash; changer de compte Game Center</span></div>
+              <button class="switch" id="btn-to-manual"><span class="arrow">&#8595;</span> Changer de compte</button>
+              <div class="origin-wrap"><span class="origin native">déjà natif &mdash; « Switch Account »</span></div>
+              <p class="hint">CONNECT connecte le compte actif en un clic. <b>« Ouvrir le Game Center »</b> pour choisir
+                un autre compte Game Center. <b>« Changer de compte »</b> affiche le formulaire e&#8209;mail. Aucune de ces
+                deux bascules ne connecte quoi que ce soit.</p>
+            </div>
+
+            <!-- e-mail form (native SimpleForm) -->
+            <div class="body" id="state-manual" style="display:none">
+              <div class="field">
+                <label>Serveur</label>
+                <select>
+                  <option>WOT EU1</option><option>WOT EU2</option><option>WOT EU3</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Compte <span class="modtag">unicum.gg</span></label>
+                <div class="selector" id="sel-toggle" tabindex="0">
+                  <span class="sel-left">
+                    <span class="sel-badge" id="sel-badge">&#8226;</span>
+                    <span id="sel-text" style="color:var(--muted)">Choisir un compte&hellip;</span>
+                  </span>
+                  <span class="caret">&#9662;</span>
+                </div>
+                <div class="menu hidden" id="sel-menu"></div>
+              </div>
+              <div class="field" id="field-mail" style="display:none">
+                <label>E&#8209;mail <span style="font-size:9px;color:var(--green);letter-spacing:.3px">autre compte</span></label>
+                <input type="text" id="in-mail" placeholder="e&#8209;mail du compte&hellip;" />
+              </div>
+              <div class="field">
+                <label>Mot de passe</label>
+                <input type="password" id="in-pass" placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;" />
+              </div>
+              <label class="check"><input type="checkbox" /> Se souvenir de moi</label>
+              <button class="btn" id="btn-manual-connect">CONNECT!</button>
+              <button class="switch" id="btn-to-wgc"><span class="wgc-ico"></span> Compte Game Center</button>
+              <div class="origin-wrap"><span class="origin mod">ajouté par le mod &mdash; le chemin manquant</span></div>
+              <p class="hint">Choisis un compte mémorisé, ou <b>« Autre compte… »</b> en bas de la liste pour saisir
+                un e&#8209;mail. « Compte Game Center » <b>affiche seulement</b> la carte Game Center, sans rien connecter.</p>
+            </div>
+          </div>
+
+          <!-- connecting overlay -->
+          <div class="connecting hidden" id="connecting">
+            <div class="conn-box">
+              <div class="spinner"></div>
+              <div class="t1" id="conn-title">Connexion en cours&hellip;</div>
+              <div class="t2" id="conn-sub">prepareToken &rarr; loginData &rarr; initiateConnection</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="notes">
+        <div class="note ok">
+          <h3>&#10003; Prouvé en direct</h3>
+          <p>Connecter le compte <b>actif</b> du Game Center en un clic fonctionne. Vérifié : <code>prepareToken()</code>
+            + <code>loginData()</code> + <code>initiateConnection()</code> &rarr; garage, sans mot de passe.</p>
+          <p class="flow">Ça marche même après « Changer de compte », car <b>one_click_login</b> parle au module
+            <code>WGC</code> directement, pas au wrapper du client.</p>
+        </div>
+        <div class="note add">
+          <h3>&#43; Ce que le mod ajoute</h3>
+          <p>Un seul bouton : <b>Compte Game Center</b>, sous CONNECT, sur le formulaire e&#8209;mail. C'est le chemin
+            e&#8209;mail &rarr; Game Center qui n'existe pas nativement.</p>
+          <p class="flow">Le sens inverse (Game Center &rarr; e&#8209;mail) est déjà le bouton natif <b>« Changer de compte »</b>.</p>
+        </div>
+        <div class="note warn">
+          <h3>! Connexion seulement au clic</h3>
+          <p>Basculer d'un formulaire à l'autre <b>n'affiche</b> que l'autre formulaire. Aucune connexion ne part tant
+            que CONNECT n'est pas cliqué &mdash; y compris au démarrage, l'auto&#8209;login du client est désactivé.</p>
+        </div>
+        <div class="note no">
+          <h3>&times; Hors de portée du mod</h3>
+          <p>Le mod ne peut ni <b>lister</b> ni <b>choisir</b> les comptes Game Center : l'API <code>WGC</code> ne donne
+            que le compte courant. Le bouton <b>« Ouvrir le Game Center »</b> lance l'appli où se fait le choix
+            (à confirmer qu'un mod peut la lancer).</p>
+          <p class="flow">Pour un autre compte par e&#8209;mail, pas de limite : « Autre compte… » dans la liste.</p>
+        </div>
+      </div>
+
+      <div class="foot">Clique les boutons : tout est interactif. Basculer n'enclenche aucune connexion.</div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+      var accounts = [
+        { name: "Easily", realm: "EU", mail: "a•••@hotmail.fr", init: "E" },
+        { name: "_Winnie", realm: "EU", mail: "l•••@gmail.com", init: "W" },
+        { name: "maevoush971", realm: "EU", mail: "a•••@hotmail.fr", init: "M" }
+      ];
+
+      function $(id){ return document.getElementById(id); }
+
+      // which native form is DISPLAYED. No connection is ever triggered here.
+      function setState(state){
+        var wgc = state === "wgc";
+        $("state-wgc").style.display = wgc ? "" : "none";
+        $("state-manual").style.display = wgc ? "none" : "";
+        $("form-flag").textContent = "formulaire natif";
+        try { localStorage.setItem("proto-state", state); } catch(e){}
+      }
+      $("btn-to-manual").onclick = function(){ setState("manual"); };
+      $("btn-to-wgc").onclick = function(){ setState("wgc"); };
+
+      // open the Game Center app to switch the active WGC account (no connection here)
+      $("btn-open-wgc").onclick = function(){
+        toast('<span class="wgc-ico" style="display:inline-block;vertical-align:-2px"></span> Ouverture du Game Center… choisis ton compte, puis reviens et clique CONNECT');
+      };
+
+      // toast
+      var toastTimer;
+      function toast(html){
+        var t = $("toast"); t.innerHTML = html; t.classList.add("show");
+        clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2600);
+      }
+
+      // CONNECT on the Game Center form: one-click login of the active account
+      $("btn-gc-connect").onclick = function(){
+        $("conn-title").textContent = "Connexion — Easily";
+        $("conn-sub").textContent = "prepareToken → loginData → initiateConnection";
+        $("connecting").classList.remove("hidden");
+        setTimeout(function(){
+          $("connecting").classList.add("hidden");
+          toast('<span class="ok">✓</span> Garage — Easily · EU');
+        }, 1400);
+      };
+
+      // CONNECT on the e-mail form: the client's own login
+      $("btn-manual-connect").onclick = function(){
+        var who = $("field-mail").style.display === "none"
+          ? $("sel-text").textContent
+          : ($("in-mail").value || "(aucun e-mail saisi)");
+        toast('<span class="ok">✓</span> Connexion — ' + who);
+      };
+
+      // the account chooser: memorised accounts, then "Other account" at the bottom.
+      // Picking a memorised one hides the e-mail field; "Other" reveals it.
+      function buildSelMenu(){
+        var menu = $("sel-menu"); menu.innerHTML = "";
+        accounts.forEach(function(a){
+          var it = document.createElement("div");
+          it.className = "menu-item";
+          it.innerHTML = '<span class="sel-badge">' + a.init + '</span>' +
+            '<span><div class="mi-name">' + a.name + ' <span class="realm">' + a.realm + '</span></div>' +
+            '<div class="mi-sub">' + a.mail + '</div></span>';
+          it.onclick = function(){
+            $("sel-badge").textContent = a.init;
+            $("sel-text").style.color = "var(--text)";
+            $("sel-text").textContent = a.name + " · " + a.mail;
+            $("field-mail").style.display = "none";   // known account: no e-mail field
+            menu.classList.add("hidden");
+            $("in-pass").focus();
+          };
+          menu.appendChild(it);
+        });
+        var other = document.createElement("div");
+        other.className = "menu-item";
+        other.innerHTML = '<span class="sel-badge">+</span>' +
+          '<span><div class="mi-name">Autre compte&hellip;</div>' +
+          '<div class="mi-sub">saisir un e-mail</div></span>';
+        other.onclick = function(){
+          $("sel-badge").textContent = "+";
+          $("sel-text").style.color = "var(--text)";
+          $("sel-text").textContent = "Autre compte";
+          $("field-mail").style.display = "";        // reveal the e-mail field
+          $("in-mail").value = "";
+          menu.classList.add("hidden");
+          $("in-mail").focus();
+        };
+        menu.appendChild(other);
+      }
+      $("sel-toggle").onclick = function(){ buildSelMenu(); $("sel-menu").classList.toggle("hidden"); };
+
+      // init: land on a form, idle. Nothing connects on load.
+      try { setState(localStorage.getItem("proto-state") || "wgc"); } catch(e){ setState("wgc"); }
+    </script>
+  </body>
+</html>
