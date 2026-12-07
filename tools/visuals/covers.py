@@ -65,6 +65,7 @@ PROOF = {
     'reload': 'B10',
     'skirmish': 'D1',
     'minimap': 'B6',
+    'accounts': 'L2',
 }
 
 #: Where a crop lands once it has been made, relative to this file.

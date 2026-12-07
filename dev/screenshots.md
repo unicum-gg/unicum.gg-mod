@@ -17,12 +17,44 @@ one page, and which page it lands on is sorted out afterwards.
 - **Never use the Escape menu to frame a shot**: it dims the whole screen.
 - **Pick a battle with mixed clans** so the language flags actually appear, and
   one where the teams are not all one rating colour.
+- **Take the restyle out of the client first.** A dev install carries the
+  restyled client libraries, and they keep the client's own file names:
+  `LobbyMenu.swf`, `windows.swf`, `guiControlsLobbyBattle.swf`,
+  `guiControlsLobbyBattleDynamic.swf`, `guiControlsLoginBattle.swf`, and
+  `settingsWindow.swf` if it is there, all in
+  `res_mods/<version>/gui/flash/`. Move those aside and restart before
+  shooting: they restyle every window frame, the lobby menu and the login
+  form, the restyle ships to nobody yet, and a page showing it would promise
+  a client the download does not give. Everything named `unicum.*.swf` and
+  `battleVehicleMarkersApp.swf` stays: those are ours.
 - A quick settings pass first, so the shots show the features switched on:
   Figures shown = **Both**, Win rate = **Overall**, Battles = **Overall**,
-  Contacts list = **Ratings and flags**, Minimap labels = **Vehicle and
-  player**. Put them back afterwards if you prefer them otherwise.
+  Contacts list = **Ratings and flags**, Minimap labels = **Player**,
+  **Minimap labels: when = Always**, and every other **when** on **Always**
+  too. The Alt ones matter more than they look: left on "While Alt is held",
+  half the shots below come out as the bare client, because nothing is drawn
+  until the key is down. Put them back afterwards if you prefer them
+  otherwise.
 
 Mark each one done here as you go.
+
+## On the login screen
+
+First, before you sign in: getting back here means signing out, so it is
+cheaper now than later. These shots carry **your own account addresses**, so
+either sign in to the ones you are willing to have on a public page, or expect
+the crop to blur them.
+
+- [ ] **L1. The login form with the account dropdown closed**, sitting under
+      the server one, so the shot says what the mod adds and where.
+- [ ] **L2. The dropdown open**, the accounts listed most recent first with
+      the client's own first row above them. The headline shot of the page.
+- [ ] **L3. An account chosen and the form filled in**, address in place and
+      no password typed, with **Connect!** ready. That is the whole point.
+- [ ] **L4. An account marked "password needed"** in the open list, if one of
+      yours has an expired token. Honest about the limit; nice to have.
+- [ ] **L5. The client's own warning** when the first row hands the login back
+      from the Game Center, if your client launches through it. Nice to have.
 
 ## In the garage
 
@@ -62,7 +94,11 @@ Mark each one done here as you go.
 - [ ] **S5. The third-party settings window**, the sidebar showing the
       unicum.gg entries, one per installed mod.
 - [ ] **S6. The Minimap sub-tab**, the "Minimap labels" dropdown open on its
-      three choices: Vehicle, Player, Vehicle and player.
+      three choices: Vehicle, Player, Vehicle and player. Its second line,
+      "Minimap labels: when", shows in the same shot.
+- [ ] **S7. The Accounts sub-tab**, its one box "Remember the accounts I sign
+      in with" and the tooltip open on it, which is where the page says what
+      is kept and where.
 
 ## Loading into a battle
 
@@ -137,6 +173,7 @@ Mark each one done here as you go.
 | Reload Announcer, 8264 | B10, S4, B11 |
 | Detachment Sort, 8267 | D2, D3, D1 |
 | Player names on Minimap, no page yet | B6, B12, S6, B13, B2 |
+| Account Selector, no page yet | L2, L3, L1, S7, L4 |
 
 The hub takes up to five per page in the gallery, so the first two in each row
 are the ones that have to be right.
