@@ -74,6 +74,17 @@ MINIMAP_NAME_LABELS = ('Vehicle', 'Player', 'Vehicle and player')
 # own: what is written, and whether it waits for Alt. "Minimap labels: when"
 # rather than the bare "Minimap" the Alt list gave it, which only read as a
 # screen while it stood among four other screens.
+# The orders the detachment member list can open in, in ROOM_SORT_CHOICES
+# order. The four middle ones are the client's own, named here in English
+# because this window is: the room's own dropdown shows them in the player's
+# language, through the client's own strings (skirmish/sorting.py labels()).
+# "By unicum.gg rating" reads "By 30d WNX" in the room, after the rating the
+# player chose, which no static label here can follow.
+ROOM_SORT_LABELS = ('Last one I picked', "The game's own order", 'By vehicle',
+                    'By status', 'By name', 'By unicum.gg rating', 'By personal rating')
+
+ROOM_SORT_LABEL = 'Order the member list opens in'
+
 MINIMAP_NAME_LABEL = 'Minimap labels'
 MINIMAP_WHEN_LABEL = 'Minimap labels: when'
 

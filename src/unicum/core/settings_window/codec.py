@@ -10,14 +10,14 @@ from __future__ import absolute_import
 import logging
 
 from unicum.core.settings import (AVERAGED, BATTLE_CHAT_CHOICES, EXTRAS,
-                             METRICS, MINIMAP_NAME_CHOICES, MODES,
+                             METRICS, MINIMAP_NAME_CHOICES, MODES, ROOM_SORT_CHOICES,
                              RELOAD_CHOICES, SURFACES,
                              TEXT_SIZE_CHOICES, WINDOWS)
 from unicum.core.settings_window.labels import (_ALT_KEYS, _ALT_SCREENS,
                                            _MENU_KEYS, _SURFACE_LABELS,
                                            CARD_VAR, HIDE_BATTLES_VAR,
                                            HIDE_VAR,
-                                           MINIMAP_NAME_LABELS,
+                                           MINIMAP_NAME_LABELS, ROOM_SORT_LABELS,
                                            RELOAD_LABELS, SHOW_CHOICES,
                                            TEAM_CHOICES, WHEN_CHOICES)
 from unicum.core.settings import FIGURE_CHOICES, FIGURED
@@ -112,6 +112,7 @@ def to_window(values, card_shown=True, loadouts_hidden=False, battles_hidden=Fal
               'measurePerformance': values['measurePerformance'],
               'autoReload': RELOAD_CHOICES.index(values['autoReload']),
               'minimapNames': MINIMAP_NAME_CHOICES.index(values['minimapNames']),
+              'roomSort': ROOM_SORT_CHOICES.index(values['roomSort']),
               'twitchChannel': values['twitch']['channel'],
               'twitchBattle': BATTLE_CHAT_CHOICES.index(values['twitch']['battle']),
               'twitchPanelText': TEXT_SIZE_CHOICES.index(values['twitch']['panelText']),
@@ -147,6 +148,9 @@ def from_window(raw):
     labelled = _index(raw.get('minimapNames'), MINIMAP_NAME_CHOICES)
     if labelled is not None:
         changes['minimapNames'] = MINIMAP_NAME_CHOICES[labelled]
+    ordered = _index(raw.get('roomSort'), ROOM_SORT_CHOICES)
+    if ordered is not None:
+        changes['roomSort'] = ROOM_SORT_CHOICES[ordered]
     context_menu = dict((key, bool(raw[_menu_key(key)])) for key in _MENU_KEYS
                         if isinstance(raw.get(_menu_key(key)), bool))
     if context_menu:

@@ -19,6 +19,7 @@ from unicum.core.settings_window.labels import (BATTLE_CHAT_LABEL, BATTLE_CHAT_L
                                                 RESET_VAR, RESULTS_FIGURES_LABEL, TEXT_SIZE_LABELS)
 from unicum.core.settings_window.page import (EXTRAS, FIGURE_LABELS, MAX_FLAGS, METRICS,
                                               MINIMAP_NAME_LABEL, MINIMAP_NAME_LABELS,
+                                              ROOM_SORT_LABEL, ROOM_SORT_LABELS,
                                               MINIMAP_WHEN_LABEL, MODES, RELOAD_LABELS,
                                               SHOW_CHOICES, TEAM_CHOICES, WHEN_CHOICES, WINDOWS,
                                               _ALT_SCREENS, _EXTRA_LABELS, _GARAGE_SURFACES,
@@ -144,6 +145,14 @@ def native_page(values, channel=u'', linked=False, card_shown=True,
         tab(u'Reload')
         group(0, u'Announce your reload')
         dropdown(u'Announce reloading', 'autoReload', RELOAD_LABELS)
+
+    # Its own sub-tab, and the mod's first setting: until now it had none at
+    # all, so a player who installed it alone had a unicum.gg tab with nothing
+    # of theirs in it.
+    if has('skirmish'):
+        tab(u'Detachment')
+        group(0, u'The detachment member list')
+        dropdown(ROOM_SORT_LABEL, 'roomSort', ROOM_SORT_LABELS)
 
     # Its own sub-tab, where both of its lines used to sit in the Statistics
     # one: that tab is not drawn without the ratings archive, so a player who

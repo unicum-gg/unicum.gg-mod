@@ -17,6 +17,7 @@ from unicum.core.settings.defaults import (_RATED_BY_DEFAULT, _TWITCH_CHANNEL,
                                       EXTRAS, FIGURE_CHOICES, FIGURED,
                                       MAX_FLAGS, MAX_PANEL, METRICS,
                                       MIN_PANEL, MINIMAP_NAME_CHOICES, MODES,
+                                      ROOM_SORT_CHOICES,
                                       RELOAD_CHOICES, SURFACES,
                                       TEXT_SIZE_CHOICES, WINDOWS)
 
@@ -33,6 +34,10 @@ def _reload_choice(raw):
 def _minimap_names(raw):
     """The minimap label choice, falling back to the client's own."""
     return raw if raw in MINIMAP_NAME_CHOICES else DEFAULTS['minimapNames']
+
+def _room_sort(raw):
+    """The order the detachment list opens in, falling back to the player's own."""
+    return raw if raw in ROOM_SORT_CHOICES else DEFAULTS['roomSort']
 
 def _battle_chat(twitch):
     """Where the Twitch chat shows in battle.
@@ -70,6 +75,7 @@ def validate(raw):
         'tankButton': _bool(raw.get('tankButton'), DEFAULTS['tankButton']),
         'autoReload': _reload_choice(raw.get('autoReload')),
         'minimapNames': _minimap_names(raw.get('minimapNames')),
+        'roomSort': _room_sort(raw.get('roomSort')),
     }
     alt_only = raw.get('altOnly') if isinstance(raw.get('altOnly'), dict) else {}
     values['altOnly'] = dict((key, _bool(alt_only.get(key), default))

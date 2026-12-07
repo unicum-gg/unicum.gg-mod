@@ -102,6 +102,10 @@ class Settings(object):
         """What the minimap writes beside a vehicle: one of MINIMAP_NAME_CHOICES."""
         return self._values['minimapNames']
 
+    def room_sort(self):
+        """The order a detachment list opens in: 'last', or one of ROOM_SORT_CHOICES."""
+        return self._values['roomSort']
+
     def shows_auto_reload(self):
         """Whether reloads are announced at all."""
         return self._values['enabled'] and self._values['autoReload'] != 'off'

@@ -190,6 +190,13 @@ DEFAULTS = dict({
     # again erases the file rather than only stopping new entries; see
     # accounts/store.py.
     'accounts': {'remember': False},
+    # The order a freshly opened detachment member list starts in.
+    #
+    # 'last' is the mod as it shipped: whatever the player picked, kept
+    # across sessions in mods/configs/unicum/room_sort.json. Any other value
+    # pins an order, and pinning one IS the "do not remember mine" switch,
+    # which is why there is no second box for it.
+    'roomSort': 'last',
 }, **dict((surface, _surface(surface)) for surface in SURFACES))
 
 # What is announced: nothing, every reload, or only an autoloader's.
@@ -202,6 +209,13 @@ RELOAD_CHOICES = ('off', 'all', 'magazine')
 # or add to it, and only where the client was already going to write something,
 # so turning the game's labels off still turns ours off.
 MINIMAP_NAME_CHOICES = ('vehicle', 'player', 'both')
+
+# The order the detachment member list opens in: 'last' for the one the
+# player chose, then the six the room's own dropdown offers, in its order
+# (skirmish/sorting.py MODES). 'score' is the rating chosen in the settings
+# and leaves the room's dropdown when the room shows no rating, so a pin on
+# it falls back rather than selecting an entry that is not there.
+ROOM_SORT_CHOICES = ('last', 'default', 'vehicle', 'status', 'name', 'score', 'rating')
 
 # Where the Twitch chat shows in battle. 'chat' is the battle chat carrying
 # the messages, which is what the checkbox this replaces did; 'window' is the

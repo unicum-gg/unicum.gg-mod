@@ -19,9 +19,14 @@ Sorting moves what you see on screen and nothing else. Each seat keeps its own n
 - The unicum.gg core, which ships inside this archive.
 - For the "By rating" order to have numbers to sort by, the unicum.gg Statistics archive, which is what fetches the members' ratings. Without it the entry is still offered but the rows stay in seat order.
 
+**Settings**
+
+One dropdown in the unicum.gg tab of the game's own settings window: **Order the member list opens in**.
+
+It starts on **Last one I picked**, which is what the mod has always done. Pin one of the six orders instead and every room opens there; your own is kept while a pin is on, and comes back when you drop it.
+
 **Honest limits**
 
-- It has no settings of its own. The order you pick is remembered from the dropdown itself.
 - Which rating the rating order uses, and whether it is offered at all, is governed by the Statistics settings. Set the skirmish room to show no rating and that entry leaves the menu.
 - The two added orders are English only. The game's own four are shown in your language, because those names are read from the client's own translations.
 - Only the fifteen member seats are sorted. The volunteers list beside them is left alone.
@@ -29,7 +34,7 @@ Sorting moves what you see on screen and nothing else. Each seat keeps its own n
 
 **What it sends**
 
-- Nothing. It opens no connection and contains no network code at all. The only thing it writes anywhere is one small local file holding the name of the order you picked.
+- Nothing. It opens no connection and contains no network code at all. The only things it writes anywhere are one small local file holding the name of the order you picked, and your settings.
 - The unicum.gg core ships inside this archive and is not optional. The core does send the battles this client plays, your vehicle setups and the replay file the client already wrote, which is what puts them on your unicum.gg page.
 
 **Fair play**

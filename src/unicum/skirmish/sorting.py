@@ -82,10 +82,29 @@ class RoomSort(object):
         except Exception:
             chosen = getattr(view, 'sortMode', None)
         if not chosen:
-            view.sortMode = self._mode
+            view.sortMode = self._opening()
         elif chosen != self._mode and chosen in MODES:
             self._mode = chosen
             self._save()
+
+    def _opening(self):
+        """The order a freshly opened room starts in.
+
+        'last' is the mod as it shipped: the player's own choice, kept in
+        room_sort.json. Anything else is pinned from the settings window and
+        wins over the file WITHOUT erasing it, so turning the pin off again
+        finds their order where they left it.
+
+        A pin on 'score' is dropped when the room shows no rating: that entry
+        is not in the dropdown then (`labels`), and selecting an index that
+        is not there would leave the list in no order at all.
+        """
+        wanted = self._settings.room_sort()
+        if wanted == 'last' or wanted not in MODES:
+            return self._mode
+        if wanted == 'score' and not self._settings.label('skirmishRoom'):
+            return self._mode
+        return wanted
 
     def _load(self):
         try:

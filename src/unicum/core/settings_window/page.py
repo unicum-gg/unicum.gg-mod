@@ -23,6 +23,7 @@ from unicum.core.settings_window.labels import (_ALT_SCREENS, _CHOICE_WIDTH,
                                            HIDE_VAR, LINKS,
                                            MEASURE_LABEL, MINIMAP_NAME_LABEL,
                                            MINIMAP_NAME_LABELS, MINIMAP_WHEN_LABEL,
+                                           ROOM_SORT_LABEL, ROOM_SORT_LABELS,
                                            REMEMBER_LABEL, _REMEMBER_TOOLTIP,
                                            RELOAD_LABELS, RESET_BUTTON, RESET_LABEL,
                                            FIGURE_LABELS, FIGURES_LABEL,
@@ -305,6 +306,16 @@ def template(values, channel=u'', linked=False, card_shown=True,
                            "it. The Glitch and the viewer badges are images and keep their own size."
                            "{/BODY}"),
         ])
+    if has('skirmish'):
+        garage.append(_heading(templates, 'Detachment'))
+        garage.append(
+            choice(ROOM_SORT_LABEL, 'roomSort', ROOM_SORT_LABELS,
+                   tooltip='{HEADER}' + ROOM_SORT_LABEL + '{/HEADER}{BODY}Which order a detachment member '
+                           'list is in when it opens. Last one I picked is the mod as it was: your choice is '
+                           'remembered and put back every time the client rebuilds the list. Pin an order '
+                           'instead and every room starts there. By unicum.gg rating reads after the rating '
+                           'you chose, and is skipped when the room shows no rating.{/BODY}'))
+
     if has('reload'):
         battle.extend([
             choice('Announce reloading', 'autoReload', RELOAD_LABELS,

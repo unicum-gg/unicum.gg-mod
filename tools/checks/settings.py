@@ -396,7 +396,7 @@ def check_settings_window():
                         if line.startswith(u'tab\t')]
     check('the settings tab draws one sub-tab per mod it knows',
           [line[1] for line in lines if line[0] == u'tab']
-          == [u'Main', u'Statistics', u'Twitch', u'Reload', u'Minimap', u'Accounts'])
+          == [u'Main', u'Statistics', u'Twitch', u'Reload', u'Detachment', u'Minimap', u'Accounts'])
     # The point of the split, and what a player with one archive sees: the
     # core's own sub-tab and that mod's, and not the three others' options.
     alone = native_page(values, installed={'core', 'reload'})
@@ -413,7 +413,7 @@ def check_settings_window():
           and any(line.startswith(u'checkbox\taccountCard\t') for line in alone.split(u'\n')))
     flags = [line for line in lines if line[0] == u'dropdown' and line[1] == u'maxFlags'][0]
     check('a dropdown carries its index, its offset and its options',
-          flags[3:] == [u'1', u'1', u'1|2|3'] and len([l for l in lines if l[0] == u'dropdown']) == 33)
+          flags[3:] == [u'1', u'1', u'1|2|3'] and len([l for l in lines if l[0] == u'dropdown']) == 34)
     check('a linked Twitch shows its channel, an unlinked one a Connect button',
           [u'text', u'Channel: license__'] in lines
           and [u'button', CONNECT_VAR, u'Channel: not linked', u'Connect'] in
@@ -667,8 +667,8 @@ def check_api_page_follows_products():
                      for key, _linkage, title in PRODUCT_ENTRIES)
         check('the reload announcer is a page of exactly its one setting',
               vars_of(pages['reload']) == {'autoReload'})
-        check('the detachment sort has no setting, so it has no page at all',
-              not (pages['skirmish']['column1'] or pages['skirmish']['column2']))
+        check('the detachment sort is a page of exactly its one setting',
+              vars_of(pages['skirmish']) == {'roomSort'})
         check('and the minimap labels are a page of exactly their two',
               vars_of(pages['minimap']) == {'minimapNames', 'altOnlyMinimap'})
         check('and the account selector a page of exactly its one',

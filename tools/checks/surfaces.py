@@ -324,6 +324,25 @@ def check_room_sort(workdir):
             json.dump({'mode': 'wnx'}, handle)
         check('an order saved under its old name is still read',
               sorting.RoomSort(Session(generation=0), settings, store=store)._mode == 'score')
+
+        # The setting: a pin wins over the saved order, and does not erase it.
+        settings.update({'skirmishRoom': {'rating': True}})
+        pinned = sorting.RoomSort(Session(generation=0), settings, store=store)
+        check('with no pin, the room opens on the order the player picked',
+              pinned._opening() == 'score')
+        settings.update({'roomSort': 'name'})
+        check('a pinned order wins over it', pinned._opening() == 'name')
+        check('and the saved one is untouched, so dropping the pin gives it back',
+              pinned._mode == 'score')
+        settings.update({'roomSort': 'last'})
+        check('which is what dropping the pin does', pinned._opening() == 'score')
+        # 'score' is the one order that leaves the dropdown: pinning it while
+        # the room shows no rating would select an entry that is not there.
+        settings.update({'roomSort': 'score', 'skirmishRoom': {'rating': False}})
+        check('a pin on the rating order is dropped when the room shows none',
+              pinned._opening() == 'score' and pinned._mode == 'score')
+        settings.update({'roomSort': 'vehicle'})
+        check('any other pin still holds without a rating', pinned._opening() == 'vehicle')
     finally:
         session.close()
         views.lobby_view = real_view
