@@ -34,6 +34,7 @@ PRODUCT_ENTRIES = (
     ('reload', LINKAGE + '.reload', u'unicum.gg [Reload]'),
     ('skirmish', LINKAGE + '.skirmish', u'unicum.gg [Skirmish]'),
     ('minimap', LINKAGE + '.minimap', u'unicum.gg [Minimap]'),
+    ('accounts', LINKAGE + '.accounts', u'unicum.gg [Accounts]'),
 )
 LINKAGES = frozenset(linkage for _key, linkage, _title in PRODUCT_ENTRIES)
 

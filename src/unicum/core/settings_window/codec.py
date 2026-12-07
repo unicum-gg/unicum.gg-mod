@@ -119,7 +119,8 @@ def to_window(values, card_shown=True, loadouts_hidden=False, battles_hidden=Fal
               'twitchGarage': values['twitch']['garage'],
               'metric': METRICS.index(values['metric']), 'window': WINDOWS.index(values['window']),
               'winrate': EXTRAS.index(values['winrate']), 'battles': EXTRAS.index(values['battles']),
-              'winrateDecimal': values['winrateDecimal']}
+              'winrateDecimal': values['winrateDecimal'],
+              'rememberAccounts': values['accounts']['remember']}
     for key in _ALT_KEYS:
         window[_alt_key(key)] = 1 if values['altOnly'][key] else 0
     for key in _MENU_KEYS:
@@ -168,6 +169,8 @@ def from_window(raw):
             twitch[key] = TEXT_SIZE_CHOICES[step]
     if twitch:
         changes['twitch'] = twitch
+    if isinstance(raw.get('rememberAccounts'), bool):
+        changes['accounts'] = {'remember': raw['rememberAccounts']}
     if _index(raw.get('metric'), METRICS) is not None:
         changes['metric'] = METRICS[raw['metric']]
     if _index(raw.get('window'), WINDOWS) is not None:

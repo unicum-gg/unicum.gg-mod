@@ -15,7 +15,7 @@ from unicum.core.settings_window.labels import (BATTLE_CHAT_LABEL, BATTLE_CHAT_L
                                                 CONNECT_VAR, FIGURES_LABEL, GARAGE_CHAT_LABEL,
                                                 HIDE_BATTLES_LABEL, HIDE_BATTLES_VAR, HIDE_LABEL,
                                                 HIDE_VAR, LINKS, MEASURE_LABEL, PANEL_TEXT_LABEL,
-                                                RESET_BUTTON, RESET_LABEL,
+                                                REMEMBER_LABEL, RESET_BUTTON, RESET_LABEL,
                                                 RESET_VAR, RESULTS_FIGURES_LABEL, TEXT_SIZE_LABELS)
 from unicum.core.settings_window.page import (EXTRAS, FIGURE_LABELS, MAX_FLAGS, METRICS,
                                               MINIMAP_NAME_LABEL, MINIMAP_NAME_LABELS,
@@ -154,5 +154,13 @@ def native_page(values, channel=u'', linked=False, card_shown=True,
         group(0, u'The labels on the minimap')
         dropdown(MINIMAP_NAME_LABEL, 'minimapNames', MINIMAP_NAME_LABELS)
         dropdown(MINIMAP_WHEN_LABEL, _alt_key('minimap'), WHEN_CHOICES)
+
+    # Its own sub-tab, matching the modsSettingsApi page's own 'Login screen'
+    # section (page.py): what it turns on is the keeping of a sign-in credential,
+    # which deserves to be read, not skimmed past under another mod's heading.
+    if has('accounts'):
+        tab(u'Accounts')
+        group(0, u'Login screen')
+        checkbox(REMEMBER_LABEL, 'rememberAccounts')
 
     return u'\n'.join(line.replace(u'\n', u' ') for line in lines)

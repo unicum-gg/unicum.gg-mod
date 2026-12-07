@@ -12,7 +12,8 @@ from __future__ import absolute_import
 import logging
 
 from unicum.core.settings.defaults import (_RATED_BY_DEFAULT, _TWITCH_CHANNEL,
-                                      AVERAGED, BATTLE_CHAT_CHOICES, DEFAULTS,
+                                      AVERAGED, BATTLE_CHAT_CHOICES,
+                                      DEFAULTS,
                                       EXTRAS, FIGURE_CHOICES, FIGURED,
                                       MAX_FLAGS, MAX_PANEL, METRICS,
                                       MIN_PANEL, MINIMAP_NAME_CHOICES, MODES,
@@ -78,6 +79,9 @@ def validate(raw):
                                  for key, default in DEFAULTS['contextMenu'].items())
     values['measurePerformance'] = _bool(raw.get('measurePerformance'),
                                          DEFAULTS['measurePerformance'])
+    accounts = raw.get('accounts') if isinstance(raw.get('accounts'), dict) else {}
+    values['accounts'] = dict((key, _bool(accounts.get(key), default))
+                              for key, default in DEFAULTS['accounts'].items())
     twitch = raw.get('twitch') if isinstance(raw.get('twitch'), dict) else {}
     values['twitch'] = {'channel': twitch_channel(twitch.get('channel')),
                         'battle': _battle_chat(twitch),

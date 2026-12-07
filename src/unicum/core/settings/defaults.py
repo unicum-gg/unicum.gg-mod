@@ -165,6 +165,17 @@ DEFAULTS = dict({
     # What the minimap writes beside a vehicle: the client's own choice (the
     # vehicle), the player, or both. 'vehicle' leaves the client alone.
     'minimapNames': 'vehicle',
+    # Whether the accounts signed in on this PC are kept, so the login screen
+    # can offer them back (accounts/).
+    #
+    # OFF, and the only setting in this file whose default is not simply "the
+    # pleasant thing". What it keeps is a relogin token per account, which is
+    # a credential: a player has to have asked for that, once, where they can
+    # see what they are asking for -- which is the settings window, since the
+    # login form is the client's and no place to put an offer. Turning it off
+    # again erases the file rather than only stopping new entries; see
+    # accounts/store.py.
+    'accounts': {'remember': False},
 }, **dict((surface, _surface(surface)) for surface in SURFACES))
 
 # What is announced: nothing, every reload, or only an autoloader's.

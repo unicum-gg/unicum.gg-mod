@@ -23,6 +23,7 @@ from unicum.core.settings_window.labels import (_ALT_SCREENS, _CHOICE_WIDTH,
                                            HIDE_VAR, LINKS,
                                            MEASURE_LABEL, MINIMAP_NAME_LABEL,
                                            MINIMAP_NAME_LABELS, MINIMAP_WHEN_LABEL,
+                                           REMEMBER_LABEL, _REMEMBER_TOOLTIP,
                                            RELOAD_LABELS, RESET_BUTTON, RESET_LABEL,
                                            FIGURE_LABELS, FIGURES_LABEL,
                                            RESULTS_FIGURES_LABEL,
@@ -249,6 +250,13 @@ def template(values, channel=u'', linked=False, card_shown=True,
         garage.extend(core_account)
         garage.extend(core_garage)
         garage.extend(core_links)
+    if has('accounts'):
+        # Its own section rather than a line under General, because what it
+        # turns on is the keeping of a credential and that deserves to be
+        # read, not skimmed past. The login form itself is the client's and
+        # no place to put an offer, so this box is the offer.
+        garage.append(_heading(templates, 'Login screen'))
+        garage.append(checkbox(REMEMBER_LABEL, 'rememberAccounts', tooltip=_REMEMBER_TOOLTIP))
     if has('twitch'):
         garage.append(_heading(templates, 'Twitch'))
         garage.extend([
