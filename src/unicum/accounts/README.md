@@ -49,6 +49,21 @@ It is **off** when you install it, and nothing at all is written until you turn 
 
 It touches nothing in a battle and reveals nothing about anybody. It fills in a login form, with a ticket the game issued to this PC, through the game's own sign-in call.
 
+**More from unicum.gg**
+
+- [The full pack](https://wgmods.net/7928/)
+- [Statistics](https://wgmods.net/8265/)
+- [Twitch](https://wgmods.net/8266/)
+- [Reload Announcer](https://wgmods.net/8264/)
+- [Detachment Sort](https://wgmods.net/8267/)
+- [Player names on Minimap](https://wgmods.net/8311/)
+
+Links
+[Website](https://unicum.gg)
+[Discord](https://discord.gg/Hqbfb8YPbU)
+[Source code](https://github.com/unicum-gg/unicum.gg-mod)
+[Support the project](https://unicum.gg/support)
+
 ## Installation
 
 1. Unzip the archive into your World of Tanks folder. Everything it holds goes into mods/{client}/.

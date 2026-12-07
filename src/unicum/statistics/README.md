@@ -53,7 +53,11 @@ Public statistics only: nothing about enemy positions, reload timers, or anythin
 
 **More from unicum.gg**
 
-- [The full pack](https://wgmods.net/7928/): every unicum.gg mod in a single install
+- [The full pack](https://wgmods.net/7928/)
+- [Twitch](https://wgmods.net/8266/)
+- [Reload Announcer](https://wgmods.net/8264/)
+- [Detachment Sort](https://wgmods.net/8267/)
+- [Player names on Minimap](https://wgmods.net/8311/)
 
 Links
 [Website](https://unicum.gg)

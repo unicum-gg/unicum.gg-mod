@@ -16,6 +16,13 @@ links; with `--public` a page is listed only once an unauthenticated read can
 see it. Run it again when the drafts are approved and the pack picks them up by
 itself.
 
+THE HUB'S CEILING. A description stops at about 3000 characters, and past it
+the hub keeps the old text and says nothing -- no error, no truncation
+visible in the form. So this writes the link NAMES and not the sentence each
+BLURB holds: with the sentences the block costs 222 characters and pushes
+every page over; without them it costs 75. `statistics` and `twitch` are over
+on their own text, by about 1200, and no change here reaches that.
+
 `--check` is a dry run and no more than that: it prints what each README would
 become and returns 0 even when that differs from what the README holds. Giving
 it teeth would be meaningless, because what a README "should" carry depends on
@@ -99,8 +106,18 @@ def block(for_key, only_public=False):
             raise SystemExit('%s has a hub page (%d) and no BLURB entry in '
                              'tools/hub_links.py: add the short name and the one '
                              'line every other page will link it by.' % (key, mod.hub))
-        name, what = BLURB[key]
-        lines.append('- [%s](https://wgmods.net/%d/): %s' % (name, mod.hub, what))
+        name, _what = BLURB[key]
+        # The name alone, because the hub's description field stops at about
+        # 3000 characters and silently drops anything longer -- no error, the
+        # old text simply stays. Measured on 8311 the day this was written:
+        # 3018 saved, 3188 did not. With `what` on each line the block costs
+        # 222 characters and every one of the five pages lands just over;
+        # without it, it costs 75 and four of the five fit.
+        #
+        # `what` stays in BLURB: it is the one line that says what each mod
+        # is, the covers and the notes read it, and it goes back on these
+        # lines the day the descriptions have the room.
+        lines.append('- [%s](https://wgmods.net/%d/)' % (name, mod.hub))
     return '\n'.join(lines) if len(lines) > 2 else ''
 
 

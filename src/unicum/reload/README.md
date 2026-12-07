@@ -38,7 +38,11 @@ It presses a button the game already gives you, on your own vehicle, with the ga
 
 **More from unicum.gg**
 
-- [The full pack](https://wgmods.net/7928/): every unicum.gg mod in a single install
+- [The full pack](https://wgmods.net/7928/)
+- [Statistics](https://wgmods.net/8265/)
+- [Twitch](https://wgmods.net/8266/)
+- [Detachment Sort](https://wgmods.net/8267/)
+- [Player names on Minimap](https://wgmods.net/8311/)
 
 Links
 [Website](https://unicum.gg)
