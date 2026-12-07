@@ -13,14 +13,28 @@ through resources.py is there.
 
 WHY IT TAKES MORE THAN ONE PATH
 
-A release is no longer one archive. It is a core plus one archive per mod
-(tools/mods.py), and `gg.unicum_<version>.wotmod` means the core and nothing
-else. So this takes one or more paths, `dist/mods/*.wotmod` included, and asks
-two different questions of them: of each archive on its own, whether it holds
-exactly what its mod ships and nothing another archive ships; and of all of
-them together, whether the INSTALL they make comes up, extracted into one tree
-the way ResMgr merges them in the client. One path still works, which is the
-common case while a single mod is being rebuilt.
+A release is no longer one archive. It is a core plus one archive per mod that
+ships (tools/mods.py), and `gg.unicum_<version>.wotmod` means the core and
+nothing else. So this takes one or more paths, `dist/mods/*.wotmod` included,
+and asks two different questions of them: of each archive on its own, whether
+it holds exactly what its mod ships and nothing another archive ships; and of
+all of them together, whether the INSTALL they make comes up, extracted into
+one tree the way ResMgr merges them in the client. One path still works, which
+is the common case while a single mod is being rebuilt.
+
+WHAT A RELEASE MAY NOT CARRY
+
+A mod in development reaches no player (`mods.IN_DEVELOPMENT`, restyle today),
+and this is the gate that makes that stick: `_check_development` refuses a run
+that mixes an unfinished archive into a set that otherwise reads as a release,
+which is what `dist/mods/*.wotmod` is in the CI. It does not refuse the archive
+itself, because an unfinished mod is real code that wants testing exactly as a
+player would receive it: handed over alone, or with the core beside it so that
+there is something to run, it gets the whole check and a line saying that no
+release carries it. So "what ships" is the yardstick wherever this file asks
+what a release should hold, and the whole manifest is still the yardstick
+wherever it asks which mod a file belongs to -- an archive in development is
+checked against its own mod, not against nothing.
 
 NOTHING HERE LISTS WHAT A MOD SHIPS
 
@@ -245,6 +259,14 @@ def _assets():
     Everything a mod is given, it ships. There is no third answer for files
     that are claimed and then left out: the one that used to need it is now in
     `mods.NOT_SHIPPED`, where a build input belongs.
+
+    Over the whole of `mods.MODS`, deliberately, and not `mods.shipped()`: this
+    answers "which mod ships this file", which a mod in development has an
+    answer to like any other. Restricting it would cost two things at once --
+    an unfinished archive's own files (build/restyle, 5 SWFs today) would go
+    unchecked, and the same files turning up in a SHIPPING archive would be
+    reported as belonging to no mod rather than to the one they belong to.
+    Whether a release may carry that mod is `_check_development`'s question.
     """
     placed, absent = {}, []
     for key in mods.MODS:
@@ -323,6 +345,11 @@ def _read(path):
     manager read, and from the file name only as a fallback: an archive renamed
     by hand is still the mod its meta.xml claims, and the two are checked
     against each other afterwards.
+
+    Read against the whole manifest, a mod in development included: an archive
+    of one must come back as the mod it is, so that `_check_development` can
+    say "this is in development" rather than "this is no mod in tools/mods.py",
+    which is the refusal a typo earns and says nothing about what to do next.
     """
     with zipfile.ZipFile(path) as handle:
         names = set(handle.namelist())
@@ -340,6 +367,58 @@ def _read(path):
         raise SystemExit('%s says it is "%s", which is no mod in tools/mods.py'
                          % (path, declared.group(1) if declared else named))
     return Archive(path=path, names=names, key=key, version=version, meta=meta)
+
+
+def _check_development(archives):
+    """No archive given is a mod in development, unless the run is plainly no release.
+
+    WHY A FAIL AND NOT A WARNING, AND WHY NOT ALWAYS
+
+    `mods.IN_DEVELOPMENT` is the one status a release has to obey, so the only
+    question here is what counts as a release. A run that carries a SHIPPING
+    MOD's archive is one: `dist/mods/*.wotmod` out of the CI is exactly that
+    set, and `tools/publish_hub.py` reads the same folder to decide what to
+    upload, so an unfinished archive sitting in it is one glob away from a
+    player. That fails, and the message is the one place that can say what to
+    ask for instead, so it says it.
+
+    A run carrying nothing but unfinished archives and the core is not a
+    release, and failing it would cost the one thing the status is meant to
+    leave alone: build_mods.py still builds a mod in development, because
+    unfinished code wants testing exactly as a player would receive it, and the
+    developer who then checks it -- alone, or with the core beside it, which is
+    the only way anything runs at all -- has to get a verdict rather than a
+    lecture. Those runs get an `ok` that names the status and go on to the
+    whole check. The core is let in because it is no mod a player chooses:
+    every mod requires it, so "the core and the one I am working on" is a
+    workbench, not a release.
+
+    What is deliberately not on offer is dropping the archive from the run and
+    checking the rest. A gate that quietly excuses the unfinished mod is how it
+    stays unfinished, and it would also turn a release build that wrongly
+    carried one into a run that passes while saying nothing.
+    """
+    dev = [archive.key for archive in archives if not mods.ships(archive.key)]
+    if not dev:
+        held = [key for key in mods.MODS if not mods.ships(key)]
+        check('no archive given is a mod in development%s'
+              % (' (%s, held back)' % ', '.join(held) if held else ', and none is declared'),
+              True)
+        return
+    names, verb = ', '.join(dev), 'is' if len(dev) == 1 else 'are'
+    # The core does not make a run a release; another mod's archive does.
+    release = sorted(set(archive.key for archive in archives
+                         if archive.key != 'core' and mods.ships(archive.key)))
+    if release:
+        label = ('%s %s in development and reaches no player, and this run is a release: it '
+                 'carries %s too. Name the archives that ship rather than the whole folder (%s), '
+                 'or take %s out of mods.IN_DEVELOPMENT in tools/mods.py the day it goes out'
+                 % (names, verb, ', '.join(release), ', '.join(mods.shipped()), names))
+    else:
+        label = ('%s %s in development, so this run is no release: checked here, because it is '
+                 'built and tested as a player would receive it, but nothing ships it'
+                 % (names, verb))
+    check(label, not release)
 
 
 def _check_archive(archive, assets, owned):
@@ -465,9 +544,10 @@ def _check_running(loaded, keys, res, workdir):
               % (key, getattr(entry, 'CORE_API', None), unicum.API),
               getattr(entry, 'CORE_API', 0) <= unicum.API)
     # Not `set(mods.MODS)` any more: what comes up is what this run was handed,
-    # which for the whole of dist/mods is every mod and for one mod's archive
-    # beside the core's is two. The expected set is the archives', so a mod
-    # added later is covered without touching this line.
+    # which for the whole of dist/mods is every mod that ships and for one
+    # mod's archive beside the core's is two. The expected set is the
+    # archives', so a mod added later -- or held back as one in development --
+    # is covered without touching this line.
     check('every archive given is installed, and nothing else (%s)'
           % ', '.join(sorted(unicum.installed())), unicum.installed() == keys)
 
@@ -528,8 +608,8 @@ def _check_install(archives, said):
         sys.path.insert(0, os.path.join(res, 'scripts', 'client'))
 
         # In the order the client MOUNTS the archives, which is alphabetical
-        # and measured (tools/mods.py). The core's file name sorts LAST of the
-        # seven, '.' coming before '_', so this is the hard case every run:
+        # and measured (tools/mods.py). The core's file name sorts LAST of
+        # them all, '.' coming before '_', so this is the hard case every run:
         # every mod's entry point runs before the core's own.
         loaded, keys = [], set(archive.key for archive in archives)
         for archive in sorted(archives, key=lambda one: os.path.basename(one.path)):
@@ -559,6 +639,12 @@ def main():
     order = list(mods.MODS)
     archives = sorted((_read(path) for path in paths), key=lambda one: order.index(one.key))
 
+    # FIRST, before anything is extracted or imported: it is the only check
+    # here whose answer can be "these files must not go out at all", and the
+    # verdict a reader needs at the top of the run rather than after six
+    # archives' worth of ok lines.
+    _check_development(archives)
+
     # A release is one version, and mixing them is how a player ends up with a
     # 0.12.0 core under a 0.13.0 mod: the core arrives in every mod's zip at
     # the same path, so the last one unzipped wins. Asked only of more than
@@ -571,9 +657,16 @@ def main():
         print(os.path.basename(archive.path))
         _check_archive(archive, assets, owned)
     _check_install(archives, said)
-    # check() exits on the first failure.
-    print('\n%d archive%s, release check passed'
-          % (len(archives), '' if len(archives) == 1 else 's'))
+    # check() exits on the first failure. The last line does not say "release
+    # check passed" over a run that carried an unfinished mod, because that is
+    # the line somebody quotes as proof a build is good to go out.
+    dev = [archive.key for archive in archives if not mods.ships(archive.key)]
+    verdict = 'release check passed'
+    if dev:
+        verdict = ('checked; %s %s in development, so this is no release'
+                   % (' and '.join(dev), 'is' if len(dev) == 1 else 'are'))
+    print('\n%d archive%s, %s'
+          % (len(archives), '' if len(archives) == 1 else 's', verdict))
 
 
 if __name__ == '__main__':

@@ -151,6 +151,42 @@ MODS = collections.OrderedDict((mod.key, mod) for mod in (
     ),
 ))
 
+#: Mods that are not finished, and so reach no player.
+#:
+#: A status of its own, because the two facts this repo already carried are
+#: different ones. `hub=None` says a mod has no page yet, which a finished mod
+#: can be waiting for; `config.DISABLED_MODS`, out of a developer's gitignored
+#: `local_settings.py`, says one machine is not loading it today. Neither says
+#: "not ready for players", and that is the one a release has to obey.
+#:
+#: It is a set here rather than a field on `Mod` because it says the same kind
+#: of thing as `NOT_SHIPPED` and `UNSHIPPED` just below -- what does not go out
+#: -- and because it is read in one glance. The build of the pack leaves these
+#: out, the release check fails if one is in a release, and the hub tools skip
+#: them; `tools/release.py` keeps a commit that only touches one of them out of
+#: the player notes, since announcing work nobody receives is worse than
+#: announcing nothing.
+#:
+#: Nothing else changes for them. They are still built one archive at a time,
+#: because a mod in development is real code that wants testing exactly as a
+#: player would receive it; they still answer to `checks/boundaries.py`; and
+#: the developer install reads `src/` whole, so one keeps running here.
+IN_DEVELOPMENT = frozenset(['restyle'])
+
+#: The developer-side half of a mod: folders outside `src/` that are its work
+#: and that ship nothing.
+#:
+#: Only the release notes read this, and they need it. `owns` places what runs
+#: and `SHIPS` places what travels; neither can speak for a folder that does
+#: neither, and the restyle has one, because its five libraries are drawn and
+#: audited in `dev/redesign/` rather than written as code under `src/`.
+#:
+#: Measured on the span that becomes 0.13.0, where the restyle is the bulk of
+#: the work: reading `src/` alone recognises 13 of its commits, and 33 more
+#: would have been announced to players as changes to a mod they cannot
+#: install. With this, 46.
+WORKSHOP = {'restyle': ('dev/redesign',)}
+
 #: Files that belong to no mod and are not meant to ship.
 #:
 #: `local_settings.py` is a developer's own overrides, gitignored, read the way
@@ -300,6 +336,46 @@ _UNDECLARED = set(MODS) - set(SHIPS)
 if _UNDECLARED:
     raise AssertionError('no SHIPS entry for %s; use () to say it ships nothing'
                          % ', '.join(sorted(_UNDECLARED)))
+
+#: The same arithmetic for the development status: a key naming no mod would
+#: hold nothing back, and silently.
+_NO_SUCH = (IN_DEVELOPMENT | set(WORKSHOP)) - set(MODS)
+if _NO_SUCH:
+    raise AssertionError('IN_DEVELOPMENT or WORKSHOP names no such mod: %s'
+                         % ', '.join(sorted(_NO_SUCH)))
+
+#: And the one thing the two statuses may never say at once. A public page is a
+#: promise a player can act on, so a mod that reaches nobody must not have one;
+#: the day it ships, the page comes with it and this line is what asks.
+_PROMISED = sorted(key for key in IN_DEVELOPMENT if MODS[key].hub is not None)
+if _PROMISED:
+    raise AssertionError('in development and still carrying a hub page: %s; a page nobody '
+                         'can install from is a promise this cannot keep' % ', '.join(_PROMISED))
+
+
+def workshop(path):
+    """The mod whose developer-side half a repo-relative path belongs to, or None."""
+    path = path.replace(os.sep, '/')
+    for key, folders in WORKSHOP.items():
+        for folder in folders:
+            if path == folder or path.startswith(folder + '/'):
+                return key
+    return None
+
+
+def ships(key):
+    """Whether this mod reaches players, which is every mod but the unfinished ones.
+
+    Asked rather than tested against `IN_DEVELOPMENT` at eight call sites, so
+    that the day the status grows a second reason -- a mod pulled for a client
+    that broke it, say -- there is one place to teach.
+    """
+    return key not in IN_DEVELOPMENT
+
+
+def shipped():
+    """The keys that go out, in the manifest's own order."""
+    return [key for key in MODS if ships(key)]
 
 
 def shipper(path):

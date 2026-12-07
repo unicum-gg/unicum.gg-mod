@@ -18,6 +18,14 @@ person at a logged-in machine can fix it. That is the most this hub allows, and
 it is enough: the failure this prevents is not "the text is briefly stale", it
 is "nobody noticed for three client versions".
 
+A mod still IN DEVELOPMENT has no page here at all, and asking for one by name
+is answered with that reason rather than "no page yet": `mods.py` refuses to
+let an unfinished mod carry a hub id, so no amount of waiting makes a page
+appear -- shipping it is what does. Without `--mod` they are simply left out of
+the list, which is deliberate too: this check already prints four lines about
+pages the hub does not serve publicly, and a fifth about a mod no player can
+install would push a genuine drift further down the screen.
+
 `{client}` in a README is replaced by the client version of the newest
 PUBLISHED version on that page, so the install guide describes the file the
 page actually serves rather than a number somebody typed once. That is the
@@ -35,7 +43,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import hub_text  # noqa: E402
-from mods import MODS, SRC  # noqa: E402
+import mods  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 BASE = 'https://wgmods.net'
@@ -64,7 +72,7 @@ def call(url, method='GET', body=None, session=None, csrf=None):
 
 def readmes(mod):
     """Every README of one mod, by language code: {'en': Path, 'ru': Path}."""
-    folder = REPO / SRC / 'unicum' / ('core' if mod.key == 'core' else mod.key)
+    folder = REPO / mods.SRC / 'unicum' / ('core' if mod.key == 'core' else mod.key)
     found = {}
     if (folder / 'README.md').is_file():
         found['en'] = folder / 'README.md'
@@ -253,8 +261,24 @@ def main():
     parser.add_argument('--mod', help='one mod key, default every published one')
     args = parser.parse_args()
 
-    wanted = [p for p in MODS.values()
-              if p.hub and (args.mod is None or p.key == args.mod)]
+    # Asked for by name, a mod in development gets the true reason instead of
+    # the generic line below. The two are not the same answer: "no page yet"
+    # invites someone to go and make one, and `mods.py` refuses to let an
+    # unfinished mod have one at all. Answered first, before the list is built,
+    # because once it is built this mod is simply absent from it.
+    if args.mod in mods.MODS and not mods.ships(args.mod):
+        print('%-11s in development, so it has no page: nothing to compare, '
+              'nothing to pull, nothing to send until it ships' % args.mod)
+        return 0
+
+    # Two different facts, and this means both of them: `ships` is "a player
+    # can install it", `hub` is "there is a page to compare it against".
+    # `mods.py` keeps the two in step -- it asserts that a mod in development
+    # carries no page -- so the first test changes nothing measurable today. It
+    # is written anyway, because the day they can differ this already reads the
+    # fact it meant rather than the one that happened to imply it.
+    wanted = [p for p in mods.MODS.values()
+              if mods.ships(p.key) and p.hub and (args.mod is None or p.key == args.mod)]
     if not wanted:
         print('no mod has a hub page yet' if args.mod is None
               else 'no mod %r with a hub page' % args.mod)

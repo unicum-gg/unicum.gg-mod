@@ -1,4 +1,4 @@
-"""Build the release: every mod's archive, and the pack a player downloads.
+"""Build the release: the archive of every mod that ships, and the pack.
 
     python tools/build_release.py --version 1.0.0
 
@@ -14,6 +14,18 @@ imports its `build_all` rather than holding a second copy of the staging, the
 member list or the meta.xml -- and they stay on disk under dist/mods/, where
 tools/publish_hub.py reads them for the per-mod pages.
 
+WHAT A RELEASE LEAVES OUT
+
+Not every mod in the manifest reaches players: `mods.IN_DEVELOPMENT` names the
+unfinished ones, and this script builds `mods.shipped()` and nothing else. It
+holds back the ARCHIVE as well as the zip entry, which is the part worth
+saying out loud: the CI reads `dist/mods/*.wotmod` as the release it checks
+(tools/release_check.py takes that glob), so an unshippable archive left in
+that folder by the very tool that builds a release would stop the glob
+describing the release. Building a mod in development is tools/build_mods.py's
+job, and it still builds every one, because unfinished code is real code that
+wants testing exactly as a player would receive it.
+
 ONE NAME, ONE ARTEFACT
 
 Through 0.12.0 this built a FAT gg.unicum_<version>.wotmod: all seven mods in
@@ -21,7 +33,7 @@ one 413-file archive, carrying the same file name and the same <id> as the
 core's own archive from build_mods.py. Two different files called the
 same thing, so which one a player had depended on which build they downloaded
 from where. `gg.unicum_<version>.wotmod` now means the CORE and nothing else,
-everywhere, and the pack is this zip: the same seven archives a player would
+everywhere, and the pack is this zip: the same archives a player would
 otherwise collect page by page.
 
 It is also the shape that fixes a mod that could not work. The fat archive
@@ -82,16 +94,17 @@ NAME = 'unicum.gg'
 
 
 def pack(built: dict, version: str, client: str) -> Path:
-    """The zip a player unzips into the game folder: every archive, and openwg.
+    """The zip a player unzips into the game folder: every shipped archive, and openwg.
 
     Deflated, unlike the archives inside it: ZIP_STORED is what the CLIENT
     demands of a .wotmod's own members (it rejected deflated ones in 2.3.1.3);
     this zip is opened by the player's unzipper, which has no such opinion,
     and the archives it carries are already stored.
     """
-    missing = [key for key in mods.MODS if key not in built]
+    missing = [key for key in mods.shipped() if key not in built]
     if missing:
-        raise SystemExit('the pack is every mod; nothing built for ' + ', '.join(missing))
+        raise SystemExit('the pack is every mod that ships; nothing built for '
+                         + ', '.join(missing))
     gameface = sorted(GAMEFACE.glob('net.openwg.gameface_*.wotmod'))
     if len(gameface) != 1:
         raise SystemExit(f'expected one net.openwg.gameface_*.wotmod in {GAMEFACE}, found {len(gameface)}')
@@ -102,9 +115,10 @@ def pack(built: dict, version: str, client: str) -> Path:
     target = DIST / f'{NAME}_{version}_wot_{client}.zip'
     folder = f'mods/{client}'
     with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as handle:
-        # mods.MODS's order, so the listing reads core first: the file names
-        # inside a zip are what somebody checking an upload looks at.
-        for key in mods.MODS:
+        # mods.shipped()'s order, which is mods.MODS's, so the listing reads
+        # core first: the file names inside a zip are what somebody checking
+        # an upload looks at.
+        for key in mods.shipped():
             handle.write(built[key], f'{folder}/{built[key].name}')
         handle.write(gameface[0], f'{folder}/net.openwg/{gameface[0].name}')
     print(f'wrote {target} ({len(built) + 1} archives, {target.stat().st_size / 1024:.0f} KB, '
@@ -127,9 +141,22 @@ def main() -> None:
     py27 = python27(args.python27)
     folder_version = game_version(args.game_version, Path(args.game) if args.game else None)
     print(f'client   {folder_version}')
-    # The pack is every mod there is, which is why this takes no --only: a zip
-    # missing one is a download that silently stops offering a feature.
-    built = build_all(set(mods.MODS), py27, args.version)
+    held = [key for key in mods.MODS if not mods.ships(key)]
+    if held:
+        # On a line of its own, aligned with the one above, because a release
+        # built without a mod must never be silent: the only other clue is the
+        # size of the zip, and nobody reads a size. Printed only when there is
+        # something to print, so an all-shipped manifest says nothing.
+        print('in dev   ' + ', '.join(held) + ', held back from this release')
+    # The pack is every mod that SHIPS, which is why this takes no --only: a
+    # zip missing a finished one is a download that silently stops offering a
+    # feature. The unfinished ones are not built here AT ALL, not even into
+    # dist/mods/, because the CI reads `dist/mods/*.wotmod` as the release
+    # (tools/release_check.py is handed that glob): an archive nobody may
+    # install, left in that folder by the tool whose job is to build a
+    # release, would make the glob stop describing the release. A mod in
+    # development gets its archive from tools/build_mods.py instead.
+    built = build_all(set(mods.shipped()), py27, args.version)
     pack(built, args.version, folder_version)
 
 

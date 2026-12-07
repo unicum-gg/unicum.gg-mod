@@ -2,6 +2,7 @@
 
     python tools/hub_links.py            # rewrite every README's block
     python tools/hub_links.py --public   # link only to pages the hub serves
+    python tools/hub_links.py --check    # say what would change, write nothing
 
 The pack points at the mods and each mod points at the pack and at its
 siblings, generated from the manifest rather than typed into five files, so a
@@ -14,6 +15,26 @@ serves a DRAFT to nobody, so a live page linking to one hands players four dead
 links; with `--public` a page is listed only once an unauthenticated read can
 see it. Run it again when the drafts are approved and the pack picks them up by
 itself.
+
+`--check` is a dry run and no more than that: it prints what each README would
+become and returns 0 even when that differs from what the README holds. Giving
+it teeth would be meaningless, because what a README "should" carry depends on
+which option you pass -- `--public` legitimately strips four links from four
+pages for as long as the hub is still sitting on the drafts. The verdict worth
+failing a build on is `tools/hub_pages.py --check`, which compares a README
+against the page the hub actually serves.
+
+A mod still IN DEVELOPMENT is left out of BOTH ends of this, and deliberately
+rather than incidentally. One end was already out: it has no URL to be listed
+under, because `mods.py` refuses to let an unfinished mod carry a hub id at
+all, so the `not mod.hub` test in `block` had been doing it by side effect.
+That test is now joined by the real reason, because the two absences are
+different facts -- one is mended by writing the page, the other only by
+shipping the mod. The other end was NOT out, and that was the incidental half:
+this tool had written a five-link list into the README of a mod with no page
+(seen in `src/unicum/restyle/README.md`, 2026-12-07), which is upkeep on a page
+no player can open. Such a README is left alone now, and picked up again the
+day the mod ships.
 
 After this, `tools/hub_pages.py --check` reports the drift it just created, and
 `--send` writes it to the hub.
@@ -29,7 +50,7 @@ import urllib.request
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, 'tools'))
 
-from mods import MODS  # noqa: E402
+import mods  # noqa: E402
 
 #: What each page is called in another page's list, and what it does in a few
 #: words. Short on purpose: a signpost, not a second description.
@@ -62,8 +83,11 @@ def public(mod_id):
 def block(for_key, only_public=False):
     """One page's "More from unicum.gg" list, or '' when it would be empty."""
     lines = [HEADING, '']
-    for key, mod in MODS.items():
-        if key == for_key or not mod.hub:
+    for key, mod in mods.MODS.items():
+        # A mod in development has no URL to hand anyone, which is not the
+        # same absence as a finished mod still waiting for its page: one is
+        # fixed by shipping it, the other by writing the page.
+        if key == for_key or not mods.ships(key) or not mod.hub:
             continue
         if only_public and not public(mod.hub):
             continue
@@ -72,34 +96,60 @@ def block(for_key, only_public=False):
     return '\n'.join(lines) if len(lines) > 2 else ''
 
 
+def relink(text, wanted):
+    """(text, problem): the README with its list replaced, and why it could not be.
+
+    Split out of `main` so that `--check` asks this exact question rather than
+    working the answer out a second way: a check that re-implements the edit
+    ends up checking itself. The problem is handed back rather than exited on,
+    because a dry run that dies at the first unplaceable list stops reporting
+    the pages behind it -- and there is one: `src/unicum/minimap/README.md`
+    carries neither block, so it has nowhere for a list to go.
+    """
+    if HEADING in text:
+        return re.sub(re.escape(HEADING) + r'\n\n(?:- \[.*\n)+\n',
+                      (wanted + '\n\n') if wanted else '', text), None
+    if wanted:
+        # Immediately above the Links block, which closes every page.
+        marker = '\nLinks\n'
+        if marker not in text:
+            return text, 'has no Links block to sit above'
+        return text.replace(marker, '\n' + wanted + '\n' + marker, 1), None
+    return text, None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--public', action='store_true',
                         help='link only to pages the hub already serves')
+    parser.add_argument('--check', action='store_true',
+                        help='dry run: say what would change, write nothing, fail on nothing')
     args = parser.parse_args()
 
-    for key, mod in MODS.items():
+    for key, mod in mods.MODS.items():
+        if not mods.ships(key):
+            print('  %-11s in development, so it has no page to link from' % key)
+            continue
         path = os.path.join(REPO, 'src', 'unicum', key, 'README.md')
         if not os.path.isfile(path):
             print('  %-11s no README' % key)
             continue
         text = io.open(path, encoding='utf-8').read()
         wanted = block(key, args.public)
-
-        if HEADING in text:
-            text = re.sub(re.escape(HEADING) + r'\n\n(?:- \[.*\n)+\n',
-                          (wanted + '\n\n') if wanted else '', text)
-        elif wanted:
-            # Immediately above the Links block, which closes every page.
-            marker = '\nLinks\n'
-            if marker not in text:
-                raise SystemExit('%s has no Links block to sit above' % path)
-            text = text.replace(marker, '\n' + wanted + '\n' + marker, 1)
-
-        io.open(path, 'w', encoding='utf-8', newline='\n').write(text)
+        after, problem = relink(text, wanted)
         listed = wanted.count('\n- ') if wanted else 0
-        print('  %-11s %s' % (key, '%d link(s)' % listed if listed else 'no public sibling yet'))
+        state = '%d link(s)' % listed if listed else 'no public sibling yet'
+
+        if args.check:
+            print('  %-11s %s, %s' % (key, state, problem if problem else
+                                      'WOULD CHANGE' if after != text else 'up to date'))
+            continue
+
+        if problem:
+            raise SystemExit('%s %s' % (path, problem))
+        io.open(path, 'w', encoding='utf-8', newline='\n').write(after)
+        print('  %-11s %s' % (key, state))
     return 0
 
 

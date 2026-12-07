@@ -13,10 +13,12 @@ Writes, for the mods declared in tools/mods.py:
                                                    carrying THREE archives:
                                                    the mod, the core, and
                                                    openwg_gameface
+                                                   (not for a mod in
+                                                   development: see below)
 
 This module is also where "what a mod's archive holds" is decided, ONCE.
 `tools/build_release.py` imports `build_all` from here and wraps the same
-archives in the pack's zip, which carries all seven of them instead of a
+archives in the pack's zip, which carries every shipped one instead of a
 page's three; it holds no copy of the staging, the member list or the meta.xml.
 Through 0.12.0 it held its own copy, and built an eighth archive -- one fat
 `gg.unicum_<version>.wotmod` with every mod inside it, under the same file
@@ -29,8 +31,26 @@ dist/ holds the pack's zip, the one download the pack's page serves. Everything
 a per-mod page needs -- its zip, and the archives that zip is assembled from --
 sits under dist/mods/. That is the split `tools/publish_hub.py` already reads
 when it picks the file to upload ("The pack's zip sits in dist/, a mod's in
-dist/mods/"), so keeping it means the publisher needs no change to reach any of
-the seven pages.
+dist/mods/"), so keeping it means the publisher needs no change to reach a page.
+There are five pages today: the pack's, and one each for statistics, twitch,
+reload and skirmish. The minimap is waiting for a title, and the restyle is in
+development, which `mods.py` keeps as two different facts.
+
+A MOD IN DEVELOPMENT: THE ARCHIVE, NEVER THE ZIP
+
+This is the LOCAL tool, and it builds every mod in the manifest, the ones
+`mods.IN_DEVELOPMENT` names included -- that is how an unfinished mod gets
+tested exactly as a player would receive it, and `--only restyle` is the usual
+way to ask for just that one. What it does not write for one is the hub zip,
+because there is nowhere to send it: `mods.py` refuses to let a mod in
+development carry a hub page at all, and `tools/publish_hub.py` refuses one
+before it looks for anything ("restyle is in development, so it does not go to
+the hub"). A zip laid out for a player to unpack,
+for a mod no player can be given, would only ever be mistaken for one that
+could be published, so it is not written and the line that says so is printed
+in its place. `tools/build_release.py` is the other half of the same status:
+it builds `mods.shipped()` and nothing else, so nothing unfinished reaches
+the pack or dist/mods/.
 
 WHY THE CORE RIDES IN EVERY ZIP AND HAS NO PAGE OF ITS OWN
 
@@ -383,11 +403,15 @@ def main() -> None:
     parser.add_argument('--game', default=r'C:/Games/World_of_Tanks_EU',
                         help='an installed client, whose paths.xml names the folder it reads')
     parser.add_argument('--only', nargs='*', metavar='MOD',
-                        help='build these mods and the core (default: all)')
+                        help='build these mods and the core (default: all, '
+                             'a mod in development included)')
     args = parser.parse_args()
     if not VERSION.match(args.version):
         raise SystemExit('--version must be x.y.z')
 
+    # Every mod in the manifest, matched against MODS and not against
+    # mods.shipped(): asking for a mod in development by name is the main way
+    # its archive ever gets built, so `--only restyle` has to keep working.
     wanted = set(args.only or mods.MODS) | {'core'}
     unknown = wanted - set(mods.MODS)
     if unknown:
@@ -401,6 +425,16 @@ def main() -> None:
     print('zips')
     for key in built:
         if key == 'core':
+            continue
+        if not mods.ships(key):
+            # The archive is built above and is the whole point of building a
+            # mod in development; the zip is not, because a zip exists to be
+            # uploaded to a page and this mod has none -- mods.py forbids one
+            # while it is unfinished, and publish_hub.py refuses a mod without
+            # one. Said out loud rather than skipped quietly, so the missing
+            # zip reads as a decision instead of a build that half failed.
+            print(f'  {mods.MODS[key].mod_id}: in development, no zip '
+                  '(no hub page to publish one to)')
             continue
         bundle(mods.MODS[key], built, args.version, client)
 

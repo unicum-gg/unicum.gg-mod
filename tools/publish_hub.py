@@ -13,6 +13,15 @@ Both need `X-Requested-With: XMLHttpRequest` -- without it they answer 404,
 which is how the API gets mistaken for absent -- a `sessionid` cookie, and a
 `csrftoken` cookie echoed back in `X-CSRFToken`.
 
+A mod still IN DEVELOPMENT is refused here, before the archive is looked for
+and before a session is asked for: it reaches no player on purpose, and
+`mods.py` keeps a hub page off it, so there is nowhere to send it and nothing a
+login would unlock. The refusal says "in development" rather than "no hub page
+yet", because only the first of those tells you whether waiting will fix it.
+Everything else about such a mod is unchanged -- it is built one archive at a
+time and tested exactly as a player would receive it; it is only publication
+that stops.
+
 **It is not a robot that can run while you are away.** A wgmods session lasts
 hours, so there is nothing durable to put in a CI secret; this is meant to be
 run from a machine where you are logged in, which turns twenty minutes of form
@@ -209,6 +218,17 @@ def main() -> None:
     if mod is None:
         raise SystemExit(f'no mod {args.mod!r}; one of '
                          + ', '.join(mods.MODS))
+    # First, so that nothing is read, globbed or asked for on behalf of a mod
+    # that reaches nobody -- a session in particular, which is a trip to the
+    # browser for cookies that would be spent for nothing. Asked of `mods.py`
+    # rather than of `mod.hub` below because the two say different things: this
+    # one is "not for players yet", and its message is the one a reader can act
+    # on.
+    if not mods.ships(mod.key):
+        raise SystemExit(f'{mod.key} is in development, so it does not go to the hub: '
+                         'it is built and tested like any mod, but a page is a promise '
+                         'a player can act on. Publish it once it ships '
+                         '(mods.IN_DEVELOPMENT in tools/mods.py).')
     if not mod.hub:
         raise SystemExit(f'{mod.key} has no hub page yet '
                          '(mods.py carries the id once it has one)')
