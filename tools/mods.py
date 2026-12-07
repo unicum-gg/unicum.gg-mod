@@ -205,16 +205,20 @@ WORKSHOP = {'restyle': ('dev/redesign',)}
 #: `tools/visuals` crops the covers out of them; nothing any of the three
 #: produces enters an archive, which the assertion below keeps true.
 #:
-#: Note `assets/screenshots` and not `assets`: the rest of that folder (the
-#: brand marks, the icon) is drawn INTO the archives, so naming the parent
-#: would hide real changes from the notes.
+#: Note the two entries under `assets` and not `assets` itself. The folder's
+#: drawings -- `icon.svg`, the brand marks -- are the SOURCE of art a build
+#: step rasterises into the archives, so changing one does reach a player and
+#: belongs in the notes. What does not is `screenshots`, the frames taken in
+#: the game for the hub pages, and `icon.png`, which exists only so `shots.py`
+#: can draw the mark on a caption bar: PIL cannot read the SVG beside it.
 #:
 #: Measured on the span that becomes 0.13.0, before this existed: the player
 #: notes offered "The screenshot list the five hub pages need", "The minimap
 #: shots to the screenshot list" and "One cover template the six hub pages
 #: share" under Added, to players who receive none of the three. A note that
 #: announces the making of the notes is worse than no note.
-BENCH = ('dev/screenshots.md', 'assets/screenshots', 'tools/visuals', '.github')
+BENCH = ('dev/screenshots.md', 'assets/screenshots', 'assets/icon.png',
+         'tools/visuals', '.github')
 
 #: Files that belong to no mod and are not meant to ship.
 #:
