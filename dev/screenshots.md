@@ -61,6 +61,8 @@ Mark each one done here as you go.
       Never, Every gun, Autoloaders only.
 - [ ] **S5. The third-party settings window**, the sidebar showing the
       unicum.gg entries, one per installed mod.
+- [ ] **S6. The Minimap sub-tab**, the "Minimap labels" dropdown open on its
+      three choices: Vehicle, Player, Vehicle and player.
 
 ## Loading into a battle
 
@@ -77,8 +79,18 @@ Mark each one done here as you go.
       beside each name. Needs enemies visible, so a spotting moment.
 - [ ] **B5. The Tab screen of a random battle**, the modern one, with the
       columns, the chips naming them, and the team averages on the header.
-- [ ] **B6. A moment with several vehicles on the minimap**, so the player
-      names beside them are all there to crop out of the full screen.
+- [ ] **B6. A moment with several vehicles on the minimap**, labels set to
+      **Player**, so the player names beside them are all there to crop out of
+      the full screen. The headline shot of the minimap page.
+- [ ] **B12. The same minimap, labels set to Vehicle and player**, showing the
+      bracket form, "Conqueror (_Winnie)".
+- [ ] **B13. The same minimap, labels set to Vehicle**, which is the game on
+      its own and the first half of the before/after pair.
+
+      B6, B12 and B13 are one shot taken three times. The setting takes effect
+      in the middle of a battle, so stop somewhere with several tanks on the
+      minimap, change the dropdown between each, and do not move: three frames
+      of the same scene make the comparison, three different scenes do not.
 - [ ] **B7. The battle chat with Twitch messages in it**: the Twitch logo,
       viewer badges, names in their own colours.
 - [ ] **B8. The chat receiver selector showing TO TWITCH**, next to TO TEAM and
@@ -124,6 +136,7 @@ Mark each one done here as you go.
 | Twitch, 8266 | G8, B7, B8, B9, S3, G11 |
 | Reload Announcer, 8264 | B10, S4, B11 |
 | Detachment Sort, 8267 | D2, D3, D1 |
+| Player names on Minimap, no page yet | B6, B12, S6, B13, B2 |
 
 The hub takes up to five per page in the gallery, so the first two in each row
 are the ones that have to be right.
