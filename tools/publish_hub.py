@@ -135,14 +135,24 @@ def credentials() -> tuple[str, str]:
     return session, csrf
 
 
-def call(url: str, session: str, csrf: str, method: str = 'GET',
+def call(url: str, session: str, csrf: str, referer: str, method: str = 'GET',
          body: bytes | None = None, content_type: str | None = None) -> tuple[int, bytes]:
+    """One request, with the four headers the hub's own pages send.
+
+    `referer` is not optional and has no default, because the caller is the
+    only one that knows which page it is pretending to be on: Django checks it
+    against the host on an HTTPS write, and a write refused for a missing
+    Referer looks exactly like a session that has expired. It used to read a
+    module-level `EDIT` that a later edit replaced with `edit_url(mod_id)`, so
+    every request raised NameError before it was sent, in --send and in the
+    dry run alike.
+    """
     request = urllib.request.Request(url, data=body, method=method)
     request.add_header('Accept', 'application/json')
     # Without this the view answers 404 rather than saying what it wants.
     request.add_header('X-Requested-With', 'XMLHttpRequest')
     request.add_header('X-CSRFToken', csrf)
-    request.add_header('Referer', EDIT)
+    request.add_header('Referer', referer)
     request.add_header('Cookie', f'sessionid={session}; csrftoken={csrf}')
     if content_type:
         request.add_header('Content-Type', content_type)
@@ -168,12 +178,13 @@ def multipart(path: Path) -> tuple[bytes, str]:
 
 def game_version_id(session: str, csrf: str, wanted: str, mod_id: int) -> int:
     """The hub's own id for a client version, read off the edit page."""
-    status, body = call(edit_url(mod_id), session, csrf)
+    page = edit_url(mod_id)
+    status, body = call(page, session, csrf, page)
     if status != 200:
-        raise SystemExit(f'{edit_url(mod_id)}: HTTP {status}; is the session still good?')
+        raise SystemExit(f'{page}: HTTP {status}; is the session still good?')
     found = GAME_VERSIONS.search(body.decode('utf-8', 'replace'))
     if not found:
-        raise SystemExit(f'no gameVersions on {edit_url(mod_id)}')
+        raise SystemExit(f'no gameVersions on {page}')
     versions = json.loads(found.group(1).replace(ESCAPED_QUOTE, '"'))
     for entry in versions:
         if entry.get('version') == wanted:
@@ -251,7 +262,7 @@ def main() -> None:
     print(f'archive  {archive.name} ({archive.stat().st_size / 1024:.0f} KB), for client {client}')
 
     owner = owner_url(mod_id)
-    status, body = call(owner, session, csrf)
+    status, body = call(owner, session, csrf, edit_url(mod_id))
     if status != 200:
         raise SystemExit(f'{owner}: HTTP {status}; is the session still good?')
     mod = json.loads(body)
@@ -276,7 +287,7 @@ def main() -> None:
         return
 
     body, content_type = multipart(archive)
-    status, raw = call(UPLOAD, session, csrf, 'POST', body, content_type)
+    status, raw = call(UPLOAD, session, csrf, edit_url(mod_id), 'POST', body, content_type)
     if status not in (200, 201):
         raise SystemExit(f'{UPLOAD}: HTTP {status}\n{raw[:400].decode("utf-8", "replace")}')
     uploaded = json.loads(raw)
@@ -293,7 +304,7 @@ def main() -> None:
         'temporary_version_file': uploaded['id'],
         'temporary_version_file_access_token': uploaded['access_token'],
     }
-    status, raw = call(VERSIONS, session, csrf, 'POST',
+    status, raw = call(VERSIONS, session, csrf, edit_url(mod_id), 'POST',
                        json.dumps(created).encode('utf-8'), 'application/json')
     if status not in (200, 201):
         raise SystemExit(f'{VERSIONS}: HTTP {status}' + chr(10) + raw[:600].decode("utf-8", "replace"))
@@ -306,7 +317,7 @@ def main() -> None:
     # did not stick, the instance takes them.
     if notes and not (version.get('change_log') or '').strip():
         instance = f'{VERSIONS}{version["id"]}/'
-        status, raw = call(instance, session, csrf, 'PATCH',
+        status, raw = call(instance, session, csrf, edit_url(mod_id), 'PATCH',
                            json.dumps({'change_log': notes}).encode('utf-8'),
                            'application/json')
         if status not in (200, 202):
