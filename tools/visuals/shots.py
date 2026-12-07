@@ -48,6 +48,14 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 SHOTS = REPO / 'assets' / 'screenshots'
 OUT = REPO / 'build' / 'visuals' / 'gallery'
+#: The mark, as a raster. `assets/icon.svg` is the source and `covers.py` hands
+#: it to a browser, which reads SVG; PIL does not, so the same drawing sits
+#: beside it as a PNG and a gallery image carries the mark its cover carries.
+#:
+#: NOT `build/icon/unicum.png`, which is the mark the archives ship: that one
+#: is a WHITE hexagon outlined in orange, drawn to hold up over whatever the
+#: garage puts behind it. On this bar it read as a different brand.
+ICON = REPO / 'assets' / 'icon.png'
 
 sys.path.insert(0, str(HERE.parent))
 import mods  # noqa: E402
@@ -62,6 +70,9 @@ MUTED = (138, 132, 118)
 PAD = 44
 GAP = 36
 BAR = 88
+#: The mark in the caption bar, below the 50px the raster is drawn at so it is
+#: never scaled up.
+MARK = 44
 BRAND = 'unicum.gg'
 
 #: The minimap, bottom right of a 16:9 frame, and the settings window, middle.
@@ -110,11 +121,21 @@ def box(frame, zone):
             int(zone[2] * frame.width), int(zone[3] * frame.height))
 
 
+def mark(size):
+    """The unicum.gg mark at `size`, or None with a word about where it lives."""
+    if not ICON.is_file():
+        raise SystemExit('no %s: it is the PNG beside assets/icon.svg, and it is '
+                         'committed, so a missing one means something deleted it.'
+                         % ICON.relative_to(REPO))
+    return Image.open(ICON).convert('RGBA').resize((size, size), Image.LANCZOS)
+
+
 def caption(image, draw, height, text):
     bottom = height - BAR
     draw.rectangle([0, bottom, WIDTH, height], fill=(10, 10, 11))
-    draw.rectangle([PAD, bottom + BAR // 2 - 11, PAD + 26, bottom + BAR // 2 - 8], fill=ACCENT)
-    draw.text((PAD + 42, bottom + (BAR - 34) // 2), text, font=font('bold', 29), fill=TEXT)
+    logo = mark(MARK)
+    image.paste(logo, (PAD, bottom + (BAR - MARK) // 2), logo)
+    draw.text((PAD + MARK + 20, bottom + (BAR - 34) // 2), text, font=font('bold', 29), fill=TEXT)
     plain = font('plain', 23)
     draw.text((WIDTH - PAD - draw.textlength(BRAND, font=plain), bottom + (BAR - 29) // 2),
               BRAND, font=plain, fill=MUTED)
