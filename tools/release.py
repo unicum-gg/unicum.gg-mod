@@ -12,6 +12,13 @@ and no file to remember to add. What the commits cannot decide is left to a
 person: the level can be forced, and the changelog is opened in an editor
 before anything is built.
 
+What a subject cannot say is who the work was for, so the paths are read as
+well: a commit that touched nothing but a mod `mods.IN_DEVELOPMENT` names is
+held out of the notes, and out of the version it would otherwise have earned,
+because nobody's install changed. It is not forgotten -- the notes count it in
+a comment and say why -- since a release that drops a commit in silence is a
+release nobody can check.
+
 Runs on Python 3. The checks it calls run on the client's Python 2.7, which it
 finds the way `build_release.py` does.
 
@@ -29,6 +36,8 @@ import subprocess
 import sys
 import tempfile
 import webbrowser
+
+import mods
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = os.path.join(REPO, 'dist')
@@ -68,6 +77,17 @@ TOLD = {kind for _, kinds in SECTIONS for kind in kinds}
 # player runs changed. They are listed with the quiet commits and earn a patch.
 TOOLING = {'\U0001f477', '\u2705', '\U0001f49a', '\U0001f6a8', '\U0001f528'}
 
+# The type given to a commit that only touched a mod `mods.ships()` says no to.
+# Nobody writes it: it is read off the paths, because a subject says what was
+# done and never who it was done for. It sits outside TOLD on purpose, so the
+# commit lands in the comment `changelog()` writes rather than in a player's
+# notes, and outside MINOR for the same reason: the version on the hub is what
+# a player downloaded, and theirs gained no capability it can use.
+#
+# A constant because it is written in `commits_since` and read in `changelog`,
+# and a typo in either would quietly announce the commits again.
+DEVELOPMENT = 'development'
+
 
 def run(command, capture=False, cwd=REPO):
     """A command, failing loudly: a release that half happened is worse than none."""
@@ -87,22 +107,83 @@ def last_tag():
     return tags[0] if tags else None
 
 
+def development_only(paths):
+    """Whether every path a commit touched belongs to a mod still in development.
+
+    Strict on purpose: one path this cannot place makes the answer no, so a
+    commit that touched the restyle and the core at once is still announced.
+    Erring the other way would hide a change a player did receive, and nobody
+    reading the notes can notice a line that is not there.
+
+    Two ways a path can belong to a mod, and both are read from the manifest
+    rather than guessed here. `mods.owner()` places what runs, for paths under
+    `src/`. `mods.workshop()` places a mod's developer-side half, which the
+    restyle has and most mods do not: its libraries are drawn and audited in
+    `dev/redesign/` instead of written as code. Measured on the span that
+    becomes 0.13.0: `src/` alone recognises 13 of its commits, and reading both
+    recognises 46. The rest touched something else as well and stay visible,
+    which is the strictness above doing its job.
+
+    No paths at all is not development-only. `--name-only` describes a merge as
+    nothing, and emptiness here has to mean "it did not say", never "all of
+    them": the alternative is a merge commit silently dropped from the notes.
+    """
+    if not paths:
+        return False
+    inside = mods.SRC + '/'
+    for path in paths:
+        if path.startswith(inside):
+            key = mods.owner(path[len(inside):])
+        else:
+            key = mods.workshop(path)
+        if key is None or mods.ships(key):
+            return False
+    return True
+
+
 def commits_since(tag):
     """(type, description) for each commit since `tag`, newest last.
 
     A subject that does not parse is kept as an unknown type rather than
     dropped: it still counts as work done, and a release that silently ignores
     a commit is a release nobody can check.
+
+    The paths come back with the subject, so a commit can be judged by what it
+    changed and not only by what it says. One that touched nothing but a mod in
+    development is typed DEVELOPMENT whatever its own type was, which puts it in
+    the quiet half of the notes. Measured on the span that becomes 0.13.0: 13
+    of its 78 commits are the restyle and only the restyle, so without this the
+    notes announce thirteen changes to a mod no player can install.
     """
     span = '%s..HEAD' % tag if tag else 'HEAD'
-    subjects = run(['git', 'log', '--reverse', '--pretty=%s', span], capture=True).splitlines()
+    # One `git log` for both halves rather than two: separate calls would pair
+    # subjects with paths by position, and anything that listed one commit and
+    # not the other -- a merge, a path filter -- would shift every pair after
+    # it, which is a wrong changelog with nothing to show it is wrong.
+    #
+    # \x1e opens each record because git never writes one itself, so neither a
+    # subject nor a path can be read as the separator. The blank line
+    # `--name-only` leaves between commits cannot do that job: a commit with an
+    # empty subject prints a blank line of its own, and a merge prints no paths
+    # at all, so the blanks alone cannot say where one commit stops.
+    # core.quotePath=false keeps a non-ASCII path spelt as itself instead of as
+    # `"src/\303\251..."`, which `mods.owner()` would place nowhere.
+    records = run(['git', '-c', 'core.quotePath=false', 'log', '--reverse',
+                   '--pretty=format:%x1e%s', '--name-only', span], capture=True)
     read = []
-    for subject in subjects:
-        found = SUBJECT.match(subject.strip())
-        if found and subject.split()[0] in TOOLING:
+    for record in records.split('\x1e'):
+        lines = record.splitlines()
+        if not lines:
+            continue
+        subject = lines[0].strip()
+        paths = [line.strip() for line in lines[1:] if line.strip()]
+        found = SUBJECT.match(subject)
+        if development_only(paths):
+            read.append((DEVELOPMENT, found.group(2) if found else subject))
+        elif found and subject.split()[0] in TOOLING:
             read.append(('tooling', found.group(2)))
         else:
-            read.append(found.groups() if found else (None, subject.strip()))
+            read.append(found.groups() if found else (None, subject))
     return read
 
 
@@ -132,10 +213,24 @@ def changelog(version, commits):
         lines.append('')
         lines.extend('- %s%s' % (text[0].upper(), text[1:]) for text in said)
         lines.append('')
-    quiet = [text for kind, text in commits if kind not in TOLD]
+    # Two reasons to say nothing, kept apart because they are not the same news
+    # and the comment is the only place either is written down. The first is
+    # repository churn: work a player's install did receive and cannot see. The
+    # second is work that never left the building, which the day the mod ships
+    # will be announced in full by the release that ships it. A reader asking
+    # why 0.13.0's 78 commits came to 38 lines has to be able to tell which.
+    quiet = [text for kind, text in commits if kind not in TOLD and kind != DEVELOPMENT]
+    held = [text for kind, text in commits if kind == DEVELOPMENT]
     if quiet:
         lines.append('<!-- %d commit(s) not shown, being invisible to a player:' % len(quiet))
         lines.extend('     %s' % text for text in quiet)
+        lines.append('-->')
+        lines.append('')
+    if held:
+        lines.append('<!-- %d commit(s) held back, touching only a mod this release does not'
+                     % len(held))
+        lines.append('     ship (in development: %s):' % ', '.join(sorted(mods.IN_DEVELOPMENT)))
+        lines.extend('     %s' % text for text in held)
         lines.append('-->')
         lines.append('')
     return '\n'.join(lines)

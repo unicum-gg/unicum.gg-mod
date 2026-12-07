@@ -9,7 +9,10 @@ make a release due, and either is enough:
   * commits on main since the last tag that a player would be told about, read
     exactly as tools/release.py reads them (the version and the notes come from
     their typed subjects). The others wait for one that is: alone, they would
-    send the hub's moderators a version with empty notes;
+    send the hub's moderators a version with empty notes. A commit that touched
+    nothing but a mod `mods.IN_DEVELOPMENT` names is one of those others, so a
+    week spent only on an unfinished mod releases nothing -- which is the point
+    of the status: the package a player downloads did not change;
   * the live client moving away from the files the last release was built
     against, which a release records as its `client.json` asset. Not only the
     mods folder: Wargaming republished battleVehicleMarkersApp.swf around
@@ -35,7 +38,8 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from release import CHANGELOG, TOLD, changelog, commits_since, last_tag, next_version  # noqa: E402
+from release import (CHANGELOG, DEVELOPMENT, TOLD, changelog, commits_since,  # noqa: E402
+                     last_tag, next_version)
 
 SECTION = re.compile(r'^## (\d+\.\d+\.\d+)\s*$', re.M)
 
@@ -88,6 +92,12 @@ def main():
     tag = last_tag()
     commits = commits_since(tag)
     moved = client_moved(live, read_json(args.published))
+    # Counted here to be said out loud below, because it is the one number that
+    # explains a short changelog after a long week: 0.13.0's 78 commits came to
+    # 38 note lines, which is alarming until the log says that 13 of them were
+    # an unfinished mod. The notes carry the same count, in a comment nobody
+    # reads before the run that wrote it.
+    held = sum(1 for kind, _ in commits if kind == DEVELOPMENT)
 
     due = any(kind in TOLD for kind, _ in commits) or moved
     version = None
@@ -98,11 +108,14 @@ def main():
         if moved:
             commits = commits + [('improve', 'build for the game client %s' % live['mods'])]
         write_changelog(changelog(version, commits))
-        print('release %s (%s): %d commits since %s%s' % (
+        print('release %s (%s): %d commits since %s%s%s' % (
             version, level, len(commits) - (1 if moved else 0), tag or 'the beginning',
+            ', %d of them held back as a mod in development' % held if held else '',
             ', client moved to %s (%s)' % (live['mods'], live['versionName']) if moved else ''))
     else:
-        print('nothing to release since %s' % tag)
+        print('nothing to release since %s%s' % (
+            tag, ', %d commit(s) having touched only a mod in development' % held
+            if held else ''))
 
     output = os.environ.get('GITHUB_OUTPUT')
     if output:
