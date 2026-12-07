@@ -204,6 +204,49 @@ def check_account_card_link():
         tank_button.open_url = original
 
 
+def check_menu_click_reaches_the_link():
+    """A menu entry nobody registered for opens its link.
+
+    The bug this closes shipped in 0.12.0 and was invisible from here,
+    because everything this file already checked was right: `item_url` built
+    every address correctly. What was broken was one level up, the routing
+    that decides who answers a click. A `return` had moved one level out, so
+    any item that was a string -- which is all eleven of them -- was answered
+    with "no handler claimed it" and then dropped. The menu opened, took the
+    click, and did nothing at all, without a line in the log.
+
+    So this checks the thing the player feels: a click arrives, and the entry
+    that owns no prefix still reaches `open_item`.
+    """
+    from unicum.core.tank_button import button, sharing
+
+    opened = []
+    claimed = []
+    before_handlers, before_open = dict(button._handlers), sharing.open_item
+    try:
+        button._handlers = {}
+        button.follow_items('account', lambda args: claimed.append(args['item']))
+        sharing.open_item = lambda item: opened.append(item)
+
+        for item in ('specifications', 'performances', 'marks', 'history', 'videos',
+                     'community', 'chatgpt', 'claude', 'scira', 'build', 'share'):
+            sharing._on_item({'item': item})
+        check('every menu entry reaches the link it opens',
+              opened == ['specifications', 'performances', 'marks', 'history', 'videos',
+                         'community', 'chatgpt', 'claude', 'scira', 'build', 'share'])
+
+        opened[:] = []
+        sharing._on_item({'item': 'accountProfile'})
+        check('and an entry a mod registered for goes to that mod alone',
+              claimed == ['accountProfile'] and opened == [])
+
+        sharing._on_item({'item': 'log', 'text': 'hello'})
+        check('a line for the log opens nothing', opened == [])
+    finally:
+        button._handlers = before_handlers
+        sharing.open_item = before_open
+
+
 def check_account_card_is_the_core_s():
     """The card draws and acts without the Twitch archive installed.
 

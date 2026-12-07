@@ -47,7 +47,13 @@ def _on_item(args):
         handler = item_handler(item)
         if handler is not None:
             handler(args)
-        return
+            return
+    # Nobody claimed it, so it is the menu's own: a tab, an AI entry, the
+    # build. The `return` above used to sit here instead, one level out, and
+    # it swallowed every one of the eleven entries -- none of them begins with
+    # `account` or `twitch`, so the handler was always None and this line was
+    # unreachable. The menu opened, answered the click, and did nothing, with
+    # not a line in the log to say so.
     open_item(item)
 
 def compose(parts):

@@ -82,8 +82,8 @@ from checks.extras import (check_a_tank_is_asked_for_before_alt,
                            check_vehicle_badges, check_winrate_label)
 from checks.perf import check_perf_meter, check_perf_naming, check_perf_setting
 from checks.tank_menu import (check_account_card_is_the_core_s,
-                              check_account_card_link, check_state_reaches_a_later_model,
-                              check_tank_menu)
+                              check_account_card_link, check_menu_click_reaches_the_link,
+                              check_state_reaches_a_later_model, check_tank_menu)
 from checks.twitch import check_account_in_battle, check_borrowed_decor, check_error_reporting, check_links_per_account, check_minted_proof, check_channel_label, check_echo_guard, check_panel_position, check_own_message, check_panel_size, check_twitch_window, check_twitch_panel, check_regions, check_twitch, check_linked_channel, check_twitch_badges, check_twitch_receiver, check_twitch_send
 
 
@@ -196,6 +196,7 @@ def main():
         check_res_mods_version()
         check_live_settings(bigworld)
         check_tank_menu()
+        check_menu_click_reaches_the_link()
         check_account_card_link()
         check_account_card_is_the_core_s()
         check_state_reaches_a_later_model()
