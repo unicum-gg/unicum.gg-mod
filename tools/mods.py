@@ -203,16 +203,21 @@ WORKSHOP = {'restyle': ('dev/redesign',)}
 #: `WORKSHOP` just above places a folder on a MOD, which is what the restyle
 #: needs. These belong to nobody, because they are not about a mod at all:
 #: they are how a hub page is made and how this repository builds itself.
-#: `dev/screenshots.md` lists the shots to take in the game and
-#: `tools/visuals` draws the covers from them; nothing either produces enters
-#: an archive, which the assertion below keeps true.
+#: `dev/screenshots.md` lists the shots to take in the game,
+#: `assets/screenshots` holds the frames once they are taken, and
+#: `tools/visuals` crops the covers out of them; nothing any of the three
+#: produces enters an archive, which the assertion below keeps true.
+#:
+#: Note `assets/screenshots` and not `assets`: the rest of that folder (the
+#: brand marks, the icon) is drawn INTO the archives, so naming the parent
+#: would hide real changes from the notes.
 #:
 #: Measured on the span that becomes 0.13.0, before this existed: the player
 #: notes offered "The screenshot list the five hub pages need", "The minimap
 #: shots to the screenshot list" and "One cover template the six hub pages
 #: share" under Added, to players who receive none of the three. A note that
 #: announces the making of the notes is worse than no note.
-BENCH = ('dev/screenshots.md', 'tools/visuals', '.github')
+BENCH = ('dev/screenshots.md', 'assets/screenshots', 'tools/visuals', '.github')
 
 #: Files that belong to no mod and are not meant to ship.
 #:

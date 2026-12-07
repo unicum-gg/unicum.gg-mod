@@ -45,6 +45,7 @@ from __future__ import annotations
 import argparse
 import html
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -200,7 +201,16 @@ def main():
         return
 
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / 'crops').mkdir(exist_ok=True)
+    # The crops go WITH the pages, because a cover is captured from the page
+    # and a browser resolves `crops/<mod>.png` against the page, not against
+    # this file. Making the folder and leaving it empty rendered every cover
+    # with a broken image and no error anywhere.
+    out_crops = OUT / 'crops'
+    out_crops.mkdir(exist_ok=True)
+    for key in keys:
+        found = crop(key)
+        if found:
+            shutil.copyfile(CROPS / found, out_crops / found)
     for key in keys:
         path = OUT / (key + '.html')
         path.write_text(cover(key), encoding='utf-8')
