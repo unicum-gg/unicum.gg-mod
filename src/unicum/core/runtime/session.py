@@ -13,7 +13,7 @@ import types
 
 import BigWorld
 
-from unicum.core.runtime import perf
+from unicum.core.runtime import agent, perf
 
 _logger = logging.getLogger('unicum.core.runtime')
 
@@ -153,7 +153,18 @@ class Session(object):
 
         The callback runs on the game thread and receives the client's
         response object (`.responseCode`, `.body`, `.headers()`).
+
+        It is also where every request gets its name (`runtime/agent.py`).
+        Here rather than in each caller because this is the one place the
+        whole mod's traffic passes through, and the request that would forget
+        it is the one the API cannot tell from a scraper.
         """
+
+        # setdefault on a copy: a caller with a reason to name itself
+        # differently keeps its name, and no caller's own dict is written to
+        # behind its back.
+        headers = dict(headers) if headers else {}
+        headers.setdefault('User-Agent', agent.user_agent())
 
         timed = perf.track(_where(callback), callback)
 

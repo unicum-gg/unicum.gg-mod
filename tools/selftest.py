@@ -24,6 +24,7 @@ from checks.accounts import (check_account_capture, check_account_default,
                             check_account_selector, check_account_screen,
                             check_account_secrecy, check_account_store,
                             check_account_wgc, check_accounts_without_crypt)
+from checks.agent import check_user_agent
 from checks.api import (check_browser_scope, check_entries, check_lookup, check_request_pacing,
                         check_scales)
 from checks.battle_options import check_alt_only, check_battle_modes, check_battle_results, check_reload_announcer
@@ -311,6 +312,7 @@ def main():
         check_entries(src_root)
 
         from unicum.core import config
+        check_user_agent(bigworld)
         check_lookup(bigworld, src_root, config.API_BASE, 'resolve')
         check_scales(bigworld, src_root, config.API_BASE)
 

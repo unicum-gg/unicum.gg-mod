@@ -10,6 +10,9 @@ class FakeBigWorld(object):
         # are the client's delivery rather than anything the mod scheduled.
         self.deliveries = set()
         self.fetched = []
+        # (url, headers) of every request, so a check can read what the mod
+        # put on the wire and not only where it went.
+        self.sent = []
         self._next = 1
         # What `player()` answers. None is the lobby before any battle, which
         # is what every check but the account capture's wants; that one needs
@@ -53,13 +56,17 @@ class FakeBigWorld(object):
         """
         import urllib2
         self.fetched.append(url)
+        self.sent.append((url, headers))
         try:
-            # A plain urlopen announces itself as Python-urllib and gets a
-            # 403 from the API's bot protection. The client sends its own
-            # user agent and is let through, so borrowing a browser's keeps
-            # the test measuring the mod rather than the WAF.
-            request = urllib2.Request(url, headers={
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'})
+            # The mod's own headers go out as the mod wrote them, its
+            # User-Agent included, so what the suite measures is what the
+            # game sends. The fallback is for a request that carries none: a
+            # plain urlopen announces itself as Python-urllib, which the
+            # API's bot protection has answered with a 403, and that would
+            # measure the WAF rather than the mod.
+            sent = dict(headers or {})
+            sent.setdefault('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)')
+            request = urllib2.Request(url, headers=sent)
             raw = urllib2.urlopen(request, timeout=timeout)
             response = FakeResponse(raw.getcode(), raw.read())
         except Exception as error:

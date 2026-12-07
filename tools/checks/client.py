@@ -55,6 +55,13 @@ def install_fake_client(bigworld):
                  'helpers', 'skeletons', 'skeletons.gui'):
         _package(name)
 
+    # The client's version string, shaped the way `helpers` reads it out of
+    # version.xml: a `v.` prefix, a `#build` suffix and non-breaking spaces.
+    # Both the User-Agent and a battle upload parse it, and a fake returning
+    # a bare `2.4.0.0` would hide that they have to.
+    sys.modules['helpers'].getFullClientVersion = (
+        lambda: u'World\xa0of\xa0Tanks v.2.4.0.0 #1')
+
     exchange = types.ModuleType(
         'gui.Scaleform.daapi.view.battle.shared.stats_exchange.vehicle')
     exchange.VehicleInfoComponent = FakeVehicleInfoComponent

@@ -98,6 +98,8 @@ anything needing the operating system is a child process, not an FFI call.
 
 `GET /api/{region}/resolve?players=&clans=&tags=` (≤ 100 per kind) returns languages, flag codes, lifetime and 30-day ratings and win rates per player and clan; see the OpenAPI document at `/api/openapi.json` on the server. Absent means the server holds nothing; a 30-day win rate of `null` with recent battles means "not computed yet", so `Entry.rating()` falls back to lifetime. `GET /api/ratings/scales` gives the site's colour bands; each scale declares its unit, and callers say which unit their value is in. Flag codes are Flagpack codes (`GB-UKM`), not ISO.
 
+Every request leaves named, `unicum.gg-mod/<region>/<version> (+https://unicum.gg) WoT/<client build>`, set once in `session.fetch` because that is the only place the mod's traffic passes through (`runtime/agent.py`). It is the shape the site uses for its own outbound requests (`bot-headers.ts` there), the Googlebot-style form a WAF reads, and it is what lets the API tell one version of the mod from the next instead of seeing an unnamed client. `BigWorld.fetchURL` sends nothing of its own: the headers the caller hands it are the whole request.
+
 The API lives in [unicum-gg/unicum.gg](https://github.com/unicum-gg/unicum.gg). If the mod needs data no endpoint serves, the endpoint is added there first; the mod never scrapes the site.
 
 # Conventions
