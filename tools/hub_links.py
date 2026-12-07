@@ -60,6 +60,7 @@ BLURB = {
     'twitch': ('Twitch', 'your Twitch chat in battle and in the garage'),
     'reload': ('Reload Announcer', 'tells your team you are reloading, as F8 does'),
     'skirmish': ('Detachment Sort', 'order the skirmish room member list'),
+    'minimap': ('Player names on Minimap', 'who is on that flank, not just what they drive'),
 }
 
 HEADING = '**More from unicum.gg**'
@@ -91,6 +92,13 @@ def block(for_key, only_public=False):
             continue
         if only_public and not public(mod.hub):
             continue
+        if key not in BLURB:
+            # A page was written and this file was not. Say so, because the
+            # KeyError this replaces named the mod and nothing else, and the
+            # fix is one line rather than anything to investigate.
+            raise SystemExit('%s has a hub page (%d) and no BLURB entry in '
+                             'tools/hub_links.py: add the short name and the one '
+                             'line every other page will link it by.' % (key, mod.hub))
         name, what = BLURB[key]
         lines.append('- [%s](https://wgmods.net/%d/): %s' % (name, mod.hub, what))
     return '\n'.join(lines) if len(lines) > 2 else ''

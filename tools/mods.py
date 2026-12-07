@@ -132,10 +132,7 @@ MODS = collections.OrderedDict((mod.key, mod) for mod in (
         title='unicum.gg Player names on Minimap',
         mod_id='gg.unicum.minimap',
         entry='mod_unicum_minimap',
-        # The title is settled and the text is written; what is missing is
-        # the page itself, which only a logged-in browser can create. Put the
-        # id here the day it exists and every tool picks the mod up at once.
-        hub=None,
+        hub=8311,
         owns=('unicum/minimap',),
     ),
     Mod(

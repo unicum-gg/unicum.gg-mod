@@ -32,6 +32,16 @@ It starts on **Player**, **While Alt is held**: hold Alt in your first battle an
 
 It rewrites a label the game had already decided to draw, using the name the game had already decided to show. It reveals nothing the game hides.
 
+**More from unicum.gg**
+
+- [The full pack](https://wgmods.net/7928/): every unicum.gg mod in a single install
+
+Links
+[Website](https://unicum.gg)
+[Discord](https://discord.gg/Hqbfb8YPbU)
+[Source code](https://github.com/unicum-gg/unicum.gg-mod)
+[Support the project](https://unicum.gg/support)
+
 ## Installation
 
 1. Unzip the archive into your World of Tanks folder. Everything it holds goes into mods/{client}/.
