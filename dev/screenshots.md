@@ -93,9 +93,15 @@ the crop to blur them.
       Never, Every gun, Autoloaders only.
 - [ ] **S5. The third-party settings window**, the sidebar showing the
       unicum.gg entries, one per installed mod.
-- [ ] **S6. The Minimap sub-tab**, the "Minimap labels" dropdown open on its
-      three choices: Vehicle, Player, Vehicle and player. Its second line,
-      "Minimap labels: when", shows in the same shot.
+- [ ] **S6. The Minimap sub-tab at rest**, nothing open, both its lines
+      readable: "Minimap labels" with its value, and "Minimap labels: when"
+      with its own. The one that says what the sub-tab holds.
+- [ ] **S8. The same sub-tab with "Minimap labels" open** on its three
+      choices: Vehicle, Player, Vehicle and player.
+
+      S6 and S8 are two shots and not one: an open dropdown covers the line
+      under it, so no single frame holds both the three choices and the
+      second setting.
 - [ ] **S7. The Accounts sub-tab**, its one box "Remember the accounts I sign
       in with" and the tooltip open on it, which is where the page says what
       is kept and where.
@@ -172,7 +178,7 @@ the crop to blur them.
 | Twitch, 8266 | G8, B7, B8, B9, S3, G11 |
 | Reload Announcer, 8264 | B10, S4, B11 |
 | Detachment Sort, 8267 | D2, D3, D1 |
-| Player names on Minimap, no page yet | B6, B12, S6, B13, B2 |
+| Player names on Minimap, no page yet | B6, B12, S6, B13, S8 |
 | Account Selector, no page yet | L2, L3, L1, S7, L4 |
 
 The hub takes up to five per page in the gallery, so the first two in each row
