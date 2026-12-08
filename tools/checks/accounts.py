@@ -952,3 +952,46 @@ def check_in_game_link():
     check('which is handed our application id and our callback, undamaged',
           second['application_id'] == ['APPID']
           and second['redirect_uri'] == [back])
+
+
+def check_link_question():
+    """The player is told what is about to open, before it opens.
+
+    The window the card opens lands on Wargaming's consent page, which lists
+    gold, credits, the friend list and the rest in Wargaming's own words. Met
+    with no warning that list reads as a mod helping itself to an account, and
+    a player who closes it there is right to. So the card asks first, in the
+    garage, and only opens anything once the answer is yes.
+
+    The second check is the one that matters most: the dialog is the client's,
+    which makes it theirs to change, and a client where it cannot be shown must
+    still be able to link. The question is worth asking; it is not worth
+    standing between a player and their account.
+    """
+    from unicum.core.account_card import AccountCard
+    from unicum.core.game_link import ask_first
+
+    words = (ask_first.TITLE + u' ' + ask_first.MESSAGE).lower()
+    check('the question names Wargaming, says where the password goes, and offers a way out',
+          'wargaming' in words and 'password' in words
+          and bool(ask_first.GO) and bool(ask_first.NOT_NOW))
+
+    opened = []
+    ask_first.ask(lambda: opened.append(True))
+    check('a client with no dialog of its own links anyway', opened == [True])
+
+    class Link(object):
+        secret = None
+        name = None
+        card_hidden = False
+
+        def connect(self, *args, **kwargs):
+            raise AssertionError('the card opened the link without asking')
+
+    asked = []
+    held, ask_first.ask = ask_first.ask, lambda say_yes: asked.append(say_yes)
+    try:
+        AccountCard(None, Link()).on_item({'item': 'accountConnect'})
+    finally:
+        ask_first.ask = held
+    check('and the card asks before it opens anything', len(asked) == 1)

@@ -24,7 +24,7 @@ from checks.accounts import (check_account_capture, check_account_default,
                             check_account_selector, check_account_screen,
                             check_account_secrecy, check_account_store,
                             check_account_wgc, check_accounts_without_crypt,
-                            check_in_game_link)
+                            check_in_game_link, check_link_question)
 from checks.agent import check_user_agent
 from checks.api import (check_browser_scope, check_entries, check_lookup, check_request_pacing,
                         check_scales)
@@ -167,6 +167,7 @@ def main():
         check_account_game_center(workdir)
         check_account_selector()
         check_in_game_link()
+        check_link_question()
         check_settings(workdir)
         check_settings_window()
         check_api_page_follows_products()

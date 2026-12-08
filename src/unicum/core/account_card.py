@@ -56,6 +56,10 @@ class AccountCard(object):
             'hidden': bool(getattr(link, 'card_hidden', False)),
         }})
 
+    def _connect(self):
+        from unicum.core.settings_window.labels import linked_notice
+        self._link.connect(linked_notice, twitch=False)
+
     def on_item(self, args):
         item = args.get('item')
         if item == 'accountProfile':
@@ -74,8 +78,10 @@ class AccountCard(object):
             self._link.hide_card()
             _hidden_notice()
         elif item == 'accountConnect':
-            from unicum.core.settings_window.labels import linked_notice
-            self._link.connect(linked_notice, twitch=False)
+            # Asked first, in the garage: what opens next is Wargaming's
+            # own consent page, and it is not a page to meet unannounced.
+            from unicum.core.game_link import ask_first
+            ask_first.ask(self._connect)
         else:
             return
         self._publish()
