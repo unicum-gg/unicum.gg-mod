@@ -62,16 +62,21 @@ def game_link_url(api_base, region, secret, account_id):
     already been spent getting us here, so the second one could not be
     silent and the player was asked to confirm twice for one click.
 
-    This address is the site's own Wargaming callback. Wargaming appends
-    the answer it just confirmed, the site checks that answer with them
-    and links the client on the strength of it. One confirmation, which is
-    the one the player meant to give.
+    This address is a page of ours, and it is the only place one can be
+    put. Measured on 2026-12-09: the client's browser answers 418 to our
+    domain even on a window it has already opened, so the whitelist filters
+    every navigation and not only the first. A page of ours can therefore
+    only be reached as the destination of a redirect from a Wargaming
+    address, and the only redirector they offer signs the player in on the
+    way. So the reassurance is read after their confirmation screen rather
+    than before it, and the page is written for that position: nothing is
+    linked until the player presses the button on it.
 
     `account` is the Wargaming account the game is logged in with, which
     the site compares against the one Wargaming confirmed: a browser that
     answers for somebody else must not get this client linked to them.
     """
-    return '%s/api/auth/callback/wargaming-game/%s?region=%s&account=%s' % (
+    return '%s/connect/start?hash=%s&region=%s&account=%s' % (
         api_base.rstrip('/'), secret_hash(secret), region, account_id)
 
 def authorize_url(api, application_id, redirect_uri):
