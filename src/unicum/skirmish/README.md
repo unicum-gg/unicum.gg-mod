@@ -4,30 +4,30 @@ A sort dropdown over the detachment member list in the Stronghold battle room, w
 
 **What it does**
 
-- Adds a sort dropdown at the right-hand end of the member list's header, built from the game's own dropdown control and skin so it reads as part of the window.
-- Six orders. Four are the game's own, under the game's own names: by time added, by vehicle type, by readiness, by name. Two are added: by the unicum.gg rating you chose, and by the personal rating the room already prints in its Rating column.
+- Adds a sort dropdown at the right-hand end of the member list's header, built from the game's own control and skin so it reads as part of the window.
+- Six orders. Four are the game's own, under its own names: by time added, by vehicle type, by readiness, by name. Two are added: the unicum.gg rating you chose, and the personal rating the room already prints.
 - The rating order is named after your choice, so it reads "By 30d WNX", "By WN8", "By PR" and relabels itself the moment you change it.
-- It remembers the order you picked. The client rebuilds that list on almost anything, someone joining, readying up, the detachment going into battle, and every rebuild loses the order. Yours is put back each time, and saved so it is still yours at the next session.
+- It remembers the order you picked. The client rebuilds that list on almost anything, someone joining, readying up, the detachment going into battle, and every rebuild loses the order. Yours is put back each time, and kept for the next session.
 - Empty and closed seats go last, and ties keep their seat order, so the list never jitters.
 
 **It moves rows, not data**
 
-Sorting moves what you see on screen and nothing else. Each seat keeps its own number, its own player and its own buttons, and what the client draws beside a row moves with it. A button never acts on a different player from the one you are looking at. Your detachment mates each see their own order.
+Sorting moves what you see and nothing else. Each seat keeps its number, its player and its buttons, and what the client draws beside a row moves with it. A button never acts on a different player from the one you are looking at. Your detachment mates each see their own order.
 
 **What it needs**
 
 - The unicum.gg core, which ships inside this archive.
-- For the "By rating" order to have numbers to sort by, the unicum.gg Statistics archive, which is what fetches the members' ratings. Without it the entry is still offered but the rows stay in seat order.
+- For the rating order, the unicum.gg Statistics archive, which is what fetches the members' ratings. Without it that order is not offered at all.
 
 **Settings**
 
 One dropdown in the unicum.gg tab of the game's own settings window: **Order the member list opens in**.
 
-It starts on **Last one I picked**, which is what the mod has always done. Pin one of the six orders instead and every room opens there; your own is kept while a pin is on, and comes back when you drop it.
+It starts on **Last one I picked**, the mod as it has always been. Pin an order instead and every room opens there; your own is kept meanwhile and comes back when you drop the pin.
 
 **Honest limits**
 
-- Which rating the rating order uses, and whether it is offered at all, is governed by the Statistics settings. Set the skirmish room to show no rating and that entry leaves the menu.
+- Which rating that order uses is the Statistics setting: set the skirmish room to show no rating and it leaves the menu.
 - The two added orders are English only. The game's own four are shown in your language, because those names are read from the client's own translations.
 - Only the fifteen member seats are sorted. The volunteers list beside them is left alone.
 - When a detachment list first appears there can be up to half a second before your order takes hold.

@@ -78,6 +78,9 @@ BRAND = 'unicum.gg'
 #: The minimap, bottom right of a 16:9 frame, and the settings window, middle.
 MINIMAP = (0.7559, 0.5639, 0.9414, 1.0)
 SETTINGS = (0.3267, 0.2599, 0.6725, 0.7366)
+#: The Skirmish window, middle of the garage: the member list, its header and
+#: the dropdown above it. Measured on the frames taken 2026-12-08.
+ROOM = (0.1660, 0.1320, 0.7820, 0.6000)
 
 #: Each page's gallery, in the order the hub shows it: the shot id from
 #: `dev/screenshots.md`, the layout, the region, and the caption.
@@ -85,6 +88,12 @@ SETTINGS = (0.3267, 0.2599, 0.6725, 0.7366)
 #: The first two of a row are the ones that have to be right: the hub crops
 #: its thumbnail from the first, and the second is what a reader sees next.
 GALLERY = {
+    'skirmish': (
+        ('D2', 'single', ROOM, 'The detachment member list, sort dropdown open'),
+        ('D1', 'single', ROOM, 'The detachment member list'),
+        ('S9', 'single', SETTINGS, 'unicum.gg settings, Detachment'),
+        ('D3', 'single', ROOM, 'The same list, sorted by rating'),
+    ),
     'minimap': (
         ('B6', 'compare', MINIMAP, 'Minimap labels: Player'),
         ('B12', 'compare', MINIMAP, 'Minimap labels: Vehicle and player'),
