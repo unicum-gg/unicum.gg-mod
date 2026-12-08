@@ -1083,18 +1083,25 @@ def check_link_window_door():
     check('and the navigation is stopped either way',
           source.count('BrowserFilterResult(stopNavigation=True)') == 1)
 
-    # The cross is not a parameter: the client reads `canClose` off the view
-    # settings the alias was registered with, and that alias is the shop's and
-    # the clan portal's too. So the answer is given for one load rather than
-    # written into the registration, and the three assertions below are the
-    # three ways that could go wrong: never put back, put back too early, or
-    # answered for somebody else's window.
+    # Neither way out of the window is a parameter of `load`, so both are
+    # answered through the client's own hooks. What follows are the ways that
+    # could go wrong: left answered for every window, answered for somebody
+    # else's, or stranded on a dead module by a hot reload.
+    sealed = io.open(os.path.join(REPO, 'src', 'unicum', 'core', 'game_link',
+                                  'no_exit.py'), encoding='utf-8').read()
+
     check('the cross is taken off for one load, not for the alias',
-          "config['canClose'] = False" in source
-          and 'VIEW_ALIAS.BROWSER_WINDOW_MODAL' in source)
-    check('it is put back when the window arrives, and when it does not',
-          source.count('_crossless(False)') == 3
-          and 'BigWorld.callback(_CROSS_BACK_AFTER' in source)
-    check('and the patch reads the live module, so a reload cannot strand it',
-          'from unicum.core.game_link import in_game as live' in source
-          and 'live._NO_CROSS' in source)
+          "config['canClose'] = False" in sealed
+          and 'VIEW_ALIAS.BROWSER_WINDOW_MODAL' in sealed)
+    check('and put back when the window arrives, when it does not, and on a clock',
+          source.count('no_exit.opening(False)') == 2
+          and 'BigWorld.callback(_CROSS_BACK_AFTER' in sealed)
+    check('the escape key is refused through the hook the client asks with',
+          'BrowserWindow.onTryClosing = onTryClosing' in sealed
+          and 'return False' in sealed)
+    check('and only for our own window, told apart by its browser id',
+          "getattr(view, '_BrowserWindow__browserID', None) in _SEALED" in sealed
+          and 'no_exit.seal(browser_id)' in source
+          and 'no_exit.unseal()' in source)
+    check('both patches read the live module, so a reload cannot strand them',
+          sealed.count('from unicum.core.game_link import no_exit as live') == 2)
