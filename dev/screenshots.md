@@ -102,9 +102,10 @@ the crop to blur them.
       S6 and S8 are two shots and not one: an open dropdown covers the line
       under it, so no single frame holds both the three choices and the
       second setting.
-- [ ] **S9. The Detachment sub-tab**, its one dropdown open on the seven
-      orders the member list can start in, from Last one I picked to By
-      personal rating.
+- [x] **S9. The Detachment sub-tab**, its one dropdown open on the orders
+      the member list can start in. Seven with the Statistics archive, six
+      without, since the rating order leaves the list with it.
+- [x] **S10. The same sub-tab at rest**, the dropdown closed on its value.
 - [ ] **S7. The Accounts sub-tab**, its one box "Remember the accounts I sign
       in with" and the tooltip open on it, which is where the page says what
       is kept and where.
