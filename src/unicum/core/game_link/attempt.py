@@ -1,0 +1,112 @@
+"""One linking, from opening a browser to the account answering.
+
+Split out of `link.py` because it is a different thing from the link itself:
+the link is the lasting state of this client, an attempt is one trip through
+a browser that ends one way or another within ten minutes.
+"""
+from __future__ import absolute_import
+
+import logging
+
+from unicum.core import config
+from unicum.core.game_link import in_game
+from unicum.core.game_link.proof import (ME_PATH, TWITCH_READY, bearer,
+                                    read_me, read_privacy)
+
+_logger = logging.getLogger('unicum.core.game_link.attempt')
+
+#: How often the mod asks the site whether the page has been through yet.
+POLL_SECONDS = 3.0
+
+#: And for how long. Past this the player has walked away from the page, or
+#: closed it, and the attempt stops asking rather than polling forever.
+GIVE_UP_SECONDS = 600.0
+
+
+class Attempt(object):
+    """One linking: from opening the player's browser to the account answering."""
+
+    def __init__(self, link, secret, done, twitch=True, account=None):
+        self._twitch = twitch
+        self._account = account
+        self._link = link
+        self._session = link._session
+        self._secret = secret
+        self._done = done
+        self._window = None
+        self._linked = False
+        self._left = GIVE_UP_SECONDS / POLL_SECONDS
+        self._over = False
+
+    def start(self, inside, outside):
+        """The game's own browser when it has one, the player's otherwise.
+
+        The point of the first is that the player never leaves the game,
+        which is the whole reason most of them never linked. The second is
+        not a worse version of it, it is what runs when there is no client
+        browser to be had, and it is the only one that can go on to Twitch:
+        twitch.tv is not a domain the game opens.
+        """
+        self._window = in_game.open_window(inside)
+        if self._window is None:
+            import BigWorld
+            BigWorld.wg_openWebBrowser(outside)
+            _logger.info('linking: opened in the player\'s own browser')
+        else:
+            _logger.info('linking: opened in the game')
+        self._session.repeat(POLL_SECONDS, self._poll)
+
+    def cancel(self):
+        """End this attempt quietly."""
+        if not self._over:
+            self._over = True
+            self._shut()
+            self._link._ended()
+
+    def _shut(self):
+        """Take the window away, whatever ended the attempt.
+
+        Every ending comes through here: linked, gave up, clicked again.
+        A window left standing on a finished link is the player being
+        asked to tidy up after us.
+        """
+        window, self._window = self._window, None
+        if window is not None:
+            window.close()
+
+    def _poll(self):
+        if self._over:
+            return
+        self._left -= 1
+        if self._left < 0:
+            _logger.warning('linking: gave up waiting')
+            self._finish(None, None)
+            return
+        self._session.fetch(ME_PATH % config.API_BASE.rstrip('/'), self._answered,
+                            headers=bearer(self._secret), timeout=config.API_TIMEOUT)
+
+    def _answered(self, response):
+        if self._over:
+            return
+        me = read_me(response)
+        if me is None:
+            return
+        name, twitch, twitch_login = me
+        if not self._linked:
+            self._linked = True
+            self._link._linked(self._account, self._secret, name, twitch, twitch_login)
+            _logger.info('linking: linked to %s', name)
+        elif self._account == self._link.account:
+            self._link._set(name, twitch, twitch_login)
+        if self._account == self._link.account:
+            self._link._set_privacy(*read_privacy(response))
+        if twitch == TWITCH_READY or not self._twitch:
+            self._finish(name, twitch)
+
+    def _finish(self, name, twitch):
+        self._over = True
+        self._shut()
+        self._link._ended()
+        _logger.info('linking: done (%s, Twitch %s)', name, twitch)
+        if self._done:
+            self._done(name, twitch)

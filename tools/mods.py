@@ -239,8 +239,7 @@ BENCH = ('dev/screenshots.md', 'assets/screenshots', 'assets/hub', 'assets/icon.
 #: client for a clan-gateway token and writes it to a scratchpad path from
 #: another session. It draws nothing and sends nothing, and it is imported by
 #: `__init__.py` under a TEMPORAIRE comment.
-UNSHIPPED = ('unicum/maneuvers_probe.py', 'unicum/browser_probe.py',
-             'unicum/local_settings.py')
+UNSHIPPED = ('unicum/maneuvers_probe.py', 'unicum/local_settings.py')
 
 #: Crossings that are DELIBERATE and must not be "fixed" away.
 #:

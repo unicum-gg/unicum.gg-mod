@@ -1,0 +1,135 @@
+# -*- coding: utf-8 -*-
+"""The linking page in the game's own browser, so the player never leaves.
+
+Until now linking opened the player's SYSTEM browser
+(`BigWorld.wg_openWebBrowser`). It works, but it throws the player out of the
+game to another window, which is the single thing that stops people doing it,
+and the mod's whole exchange rests on them doing it.
+
+The client has its own browser and it will not open unicum.gg. It enforces a
+domain whitelist in its native CEF layer, set once per process before any view
+exists, so there is nothing to copy around and nothing in Python to extend.
+Measured on a live client on 2026-12-08, from `[WL] Set CEF whitelist:` in
+game.log: nine entries, every one Wargaming's own (*.wargaming.net,
+*.worldoftanks.eu/com/asia, *.wgcdn.co, *.wotgame.cn, *.worldoftank.cn,
+*.wggames.cn, *.360.cn). The list Wargaming serves at
+wgcg-<region>.wargaming.net/whitelist, which the client re-reads every five
+minutes, is served EMPTY, so those nine are the `defaultWhitelist` out of
+server settings.
+
+What makes this work anyway, also measured the same day: the whitelist is
+applied to the URL handed to `load()`, and NOT to where that page then
+redirects. So the mod hands it a Wargaming URL and lets Wargaming send the
+browser on to unicum.gg.
+
+  load()  https://<region>.wargaming.net/id/signin/token/?account_id=..&token=..
+          &continue_on_failure=1&next=<our linking page>
+
+That is Wargaming's own pattern, not a trick found here: it is exactly what
+the client's gui_settings.xml does to open the premium shop already signed in
+(`paymentURL`, with its $DB_ID and $WGNI_TOKEN macros). The web token goes
+from the game to wargaming.net and to nobody else, `continue_on_failure=1`
+means a refused token just shows the normal sign-in page rather than a dead
+end, and the player lands on our page already signed in, with at most one
+confirmation screen to click.
+
+Nothing here touches the whitelist, and nothing here needs it to change.
+"""
+from __future__ import absolute_import
+
+import logging
+
+_logger = logging.getLogger('unicum.core.game_link.in_game')
+
+#: Wide enough for Wargaming's sign-in and confirmation pages, and a real size
+#: the client already uses for a web window of its own
+#: (StrongholdsPopupWebWindowSize). The window is not resizable by the player:
+#: whatever is passed here is what they get, so it cannot be tight.
+SIZE = (1006, 650)
+
+#: What the window is called before the page names itself. The client replaces
+#: it with the page's own <title> as soon as there is one.
+TITLE = 'unicum.gg'
+
+
+def _controller():
+    """The client's browser controller, or None when there is no client."""
+    try:
+        from helpers import dependency
+        from skeletons.gui.game_control import IBrowserController
+    except ImportError:
+        # Not in a client: the tests, and the tools.
+        return None
+    try:
+        return dependency.instance(IBrowserController)
+    except Exception:
+        _logger.exception('the browser controller would not answer')
+        return None
+
+
+def available():
+    """Whether the game can show a browser window right now."""
+    return _controller() is not None
+
+
+class Window(object):
+    """One in-game browser window, and the only thing worth doing to it.
+
+    `close` is safe to call at any point, including before the window has
+    finished opening and more than once: linking ends in several ways (linked,
+    gave up, the player clicked again) and every one of them closes.
+    """
+
+    def __init__(self):
+        self._id = None
+        self._closed = False
+
+    def _opened(self, browser_id):
+        self._id = browser_id
+        if self._closed:
+            # Closed while it was still opening: honour that now.
+            self.close()
+            return
+        _logger.info('linking: the window is open (browser %r)', browser_id)
+
+    def close(self):
+        self._closed = True
+        if self._id is None:
+            return
+        browser_id, self._id = self._id, None
+        controller = _controller()
+        if controller is None:
+            return
+        try:
+            controller.delBrowser(browser_id)
+        except Exception:
+            # A window the player closed themselves is already gone, and that
+            # is the common case rather than a fault.
+            _logger.debug('linking: the window was already gone')
+
+
+def open_window(url, title=TITLE):
+    """Show `url` in a modal in-game window. A `Window`, or None if it cannot.
+
+    None means the caller should fall back to the player's own browser: there
+    is no client, or it would not make a browser. It never means the page
+    failed to load, which happens later and is the page's business.
+    """
+    controller = _controller()
+    if controller is None:
+        return None
+    window = Window()
+    try:
+        # load() is @adisp_async: calling it runs nothing and returns a caller
+        # that has to be invoked with its callback. Called plainly it fails
+        # silently, which is the one mistake this signature invites.
+        controller.load(url=url,
+                        title=title,
+                        showActionBtn=False,
+                        showCloseBtn=True,
+                        isModal=True,
+                        browserSize=SIZE)(callback=window._opened)
+    except Exception:
+        _logger.exception('linking: the game would not open its browser')
+        return None
+    return window

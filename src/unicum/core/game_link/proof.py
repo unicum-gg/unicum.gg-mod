@@ -51,6 +51,33 @@ def connect_url(api_base, region, secret, account_id=None, token=None, twitch=Tr
         url += '#' + urllib.urlencode([('account_id', account_id), ('token', token)])
     return url
 
+#: Wargaming's own sign-in-by-token, per region. The client opens the premium
+#: shop through this exact endpoint (`paymentURL` in the client's
+#: gui_settings.xml, with its $DB_ID and $WGNI_TOKEN macros), which is why it
+#: takes the game's web token and why `next` may be anywhere.
+SIGN_IN = 'https://%s.wargaming.net/id/signin/token/'
+
+def signed_in_url(region, account_id, token, destination):
+    """Wargaming signs the browser in, then sends it to `destination`.
+
+    For the game's OWN browser, which opens Wargaming's domains and refuses
+    every other, including ours. It is checked against the URL this hands to
+    the browser and not against where that page redirects, so the first hop
+    belongs to Wargaming and Wargaming forwards the rest.
+
+    `continue_on_failure` is what makes a stale token harmless: without it a
+    refused token ends the chain, with it the player simply gets the ordinary
+    sign-in page and carries on by hand.
+
+    The token goes to wargaming.net and nowhere else, which is the whole
+    reason this shape is the one used.
+    """
+    return '%s?%s' % (SIGN_IN % region, urllib.urlencode([
+        ('account_id', str(account_id)),
+        ('token', str(token)),
+        ('continue_on_failure', '1'),
+        ('next', destination)]))
+
 def bearer(secret):
     return {'Authorization': 'Bearer %s' % secret}
 

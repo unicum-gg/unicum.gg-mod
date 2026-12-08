@@ -207,7 +207,7 @@ def _start_core(generation):
 #:
 #: Each is present on one machine and absent everywhere else, the released
 #: archives included, because `tools/mods.py` ships them with no mod.
-_PROBES = ('maneuvers_probe', 'browser_probe')
+_PROBES = ('maneuvers_probe',)
 
 
 def _install_probe(session):

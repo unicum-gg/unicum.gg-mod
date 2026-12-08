@@ -12,17 +12,13 @@ import os
 import time
 
 from unicum.core import config
-from unicum.core.game_link.proof import (ME_PATH, STORE, TWITCH_READY,
-                                    bearer, connect_url, current_account_id,
-                                    new_secret, read_me,
-                                    read_privacy, read_store,
-                                    secret_hash)
+from unicum.core.game_link.attempt import Attempt
+from unicum.core.game_link.proof import (ME_PATH, STORE, bearer, connect_url,
+                                    current_account_id, new_secret,
+                                    read_me, read_privacy, read_store,
+                                    secret_hash, signed_in_url)
 
 _logger = logging.getLogger('unicum.core.game_link.link')
-
-_POLL_SECONDS = 3.0
-# How long a linking attempt waits for the player before giving up.
-_GIVE_UP_SECONDS = 600.0
 
 # How often a linked game asks the site who it is, so a link revoked elsewhere shows.
 _REFRESH_SECONDS = 600.0
@@ -283,9 +279,29 @@ class GameLink(object):
                     done(None, None)
                 return
             secret = new_secret()
-            self._attempt = _Attempt(self, secret, done, twitch, account)
-            self._attempt.start(connect_url(config.API_BASE, config.REGION, secret, str(response.getDatabaseID()),
-                                            str(response.getToken()), twitch))
+            account_id = str(response.getDatabaseID())
+            token = str(response.getToken())
+            self._attempt = Attempt(self, secret, done, twitch, account)
+            # Two shapes of the same chain, because the two browsers reach
+            # Wargaming by opposite ends.
+            #
+            # In the GAME's browser the first stop has to be Wargaming's,
+            # since it opens their domains and no other, so the token is
+            # their query parameter and our page is where they forward to:
+            # our page needs no fragment because the token never passes
+            # through it.
+            #
+            # In the PLAYER's browser our page is the first stop, and the
+            # fragment is how the token reaches Wargaming from there
+            # without ever being sent to our server: a fragment is not put
+            # in the request.
+            inside = signed_in_url(
+                config.REGION, account_id, token,
+                connect_url(config.API_BASE, config.REGION, secret,
+                            account_id, None, twitch))
+            outside = connect_url(config.API_BASE, config.REGION, secret,
+                                  account_id, token, twitch)
+            self._attempt.start(inside, outside)
 
         requester.request(timeout=10.0)(received)
 
@@ -323,65 +339,3 @@ class GameLink(object):
                 json.dump({'links': links, 'cardHidden': self._hidden}, handle)
         except (IOError, OSError):
             _logger.exception('could not save the account links')
-
-class _Attempt(object):
-    """One linking: from opening the player's browser to the account answering."""
-
-    def __init__(self, link, secret, done, twitch=True, account=None):
-        self._twitch = twitch
-        self._account = account
-        self._link = link
-        self._session = link._session
-        self._secret = secret
-        self._done = done
-        self._linked = False
-        self._left = _GIVE_UP_SECONDS / _POLL_SECONDS
-        self._over = False
-
-    def start(self, url):
-        import BigWorld
-        BigWorld.wg_openWebBrowser(url)
-        self._session.repeat(_POLL_SECONDS, self._poll)
-        _logger.info('linking: opened in the browser')
-
-    def cancel(self):
-        """End this attempt quietly."""
-        if not self._over:
-            self._over = True
-            self._link._ended()
-
-    def _poll(self):
-        if self._over:
-            return
-        self._left -= 1
-        if self._left < 0:
-            _logger.warning('linking: gave up waiting')
-            self._finish(None, None)
-            return
-        self._session.fetch(ME_PATH % config.API_BASE.rstrip('/'), self._answered,
-                            headers=bearer(self._secret), timeout=config.API_TIMEOUT)
-
-    def _answered(self, response):
-        if self._over:
-            return
-        me = read_me(response)
-        if me is None:
-            return
-        name, twitch, twitch_login = me
-        if not self._linked:
-            self._linked = True
-            self._link._linked(self._account, self._secret, name, twitch, twitch_login)
-            _logger.info('linking: linked to %s', name)
-        elif self._account == self._link.account:
-            self._link._set(name, twitch, twitch_login)
-        if self._account == self._link.account:
-            self._link._set_privacy(*read_privacy(response))
-        if twitch == TWITCH_READY or not self._twitch:
-            self._finish(name, twitch)
-
-    def _finish(self, name, twitch):
-        self._over = True
-        self._link._ended()
-        _logger.info('linking: done (%s, Twitch %s)', name, twitch)
-        if self._done:
-            self._done(name, twitch)
