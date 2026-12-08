@@ -18,14 +18,11 @@ import json
 import logging
 import os
 
-from gui.impl import backport
-from gui.impl.gen import R
-
-from unicum.core import views
+from unicum.core import room_orders, views
 
 _logger = logging.getLogger('unicum.skirmish.sorting')
 
-MODES = ('default', 'vehicle', 'status', 'name', 'score', 'rating')
+MODES = room_orders.ORDERS
 
 # Saved by earlier versions, under what the order is called now.
 _RENAMED = {'wnx': 'score'}
@@ -36,13 +33,11 @@ _STORE = os.path.join('mods', 'configs', 'unicum', 'room_sort.json')
 def labels(rating_label):
     """The dropdown's entries, in MODES order, newline separated.
 
-    An empty entry is an order the dropdown leaves out: "score" without a
-    rating to sort by.
+    The naming itself is the core's (`core/room_orders.py`): the settings
+    window offers the same six orders and used to name them its own way,
+    in English, where this one follows the client's strings.
     """
-    sort = R.strings.prebattle.labels.sort
-    game = [backport.text(resource()) for resource in (sort.byOrder, sort.byVehicles, sort.byStatus, sort.byName)]
-    score = u'By %s' % rating_label if rating_label else u''
-    return u'\n'.join(game + [score, u'By rating'])
+    return room_orders.room_text(rating_label)
 
 
 class RoomSort(object):

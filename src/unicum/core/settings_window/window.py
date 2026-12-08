@@ -209,15 +209,26 @@ class SettingsWindow(object):
         return [(linkage, title, key) for key, linkage, title in PRODUCT_ENTRIES
                 if installed is None or key in installed]
 
+    def _room_orders(self):
+        """The detachment orders as the ROOM names them. See settings_tab.py."""
+        try:
+            from unicum.core import room_orders
+            return room_orders.opening_labels(self._settings.label('skirmishRoom'))
+        except Exception:
+            _logger.exception('could not read the detachment order names')
+            return None
+
     def _register(self):
         (channel, writable, linked, name, card_shown, supporter, hidden,
          battles_hidden, _drawn, _garage_drawn, _products) = self._state
         values = self._settings.values()
         pushed = to_window(values, card_shown, hidden, battles_hidden)
+        orders = self._room_orders()
         shown = []
         for linkage, title, key in self._entries():
             page = template(values, channel, writable, card_shown, supporter, hidden,
-                            battles_hidden, drawing=self._drawing, installed={key}, title=title)
+                            battles_hidden, drawing=self._drawing, installed={key}, title=title,
+                            room_orders=orders)
             if not (page['column1'] or page['column2']):
                 continue
             self._api.setModTemplate(linkage, page, self._on_window, self._on_button)

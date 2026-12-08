@@ -58,6 +58,24 @@ class SettingsTab(object):
         """Show the channel `chat` follows on the Twitch sub-tab."""
         self._chat = chat
 
+    def _room_orders(self):
+        """The detachment orders as the ROOM names them, for the pin dropdown.
+
+        Asked for here rather than left to the window, so that one list is
+        not called two different things in two places: the room builds these
+        from the client's own strings and the rating the player chose, and
+        this is the same call (`core/room_orders.py`).
+
+        None on a client that cannot answer, which leaves the window its own
+        English fallback rather than no dropdown at all.
+        """
+        try:
+            from unicum.core import room_orders
+            return room_orders.opening_labels(self._settings.label('skirmishRoom'))
+        except Exception:
+            _logger.exception('could not read the detachment order names')
+            return None
+
     def _previewing(self):
         """What the preview draws with: the store, or a shadow of it.
 
@@ -100,7 +118,8 @@ class SettingsTab(object):
             supporter=bool(link is not None and link.supporter),
             loadouts_hidden=bool(link is not None and link.loadouts_hidden),
             battles_hidden=link.battles_hidden if linked else None,
-            drawing=self._previewing(), installed=self._installed())
+            drawing=self._previewing(), installed=self._installed(),
+            room_orders=self._room_orders())
 
     def _tick(self):
         try:

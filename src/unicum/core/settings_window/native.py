@@ -31,7 +31,7 @@ from unicum.core.settings_window.page import (EXTRAS, FIGURE_LABELS, MAX_FLAGS, 
 
 def native_page(values, channel=u'', linked=False, card_shown=True,
                 supporter=False, loadouts_hidden=False, battles_hidden=None,
-                drawing=None, installed=None):
+                drawing=None, installed=None, room_orders=None):
     """The same settings for the unicum.gg tab of the game's settings window (settings_tab.py).
 
     The same variables and the same choices as template(), laid out for a
@@ -152,7 +152,7 @@ def native_page(values, channel=u'', linked=False, card_shown=True,
     if has('skirmish'):
         tab(u'Detachment')
         group(0, u'The detachment member list')
-        dropdown(ROOM_SORT_LABEL, 'roomSort', ROOM_SORT_LABELS)
+        dropdown(ROOM_SORT_LABEL, 'roomSort', room_orders or ROOM_SORT_LABELS)
 
     # Its own sub-tab, where both of its lines used to sit in the Statistics
     # one: that tab is not drawn without the ratings archive, so a player who

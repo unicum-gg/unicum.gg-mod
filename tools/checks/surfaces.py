@@ -343,6 +343,30 @@ def check_room_sort(workdir):
               pinned._opening() == 'score' and pinned._mode == 'score')
         settings.update({'roomSort': 'vehicle'})
         check('any other pin still holds without a rating', pinned._opening() == 'vehicle')
+
+        # The settings window offers the same six orders as the room, so it
+        # has to call them the same things. It used to carry a fixed English
+        # list of its own, so one order read "By 30d WNX" in the room and
+        # "By unicum.gg rating" in the window, in a language the player had
+        # not asked for.
+        settings.update({'skirmishRoom': {'rating': True}, 'metric': 'wn8', 'window': 'total'})
+        from unicum.core import room_orders
+        room = sorting.labels(settings.label('skirmishRoom')).split('\n')
+        offered = room_orders.opening_labels(settings.label('skirmishRoom'))
+        check('the settings window offers the orders the room names',
+              offered[1:] == room)
+        check('with the one the room has no name for in front',
+              offered[0] == room_orders.LAST_PICKED and len(offered) == 7)
+        check('and the rating order named after the rating, as in the room',
+              offered[5] == 'By WN8')
+        # Seven, always: the pin is stored as an index into
+        # ROOM_SORT_CHOICES, so an order leaving the list would move every
+        # one after it onto somebody else's name.
+        settings.update({'skirmishRoom': {'rating': False}})
+        bare = room_orders.opening_labels(settings.label('skirmishRoom'))
+        check('and seven even when the room drops one of them',
+              len(bare) == 7 and bare[5] == room_orders.NO_RATING
+              and sorting.labels(None).split('\n')[4] == '')
     finally:
         session.close()
         views.lobby_view = real_view

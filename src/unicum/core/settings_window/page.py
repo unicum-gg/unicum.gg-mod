@@ -123,7 +123,7 @@ def _button_line(templates, text, var, button, tooltip=None):
 
 def template(values, channel=u'', linked=False, card_shown=True,
              supporter=False, loadouts_hidden=False, battles_hidden=None,
-             drawing=None, installed=None, title=u'unicum.gg'):
+             drawing=None, installed=None, title=u'unicum.gg', room_orders=None):
     """The API's page for these settings, showing `values` and the Twitch channel followed.
 
     `linked` is whether the Twitch chat can be written to, `card_shown` whether
@@ -309,7 +309,7 @@ def template(values, channel=u'', linked=False, card_shown=True,
     if has('skirmish'):
         garage.append(_heading(templates, 'Detachment'))
         garage.append(
-            choice(ROOM_SORT_LABEL, 'roomSort', ROOM_SORT_LABELS,
+            choice(ROOM_SORT_LABEL, 'roomSort', room_orders or ROOM_SORT_LABELS,
                    tooltip='{HEADER}' + ROOM_SORT_LABEL + '{/HEADER}{BODY}Which order a detachment member '
                            'list is in when it opens. Last one I picked is the mod as it was: your choice is '
                            'remembered and put back every time the client rebuilds the list. Pin an order '
