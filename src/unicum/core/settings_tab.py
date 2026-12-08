@@ -58,6 +58,15 @@ class SettingsTab(object):
         """Show the channel `chat` follows on the Twitch sub-tab."""
         self._chat = chat
 
+    def _room_choices(self):
+        """The keys behind `_room_orders`, which the window answers by index."""
+        try:
+            from unicum.core import room_orders
+            return room_orders.opening_choices(room_orders.rating_label(self._settings))
+        except Exception:
+            _logger.exception('could not read the detachment order keys')
+            return None
+
     def _room_orders(self):
         """The detachment orders as the ROOM names them, for the pin dropdown.
 
@@ -89,7 +98,7 @@ class SettingsTab(object):
             return self._drawing
         try:
             merged = self._settings.values()
-            _merge(merged, codec.from_window(self._peek))
+            _merge(merged, codec.from_window(self._peek, self._room_choices()))
             shadow = Settings.__new__(Settings)
             shadow._values = validate(merged)
             badges, textures, _ = self._drawing
@@ -119,7 +128,7 @@ class SettingsTab(object):
             loadouts_hidden=bool(link is not None and link.loadouts_hidden),
             battles_hidden=link.battles_hidden if linked else None,
             drawing=self._previewing(), installed=self._installed(),
-            room_orders=self._room_orders())
+            room_orders=self._room_orders(), room_choices=self._room_choices())
 
     def _tick(self):
         try:
@@ -167,7 +176,7 @@ class SettingsTab(object):
             # so too, but the order the two lines arrive in is not worth
             # relying on.
             self._peek = {}
-            codec.apply_window(raw, self._settings, self._link)
+            codec.apply_window(raw, self._settings, self._link, self._room_choices())
         # Each button once, however many times the message names it.
         for var in dict.fromkeys(buttons):
             window.handle_button(var, self._settings, 'settings-tab')

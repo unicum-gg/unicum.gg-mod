@@ -123,7 +123,8 @@ def _button_line(templates, text, var, button, tooltip=None):
 
 def template(values, channel=u'', linked=False, card_shown=True,
              supporter=False, loadouts_hidden=False, battles_hidden=None,
-             drawing=None, installed=None, title=u'unicum.gg', room_orders=None):
+             drawing=None, installed=None, title=u'unicum.gg', room_orders=None,
+             room_choices=None):
     """The API's page for these settings, showing `values` and the Twitch channel followed.
 
     `linked` is whether the Twitch chat can be written to, `card_shown` whether
@@ -133,7 +134,7 @@ def template(values, channel=u'', linked=False, card_shown=True,
     the one case the battle-hiding box is left out: the site keys it there.
     """
     from gui.modsSettingsApi import templates
-    window = to_window(values, card_shown, loadouts_hidden, battles_hidden)
+    window = to_window(values, card_shown, loadouts_hidden, battles_hidden, room_choices)
 
     def checkbox(label, var, tooltip=None):
         return templates.createCheckbox(label, var, window[var], tooltip=tooltip)

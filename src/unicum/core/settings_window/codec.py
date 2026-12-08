@@ -78,7 +78,7 @@ def read_peek(text):
     return peek
 
 
-def apply_window(raw, settings, link):
+def apply_window(raw, settings, link, room_choices=None):
     """A page's values into settings.json, and the site-owned boxes into the link.
 
     The card's box and the two hiding boxes are not settings: one lives in
@@ -102,17 +102,27 @@ def apply_window(raw, settings, link):
     if (isinstance(battles_hidden, bool) and link is not None
             and battles_hidden != link.battles_hidden):
         link.hide_battles(battles_hidden)
-    settings.update(from_window(raw))
+    settings.update(from_window(raw, room_choices))
 
-def to_window(values, card_shown=True, loadouts_hidden=False, battles_hidden=False):
-    """What the window stores for these settings: flat, choices by index."""
+def to_window(values, card_shown=True, loadouts_hidden=False, battles_hidden=False,
+              room_choices=None):
+    """What the window stores for these settings: flat, choices by index.
+
+    `room_choices` is the orders the window is DRAWING for the detachment
+    list, which is one short when the room offers no rating order
+    (`core/room_orders.opening_choices`). Read against the full tuple
+    instead, every order after the missing one would answer as its
+    neighbour.
+    """
+    room_choices = room_choices or ROOM_SORT_CHOICES
     window = {CARD_VAR: card_shown, HIDE_VAR: loadouts_hidden,
               HIDE_BATTLES_VAR: bool(battles_hidden),
               'enabled': values['enabled'], 'maxFlags': values['maxFlags'], 'tankButton': values['tankButton'],
               'measurePerformance': values['measurePerformance'],
               'autoReload': RELOAD_CHOICES.index(values['autoReload']),
               'minimapNames': MINIMAP_NAME_CHOICES.index(values['minimapNames']),
-              'roomSort': ROOM_SORT_CHOICES.index(values['roomSort']),
+              'roomSort': (room_choices.index(values['roomSort'])
+                           if values['roomSort'] in room_choices else 0),
               'twitchChannel': values['twitch']['channel'],
               'twitchBattle': BATTLE_CHAT_CHOICES.index(values['twitch']['battle']),
               'twitchPanelText': TEXT_SIZE_CHOICES.index(values['twitch']['panelText']),
@@ -135,8 +145,13 @@ def to_window(values, card_shown=True, loadouts_hidden=False, battles_hidden=Fal
         window[_figures_key(surface)] = FIGURE_CHOICES.index(values[surface]['figures'])
     return window
 
-def from_window(raw):
-    """settings.json changes from what the window sends back."""
+def from_window(raw, room_choices=None):
+    """settings.json changes from what the window sends back.
+
+    `room_choices` as in `to_window`: the same list the window drew, or the
+    index it answers with means something else.
+    """
+    room_choices = room_choices or ROOM_SORT_CHOICES
     changes = {}
     for key in ('enabled', 'tankButton',
                 'measurePerformance', 'winrateDecimal'):
@@ -148,9 +163,9 @@ def from_window(raw):
     labelled = _index(raw.get('minimapNames'), MINIMAP_NAME_CHOICES)
     if labelled is not None:
         changes['minimapNames'] = MINIMAP_NAME_CHOICES[labelled]
-    ordered = _index(raw.get('roomSort'), ROOM_SORT_CHOICES)
+    ordered = _index(raw.get('roomSort'), room_choices)
     if ordered is not None:
-        changes['roomSort'] = ROOM_SORT_CHOICES[ordered]
+        changes['roomSort'] = room_choices[ordered]
     context_menu = dict((key, bool(raw[_menu_key(key)])) for key in _MENU_KEYS
                         if isinstance(raw.get(_menu_key(key)), bool))
     if context_menu:

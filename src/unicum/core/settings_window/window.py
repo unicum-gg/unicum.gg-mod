@@ -209,6 +209,15 @@ class SettingsWindow(object):
         return [(linkage, title, key) for key, linkage, title in PRODUCT_ENTRIES
                 if installed is None or key in installed]
 
+    def _room_choices(self):
+        """The keys behind `_room_orders`. See settings_tab.py."""
+        try:
+            from unicum.core import room_orders
+            return room_orders.opening_choices(room_orders.rating_label(self._settings))
+        except Exception:
+            _logger.exception('could not read the detachment order keys')
+            return None
+
     def _room_orders(self):
         """The detachment orders as the ROOM names them. See settings_tab.py."""
         try:
@@ -222,13 +231,14 @@ class SettingsWindow(object):
         (channel, writable, linked, name, card_shown, supporter, hidden,
          battles_hidden, _drawn, _garage_drawn, _products) = self._state
         values = self._settings.values()
-        pushed = to_window(values, card_shown, hidden, battles_hidden)
         orders = self._room_orders()
+        keys = self._room_choices()
+        pushed = to_window(values, card_shown, hidden, battles_hidden, keys)
         shown = []
         for linkage, title, key in self._entries():
             page = template(values, channel, writable, card_shown, supporter, hidden,
                             battles_hidden, drawing=self._drawing, installed={key}, title=title,
-                            room_orders=orders)
+                            room_orders=orders, room_choices=keys)
             if not (page['column1'] or page['column2']):
                 continue
             self._api.setModTemplate(linkage, page, self._on_window, self._on_button)
@@ -253,7 +263,7 @@ class SettingsWindow(object):
     def _on_window(self, linkage, raw):
         if not self._alive or linkage not in LINKAGES or not isinstance(raw, dict):
             return
-        apply_window(raw, self._settings, self._link)
+        apply_window(raw, self._settings, self._link, self._room_choices())
 
     def _on_button(self, linkage, var_name, value=None):
         if not self._alive or linkage not in LINKAGES:
@@ -271,7 +281,7 @@ class SettingsWindow(object):
         # went out unticked and that answer read as a player asking for what
         # they had hidden to be shown again.
         pushed = to_window(self._settings.values(), self._card_shown(),
-                           self._hidden(), self._battles_hidden())
+                           self._hidden(), self._battles_hidden(), self._room_choices())
         for linkage, _title, _key in self._entries():
             self._api.updateModSettings(linkage, pushed)
 

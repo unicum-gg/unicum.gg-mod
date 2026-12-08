@@ -30,11 +30,11 @@ ORDERS = ('default', 'vehicle', 'status', 'name', 'score', 'rating')
 #: order of the room's and so has no name there.
 LAST_PICKED = 'Last one I picked'
 
-#: Stands in for the rating order when the room shows no rating. The room
-#: drops that entry entirely then; the settings window keeps it, because the
-#: value a player pinned is stored by index and a shorter list would move
-#: every order after it onto somebody else's name.
-NO_RATING = 'By unicum.gg rating'
+#: The orders a settings window may offer, as ROOM_SORT_CHOICES does, but
+#: without the one the room is not offering. The window sends a choice back
+#: as an INDEX, so whatever names the labels must name the keys too: a list
+#: one shorter than the tuple it is read against puts a player's pin on
+#: somebody else's order.
 
 
 def rating_label(settings, installed=None):
@@ -78,12 +78,19 @@ def room_text(rating_label):
 
 
 def opening_labels(rating_label):
-    """The seven the settings window offers, in ROOM_SORT_CHOICES order.
+    """What the settings window offers, in `opening_choices` order.
 
-    Always seven: the stored value is an index, so an order may never leave
-    the list. The one the room would drop is named NO_RATING instead.
+    Seven with a rating to sort by, six without: an order the room is not
+    offering is not offered here either, rather than named after a rating
+    nobody fetches. `opening_choices` drops the same one, so the index the
+    window sends back still lands on the order whose name was clicked.
     """
-    names = room_labels(rating_label)
-    if not names[4]:
-        names[4] = NO_RATING
-    return [LAST_PICKED] + names
+    return [LAST_PICKED] + [name for name in room_labels(rating_label) if name]
+
+
+def opening_choices(rating_label):
+    """The keys behind `opening_labels`, in the same order."""
+    from unicum.core.settings.defaults import ROOM_SORT_CHOICES
+    if rating_label:
+        return ROOM_SORT_CHOICES
+    return tuple(key for key in ROOM_SORT_CHOICES if key != 'score')

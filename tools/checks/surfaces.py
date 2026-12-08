@@ -359,14 +359,26 @@ def check_room_sort(workdir):
               offered[0] == room_orders.LAST_PICKED and len(offered) == 7)
         check('and the rating order named after the rating, as in the room',
               offered[5] == 'By WN8')
-        # Seven, always: the pin is stored as an index into
-        # ROOM_SORT_CHOICES, so an order leaving the list would move every
-        # one after it onto somebody else's name.
+        # An order the room is not offering is not offered here either. The
+        # pin is answered as an INDEX, so the keys drop the same one: read
+        # against the full tuple, every order after it would come back as
+        # its neighbour, and a player who pinned By name would find
+        # themselves pinned to something else.
         settings.update({'skirmishRoom': {'rating': False}})
-        bare = room_orders.opening_labels(settings.label('skirmishRoom'))
-        check('and seven even when the room drops one of them',
-              len(bare) == 7 and bare[5] == room_orders.NO_RATING
-              and sorting.labels(None).split('\n')[4] == '')
+        bare = room_orders.opening_labels(None)
+        keys = room_orders.opening_choices(None)
+        check('an order the room drops leaves the settings window too',
+              len(bare) == 6 and 'score' not in keys and len(keys) == len(bare))
+        from unicum.core.settings import validate
+        from unicum.core.settings_window.codec import from_window, to_window
+        for pinned in keys:
+            values = validate({'roomSort': pinned})
+            index = to_window(values, room_choices=keys)['roomSort']
+            back = from_window({'roomSort': index}, room_choices=keys)['roomSort']
+            if back != pinned:
+                break
+        check('and every pin still answers as itself through the shorter list',
+              back == pinned and bare[keys.index('rating')] == 'By rating')
 
         # The settings say what a player ASKED for, not what they installed.
         # The ratings in that room come from the Statistics archive, so
@@ -380,9 +392,9 @@ def check_room_sort(workdir):
               room_orders.rating_label(settings, installed={'core', 'statistics'}) == 'WN8')
         check('and is not offered at all without that archive',
               room_orders.rating_label(settings, installed={'core', 'skirmish'}) is None)
-        check('so the room leaves it out and the window names it plainly',
+        check('so the room leaves it out and the window does too',
               room_orders.room_labels(None)[4] == ''
-              and room_orders.opening_labels(None)[5] == room_orders.NO_RATING)
+              and 'By unicum.gg rating' not in room_orders.opening_labels(None))
     finally:
         session.close()
         views.lobby_view = real_view

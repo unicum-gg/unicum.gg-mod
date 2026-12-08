@@ -491,7 +491,8 @@ def check_settings_registration(workdir):
 
     def fake_template(values, channel=u'', linked=False, card_shown=True,
                       supporter=False, loadouts_hidden=False, battles_hidden=None,
-                      drawing=None, installed=None, title=u'unicum.gg', room_orders=None):
+                      drawing=None, installed=None, title=u'unicum.gg', room_orders=None,
+                      room_choices=None):
         """Stands in for `page.template`, which needs the client's own builders."""
         drawn.append((loadouts_hidden, battles_hidden, installed, title))
         # A page with nothing in it registers nothing, so the stand-in has to
