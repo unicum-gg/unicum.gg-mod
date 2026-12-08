@@ -51,6 +51,29 @@ def connect_url(api_base, region, secret, account_id=None, token=None, twitch=Tr
         url += '#' + urllib.urlencode([('account_id', account_id), ('token', token)])
     return url
 
+def game_link_url(api_base, region, secret, account_id):
+    """Where Wargaming sends the game's browser back, for the in-game link.
+
+    Not the same address as the player's own browser uses, and not an
+    oversight. That one lands on a page of ours that wants a session, and
+    the game's browser has none: its cookies are its own, separate from
+    any browser the player has ever signed in with. The page then started
+    a second sign-in, and Wargaming's single-use notification cookie had
+    already been spent getting us here, so the second one could not be
+    silent and the player was asked to confirm twice for one click.
+
+    This address is the site's own Wargaming callback. Wargaming appends
+    the answer it just confirmed, the site checks that answer with them
+    and links the client on the strength of it. One confirmation, which is
+    the one the player meant to give.
+
+    `account` is the Wargaming account the game is logged in with, which
+    the site compares against the one Wargaming confirmed: a browser that
+    answers for somebody else must not get this client linked to them.
+    """
+    return '%s/api/auth/callback/wargaming-game/%s?region=%s&account=%s' % (
+        api_base.rstrip('/'), secret_hash(secret), region, account_id)
+
 def authorize_url(api, application_id, redirect_uri):
     """Wargaming's own sign-in for third parties, pointed back at us.
 

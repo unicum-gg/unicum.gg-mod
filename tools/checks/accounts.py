@@ -902,3 +902,53 @@ def check_accounts_without_crypt(workdir):
     finally:
         engine.wg_cpdata = held
     check('with the call back, it works again', store.available())
+def check_in_game_link():
+    """The address chain the game's own browser is handed, end to end.
+
+    Three things have to hold at once here, and only the first is obvious.
+
+    The client's browser opens the domains Wargaming lists and refuses every
+    other, ours included, so the FIRST address has to be theirs or the window
+    opens on a refusal. The game's web token is theirs too: it goes to their
+    sign-in as their own query parameter, and must appear nowhere in what we
+    ask them to send us. And the address they send the browser back to is the
+    site's own Wargaming callback, not the page a browser with a session would
+    use: that page would start a second sign-in, and Wargaming's single-use
+    notification cookie is already spent by then, so the player would be asked
+    to confirm twice for one click.
+    """
+    from urlparse import parse_qs, urlsplit
+
+    from unicum.core.game_link import new_secret, secret_hash
+    from unicum.core.game_link.proof import (authorize_url, game_link_url,
+                                        signed_in_url)
+
+    secret = new_secret()
+    back = game_link_url('https://unicum.gg/', 'eu', secret, '554095149')
+    check("the game's browser is sent back to the site's own Wargaming callback",
+          back == 'https://unicum.gg/api/auth/callback/wargaming-game/%s'
+                  '?region=eu&account=554095149' % secret_hash(secret))
+    check('which carries the hash of the secret, never the secret',
+          secret not in back and secret_hash(secret) in back)
+
+    # A token no hex secret can contain, so finding it anywhere means something.
+    token = 'WGTOKEN'
+    authorize = authorize_url('https://api.worldoftanks.eu', 'APPID', back)
+    inside = signed_in_url('eu', '554095149', token, authorize)
+    first = urlsplit(inside)
+    check('the first address is Wargaming, which is all the whitelist takes',
+          first.scheme == 'https' and first.netloc == 'eu.wargaming.net'
+          and first.path == '/id/signin/token/')
+
+    sent = parse_qs(first.query)
+    check('the game token is a parameter of THEIR sign-in and of nothing else',
+          sent['token'] == [token] and sent['account_id'] == ['554095149']
+          and sent['continue_on_failure'] == ['1']
+          and token not in back and token not in authorize)
+    check('and they are asked to carry on to their own sign-in for applications',
+          sent['next'] == [authorize])
+
+    second = parse_qs(urlsplit(authorize).query)
+    check('which is handed our application id and our callback, undamaged',
+          second['application_id'] == ['APPID']
+          and second['redirect_uri'] == [back])
