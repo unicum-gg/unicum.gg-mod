@@ -367,6 +367,22 @@ def check_room_sort(workdir):
         check('and seven even when the room drops one of them',
               len(bare) == 7 and bare[5] == room_orders.NO_RATING
               and sorting.labels(None).split('\n')[4] == '')
+
+        # The settings say what a player ASKED for, not what they installed.
+        # The ratings in that room come from the Statistics archive, so
+        # without it the order that sorts by one can never do anything, and
+        # offering it named after a rating nobody fetches is a promise the
+        # mod cannot keep. `installed` is passed here rather than left to
+        # unicum.installed(), which carries whatever an earlier check left
+        # running and would make this pass by accident.
+        settings.update({'skirmishRoom': {'rating': True}})
+        check('the rating order is named while the archive that fills it is there',
+              room_orders.rating_label(settings, installed={'core', 'statistics'}) == 'WN8')
+        check('and is not offered at all without that archive',
+              room_orders.rating_label(settings, installed={'core', 'skirmish'}) is None)
+        check('so the room leaves it out and the window names it plainly',
+              room_orders.room_labels(None)[4] == ''
+              and room_orders.opening_labels(None)[5] == room_orders.NO_RATING)
     finally:
         session.close()
         views.lobby_view = real_view

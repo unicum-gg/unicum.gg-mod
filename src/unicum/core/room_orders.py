@@ -37,6 +37,27 @@ LAST_PICKED = 'Last one I picked'
 NO_RATING = 'By unicum.gg rating'
 
 
+def rating_label(settings, installed=None):
+    """The rating the room shows, or None when nothing is there to fetch one.
+
+    `Settings.label('skirmishRoom')` answers from the settings alone, and
+    the settings say what a player ASKED for, not what they installed. The
+    ratings in that room come from the Statistics archive, so without it no
+    member ever gets a rating and the order that sorts by one can never do
+    anything. It is left out rather than offered and named, in the room and
+    in the settings window alike.
+
+    `installed` is `unicum.installed()` unless a caller names it, which is
+    the checks: they drive this without starting the mods.
+    """
+    if installed is None:
+        from unicum import installed as what_is_up
+        installed = what_is_up()
+    if 'statistics' not in installed:
+        return None
+    return settings.label('skirmishRoom')
+
+
 def room_labels(rating_label):
     """The six orders as the room names them, as a list.
 

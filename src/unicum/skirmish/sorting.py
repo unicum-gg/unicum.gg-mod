@@ -63,7 +63,7 @@ class RoomSort(object):
             return
         if self._labels is None:
             try:
-                self._labels = labels(self._settings.label('skirmishRoom'))
+                self._labels = labels(room_orders.rating_label(self._settings))
             except Exception:
                 _logger.exception('could not read the sort labels, AS3 keeps its English ones')
                 self._labels = u''
@@ -97,7 +97,7 @@ class RoomSort(object):
         wanted = self._settings.room_sort()
         if wanted == 'last' or wanted not in MODES:
             return self._mode
-        if wanted == 'score' and not self._settings.label('skirmishRoom'):
+        if wanted == 'score' and not room_orders.rating_label(self._settings):
             return self._mode
         return wanted
 

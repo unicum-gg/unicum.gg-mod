@@ -213,7 +213,7 @@ class SettingsWindow(object):
         """The detachment orders as the ROOM names them. See settings_tab.py."""
         try:
             from unicum.core import room_orders
-            return room_orders.opening_labels(self._settings.label('skirmishRoom'))
+            return room_orders.opening_labels(room_orders.rating_label(self._settings))
         except Exception:
             _logger.exception('could not read the detachment order names')
             return None
