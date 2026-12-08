@@ -125,7 +125,16 @@ class Attempt(object):
 
     def _finish(self, name, twitch):
         self._over = True
-        self._shut()
+        # A link that worked ends on a page with something on it: what
+        # happened, and where the Discord is. Closing the window from
+        # under the player as they start reading would be worse than
+        # never showing it. The client's own Close button is right there.
+        #
+        # Anything else ends on a page that says what went wrong and
+        # nothing more, or on nothing at all when the attempt simply ran
+        # out of time, and those are taken away.
+        if name is None:
+            self._shut()
         self._link._ended()
         _logger.info('linking: done (%s, Twitch %s)', name, twitch)
         if self._done:

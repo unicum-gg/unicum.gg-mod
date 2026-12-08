@@ -51,6 +51,12 @@ SIZE = (1006, 650)
 #: it with the page's own <title> as soon as there is one.
 TITLE = 'unicum.gg'
 
+#: Every link on the page the player lands on points here, and nowhere else.
+#: The destinations are the site's business: this only has to recognise that
+#: the player clicked something, and send the same address to a browser that
+#: can open it.
+OUT_PATH = '/connect/out'
+
 
 def _controller():
     """The client's browser controller, or None when there is no client."""
@@ -86,6 +92,7 @@ class Window(object):
         self._arrived = arrived
         self._home = home
         self._watched = None
+        self._filter = None
 
     def _opened(self, browser_id):
         self._id = browser_id
@@ -95,6 +102,7 @@ class Window(object):
             return
         _logger.info('linking: the window is open (browser %r)', browser_id)
         self._watch()
+        self._catch_links()
 
     def _watch(self):
         """Tell the caller when the browser comes back to our own domain.
@@ -141,6 +149,7 @@ class Window(object):
     def close(self):
         self._closed = True
         self._unwatch()
+        self._release_links()
         if self._id is None:
             return
         browser_id, self._id = self._id, None
@@ -169,6 +178,66 @@ class Window(object):
             browser.onLoadEnd -= ended
         except Exception:
             _logger.debug('linking: the browser had already let go')
+
+    def _catch_links(self):
+        """Send the page's links to a browser that can open them.
+
+        The player has just been told where to find the Discord and how to
+        support the project, and neither will open here: the game's browser
+        takes Wargaming's domains, and of ours only the path Cloudflare was
+        asked to let through. Clicking would land them on a refusal inside
+        their own garage, which is a worse ending than no link at all.
+
+        So the click opens their own browser, where they are signed in to
+        Discord already, and the window they are reading stays put.
+
+        This handler is in a set the client SHARES with its own browsers,
+        the shop and the clan portal among them, and it is handed no browser
+        id, so it cannot tell whose navigation it is looking at. That is why
+        it answers to one address of ours and nothing else, and why it
+        always returns a result rather than None.
+        """
+        if not self._home:
+            return
+        controller = _controller()
+        if controller is None:
+            return
+        try:
+            from gui.game_control.browser_filters import BrowserFilterResult
+        except ImportError:
+            return
+        ours = self._home + OUT_PATH
+
+        def filter_link(url, tags):
+            try:
+                if isinstance(url, basestring) and url.startswith(ours):
+                    _logger.info('linking: opening a link outside the game')
+                    import BigWorld
+                    BigWorld.wg_openWebBrowser(url)
+                    return BrowserFilterResult(stopNavigation=True)
+            except Exception:
+                _logger.exception('linking: the link could not be handed over')
+            return BrowserFilterResult()
+
+        try:
+            controller.addFilterHandler(filter_link)
+        except Exception:
+            _logger.exception('linking: the links could not be caught')
+            return
+        self._filter = filter_link
+
+    def _release_links(self):
+        """Out of the shared set the moment this window is done with it."""
+        handler, self._filter = self._filter, None
+        if handler is None:
+            return
+        controller = _controller()
+        if controller is None:
+            return
+        try:
+            controller.removeFilterHandler(handler)
+        except Exception:
+            _logger.exception('linking: the link handler would not come out')
 
 
 def open_window(url, title=TITLE, arrived=None, home=None):
