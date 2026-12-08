@@ -1082,3 +1082,19 @@ def check_link_window_door():
           'BigWorld.callback(0.0, self.close)' in source)
     check('and the navigation is stopped either way',
           source.count('BrowserFilterResult(stopNavigation=True)') == 1)
+
+    # The cross is not a parameter: the client reads `canClose` off the view
+    # settings the alias was registered with, and that alias is the shop's and
+    # the clan portal's too. So the answer is given for one load rather than
+    # written into the registration, and the three assertions below are the
+    # three ways that could go wrong: never put back, put back too early, or
+    # answered for somebody else's window.
+    check('the cross is taken off for one load, not for the alias',
+          "config['canClose'] = False" in source
+          and 'VIEW_ALIAS.BROWSER_WINDOW_MODAL' in source)
+    check('it is put back when the window arrives, and when it does not',
+          source.count('_crossless(False)') == 3
+          and 'BigWorld.callback(_CROSS_BACK_AFTER' in source)
+    check('and the patch reads the live module, so a reload cannot strand it',
+          'from unicum.core.game_link import in_game as live' in source
+          and 'live._NO_CROSS' in source)

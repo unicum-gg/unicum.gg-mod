@@ -75,6 +75,76 @@ def size():
         return (WIDTH, SHORT)
     return (WIDTH, max(SHORT, min(TALL, int(screen * ROOM))))
 
+#: Up only between asking the client for our window and being handed it, and
+#: read by the patch below. A list rather than a flag because the patch looks
+#: it up on the live module every call: after a hot reload the function the
+#: client holds is the old one, and a name captured in its closure would point
+#: at the old module for good.
+_NO_CROSS = []
+
+#: How long the answer may stay up if the window never arrives. The shop's
+#: window and the clan portal's share the alias, and neither may lose its
+#: cross because ours failed to open.
+_CROSS_BACK_AFTER = 30.0
+
+
+def _hide_the_cross():
+    """Teach the client to draw OUR link window without its close cross.
+
+    The cross is not a parameter of `load`. The client reads it off the view
+    settings the window's alias was registered with -- `canClose`, handed
+    straight to Flash (`framework/managers/loaders.py` builds that config per
+    load, and `Window.as` draws it: `closeBtn.visible = windowContent.canClose`)
+    -- and that alias is registered once, shared with the shop and the clan
+    portal. Editing the registration would take the cross off all of them.
+
+    So the answer is given per load instead, since `getDAAPIObject` is called
+    every time a view is built, and only while the window being built is ours.
+
+    What this does not do is stop Escape: that reads the window background's
+    own label rather than this. A player who finds it lands back on the gate
+    with the same question and nothing else to do, which is the whole point
+    of the gate being there.
+    """
+    try:
+        from gui.Scaleform.daapi.settings.views import VIEW_ALIAS
+        from gui.Scaleform.framework import GroupedViewSettings
+    except ImportError:
+        _logger.info('linking: this client keeps its cross')
+        return
+    if getattr(GroupedViewSettings, 'unicumNoCross', False):
+        return
+    original = GroupedViewSettings.getDAAPIObject
+
+    def getDAAPIObject(settings):
+        config = original(settings)
+        try:
+            from unicum.core.game_link import in_game as live
+            if live._NO_CROSS and settings.alias == VIEW_ALIAS.BROWSER_WINDOW_MODAL:
+                config['canClose'] = False
+        except Exception:
+            pass
+        return config
+
+    GroupedViewSettings.getDAAPIObject = getDAAPIObject
+    GroupedViewSettings.unicumNoCross = True
+    _logger.info('linking: the window will be drawn without a close cross')
+
+
+def _crossless(on):
+    """Hold that answer up, and let go of it whatever happens next."""
+    if not on:
+        del _NO_CROSS[:]
+        return
+    _hide_the_cross()
+    _NO_CROSS.append(True)
+    try:
+        import BigWorld
+        BigWorld.callback(_CROSS_BACK_AFTER, lambda: _crossless(False))
+    except Exception:
+        _logger.debug('linking: no clock to put the cross back on')
+
+
 #: What the window is called before the page names itself. The client replaces
 #: it with the page's own <title> as soon as there is one.
 TITLE = 'unicum.gg'
@@ -135,6 +205,7 @@ class Window(object):
             # Closed while it was still opening: honour that now.
             self.close()
             return
+        _crossless(False)
         _logger.info('linking: the window is open (browser %r)', browser_id)
         self._watch()
         self._catch_links()
@@ -298,6 +369,7 @@ def open_window(url, title=TITLE, arrived=None, home=None):
     if controller is None:
         return None
     window = Window(arrived=arrived, home=home)
+    _crossless(True)
     try:
         # load() is @adisp_async: calling it runs nothing and returns a caller
         # that has to be invoked with its callback. Called plainly it fails
@@ -316,6 +388,7 @@ def open_window(url, title=TITLE, arrived=None, home=None):
                         isModal=True,
                         browserSize=size())(callback=window._opened)
     except Exception:
+        _crossless(False)
         _logger.exception('linking: the game would not open its browser')
         return None
     return window
