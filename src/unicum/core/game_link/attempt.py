@@ -39,15 +39,20 @@ class Attempt(object):
         self._over = False
 
     def start(self, inside, outside):
-        """The game's own browser when it has one, the player's otherwise.
+        """The game's own browser for the account, the player's for Twitch.
 
         The point of the first is that the player never leaves the game,
-        which is the whole reason most of them never linked. The second is
-        not a worse version of it, it is what runs when there is no client
-        browser to be had, and it is the only one that can go on to Twitch:
-        twitch.tv is not a domain the game opens.
+        which is the whole reason most of them never linked, and it is the
+        one the garage card uses: linking the account alone.
+
+        The second is not a worse version of it. It is what runs when there
+        is no client browser to be had, and it is the ONLY one that can go on
+        to Twitch, because the game's browser opens Wargaming's domains and
+        twitch.tv is not one of them. So an attempt that chains to Twitch
+        takes it on purpose rather than stranding the player on a page their
+        client refuses, halfway through.
         """
-        self._window = in_game.open_window(inside)
+        self._window = None if self._twitch else in_game.open_window(inside)
         if self._window is None:
             import BigWorld
             BigWorld.wg_openWebBrowser(outside)
