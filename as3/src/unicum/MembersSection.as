@@ -43,8 +43,6 @@ package unicum
    {
       public static const MODES:Array = ["default", "vehicle", "status", "name", "score", "rating"];
 
-      private static const FALLBACK_LABELS:Array = ["By order", "By vehicle", "By status", "By name", "By score", "By rating"];
-
       private static const SLOTS:int = 15;
 
       private static const VEHICLE_TYPES:Array = ["heavyTank", "mediumTank", "AT-SPG", "lightTank", "SPG"];
@@ -143,9 +141,13 @@ package unicum
          // whatever it holds (DropdownMenu.calcMenuAvailableRowCount).
          this._dropdown.menuRowsFixed = false;
          this._dropdown.menuRowCount = MODES.length;
-         this._dropdown.dataProvider = new DataProvider(FALLBACK_LABELS.concat());
          this._dropdown.addEventListener(ListEvent.INDEX_CHANGE, this.onIndexChange);
-         section.addChild(this._dropdown);
+         // NOT added to the section here. The orders are named by the mod that
+         // owns this feature (skirmish/sorting.py), and a client carrying the
+         // core WITHOUT that archive used to get the menu anyway, labelled
+         // with the internal mode names: "By score" where a player should
+         // read "By 30d WNX". updateDropdown adds it once Python has said
+         // what the orders are called, and takes it away again if that stops.
          this._average = this.plainField(section);
          this._header = this.plainField(section);
          for(var slot:int = 0; slot < SLOTS; slot++)
@@ -761,23 +763,37 @@ package unicum
          {
             this._labels = labels;
             var names:Array = labels != null ? labels.split("\n") : [];
-            if(names.length != MODES.length)
-            {
-               names = FALLBACK_LABELS.concat();
-            }
-            // An empty label is an order left out of the dropdown.
             this._shownModes = [];
             var shown:Array = [];
-            for(var i:int = 0; i < MODES.length; i++)
+            if(names.length == MODES.length)
             {
-               if(names[i] != "")
+               // An empty label is an order left out of the dropdown.
+               for(var i:int = 0; i < MODES.length; i++)
                {
-                  this._shownModes.push(MODES[i]);
-                  shown.push(names[i]);
+                  if(names[i] != "")
+                  {
+                     this._shownModes.push(MODES[i]);
+                     shown.push(names[i]);
+                  }
                }
             }
-            this._dropdown.menuRowCount = shown.length;
+            this._dropdown.menuRowCount = shown.length > 0 ? shown.length : 1;
             this._dropdown.dataProvider = new DataProvider(shown);
+         }
+         // Nothing named the orders, so there is nothing to show: the member
+         // list stays the client's own, which is what a player without the
+         // archive had before this feature existed.
+         if(this._shownModes.length == 0)
+         {
+            if(this._dropdown.parent != null)
+            {
+               this._dropdown.parent.removeChild(this._dropdown);
+            }
+            return;
+         }
+         if(this._dropdown.parent == null)
+         {
+            this._section.addChild(this._dropdown);
          }
          if(this._shownModes.indexOf(this._mode) < 0)
          {
