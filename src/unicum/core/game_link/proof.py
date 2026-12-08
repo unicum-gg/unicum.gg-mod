@@ -51,6 +51,23 @@ def connect_url(api_base, region, secret, account_id=None, token=None, twitch=Tr
         url += '#' + urllib.urlencode([('account_id', account_id), ('token', token)])
     return url
 
+def authorize_url(api, application_id, redirect_uri):
+    """Wargaming's own sign-in for third parties, pointed back at us.
+
+    `wot/auth/login/` is the documented Public API endpoint whose whole
+    purpose is telling an application which account a player is: it runs
+    Wargaming's OpenID and redirects to `redirect_uri` with the answer. Rule
+    1.2 of their developer rules says collection goes through the Public API,
+    and this is that API's own front door.
+
+    It matters here for a second reason. The game's browser refuses our
+    domain, so the page it is given has to be Wargaming's, and this one is:
+    `api.worldoftanks.*` is theirs. They sign the player in, they ask for the
+    confirmation, and they send the browser on to us.
+    """
+    return '%s/wot/auth/login/?application_id=%s&redirect_uri=%s' % (
+        api.rstrip('/'), application_id, urllib.quote(redirect_uri, safe=''))
+
 #: Wargaming's own sign-in-by-token, per region. The client opens the premium
 #: shop through this exact endpoint (`paymentURL` in the client's
 #: gui_settings.xml, with its $DB_ID and $WGNI_TOKEN macros), which is why it
@@ -71,6 +88,11 @@ def signed_in_url(region, account_id, token, destination):
 
     The token goes to wargaming.net and nowhere else, which is the whole
     reason this shape is the one used.
+
+    `destination` has to be WARGAMING's, measured on 2026-12-08: given our own
+    URL this endpoint ignores it and drops the player on wargaming.net's home
+    page, signed in and going nowhere. Hand it `authorize_url` instead, which
+    is theirs, and let their own sign-in be what redirects to us.
     """
     return '%s?%s' % (SIGN_IN % region, urllib.urlencode([
         ('account_id', str(account_id)),

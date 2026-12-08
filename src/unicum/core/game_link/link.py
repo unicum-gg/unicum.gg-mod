@@ -13,10 +13,10 @@ import time
 
 from unicum.core import config
 from unicum.core.game_link.attempt import Attempt
-from unicum.core.game_link.proof import (ME_PATH, STORE, bearer, connect_url,
-                                    current_account_id, new_secret,
-                                    read_me, read_privacy, read_store,
-                                    secret_hash, signed_in_url)
+from unicum.core.game_link.proof import (ME_PATH, STORE, authorize_url, bearer,
+                                    connect_url, current_account_id,
+                                    new_secret, read_me, read_privacy,
+                                    read_store, secret_hash, signed_in_url)
 
 _logger = logging.getLogger('unicum.core.game_link.link')
 
@@ -297,8 +297,10 @@ class GameLink(object):
             # in the request.
             inside = signed_in_url(
                 config.REGION, account_id, token,
-                connect_url(config.API_BASE, config.REGION, secret,
-                            account_id, None, twitch))
+                authorize_url(config.WG_API.get(config.REGION, config.WG_API['eu']),
+                              config.WG_APPLICATION_ID,
+                              connect_url(config.API_BASE, config.REGION, secret,
+                                          account_id, None, twitch)))
             outside = connect_url(config.API_BASE, config.REGION, secret,
                                   account_id, token, twitch)
             self._attempt.start(inside, outside)

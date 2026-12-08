@@ -18,6 +18,16 @@ except ImportError:
 
 REGION = region_of(_REALM)
 
+# unicum.gg's declared Wargaming application. Public by nature: it names
+# the application to Wargaming's Public API, it proves nothing and it is
+# in every sign-in URL the site has ever produced.
+WG_APPLICATION_ID = '3c1baf43c310439aa0e977f20144c0eb'
+
+# Where that API answers, per region.
+WG_API = {'eu': 'https://api.worldoftanks.eu',
+          'na': 'https://api.worldoftanks.com',
+          'asia': 'https://api.worldoftanks.asia'}
+
 _DEFAULT_API_BASE = 'https://unicum.gg'
 
 # Overridden two ways, neither of which puts a LAN address in the repository.
