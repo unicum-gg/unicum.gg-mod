@@ -138,7 +138,6 @@ class Window(object):
             self.close()
             return
         no_exit.opening(False)
-        no_exit.seal(browser_id)
         _logger.info('linking: the window is open (browser %r)', browser_id)
         self._watch()
         self._catch_links()
@@ -174,6 +173,9 @@ class Window(object):
             try:
                 if isinstance(url, basestring) and url.startswith(self._home):
                     _logger.info('linking: the browser is back on unicum.gg')
+                    # From here the page has a door of its own, so the window
+                    # may stop answering to anything else.
+                    no_exit.seal(self._id)
                     self._arrived()
             except Exception:
                 _logger.exception('linking: the arrival could not be read')

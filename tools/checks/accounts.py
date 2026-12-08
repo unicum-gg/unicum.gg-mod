@@ -1101,7 +1101,19 @@ def check_link_window_door():
           and 'return False' in sealed)
     check('and only for our own window, told apart by its browser id',
           "getattr(view, '_BrowserWindow__browserID', None) in _SEALED" in sealed
-          and 'no_exit.seal(browser_id)' in source
           and 'no_exit.unseal()' in source)
-    check('both patches read the live module, so a reload cannot strand them',
-          sealed.count('from unicum.core.game_link import no_exit as live') == 2)
+    # Sealed from the start, the window held the player on Wargaming's pages,
+    # where we control nothing and a page that fails to load leaves no button
+    # at all. It did that twice within ten minutes of being written. So the
+    # refusal begins where our own page does, and that page always has a door.
+    check('and only once the browser is back on a page of ours',
+          'no_exit.seal(self._id)' in source
+          and source.index('the browser is back on unicum.gg')
+              < source.index('no_exit.seal(self._id)'))
+    # Both patches and the deferred callback. A reload empties the globals of
+    # the module a function was written in, so a name bound at definition
+    # fires into None later: the thirty-second timer did exactly that, in the
+    # log, minutes after it was added.
+    check('every deferred call reads the live module, so a reload cannot strand it',
+          sealed.count('from unicum.core.game_link import no_exit as live') == 3
+          and 'BigWorld.callback(_CROSS_BACK_AFTER, _cross_back)' in sealed)

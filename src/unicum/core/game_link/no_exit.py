@@ -129,13 +129,36 @@ def opening(on):
     _NO_CROSS.append(True)
     try:
         import BigWorld
-        BigWorld.callback(_CROSS_BACK_AFTER, lambda: opening(False))
+        # Through the live module, like the patches: a reload empties the
+        # globals of the one this lambda was written in, and a name bound
+        # here would fire into `None` thirty seconds later.
+        BigWorld.callback(_CROSS_BACK_AFTER, _cross_back)
     except Exception:
         _logger.debug('linking: no clock to put the cross back on')
 
 
+def _cross_back():
+    try:
+        from unicum.core.game_link import no_exit as live
+        live.opening(False)
+    except Exception:
+        pass
+
+
 def seal(browser_id):
-    """From here the window answers no to every way of closing it but ours."""
+    """From here the window answers no to every way of closing it but ours.
+
+    Called only once the browser is back on our own domain, and that is the
+    whole design rather than an accident of ordering. Sealed from the start,
+    the window held the player on WARGAMING's pages, where we control
+    nothing and where a page that fails to load leaves no button at all. It
+    did exactly that twice within ten minutes of being written, to the one
+    person who had the log open.
+
+    On our own page there is always a door: it ends on "Back to the garage"
+    and the mod answers it. So the refusal applies where it costs nothing
+    and is lifted where it would trap.
+    """
     del _SEALED[:]
     if browser_id is not None:
         _SEALED.append(browser_id)
