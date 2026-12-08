@@ -45,7 +45,35 @@ _logger = logging.getLogger('unicum.core.game_link.in_game')
 #: the client already uses for a web window of its own
 #: (StrongholdsPopupWebWindowSize). The window is not resizable by the player:
 #: whatever is passed here is what they get, so it cannot be tight.
-SIZE = (1006, 650)
+WIDTH = 1006
+
+#: And tall enough that the button is inside it. Measured in the client on
+#: 2026-12-08: at 650 Wargaming's confirmation page opens on their banner
+#: and leaves CONFIRM just below the fold, with nothing saying so, so a
+#: player who does not think to scroll is stranded on the one page they
+#: were told to confirm. 820 clears it.
+#:
+#: The ceiling is not a preference. The window is not resizable and the
+#: client does not shrink it to fit, so a height a small screen cannot hold
+#: puts the button out of reach again, under the bottom of the screen this
+#: time, where no scrolling brings it back. The game supports 1024 by 768,
+#: which is why this asks the screen rather than assuming.
+SHORT = 650
+TALL = 820
+
+#: Of the screen's height, what the window may take.
+ROOM = 0.78
+
+
+def size():
+    """The window, as large as this screen can hold, within reason."""
+    try:
+        import GUI
+        screen = int(GUI.screenResolution()[1])
+    except Exception:
+        _logger.debug('linking: the screen would not say how tall it is')
+        return (WIDTH, SHORT)
+    return (WIDTH, max(SHORT, min(TALL, int(screen * ROOM))))
 
 #: What the window is called before the page names itself. The client replaces
 #: it with the page's own <title> as soon as there is one.
@@ -263,7 +291,7 @@ def open_window(url, title=TITLE, arrived=None, home=None):
                         showActionBtn=False,
                         showCloseBtn=True,
                         isModal=True,
-                        browserSize=SIZE)(callback=window._opened)
+                        browserSize=size())(callback=window._opened)
     except Exception:
         _logger.exception('linking: the game would not open its browser')
         return None

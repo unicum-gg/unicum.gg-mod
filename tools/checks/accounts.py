@@ -995,3 +995,46 @@ def check_link_question():
     finally:
         ask_first.ask = held
     check('and the card asks before it opens anything', len(asked) == 1)
+
+
+def check_link_window_fits():
+    """The window is as tall as the screen can hold, and never taller.
+
+    Wargaming's confirmation page puts its button just below the fold of the
+    650 this used to ask for, and the window is not resizable, so the player
+    had to guess that there was more page. It is taller now, but a ceiling
+    matters as much as the gain: the client does not shrink a window to fit,
+    so a height a 768-tall screen cannot hold would put the same button under
+    the bottom of the screen, where scrolling cannot reach it at all.
+    """
+    import sys
+    from unicum.core.game_link import in_game
+
+    held = sys.modules.get('GUI')
+
+    class Screen(object):
+        height = 1440
+
+        def screenResolution(self):
+            return (2560, self.height)
+
+    screen = Screen()
+    sys.modules['GUI'] = screen
+    try:
+        check('a tall screen gets the button in the window',
+              in_game.size() == (in_game.WIDTH, in_game.TALL))
+        screen.height = 768
+        width, height = in_game.size()
+        check('and the smallest screen the game supports still holds the window',
+              height <= 768 and height >= in_game.SHORT)
+        screen.height = 600
+        check('a screen smaller than the game allows is not made worse',
+              in_game.size() == (in_game.WIDTH, in_game.SHORT))
+        del sys.modules['GUI']
+        check('a client that will not say falls back to the size that always fitted',
+              in_game.size() == (in_game.WIDTH, in_game.SHORT))
+    finally:
+        if held is None:
+            sys.modules.pop('GUI', None)
+        else:
+            sys.modules['GUI'] = held
