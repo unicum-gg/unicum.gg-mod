@@ -28,7 +28,7 @@ from checks.agent import check_user_agent
 from checks.api import (check_browser_scope, check_entries, check_lookup, check_request_pacing,
                         check_scales)
 from checks.battle_options import check_alt_only, check_battle_modes, check_battle_results, check_reload_announcer
-from checks.battles import check_uploads_prove_the_account_the_same_way
+from checks.battles import check_no_upload_carries_a_wargaming_token
 from checks.boundaries import (check_core_alone, check_one_product, check_package_assets,
                                check_product_entry, check_products)
 from checks.client import install_fake_client
@@ -84,7 +84,7 @@ from checks.perf import check_perf_meter, check_perf_naming, check_perf_setting
 from checks.tank_menu import (check_account_card_is_the_core_s,
                               check_account_card_link, check_menu_click_reaches_the_link,
                               check_state_reaches_a_later_model, check_tank_menu)
-from checks.twitch import check_account_in_battle, check_borrowed_decor, check_error_reporting, check_links_per_account, check_minted_proof, check_channel_label, check_echo_guard, check_panel_position, check_own_message, check_panel_size, check_twitch_window, check_twitch_panel, check_regions, check_twitch, check_linked_channel, check_twitch_badges, check_twitch_receiver, check_twitch_send
+from checks.twitch import check_account_in_battle, check_borrowed_decor, check_error_reporting, check_links_per_account, check_unlinked_client_has_no_credential, check_channel_label, check_echo_guard, check_panel_position, check_own_message, check_panel_size, check_twitch_window, check_twitch_panel, check_regions, check_twitch, check_linked_channel, check_twitch_badges, check_twitch_receiver, check_twitch_send
 
 
 def main():
@@ -190,7 +190,7 @@ def main():
         check_panel_position()
         check_panel_size()
         check_channel_label()
-        check_minted_proof(workdir)
+        check_unlinked_client_has_no_credential(workdir)
         check_links_per_account(workdir)
         check_account_in_battle()
         check_res_mods_version()
@@ -235,7 +235,7 @@ def main():
         check_perf_meter()
         check_perf_naming()
         check_perf_setting()
-        check_uploads_prove_the_account_the_same_way()
+        check_no_upload_carries_a_wargaming_token()
         check_battle_count()
         check_winrate_label()
         check_badge_glyphs()

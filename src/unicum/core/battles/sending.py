@@ -15,7 +15,7 @@ import json
 import logging
 import time
 
-from unicum.core import account_token, config
+from unicum.core import config
 from unicum.core.api.http import said
 from unicum.core.battles.extract import _int
 from unicum.core.battles.store import (_MAX_SETTLED, read_answer, save_queue,
@@ -239,13 +239,9 @@ class Sending(object):
             if code != 200:
                 # Kept, not dropped: a battle a network refused is one the next
                 # garage sends.
-                if code == 401:
-                    # The only secret we can do anything about is the minted
-                    # one: a link the site has dropped is `refresh`'s to
-                    # notice, and a token proof is already one-shot.
-                    forget = getattr(self._link, 'forget_proof', None)
-                    if forget:
-                        forget()
+                # A 401 is `refresh`'s to notice: the only credential left
+                # is the link's own secret, and a link the site has dropped
+                # is what that call is for.
                 self._done()
                 _logger.warning('battle upload stopped on HTTP %s: %s; %d still waiting',
                                 code, said(getattr(response, 'body', None)),
@@ -306,50 +302,38 @@ class Sending(object):
                       method='POST', post_data=body)
 
     def _request(self, url, answered, method='GET', post_data=''):
-        """Signed with whatever proves this account, and nothing if neither does.
+        """Signed by the account link, and not sent at all without one.
 
-        The same two proofs as the loadout upload: the link's secret when the
-        player has one, otherwise the game's own WGNI_JWT, which unicum.gg
-        proves by spending it at Wargaming's clan gateway. A battle is a
-        statement about thirty accounts and the server checks that this one
-        is among them, which it can only do if it knows which account is
-        speaking.
+        A battle is a statement about thirty accounts and the server checks
+        that this one is among them, which it can only do if it knows which
+        account is speaking. The link's secret is the only thing that says so
+        now, so a client nobody signed in for keeps its battles.
 
-        Not `TOKEN_TYPE.WGNI`, which is what this sent until 2026-11-30 and
-        which never once worked: that token is half of the pair the game
-        hands a BROWSER to sign in with, seven digits, and Wargaming answered
-        `INVALID_ACCESS_TOKEN` to every upload from every player who had not
-        linked their account. Nobody saw it, because a linked client takes
-        the branch above and the author's own account is linked. `WGNI_JWT`
-        is the form Wargaming's own clan gateway accepts, measured end to end
-        the day it was found.
-
-        The JWT is ONE-SHOT and stale within seconds -- the same token spent
-        four minutes after minting earned a 403, and 0.3s after minting a
-        200 -- so it is minted per request, here, and spent at once. A copy
-        kept for a retry is a copy the gateway refuses.
+        Until 2026-12-08 an unlinked client sent a Wargaming token instead,
+        which unicum.gg spent at Wargaming's clan gateway to learn whose
+        upload it was. That is forbidden outright by Wargaming's own
+        developer rules -- "It is strictly prohibited to pass access token or
+        any private user data to third parties" -- and a release was rejected
+        over it. Weeks of research went looking for a replacement that proves
+        an account without the token leaving the device, and there is none:
+        every mechanism the client has for saying who it is either hands over
+        the credential or is forgeable by anyone who read this file. So the
+        answer is the link, or nothing.
         """
-        # The link's secret when the player signed in here, otherwise the
-        # one the site minted for this client (`GameLink.prove`). Both are
-        # bearers and the site tells them apart by their shape.
-        secret = (getattr(self._link, 'upload_secret', None)
-                  or getattr(self._link, 'secret', None))
-        if secret:
-            self._fetch(url, answered, {'Authorization': 'Bearer %s' % secret},
-                        method, post_data)
+        # The link's secret, and nothing else. There used to be a fallback
+        # here that asked the client for a Wargaming token and sent it with
+        # the upload, for clients that had never linked. Wargaming's own
+        # developer rules forbid it in as many words -- "It is strictly
+        # prohibited to pass access token or any private user data to third
+        # parties" -- and a moderator rejected a release over it on
+        # 2026-12-08.
+        secret = getattr(self._link, 'secret', None)
+        if not secret:
+            _logger.info('no linked account; battles wait for one')
+            self._done()
             return
-
-        def with_token(token):
-            if not token:
-                _logger.info('no account token; battles wait for the next garage')
-                self._done()
-                return
-            self._fetch(url, answered, {
-                'X-Wargaming-JWT': token,
-                'X-Wargaming-Region': config.REGION,
-            }, method, post_data)
-
-        account_token.ask(self._session, with_token)
+        self._fetch(url, answered, {'Authorization': 'Bearer %s' % secret},
+                    method, post_data)
 
     def _fetch(self, url, answered, headers, method, post_data):
         headers = dict(headers)

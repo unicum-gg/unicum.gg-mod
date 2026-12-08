@@ -844,45 +844,50 @@ def check_battle_squads():
                   payload(results, ARENA, 'v')['vehicles']))
 
 
-def check_uploads_prove_the_account_the_same_way():
-    """One place asks the client for a token, and all three uploads use it.
+def check_no_upload_carries_a_wargaming_token():
+    """No upload sends a Wargaming credential to unicum.gg. Ever.
 
-    Until 2026-11-30 the three senders each asked for their own, and each
-    asked for `TOKEN_TYPE.WGNI`, whose value is one half of the pair the game
-    hands a BROWSER to sign in with. Wargaming answers `INVALID_ACCESS_TOKEN`
-    to that, so every upload from every player who had not linked their
-    account was refused, for as long as the uploads had existed. Nobody saw
-    it: a linked client signs with its secret and never reaches that branch.
+    Wargaming's developer rules say it in as many words, at
+    developers.wargaming.net/documentation/guide/principles: "It is strictly
+    prohibited to pass access token or any private user data to third
+    parties." Rule 1.2 of documentation/rules says the same from the other
+    side: data collection without user participation goes through the WG
+    Public API only, and the clan gateway the site spent these tokens at is
+    not it.
 
-    Three copies of one question is how that survived, so the question lives
-    in `account_token` now and this reads the agreement rather than trusting
-    it.
+    The three senders used to fall back to asking the client for a WGNI_JWT
+    and sending it with the upload whenever the player had never linked,
+    which is most players. A moderator rejected a release over it on
+    2026-12-08 and was quoting the rule. An unlinked client now has nothing
+    to send with, and waits.
+
+    This reads the files rather than the behaviour on purpose: the branch it
+    forbids is reachable only on an unlinked client talking to a live
+    gateway, which no check here can stand up, and that is exactly how it
+    survived a month unnoticed the first time.
     """
     import os
     from checks.common import REPO
 
-    asking = open(os.path.join(REPO, 'src/unicum/core/account_token.py')).read()
-    check('the one place that asks asks for the token the gateway accepts',
-          'TOKEN_TYPE.WGNI_JWT' in asking)
-    check('and never for the browser half again',
-          'TOKEN_TYPE.WGNI)' not in asking)
-    check('and waits the client cooldown out rather than burning the ask',
-          'allowDelay=True' in asking)
+    check('the module whose whole job was asking for one is gone',
+          not os.path.exists(os.path.join(REPO, 'src/unicum/core/account_token.py')))
 
     senders = {'battles': 'src/unicum/core/battles/sending.py',
                'loadouts': 'src/unicum/core/loadouts/sending.py',
                'replays': 'src/unicum/core/replays/sending.py'}
     for name, rel in sorted(senders.items()):
         text = open(os.path.join(REPO, rel)).read()
-        check('the %s upload asks through that one place' % name,
-              'account_token.ask(' in text)
-        check('and the %s upload sends it under the header the site reads' % name,
-              "'X-Wargaming-JWT'" in text)
-        check('and the %s upload asks for no token of its own' % name,
-              'getTokenRequester' not in text)
+        check('the %s upload sends no Wargaming token' % name,
+              'X-Wargaming-JWT' not in text)
+        check('and the %s upload asks the client for none' % name,
+              'account_token' not in text and 'getTokenRequester' not in text)
+        check('and the %s upload signs with the link secret alone' % name,
+              "getattr(self._link, 'secret', None)" in text
+              and 'upload_secret' not in text)
 
-    # The link is the one place that SHOULD send the browser pair: it opens
-    # the player's own browser on Wargaming, which is what consumes it.
+    # The link is the one place a Wargaming token is still touched, and it
+    # never reaches our server there: it travels in a URL fragment, which no
+    # server sees, and the browser hands it to wargaming.net itself.
     link = open(os.path.join(REPO, 'src/unicum/core/game_link/link.py')).read()
     check('the account link still sends both halves, which is what they are for',
           'getDatabaseID()' in link and 'getToken()' in link)

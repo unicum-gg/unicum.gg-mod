@@ -15,7 +15,7 @@ import json
 import logging
 import time
 
-from unicum.core import account_token, build, config, game_link
+from unicum.core import build, config, game_link
 from unicum.core.api.http import said
 from unicum.core.loadouts.reading import (crewed, fingerprint, fleet_garage,
                                      mounted)
@@ -183,51 +183,39 @@ class Sending(object):
         self._request('%s/api/game/loadouts' % config.API_BASE.rstrip('/'), answered)
 
     def _request(self, url, answered, method='GET', post_data=''):
-        """Signed with whatever proves this account, and nothing if neither does.
+        """Signed by the account link, and not sent at all without one.
 
-        The link's secret when the player has one, because it costs the server
-        no call to Wargaming. Otherwise the game's own WGNI_JWT, which it
-        mints without asking the player anything and which unicum.gg proves
-        by spending it at Wargaming's clan gateway. Either way the account is
-        proven rather than claimed: a nickname in the body would let anyone
-        publish a loadout under somebody else's name, and the whole value of
-        this rests on that being impossible.
+        The account is proven rather than claimed: a nickname in the body
+        would let anyone publish a loadout under somebody else's name, and
+        the whole value of this rests on that being impossible. The link's
+        secret is the only proof left, so a client nobody signed in for
+        publishes nothing.
 
-        Not `TOKEN_TYPE.WGNI`, which is what this sent until 2026-11-30 and
-        which never once worked: that token is half of the pair the game
-        hands a BROWSER to sign in with, seven digits, and Wargaming answered
-        `INVALID_ACCESS_TOKEN` to every upload from every player who had not
-        linked their account. Nobody saw it, because a linked client takes
-        the branch above and the author's own account is linked. `WGNI_JWT`
-        is the form Wargaming's own clan gateway accepts, measured end to end
-        the day it was found.
-
-        The JWT is ONE-SHOT and stale within seconds -- the same token spent
-        four minutes after minting earned a 403, and 0.3s after minting a
-        200 -- so it is minted per request, here, and spent at once. A copy
-        kept for a retry is a copy the gateway refuses.
+        Until 2026-12-08 an unlinked client sent a Wargaming token instead,
+        which unicum.gg spent at Wargaming's clan gateway to learn whose
+        upload it was. That is forbidden outright by Wargaming's own
+        developer rules -- "It is strictly prohibited to pass access token or
+        any private user data to third parties" -- and a release was rejected
+        over it. Weeks of research went looking for a replacement that proves
+        an account without the token leaving the device, and there is none:
+        every mechanism the client has for saying who it is either hands over
+        the credential or is forgeable by anyone who read this file. So the
+        answer is the link, or nothing.
         """
-        # The link's secret when the player signed in here, otherwise the
-        # one the site minted for this client (`GameLink.prove`). Both are
-        # bearers and the site tells them apart by their shape.
-        secret = (getattr(self._link, 'upload_secret', None)
-                  or getattr(self._link, 'secret', None))
-        if secret:
-            self._fetch(url, answered, {'Authorization': 'Bearer %s' % secret},
-                        method, post_data)
+        # The link's secret, and nothing else. There used to be a fallback
+        # here that asked the client for a Wargaming token and sent it with
+        # the upload, for clients that had never linked. Wargaming's own
+        # developer rules forbid it in as many words -- "It is strictly
+        # prohibited to pass access token or any private user data to third
+        # parties" -- and a moderator rejected a release over it on
+        # 2026-12-08.
+        secret = getattr(self._link, 'secret', None)
+        if not secret:
+            _logger.info('no linked account; loadouts wait for one')
+            self._busy = False
             return
-
-        def with_token(token):
-            if not token:
-                _logger.info('no account token; loadouts wait for the next garage')
-                self._busy = False
-                return
-            self._fetch(url, answered, {
-                'X-Wargaming-JWT': token,
-                'X-Wargaming-Region': config.REGION,
-            }, method, post_data)
-
-        account_token.ask(self._session, with_token)
+        self._fetch(url, answered, {'Authorization': 'Bearer %s' % secret},
+                    method, post_data)
 
     def _fetch(self, url, answered, headers, method, post_data):
         headers = dict(headers)

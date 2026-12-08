@@ -19,7 +19,7 @@ import logging
 import os
 import time
 
-from unicum.core import account_token, config
+from unicum.core import config
 from unicum.core.replays.store import QUEUE, forget, read_answer, save_queue
 
 _logger = logging.getLogger('unicum.core.replays.sending')
@@ -222,27 +222,20 @@ class Sending(object):
         self._request(url, answered, body)
 
     def _request(self, url, answered, body):
-        """Signed the same two ways the battle upload is signed."""
-        # The link's secret when the player signed in here, otherwise the
-        # one the site minted for this client (`GameLink.prove`). Both are
-        # bearers and the site tells them apart by their shape.
-        secret = (getattr(self._link, 'upload_secret', None)
-                  or getattr(self._link, 'secret', None))
-        if secret:
-            self._fetch(url, answered, {'Authorization': 'Bearer %s' % secret}, body)
+        """Signed the one way the battle upload is signed: the account link."""
+        # The link's secret, and nothing else. There used to be a fallback
+        # here that asked the client for a Wargaming token and sent it with
+        # the upload, for clients that had never linked. Wargaming's own
+        # developer rules forbid it in as many words -- "It is strictly
+        # prohibited to pass access token or any private user data to third
+        # parties" -- and a moderator rejected a release over it on
+        # 2026-12-08.
+        secret = getattr(self._link, 'secret', None)
+        if not secret:
+            _logger.info('no linked account; replays wait for one')
+            self._done()
             return
-
-        def with_token(token):
-            if not token:
-                _logger.info('no account token; replays wait for the next garage')
-                self._done()
-                return
-            self._fetch(url, answered, {
-                'X-Wargaming-JWT': token,
-                'X-Wargaming-Region': config.REGION,
-            }, body)
-
-        account_token.ask(self._session, with_token)
+        self._fetch(url, answered, {'Authorization': 'Bearer %s' % secret}, body)
 
     def _fetch(self, url, answered, headers, body):
         headers = dict(headers)
