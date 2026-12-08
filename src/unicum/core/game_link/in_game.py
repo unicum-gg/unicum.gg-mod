@@ -85,6 +85,13 @@ TITLE = 'unicum.gg'
 #: can open it.
 OUT_PATH = '/connect/out'
 
+#: The one of them that is not a link out but a door. The page ends on
+#: "Back to the garage", and a page cannot close a window the client owns,
+#: so it asks for an address instead and this takes the window away. Handing
+#: this one to a browser would open unicum.gg's home page on the player's
+#: second screen for no reason at all.
+CLOSE = OUT_PATH + '?to=close'
+
 
 def _controller():
     """The client's browser controller, or None when there is no client."""
@@ -208,7 +215,7 @@ class Window(object):
             _logger.debug('linking: the browser had already let go')
 
     def _catch_links(self):
-        """Send the page's links to a browser that can open them.
+        """Answer the page's links: open them outside, or close the window.
 
         The player has just been told where to find the Discord and how to
         support the project, and neither will open here: the game's browser
@@ -235,13 +242,22 @@ class Window(object):
         except ImportError:
             return
         ours = self._home + OUT_PATH
+        door = self._home + CLOSE
 
         def filter_link(url, tags):
             try:
                 if isinstance(url, basestring) and url.startswith(ours):
-                    _logger.info('linking: opening a link outside the game')
                     import BigWorld
-                    BigWorld.wg_openWebBrowser(url)
+                    if url.startswith(door):
+                        _logger.info('linking: the page closed the window')
+                        # Next tick, not here: this is the client asking
+                        # whether a navigation may go ahead, and taking
+                        # the window away inside its own answer is how a
+                        # view gets destroyed mid-callback.
+                        BigWorld.callback(0.0, self.close)
+                    else:
+                        _logger.info('linking: opening a link outside the game')
+                        BigWorld.wg_openWebBrowser(url)
                     return BrowserFilterResult(stopNavigation=True)
             except Exception:
                 _logger.exception('linking: the link could not be handed over')
@@ -289,7 +305,14 @@ def open_window(url, title=TITLE, arrived=None, home=None):
         controller.load(url=url,
                         title=title,
                         showActionBtn=False,
-                        showCloseBtn=True,
+                        # No Close button of its own. The link is not
+                        # optional, and a window that offers a way out of it
+                        # is the mod saying otherwise. What is left is the
+                        # cross the client draws on every browser window,
+                        # which this cannot reach, and the gate behind: a
+                        # player who presses it is back in front of the same
+                        # question with nothing else to do.
+                        showCloseBtn=False,
                         isModal=True,
                         browserSize=size())(callback=window._opened)
     except Exception:

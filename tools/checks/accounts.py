@@ -1049,3 +1049,36 @@ def check_link_window_fits():
             sys.modules.pop('GUI', None)
         else:
             sys.modules['GUI'] = held
+
+
+def check_link_window_door():
+    """The page's own "Back to the garage" takes the window away.
+
+    The window keeps the client's close button, so this is not the only way
+    out of it -- what makes the link unskippable is the gate behind it, not a
+    trapped window, and a player stuck on Wargaming's page with no cross
+    would have been a worse bargain than an unlinked client.
+
+    What this is for is the ending: the page says "Back to the garage" and a
+    page cannot close a window the client owns. So it asks for an address,
+    and the one address that is a door is told apart from the ones that are
+    links out. Without that split, pressing it opened unicum.gg's home page
+    in the player's real browser and left the window exactly where it was.
+    """
+    import io
+    import os
+
+    from checks.common import check, REPO
+
+    source = io.open(os.path.join(REPO, 'src', 'unicum', 'core', 'game_link',
+                                  'in_game.py'), encoding='utf-8').read()
+
+    check('the door is one of the addresses the page already uses',
+          "CLOSE = OUT_PATH + '?to=close'" in source)
+    check('and it is told apart from the links that open outside',
+          'if url.startswith(door):' in source
+          and 'BigWorld.wg_openWebBrowser(url)' in source)
+    check('the window is taken away on the next tick, not inside the answer',
+          'BigWorld.callback(0.0, self.close)' in source)
+    check('and the navigation is stopped either way',
+          source.count('BrowserFilterResult(stopNavigation=True)') == 1)
