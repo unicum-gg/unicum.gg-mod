@@ -128,6 +128,14 @@ package unicum
       //: `layout` and `place` in the same frame.
       private var _other:Boolean = false;
 
+      //: Whether there is no selector at all, so the client's own e-mail line
+      //: is the only way in and must be left exactly as the client drew it.
+      //:
+      //: Not the same thing as the line being open. Open means WE opened it,
+      //: under a selector, shifted down a line to make room. This means there
+      //: is nothing of ours on that line and nothing to make room for.
+      private var _native:Boolean = false;
+
       //: Whether the last `layout` applied a non-zero shift. The native offsets
       //: are measured only while this is false AND the line is collapsed, so
       //: the frame that collapses the line -- where the fields are still
@@ -211,7 +219,7 @@ package unicum
             : "row at " + int(this._dropdown.x) + "," + int(this._dropdown.y)
               + " size " + int(this._dropdown.width) + "x" + int(this._dropdown.height);
          var theirs:String = ", e-mail line " + name(this._theirLabel) + "/" + name(this._theirRow)
-            + (this._other ? " open" : " collapsed");
+            + (this._other ? " open" : this._native ? " native" : " collapsed");
          return "form " + name(this._form) + theirs + ", under " + name(this._anchor)
             + " at " + int(this._anchor.x) + "," + int(this._anchor.y)
             + " size " + int(this._anchor.width) + "x" + int(this._anchor.height)
@@ -415,6 +423,7 @@ package unicum
          this._below = [];
          this._nativeDy = new Dictionary(true);
          this._other = false;
+         this._native = false;
          this._shifted = false;
          this._menuWidth = 0;
          if(this._dropdown != null)
@@ -548,6 +557,12 @@ package unicum
          // opens only when "Other account..." is the chosen row, matched by
          // value (accountOther) so the row may sit anywhere in the list.
          this._other = hasRows && this.accountChosen != "" && this.accountChosen == this.accountOther;
+         // No rows means no selector, and then hiding the e-mail line leaves a
+         // form with no way into it at all: no account to pick, nowhere to
+         // type one. Measured in the client on 2026-12-08 with `remember` off,
+         // which is the DEFAULT, so this was every player who signed out --
+         // the only way back in was the Game Center button.
+         this._native = !hasRows;
          this._dropdown.visible = hasRows;
          this._label.visible = hasRows;
          if(this._label.text != this._labelText)
@@ -596,14 +611,18 @@ package unicum
          // The e-mail box and its label: shown and dropped a line when open,
          // hidden and left where they are when collapsed (the selector covers
          // that line).
+         // Shown when we opened it, and shown when there is no selector to
+         // replace it with. Hidden only in the one case it is covered: a
+         // selector is up and another row than "Other account..." is chosen.
+         var theirs:Boolean = this._other || this._native;
          if(this._theirRow != null)
          {
-            this._theirRow.visible = this._other;
+            this._theirRow.visible = theirs;
             this.moveTo(this._theirRow, shift);
          }
          if(this._theirLabel != null)
          {
-            this._theirLabel.visible = this._other;
+            this._theirLabel.visible = theirs;
             this.moveTo(this._theirLabel, shift);
          }
          for each(var c:DisplayObject in this._below)

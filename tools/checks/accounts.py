@@ -656,8 +656,19 @@ def check_account_selector():
     # the row may sit at the bottom of the list rather than at a fixed place.
     check('the e-mail line is keyed to the Other-account row by value',
           'this.accountChosen == this.accountOther' in row)
-    check('the e-mail box is shown only when that row is chosen',
-          'this._theirRow.visible = this._other' in row)
+    # And it is shown, untouched, when there is no selector at all. This is
+    # the bug that cost a login: `remember` is off by DEFAULT, so the list was
+    # empty, so the selector was hidden -- and the e-mail line was hidden with
+    # it, leaving a form with no account to pick and nowhere to type one. The
+    # only way back in was the Game Center button. Seen in the client on
+    # 2026-12-08, before the mod had a hub page, so no player met it.
+    check('the e-mail box is shown for the Other-account row, and when there is no selector',
+          'this._native = !hasRows' in row
+          and 'var theirs:Boolean = this._other || this._native' in row
+          and 'this._theirRow.visible = theirs' in row
+          and 'this._theirLabel.visible = theirs' in row)
+    check('and nothing of ours moves it when it is the only line there',
+          'var shift:Number = this._other ? step : 0' in row)
     check('and given back when the row goes',
           'this._theirRow.visible = true' in row)
     # The native offsets are measured only from truly-native positions --

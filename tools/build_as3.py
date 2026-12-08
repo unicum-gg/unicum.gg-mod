@@ -365,8 +365,16 @@ def main() -> None:
     patch_markers_app(read_markers_app(game, client_files), MARKERS_BOOT[1], MARKERS_APP)
     if args.install:
         # 2.10.0.0 after 2.9.0.0, which a plain string sort gets backwards.
-        folders = [folder for folder in (game / 'res_mods').iterdir() if folder.is_dir()]
-        newest = max(folders, key=lambda folder: [int(part) if part.isdigit() else part
+        # Only the version folders: res_mods also holds a developer's own
+        # (`_restyle_aside`), and one of those in the list made the key compare
+        # a string against an int and the whole build fail at the last step,
+        # after every SWF had already been written.
+        folders = [folder for folder in (game / 'res_mods').iterdir()
+                   if folder.is_dir()
+                   and all(part.isdigit() for part in folder.name.split('.'))]
+        if not folders:
+            raise SystemExit(f'no version folder in {game / "res_mods"}')
+        newest = max(folders, key=lambda folder: [int(part)
                                                   for part in folder.name.split('.')])
         target = newest / 'gui' / 'flash'
         target.mkdir(parents=True, exist_ok=True)
