@@ -49,6 +49,7 @@ from checks.fakes import (
     SENTINEL_REGION)
 from checks.surfaces import (
     check_badges,
+    check_link_gate,
     check_battle_panels,
     check_icon_markers,
     check_team_order,
@@ -167,6 +168,7 @@ def main():
         check_account_wgc(workdir)
         check_account_game_center(workdir)
         check_account_selector()
+        check_link_gate()
         check_in_game_link()
         check_link_question()
         check_link_window_fits()

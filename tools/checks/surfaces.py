@@ -398,3 +398,63 @@ def check_room_sort(workdir):
     finally:
         session.close()
         views.lobby_view = real_view
+
+
+def check_link_gate():
+    """The screen that stands in front of the garage until the account is linked.
+
+    Three things have to hold, and the first two are what make it a gate
+    rather than a notice. It covers the whole garage, and nothing behind it
+    can be clicked: a mod that does nothing for an unlinked client should not
+    look like a mod that works, and half a cover is worse than none because
+    the player finds the hole and never learns why the rest is dead.
+
+    The third is the one that will rot if nobody holds it: the words here and
+    the words on unicum.gg's own login modal are the same promise, and one of
+    them drifting is how a page ends up claiming something the code no longer
+    does. The lines are asserted by their substance, not by their spelling.
+    """
+    import io
+    import os
+
+    from checks.common import check, REPO
+
+    web = os.path.join(REPO, 'src', 'unicum', 'core', 'web', 'hangar')
+    js = io.open(os.path.join(web, 'link_gate.js'), encoding='utf-8').read()
+    css = io.open(os.path.join(web, 'link_gate.css'), encoding='utf-8').read()
+
+    check('the gate covers the whole garage',
+          'position: absolute' in css and 'width: 100%' in css
+          and 'height: 100%' in css and 'z-index: 9000' in css)
+    check('and nothing behind it can be clicked',
+          'stopPropagation' in js
+          and 'addEventListener("mousedown", swallow)' in js
+          and 'addEventListener("click", swallow)' in js)
+    check('its one button goes back to the mod',
+          'item: "gateConnect"' in js)
+    check('it names the account the GAME is on, not the one the site knows',
+          'gate.name' in js and 'Link ' in js)
+    check('and the portal the password is really typed on',
+          'You sign in on ' in js and 'gate.portal' in js)
+
+    # The sentences are written across several source lines, so the glue
+    # that joins them is taken out before the wording is read.
+    said = ' '.join(js.split()).replace('" + "', '')
+    check('it says the password never reaches us',
+          'password is never typed on unicum.gg and never reaches us' in said)
+    check('it says what the token reads, and that it is encrypted',
+          'token that reads your own account data' in said
+          and 'stored encrypted' in said)
+    check('it answers the phone-number line before Wargaming shows it',
+          'whether one is linked to your account, never the number itself' in said)
+    check('it says the reading can be turned off',
+          "turned off in the mod's settings" in said)
+    check('and it says what happens if the player walks away',
+          'The mod stays off until this is done.' in said)
+
+    # The colours are the site's, measured in a browser rather than chosen
+    # here: a gate in the mod's own palette would look like a different
+    # product from the page it hands over to one click later.
+    check('it is drawn in the site\'s own colours',
+          '#161616' in css and '#f25322' in css and '#f5f5f5' in css
+          and 'rgba(255, 255, 255, 0.06)' in css)
