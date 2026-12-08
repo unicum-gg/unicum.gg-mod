@@ -52,7 +52,8 @@ class Attempt(object):
         takes it on purpose rather than stranding the player on a page their
         client refuses, halfway through.
         """
-        self._window = None if self._twitch else in_game.open_window(inside)
+        self._window = None if self._twitch else in_game.open_window(
+            inside, arrived=self._came_back, home=config.API_BASE.rstrip('/'))
         if self._window is None:
             import BigWorld
             BigWorld.wg_openWebBrowser(outside)
@@ -79,6 +80,17 @@ class Attempt(object):
         if window is not None:
             window.close()
 
+    def _came_back(self):
+        """The browser is back from Wargaming, so ask the site now.
+
+        Without this the window sits on the finished page for up to a poll,
+        which is three seconds of the player looking at a window that has
+        nothing left to say. It does not shorten the attempt's life: the
+        countdown is in `_poll`, and this deliberately does not touch it.
+        """
+        if not self._over:
+            self._ask()
+
     def _poll(self):
         if self._over:
             return
@@ -87,6 +99,9 @@ class Attempt(object):
             _logger.warning('linking: gave up waiting')
             self._finish(None, None)
             return
+        self._ask()
+
+    def _ask(self):
         self._session.fetch(ME_PATH % config.API_BASE.rstrip('/'), self._answered,
                             headers=bearer(self._secret), timeout=config.API_TIMEOUT)
 

@@ -80,9 +80,12 @@ class Window(object):
     gave up, the player clicked again) and every one of them closes.
     """
 
-    def __init__(self):
+    def __init__(self, arrived=None, home=None):
         self._id = None
         self._closed = False
+        self._arrived = arrived
+        self._home = home
+        self._watched = None
 
     def _opened(self, browser_id):
         self._id = browser_id
@@ -91,9 +94,53 @@ class Window(object):
             self.close()
             return
         _logger.info('linking: the window is open (browser %r)', browser_id)
+        self._watch()
+
+    def _watch(self):
+        """Tell the caller when the browser comes back to our own domain.
+
+        The trip runs entirely on Wargaming's domains and ends with them
+        redirecting here, so landing on ours is the signal that the player is
+        through. `onLoadEnd` carries the whole URL, measured on 2026-12-08,
+        including the query, and it fires for a page the whitelist refuses as
+        readily as for one it allows.
+
+        It says the browser came BACK, not that the link worked, and those
+        are different: our page redirects on failure too. So this only brings
+        the next check forward; what closes the window is the site agreeing
+        that the account is linked.
+        """
+        if self._arrived is None or self._home is None:
+            return
+        controller = _controller()
+        if controller is None:
+            return
+        try:
+            browser = controller.getBrowser(self._id)
+        except Exception:
+            _logger.exception('linking: the browser would not be handed over')
+            return
+        if browser is None:
+            return
+
+        def ended(url, is_loaded=None, http_code=None):
+            try:
+                if isinstance(url, basestring) and url.startswith(self._home):
+                    _logger.info('linking: the browser is back on unicum.gg')
+                    self._arrived()
+            except Exception:
+                _logger.exception('linking: the arrival could not be read')
+
+        try:
+            browser.onLoadEnd += ended
+        except Exception:
+            _logger.exception('linking: the browser would not be watched')
+            return
+        self._watched = (browser, ended)
 
     def close(self):
         self._closed = True
+        self._unwatch()
         if self._id is None:
             return
         browser_id, self._id = self._id, None
@@ -107,18 +154,37 @@ class Window(object):
             # is the common case rather than a fault.
             _logger.debug('linking: the window was already gone')
 
+    def _unwatch(self):
+        """Let go of the browser's event before the browser goes.
 
-def open_window(url, title=TITLE):
+        Not tidiness: the handler holds this window, the window holds the
+        attempt, and an attempt that outlives its linking would answer for a
+        later one.
+        """
+        watched, self._watched = self._watched, None
+        if watched is None:
+            return
+        browser, ended = watched
+        try:
+            browser.onLoadEnd -= ended
+        except Exception:
+            _logger.debug('linking: the browser had already let go')
+
+
+def open_window(url, title=TITLE, arrived=None, home=None):
     """Show `url` in a modal in-game window. A `Window`, or None if it cannot.
 
     None means the caller should fall back to the player's own browser: there
     is no client, or it would not make a browser. It never means the page
     failed to load, which happens later and is the page's business.
+
+    `arrived` is called, with nothing, the first time the browser lands on a
+    URL under `home`. Both or neither.
     """
     controller = _controller()
     if controller is None:
         return None
-    window = Window()
+    window = Window(arrived=arrived, home=home)
     try:
         # load() is @adisp_async: calling it runs nothing and returns a caller
         # that has to be invoked with its callback. Called plainly it fails
