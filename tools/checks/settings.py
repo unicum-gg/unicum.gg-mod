@@ -359,7 +359,7 @@ def check_settings_window():
           and HIDE_VAR not in from_window({HIDE_VAR: True}))
 
     from unicum.core.settings_window.codec import read_native
-    from unicum.core.settings_window.labels import CONNECT_VAR
+    from unicum.core.settings_window.labels import CONNECT_VAR, SEND_VARS
     from unicum.core.settings_window.native import native_page
     lines = [line.split(u'\t') for line in native_page(values, u'license__', True).split(u'\n')]
     # Offered to everybody since 2026-12-09, and unticked for an account
@@ -386,18 +386,37 @@ def check_settings_window():
     battles = [line for line in linked if line[0] == u'checkbox' and line[2] == HIDE_BATTLES_LABEL]
     check('and offered, ticked, to any linked account that has hidden its battles',
           len(battles) == 1 and battles[0][3] == u'1')
-    # None of the three uploads has a box. The battles never had one; the
-    # loadouts and the replay file did, and losing it is the decision these
-    # assertions hold: hiding is the site's, stopping is nobody's.
+    # The three uploads, each with a box since 2026-12-09, and drawn only for
+    # an account that is signed in: a client with no account sends none of
+    # them, so a box there would answer a question nobody could act on.
     boxed = [line[1] for line in linked if line[0] == u'checkbox']
-    check('there is no box that stops sending battles', u'sendBattles' not in boxed)
-    check('nor one that stops sending loadouts', u'sendLoadouts' not in boxed)
-    check('nor one that stops sending the replay file', u'sendReplays' not in boxed)
+    check('the send boxes are left out when nothing is signed in',
+          not [var for var in boxed if var in SEND_VARS.values()])
+    signed_in = [line.split(u'\t') for line in native_page(
+        values, u'license__', True, True, False, False, True,
+        uploads={'battles': True, 'replays': False, 'loadouts': True}).split(u'\n')]
+    sending = dict((line[1], line[3]) for line in signed_in if line[0] == u'checkbox'
+                   and line[1] in SEND_VARS.values())
+    check('and drawn for one, each at that account\'s own answer',
+          sending == {SEND_VARS['battles']: u'1', SEND_VARS['replays']: u'0',
+                      SEND_VARS['loadouts']: u'1'})
     from unicum.core.settings import Settings
     forced = Settings.__new__(Settings)
-    forced._values = validate({'enabled': False, 'sendLoadouts': False, 'sendReplays': False})
-    check('and a settings file that still says otherwise is not obeyed',
+    forced._values = validate({'enabled': False})
+    check('the mod turned off still sends all three, because that switch is '
+          'about what it draws',
           forced.sends_loadouts() and forced.sends_replays() and forced.sends_battles())
+    said_no = Settings.__new__(Settings)
+    said_no._values = validate({'uploads': {'7': {'battles': False, 'replays': False,
+                                                  'loadouts': False}}})
+    check('an account that said no to all three sends none of them',
+          not any([said_no.sends_battles.__func__(_AccountIs(said_no, '7')),
+                   said_no.sends_replays.__func__(_AccountIs(said_no, '7')),
+                   said_no.sends_loadouts.__func__(_AccountIs(said_no, '7'))]))
+    check('and another account on the same client still sends all three',
+          all([said_no.sends_battles.__func__(_AccountIs(said_no, '8')),
+               said_no.sends_replays.__func__(_AccountIs(said_no, '8')),
+               said_no.sends_loadouts.__func__(_AccountIs(said_no, '8'))]))
     tabs = lambda page: [line.split(u'\t')[1] for line in page.split(u'\n')
                         if line.startswith(u'tab\t')]
     check('the settings tab draws one sub-tab per mod it knows',
@@ -441,6 +460,25 @@ def check_settings_window():
     check('what the tab sends back reads as the window\'s values',
           raw == {'maxFlags': 3, 'metric': 1, 'tankButton': False} and buttons == [CONNECT_VAR]
           and from_window(raw) == {'maxFlags': 3, 'metric': 'wn8', 'tankButton': False})
+
+
+class _AccountIs(object):
+    """A Settings whose signed-in account is fixed, for the per-account reads.
+
+    `Settings.account` asks the client, which no check has. Everything else
+    is the real store: the values, the defaults and the reading of the map.
+    """
+
+    def __init__(self, settings, account):
+        self._values = settings._values
+        self._account = account
+
+    def account(self):
+        return self._account
+
+    def uploads(self, account=None):
+        from unicum.core.settings import Settings
+        return Settings.uploads.__func__(self, account)
 
 
 def check_settings_registration(workdir):
@@ -498,7 +536,7 @@ def check_settings_registration(workdir):
     def fake_template(values, channel=u'', linked=False, card_shown=True,
                       supporter=False, loadouts_hidden=False, battles_hidden=None,
                       drawing=None, installed=None, title=u'unicum.gg', room_orders=None,
-                      room_choices=None):
+                      room_choices=None, uploads=None):
         """Stands in for `page.template`, which needs the client's own builders."""
         drawn.append((loadouts_hidden, battles_hidden, installed, title))
         # A page with nothing in it registers nothing, so the stand-in has to

@@ -37,7 +37,7 @@ from unicum.core.settings.defaults import (AVERAGED, BATTLE_CHAT_CHOICES,
                                       MIN_PANEL, MINIMAP_NAME_CHOICES, ROOM_SORT_CHOICES,
                                       MODES, RELOAD_CHOICES, STORE,
                                       SURFACES, TEXT_SIZE_CHOICES,
-                                      WINDOWS)
+                                      UPLOAD_KINDS, WINDOWS)
 from unicum.core.settings.store import Settings
 from unicum.core.settings.validating import (panel_size, twitch_channel,
                                         validate)

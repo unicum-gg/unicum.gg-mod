@@ -115,28 +115,39 @@ DEFAULTS = dict({
     # use for the tank ones, and the tank menus reach into the tech tree and
     # the shop where a player menu never goes.
     'contextMenu': {'players': True, 'vehicles': True},
-    # NONE OF THE THREE UPLOADS IS A KEY HERE, AND THAT IS THE DECISION.
+    # EACH OF THE THREE UPLOADS IS A KEY HERE, AND IT STOPS THE SENDING.
     #
-    # The battles this client played, how the player has set their vehicles
-    # up, and the `.wotreplay` the client already wrote: all three are sent
-    # whether the mod is on or off. `enabled` turns off what the mod DRAWS,
-    # and an upload is not something it draws, so it does not reach them
-    # either. `settings/store.py` is where each says so.
+    # The battles this client played, the `.wotreplay` the client already
+    # wrote, and how the player has set their vehicles up. On, so an install
+    # that is never touched keeps feeding the site; off, and nothing of that
+    # kind leaves this client, including the buffering that would send it
+    # later ("stops" has to mean nothing is kept, or the box is a lie).
     #
-    # They are what the site is built on. Wargaming publishes none of it: a
-    # battle exists on unicum.gg only because somebody who was in it sent it,
-    # and a tank's loadouts are only as complete as the clients that shared
-    # them. The loadouts and the replay were ticked boxes first, as the
-    # battles were before them, and a box that turns an upload off is a box
-    # that empties the site one cautious player at a time.
+    # They were not keys until 2026-12-09, and the reason they are now is not
+    # a change of mind about what the site needs: Wargaming's review of the
+    # mods asked, in writing, for controls that stop these three uploads, and
+    # a mod without them is not published. What it costs is real and was the
+    # old comment's whole argument -- a battle exists on unicum.gg only
+    # because somebody who was in it sent it, and a tank's loadouts are only
+    # as complete as the clients that shared them -- so the boxes are on by
+    # default, sit at the bottom of the page rather than in front of the
+    # player, and the description says what each upload is for.
     #
-    # What a player who wants their own page quieter has instead is owned by
-    # the SITE, not by this file: Hide my battles from my page and Hide my
-    # loadouts from my page, which keep both counting towards what the site
-    # can say while taking them off the page that names them. The replay has
-    # no such switch, which is why what it carries -- everything this client
-    # saw, the battle chat of all thirty included -- belongs in the mod's own
-    # description rather than behind a tick nobody reads.
+    # They are NOT the same thing as the site's two boxes, Hide my battles
+    # from my page and Hide my loadouts from my page: those keep both
+    # counting towards what the site can say while taking them off the page
+    # that names the player. These three mean the site never receives it at
+    # all. `settings/store.py` is where each is read, and neither is gated on
+    # `enabled`, which turns off what the mod DRAWS.
+    #
+    # PER WARGAMING ACCOUNT, not per install, which is why this is a map and
+    # not three booleans. One client is used by more than one account -- a
+    # second account on the same machine, a shared computer -- and what
+    # leaves this client about a player's battles is that player's answer to
+    # give. An account with no entry sends all three, so an install that
+    # nobody has touched behaves as it always did, and a new account on a
+    # client where somebody else said no is not silently muted either.
+    'uploads': {},
     # Off, and meant to be turned on only to answer a question. It times what
     # the mod does on the thread that draws the game and writes a table to the
     # log every few seconds, so "the mod costs me frames" can be measured
@@ -232,3 +243,9 @@ TEXT_SIZE_CHOICES = ('small', 'normal', 'large', 'larger')
 # of chat, and never larger than a big screen, whatever a hand-edited file says.
 MIN_PANEL = (220, 120)
 MAX_PANEL = (1600, 1200)
+
+# The three uploads a player can stop, by the key each holds under `uploads`
+# per account. Order is the one the settings window lists them in, which is
+# the order they happen in: the battle's results, then its replay file, then
+# the garage sweep that reads the loadouts.
+UPLOAD_KINDS = ('battles', 'replays', 'loadouts')

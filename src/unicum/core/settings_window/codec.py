@@ -18,7 +18,7 @@ from unicum.core.settings_window.labels import (_ALT_KEYS, _ALT_SCREENS,
                                            CARD_VAR, HIDE_BATTLES_VAR,
                                            HIDE_VAR,
                                            MINIMAP_NAME_LABELS, ROOM_SORT_LABELS,
-                                           RELOAD_LABELS, SHOW_CHOICES,
+                                           RELOAD_LABELS, SEND_VARS, SHOW_CHOICES,
                                            TEAM_CHOICES, WHEN_CHOICES)
 from unicum.core.settings import FIGURE_CHOICES, FIGURED
 
@@ -114,10 +114,35 @@ def apply_window(raw, settings, link, room_choices=None):
     if (isinstance(battles_hidden, bool) and link is not None
             and battles_hidden != link.battles_hidden):
         link.hide_battles(battles_hidden)
+    _apply_uploads(raw, settings)
     settings.update(from_window(raw, room_choices))
 
+
+def _apply_uploads(raw, settings):
+    """The three send boxes, written under the account that is signed in.
+
+    Not part of `from_window`, which answers with settings as they are
+    spelled on disk: these three are one entry per Wargaming account
+    (`core/settings/defaults.py` says why), so the account has to be resolved
+    before they can be written at all. A page that drew them always had one;
+    a window that sends them without one is answered with a log line rather
+    than a guess, because the one guess available -- this install -- is
+    exactly what they are not.
+    """
+    answered = dict((kind, raw[var]) for kind, var in SEND_VARS.items()
+                    if isinstance(raw.get(var), bool))
+    if not answered:
+        return
+    account = settings.account()
+    if not account:
+        _logger.info('the send boxes came back with no account signed in; '
+                     'they belong to one, so nothing is written')
+        return
+    if answered != settings.uploads(account):
+        settings.update({'uploads': {str(account): answered}})
+
 def to_window(values, card_shown=True, loadouts_hidden=False, battles_hidden=False,
-              room_choices=None):
+              room_choices=None, uploads=None):
     """What the window stores for these settings: flat, choices by index.
 
     `room_choices` is the orders the window is DRAWING for the detachment
@@ -125,6 +150,12 @@ def to_window(values, card_shown=True, loadouts_hidden=False, battles_hidden=Fal
     (`core/room_orders.opening_choices`). Read against the full tuple
     instead, every order after the missing one would answer as its
     neighbour.
+
+    `uploads` is the three answers of the account signed in, as
+    `Settings.uploads` gives them, or None for a page that draws no such row
+    (nobody signed in, or a client with no link). The keys are left OUT
+    rather than defaulted in that case: the window writes back every key it
+    was handed, so a default here would be an answer nobody gave.
     """
     room_choices = room_choices or ROOM_SORT_CHOICES
     window = {CARD_VAR: card_shown, HIDE_VAR: loadouts_hidden,
@@ -144,6 +175,9 @@ def to_window(values, card_shown=True, loadouts_hidden=False, battles_hidden=Fal
               'winrate': EXTRAS.index(values['winrate']), 'battles': EXTRAS.index(values['battles']),
               'winrateDecimal': values['winrateDecimal'],
               'rememberAccounts': values['accounts']['remember']}
+    if uploads is not None:
+        for kind, var in SEND_VARS.items():
+            window[var] = bool(uploads[kind])
     for key in _ALT_KEYS:
         window[_alt_key(key)] = 1 if values['altOnly'][key] else 0
     for key in _MENU_KEYS:

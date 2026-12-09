@@ -85,12 +85,13 @@ class SettingsWindow(object):
         self._link = link
         self._chat = None
         # (channel followed, Twitch chat writable, game linked, account name,
-        # card shown, supports the site, loadouts hidden, battles hidden,
-        # the drawn battle rows, the drawn garage row) as the page shows them. It has to match what `_register` unpacks and
+        # card shown, supports the site, loadouts hidden, battles hidden, the
+        # three send answers of the account signed in, the drawn battle rows,
+        # the drawn garage row) as the page shows them. It has to match what `_register` unpacks and
         # what `_check_state` builds: `install` registers off this one, before
         # the link has answered anything. A field added to two of the three
         # and not to the seed took the whole mod down at every start.
-        self._state = (u'', False, False, None, True, False, False, None, (), (), None)
+        self._state = (u'', False, False, None, True, False, False, None, None, (), (), None)
         #: The linkages last registered, so the log says it once per change.
         self._shown = []
         #: How many templates are registered, so exactly that many event
@@ -146,7 +147,8 @@ class SettingsWindow(object):
         state = (self._chat.channel if self._chat is not None else u'',
                  linked and link.twitch == 'ready', linked, link.name if linked else None,
                  self._card_shown(), self._supporter(), self._hidden(),
-                 self._battles_hidden(), tuple(preview_lines(self._drawing)),
+                 self._battles_hidden(), self._uploads(),
+                 tuple(preview_lines(self._drawing)),
                  tuple(tuple(surface_preview_lines(self._drawing, surface))
                        for surface in _GARAGE_SURFACES),
                  # The mods the player has. They install AFTER the core, so
@@ -175,6 +177,17 @@ class SettingsWindow(object):
         if self._link is None or not self._link.secret:
             return None
         return bool(self._link.battles_hidden)
+
+    def _uploads(self):
+        """The signed-in account's three send answers, or None for no account.
+
+        None leaves the rows out, which is the honest page for a client that
+        sends none of the three anyway: every upload rides on the link, and
+        an unlinked client has nothing to stop.
+        """
+        if self._link is None or not self._link.secret:
+            return None
+        return self._settings.uploads()
 
     def _installed(self):
         """Which mods are up, or None when the package root cannot say.
@@ -229,16 +242,16 @@ class SettingsWindow(object):
 
     def _register(self):
         (channel, writable, linked, name, card_shown, supporter, hidden,
-         battles_hidden, _drawn, _garage_drawn, _products) = self._state
+         battles_hidden, uploads, _drawn, _garage_drawn, _products) = self._state
         values = self._settings.values()
         orders = self._room_orders()
         keys = self._room_choices()
-        pushed = to_window(values, card_shown, hidden, battles_hidden, keys)
+        pushed = to_window(values, card_shown, hidden, battles_hidden, keys, uploads=uploads)
         shown = []
         for linkage, title, key in self._entries():
             page = template(values, channel, writable, card_shown, supporter, hidden,
                             battles_hidden, drawing=self._drawing, installed={key}, title=title,
-                            room_orders=orders, room_choices=keys)
+                            room_orders=orders, room_choices=keys, uploads=uploads)
             if not (page['column1'] or page['column2']):
                 continue
             self._api.setModTemplate(linkage, page, self._on_window, self._on_button)
@@ -281,7 +294,8 @@ class SettingsWindow(object):
         # went out unticked and that answer read as a player asking for what
         # they had hidden to be shown again.
         pushed = to_window(self._settings.values(), self._card_shown(),
-                           self._hidden(), self._battles_hidden(), self._room_choices())
+                           self._hidden(), self._battles_hidden(), self._room_choices(),
+                           uploads=self._uploads())
         for linkage, _title, _key in self._entries():
             self._api.updateModSettings(linkage, pushed)
 

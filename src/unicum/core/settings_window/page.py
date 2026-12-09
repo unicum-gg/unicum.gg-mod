@@ -9,7 +9,7 @@ from __future__ import absolute_import
 
 import logging
 
-from unicum.core.settings import EXTRAS, MAX_FLAGS, METRICS, MODES, WINDOWS
+from unicum.core.settings import EXTRAS, MAX_FLAGS, METRICS, MODES, UPLOAD_KINDS, WINDOWS
 from unicum.core.settings_window.labels import (_ALT_SCREENS, _CHOICE_WIDTH,
                                            _CONNECT_TOOLTIP, _EXTRA_LABELS,
                                            _LINK_TOOLTIPS, _MENU_KEYS,
@@ -21,6 +21,7 @@ from unicum.core.settings_window.labels import (_ALT_SCREENS, _CHOICE_WIDTH,
                                            CARD_VAR, CONNECT_VAR,
                                            DISCORD_VAR, HIDE_BATTLES_VAR,
                                            HIDE_VAR, LINKS,
+                                           SEND_LABELS, SEND_TOOLTIPS, SEND_VARS,
                                            MEASURE_LABEL, MINIMAP_NAME_LABEL,
                                            MINIMAP_NAME_LABELS, MINIMAP_WHEN_LABEL,
                                            ROOM_SORT_LABEL, ROOM_SORT_LABELS,
@@ -124,7 +125,7 @@ def _button_line(templates, text, var, button, tooltip=None):
 def template(values, channel=u'', linked=False, card_shown=True,
              supporter=False, loadouts_hidden=False, battles_hidden=None,
              drawing=None, installed=None, title=u'unicum.gg', room_orders=None,
-             room_choices=None):
+             room_choices=None, uploads=None):
     """The API's page for these settings, showing `values` and the Twitch channel followed.
 
     `linked` is whether the Twitch chat can be written to, `card_shown` whether
@@ -132,9 +133,13 @@ def template(values, channel=u'', linked=False, card_shown=True,
     whether the hiding box is drawn at all, and `loadouts_hidden` where it sits.
     `battles_hidden` is None when the game is linked to no account, which is
     the one case the battle-hiding box is left out: the site keys it there.
+    `uploads` is that account's three send answers, or None for a page that
+    draws no such row: a client with no account signed in sends none of the
+    three anyway, so a box there would answer a question nobody could act on.
     """
     from gui.modsSettingsApi import templates
-    window = to_window(values, card_shown, loadouts_hidden, battles_hidden, room_choices)
+    window = to_window(values, card_shown, loadouts_hidden, battles_hidden, room_choices,
+                       uploads=uploads)
 
     def checkbox(label, var, tooltip=None):
         return templates.createCheckbox(label, var, window[var], tooltip=tooltip)
@@ -252,12 +257,23 @@ def template(values, channel=u'', linked=False, card_shown=True,
                          'worst first. Turn it on only to answer a question about frame rate, and send the '
                          'table with the report. It measures this mod alone, not the game and not the other '
                          'mods installed.{/BODY}'))
+    # Last, and after the links: these three stop an upload, and the site is
+    # built on all three being on. A player looking for them finds them under
+    # a heading that says what they are about; nobody else is walked into
+    # them on the way to the rating they came for.
+    core_sending = []
+    if uploads is not None:
+        core_sending.append(_heading(templates, 'What this mod sends'))
+        for kind in UPLOAD_KINDS:
+            core_sending.append(checkbox(SEND_LABELS[kind], SEND_VARS[kind],
+                                         tooltip=SEND_TOOLTIPS[kind]))
     core_links = [_heading(templates, 'unicum.gg')]
     if has('core'):
         # Account first, then the garage, then the links: the order the game's
         # own tab draws them in (native.py), so the two windows read alike.
         garage.extend(core_account)
         garage.extend(core_garage)
+        garage.extend(core_sending)
         garage.extend(core_links)
     if has('accounts'):
         # Its own section rather than a line under General, because what it

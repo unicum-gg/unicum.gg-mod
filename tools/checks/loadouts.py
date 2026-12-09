@@ -322,20 +322,30 @@ def check_loadout_setting():
     from unicum.core.runtime.session import Session
     from unicum.core.settings import Settings, validate
 
-    # The box is gone: loadouts go whenever the mod is installed, as the
-    # battles do. What a player has instead is the site's own Hide my
-    # loadouts from my page, which keeps them counting while taking them off
-    # the page that names them.
-    check('the settings carry no loadout switch at all',
-          'sendLoadouts' not in validate({}))
-    check('and one written in the file by hand is dropped',
-          'sendLoadouts' not in validate({'sendLoadouts': False}))
+    # The box is back since 2026-12-09, one entry per Wargaming account under
+    # `uploads`, and it stops the sending rather than hiding the page. The
+    # site's own Hide my loadouts from my page is the other question and
+    # keeps them counting; these assertions hold the two apart.
+    check('the switch is kept per account, not per install',
+          validate({})['uploads'] == {}
+          and validate({'uploads': {'7': {'loadouts': False}}})['uploads']
+          == {'7': {'loadouts': False}})
+    check('and the flat key an older build wrote is not read as an answer',
+          'sendLoadouts' not in validate({'sendLoadouts': False})
+          and validate({'sendLoadouts': False})['uploads'] == {})
     settings = Settings(Session(generation=0),
                         store=os.path.join(tempfile.mkdtemp(), 'settings.json'))
     check('a fresh install sends them', settings.sends_loadouts())
     settings.update({'enabled': False})
     check('and the mod turned off still does, because that switch is about '
           'what it draws', settings.sends_loadouts())
+    settings.update({'uploads': {'7': {'loadouts': False}}})
+    check('the account that said no does not send them',
+          not settings.uploads('7')['loadouts'])
+    check('and says nothing about that account\s battles or replay files',
+          settings.uploads('7')['battles'] and settings.uploads('7')['replays'])
+    check('nor about any other account on the same client',
+          settings.uploads('8')['loadouts'])
 
 
 class _Vehicle(object):

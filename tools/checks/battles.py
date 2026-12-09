@@ -741,17 +741,23 @@ def check_battle_setting():
     from unicum.core.settings_window.codec import from_window, to_window
     from unicum.core.settings_window.labels import HIDE_BATTLES_VAR
 
-    # The battles are what the site is built on, so the mod offers no way to
-    # stop sending them, its own master switch included. A player who turned the old
-    # box off, before it was removed, is sending again: the value left in
-    # their settings.json is ignored rather than honoured.
-    check('there is no setting that stops sending battles', 'sendBattles' not in DEFAULTS)
+    # The battles are what the site is built on, and the box that stops them
+    # is the player's, per Wargaming account, since Wargaming's review asked
+    # for one (2026-12-09). The mod's own master switch is still not it: that
+    # one is about what it draws. A flat `sendBattles` left in a file by a
+    # build that had a box years ago is not read as an answer either, since
+    # it says nothing about which account gave it.
+    check('the setting that stops them is one entry per account',
+          DEFAULTS['uploads'] == {} and 'sendBattles' not in DEFAULTS)
     check('an old settings.json that turned them off is not honoured',
           'sendBattles' not in validate({'sendBattles': False})
           and _sends(validate({'sendBattles': False})) is True)
-    check('the window has no such box either',
+    check('the window carries the box only when it is handed an account',
           'sendBattles' not in to_window(validate({}))
-          and 'sendBattles' not in from_window({'sendBattles': False}))
+          and to_window(validate({}), uploads={'battles': False, 'replays': True,
+                                               'loadouts': True})['sendBattles'] is False)
+    check('and it is not a flat setting on the way back either',
+          'sendBattles' not in from_window({'sendBattles': False}))
     check('the mod being off still sends them',
           _sends(validate({'enabled': False})) is True and _sends(validate({})) is True)
 

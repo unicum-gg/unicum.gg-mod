@@ -19,7 +19,7 @@ from unicum.core.settings.defaults import (_RATED_BY_DEFAULT, _TWITCH_CHANNEL,
                                       MIN_PANEL, MINIMAP_NAME_CHOICES, MODES,
                                       ROOM_SORT_CHOICES,
                                       RELOAD_CHOICES, SURFACES,
-                                      TEXT_SIZE_CHOICES, WINDOWS)
+                                      TEXT_SIZE_CHOICES, UPLOAD_KINDS, WINDOWS)
 
 _logger = logging.getLogger('unicum.core.settings.validating')
 
@@ -85,6 +85,25 @@ def validate(raw):
                                  for key, default in DEFAULTS['contextMenu'].items())
     values['measurePerformance'] = _bool(raw.get('measurePerformance'),
                                          DEFAULTS['measurePerformance'])
+    # The three uploads, per Wargaming account. Only accounts that have
+    # answered are kept, and only the kinds they answered: an account absent
+    # from the map sends all three, which is what every install did before
+    # the boxes existed and what a new account gets.
+    #
+    # An account id is whatever the client gave us as a string of digits, so
+    # a key that is not one is dropped rather than stored: the only thing
+    # that could put one there is a hand edit, and a typo must not become an
+    # entry that never matches an account and never gets cleaned up.
+    uploads = raw.get('uploads') if isinstance(raw.get('uploads'), dict) else {}
+    values['uploads'] = {}
+    for account, chosen in uploads.items():
+        account = str(account)
+        if not account.isdigit() or not isinstance(chosen, dict):
+            continue
+        answered = dict((kind, bool(chosen[kind])) for kind in UPLOAD_KINDS
+                        if isinstance(chosen.get(kind), bool))
+        if answered:
+            values['uploads'][account] = answered
     accounts = raw.get('accounts') if isinstance(raw.get('accounts'), dict) else {}
     values['accounts'] = dict((key, _bool(accounts.get(key), default))
                               for key, default in DEFAULTS['accounts'].items())

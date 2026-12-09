@@ -10,7 +10,8 @@ import json
 import logging
 import os
 
-from unicum.core.settings.defaults import CAREER_ONLY, DEFAULTS, STORE, WINDOWS
+from unicum.core.settings.defaults import (CAREER_ONLY, DEFAULTS, STORE, UPLOAD_KINDS,
+                                           WINDOWS)
 from unicum.core.settings.validating import (_merge, panel_size,
                                         twitch_channel, validate)
 
@@ -47,45 +48,71 @@ class Settings(object):
         """Whether the right-click entries are drawn on 'players' or on 'vehicles' menus."""
         return self._values['enabled'] and self._values['contextMenu'].get(kind, True)
 
+    def account(self):
+        """The Wargaming account this client is logged in with, or None.
+
+        Asked of the client every time rather than followed: this object has
+        no session to hear a login on, and the three upload answers below are
+        read often enough that a stale one would mean sending an account's
+        battles under another account's choice.
+        """
+        try:
+            from unicum.core.game_link.proof import current_account_id
+            return current_account_id()
+        except Exception:
+            _logger.exception('could not read which account is logged in')
+            return None
+
+    def uploads(self, account=None):
+        """What one account has answered about the three uploads: {kind: bool}.
+
+        Every kind is present, and a kind the account never answered is on:
+        that is what every install did before the boxes existed, and what a
+        new account on a client where somebody else said no gets.
+        """
+        answered = self._values['uploads'].get(str(account or self.account() or '')) or {}
+        return dict((kind, bool(answered.get(kind, True))) for kind in UPLOAD_KINDS)
+
     def sends_loadouts(self):
-        """Whether this client sends how the player has set its vehicles up: always.
+        """Whether this client sends how the player has set its vehicles up.
 
-        Not a setting any more, and not gated on `enabled` either, for the
-        reason `sends_battles` is not: that switch turns off what the mod
-        draws, and an upload is not something it draws. What a player who
-        wants their setups off their own page has instead is the box the
-        settings window draws right below where this one used to be, Hide my
-        loadouts from my page, which the SITE owns: it keeps them counting
-        towards what the site can say about a tank while taking them off the
-        page that names them.
+        A box again since 2026-12-09, on by default, for the reason the
+        defaults give: Wargaming's review asked for a control that stops this
+        upload. Not gated on `enabled`, which turns off what the mod draws,
+        and not the same thing as the site's Hide my loadouts from my page,
+        which keeps them counting towards what the site can say about a tank
+        while taking them off the page that names the player. This one means
+        the site never receives them.
 
-        A withdrawal already owed when this box was removed is still honoured:
+        A withdrawal already owed is still honoured either way:
         `loadouts/uploader.py` reads it from its own store, not from here.
         """
-        return True
+        return self.uploads()['loadouts']
 
     def sends_battles(self):
-        """Whether this client sends the battles it played: always.
+        """Whether this client sends the battles it played.
 
-        Not a setting, and not gated on `enabled` either: that switch turns
-        off what the mod draws, and the uploads are not something it draws.
-        The defaults say why there is no box, and what a player who wants
-        privacy gets instead (`hideBattles`).
+        On by default, and the box that turns it off is the player's answer
+        to "nothing of my play leaves this client". Not gated on `enabled`:
+        that switch turns off what the mod draws, and an upload is not
+        something it draws. The site's `hideBattles` is a different question
+        and stays where it is: it takes them off the page, this stops them
+        being sent at all.
         """
-        return True
+        return self.uploads()['battles']
 
     def sends_replays(self):
-        """Whether this client also sends the replay file of those battles: always.
+        """Whether this client also sends the replay file of those battles.
 
-        It was a box, on by default, and it is none now: the 3D view of a
-        battle needs shell paths and hit geometry that cannot be collected
-        after the fact, so a battle whose replay nobody sent can never gain
-        one. What the file carries is said plainly in the mod's description
-        rather than behind a tick: everything this client saw, the battle
-        chat included, which is what the other twenty-nine typed as well as
-        what this player typed.
+        On by default. What the file carries is said in the mod's description
+        and on the link screen rather than only here: everything this client
+        saw, the battle chat included, which is what the other twenty-nine
+        typed as well as what this player typed. Turning it off costs the 3D
+        view of the battle, which needs shell paths and hit geometry that
+        cannot be collected after the fact, so a battle whose replay nobody
+        sent can never gain one.
         """
-        return True
+        return self.uploads()['replays']
 
     def measures_performance(self):
         """Whether the mod is timing itself. Not gated on `enabled`: a mod

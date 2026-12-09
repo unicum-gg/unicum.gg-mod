@@ -16,12 +16,14 @@ from unicum.core.settings_window.labels import (BATTLE_CHAT_LABEL, BATTLE_CHAT_L
                                                 HIDE_BATTLES_LABEL, HIDE_BATTLES_VAR, HIDE_LABEL,
                                                 HIDE_VAR, LINKS, MEASURE_LABEL, PANEL_TEXT_LABEL,
                                                 REMEMBER_LABEL, RESET_BUTTON, RESET_LABEL,
-                                                RESET_VAR, RESULTS_FIGURES_LABEL, TEXT_SIZE_LABELS)
+                                                RESET_VAR, RESULTS_FIGURES_LABEL, SEND_LABELS,
+                                                SEND_VARS, TEXT_SIZE_LABELS)
 from unicum.core.settings_window.page import (EXTRAS, FIGURE_LABELS, MAX_FLAGS, METRICS,
                                               MINIMAP_NAME_LABEL, MINIMAP_NAME_LABELS,
                                               ROOM_SORT_LABEL, ROOM_SORT_LABELS,
                                               MINIMAP_WHEN_LABEL, MODES, RELOAD_LABELS,
-                                              SHOW_CHOICES, TEAM_CHOICES, WHEN_CHOICES, WINDOWS,
+                                              SHOW_CHOICES, TEAM_CHOICES, UPLOAD_KINDS,
+                                              WHEN_CHOICES, WINDOWS,
                                               _ALT_SCREENS, _EXTRA_LABELS, _GARAGE_SURFACES,
                                               _MODE_LABELS, _SURFACE_LABELS, _WINDOW_LABELS,
                                               _alt_key, _figures_key, _menu_key, _mode_key,
@@ -31,7 +33,8 @@ from unicum.core.settings_window.page import (EXTRAS, FIGURE_LABELS, MAX_FLAGS, 
 
 def native_page(values, channel=u'', linked=False, card_shown=True,
                 supporter=False, loadouts_hidden=False, battles_hidden=None,
-                drawing=None, installed=None, room_orders=None, room_choices=None):
+                drawing=None, installed=None, room_orders=None, room_choices=None,
+                uploads=None):
     """The same settings for the unicum.gg tab of the game's settings window (settings_tab.py).
 
     The same variables and the same choices as template(), laid out for a
@@ -49,7 +52,8 @@ def native_page(values, channel=u'', linked=False, card_shown=True,
 
     A dropdown sends back its index plus its offset: maxFlags counts from 1.
     """
-    window = to_window(values, card_shown, loadouts_hidden, battles_hidden, room_choices)
+    window = to_window(values, card_shown, loadouts_hidden, battles_hidden, room_choices,
+                       uploads=uploads)
     lines = []
 
     def tab(label):
@@ -100,6 +104,13 @@ def native_page(values, channel=u'', linked=False, card_shown=True,
     checkbox(u'Right-click a player', _menu_key('players'))
     checkbox(u'Right-click a tank', _menu_key('vehicles'))
     checkbox(MEASURE_LABEL, 'measurePerformance')
+    # Last of the Main tab, under the links, and only for an account that is
+    # signed in: these three stop an upload, the site is built on all three
+    # being on, and `page.py` says the rest beside the same block.
+    if uploads is not None:
+        group(1, u'What this mod sends')
+        for kind in UPLOAD_KINDS:
+            checkbox(SEND_LABELS[kind], SEND_VARS[kind])
     group(1, u'unicum.gg')
     for var, text, word in LINKS:
         lines.append(u'button	%s	%s	%s' % (var, text, word))

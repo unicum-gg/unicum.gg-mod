@@ -127,6 +127,7 @@ class SettingsTab(object):
             supporter=bool(link is not None and link.supporter),
             loadouts_hidden=bool(link is not None and link.loadouts_hidden),
             battles_hidden=link.battles_hidden if linked else None,
+            uploads=self._settings.uploads() if linked else None,
             drawing=self._previewing(), installed=self._installed(),
             room_orders=self._room_orders(), room_choices=self._room_choices())
 

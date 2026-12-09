@@ -250,13 +250,9 @@ HIDE_BATTLES_TOOLTIP = (
     'included, and still count in the site\'s statistics; the players you met still see you among '
     'their encounters.{/BODY}')
 
-#: What the replay upload carries, kept after its box was removed.
-#:
-#: The box is gone and the upload is not, so this is no longer a tooltip: it
-#: is the only text that ever said what the file holds, and it belongs in the
-#: mod's description now that nothing in the window says it. Nothing reads it
-#: from here yet, which is the point of leaving it where the next reader of
-#: the settings will trip over it.
+#: What the replay upload carries. Written when the box was removed, and the
+#: box is back: `SEND_TOOLTIPS` hands it to the replay row below, and the
+#: mod's description says the same thing in the same words.
 REPLAYS_DESCRIPTION = (
     'The .wotreplay your client already writes for each battle is sent on top of the result. It '
     'carries everything your client saw, the battle chat included, which the result does not: so '
@@ -264,6 +260,38 @@ REPLAYS_DESCRIPTION = (
     'view of a battle, which needs shell paths and hit geometry that cannot be collected after '
     'the fact. Your client keeps only the last battle unless you changed that, so the mod takes a '
     'copy before the next one overwrites it.')
+
+# The three boxes that stop an upload, PER WARGAMING ACCOUNT (the map
+# `uploads` in settings.json, see core/settings/defaults.py). Drawn for a
+# linked account only, because an unlinked client sends none of the three
+# anyway, and drawn at the bottom of the page: they answer a question a
+# player may well never ask, and the site is built on the three being on.
+#
+# Each says WHAT leaves the client and WHEN, which is the half a box alone
+# never tells, and which Wargaming's review of 2026-12-09 asked for in the
+# window as well as in the listing.
+SEND_VARS = {'battles': 'sendBattles', 'replays': 'sendReplays',
+             'loadouts': 'sendLoadouts'}
+SEND_LABELS = {'battles': 'Send my battle results',
+               'replays': 'Send my replay files',
+               'loadouts': 'Send my vehicle loadouts'}
+SEND_TOOLTIPS = {
+    'battles': ('{HEADER}' + SEND_LABELS['battles'] + '{/HEADER}{BODY}At the end of a battle, the '
+                'result the game hands your client: the map, the mode, who was there, what each of '
+                'them did, and your own positions sampled while you played. Nothing is sent during '
+                'the battle; it waits for the garage. Untick it and nothing of your play reaches '
+                'unicum.gg, including the battles you have already fought and not yet sent. This is '
+                'for the account you are signed in with, not for this computer.{/BODY}'),
+    'replays': ('{HEADER}' + SEND_LABELS['replays'] + '{/HEADER}{BODY}' + REPLAYS_DESCRIPTION
+                + ' Untick it and the file stays on your disk; the result of the battle is still '
+                'sent if its own box is ticked. This is for the account you are signed in with, not '
+                'for this computer.{/BODY}'),
+    'loadouts': ('{HEADER}' + SEND_LABELS['loadouts'] + '{/HEADER}{BODY}From the garage, how your '
+                 'vehicles are set up: equipment, directives, crew skills, field modifications, '
+                 'shells and consumables. It is read in the garage and never in a battle. Untick it '
+                 'and the setups already on your page are withdrawn as well as stopped. This is for '
+                 'the account you are signed in with, not for this computer.{/BODY}'),
+}
 
 REMEMBER_LABEL = 'Remember the accounts I sign in with'
 
