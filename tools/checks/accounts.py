@@ -1029,9 +1029,13 @@ def check_link_window_door():
 
     source = io.open(os.path.join(REPO, 'src', 'unicum', 'core', 'game_link',
                                   'in_game.py'), encoding='utf-8').read()
+    # The addresses moved out of `in_game` when it outgrew the line limit;
+    # the filter that answers them did not, because it closes the window.
+    where = io.open(os.path.join(REPO, 'src', 'unicum', 'core', 'game_link',
+                                 'addresses.py'), encoding='utf-8').read()
 
     check('the door is one of the addresses the page already uses',
-          "CLOSE = OUT_PATH + '?to=close'" in source)
+          "CLOSE = OUT_PATH + '?to=close'" in where)
     check('and it is told apart from the links that open outside',
           'if url.startswith(door):' in source
           and 'BigWorld.wg_openWebBrowser(url)' in source)
