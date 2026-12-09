@@ -1,9 +1,11 @@
 """Opening the link itself, because waiting for a click was never the deal.
 
-An unlinked client is a mod that does nothing: no ratings on the panel, no
-uploads, no page for any of it to reach. A button the player may ignore
-leaves them with an installed mod that is switched off and has not said so,
-and the support question that follows is always the same one.
+An unlinked client is half a mod. The ratings, the flags and the markers all
+work without an account and always have, so what is missing is the other
+direction: nothing the player does reaches their own page. No battles, no
+loadouts, no real mark percent, no garage, and no writing in Twitch chat.
+A button they may ignore leaves them with that and no way to know it, and
+the support question that follows is always the same one.
 
 So the window opens on its own when the garage comes up with no account
 behind it. What the player cannot do is dismiss it on our pages, where it

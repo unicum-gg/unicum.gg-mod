@@ -85,6 +85,27 @@ const PHONE_ICON =
 const GITHUB_ICON =
     "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNTYgMjU2IiBmaWxsPSIjN2Y3ZjdmIj48cGF0aCBkPSJNMjEyLjYyLDc1LjE3QTYzLjcsNjMuNywwLDAsMCwyMDYuMzksMjYsMTIsMTIsMCwwLDAsMTk2LDIwYTYzLjcxLDYzLjcxLDAsMCwwLTUwLDI0SDEyNkE2My43MSw2My43MSwwLDAsMCw3NiwyMGExMiwxMiwwLDAsMC0xMC4zOSw2LDYzLjcsNjMuNywwLDAsMC02LjIzLDQ5LjE3QTYxLjUsNjEuNSwwLDAsMCw1MiwxMDR2OGE2MC4xLDYwLjEsMCwwLDAsNDUuNzYsNTguMjhBNDMuNjYsNDMuNjYsMCwwLDAsOTIsMTkydjRINzZhMjAsMjAsMCwwLDEtMjAtMjAsNDQuMDUsNDQuMDUsMCwwLDAtNDQtNDQsMTIsMTIsMCwwLDAsMCwyNCwyMCwyMCwwLDAsMSwyMCwyMCw0NC4wNSw0NC4wNSwwLDAsMCw0NCw0NEg5MnYxMmExMiwxMiwwLDAsMCwyNCwwVjE5MmEyMCwyMCwwLDAsMSw0MCwwdjQwYTEyLDEyLDAsMCwwLDI0LDBWMTkyYTQzLjY2LDQzLjY2LDAsMCwwLTUuNzYtMjEuNzJBNjAuMSw2MC4xLDAsMCwwLDIyMCwxMTJ2LThBNjEuNSw2MS41LDAsMCwwLDIxMi42Miw3NS4xN1pNMTk2LDExMmEzNiwzNiwwLDAsMS0zNiwzNkgxMTJhMzYsMzYsMCwwLDEtMzYtMzZ2LThhMzcuODcsMzcuODcsMCwwLDEsNi4xMy0yMC4xMiwxMS42NSwxMS42NSwwLDAsMCwxLjU4LTExLjQ5LDM5LjksMzkuOSwwLDAsMS0uNC0yNy43MiwzOS44NywzOS44NywwLDAsMSwyNi40MSwxNy44QTEyLDEyLDAsMCwwLDExOS44Miw2OGgzMi4zNWExMiwxMiwwLDAsMCwxMC4xMS01LjUzLDM5Ljg0LDM5Ljg0LDAsMCwxLDI2LjQxLTE3LjgsMzkuOSwzOS45LDAsMCwxLS40LDI3LjcyLDEyLDEyLDAsMCwwLDEuNjEsMTEuNTNBMzcuODUsMzcuODUsMCwwLDEsMTk2LDEwNFoiLz48L3N2Zz4=";
 
+// What the link actually buys, in the brand colour, above the four marks
+// that answer what it costs. Each line is a thing the site CANNOT have any
+// other way, checked against the code rather than written as a pitch: WG
+// publishes no loadouts, no mark percent and no garage, and the Twitch
+// receiver is installed only for a linked client.
+const CHART_ICON =
+    "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNTYgMjU2IiBmaWxsPSIjZjI1MzIyIj48cGF0aCBkPSJNMjM2LDIwOGExMiwxMiwwLDAsMS0xMiwxMkgzMmExMiwxMiwwLDAsMS0xMi0xMlY0OGExMiwxMiwwLDAsMSwyNCwwdjk5bDQzLjUxLTQzLjUyYTEyLDEyLDAsMCwxLDE3LDBMMTI4LDEyN2w0My00M0gxNjBhMTIsMTIsMCwwLDEsMC0yNGg0MGExMiwxMiwwLDAsMSwxMiwxMnY0MGExMiwxMiwwLDAsMS0yNCwwVjEwMWwtNTEuNTEsNTEuNTJhMTIsMTIsMCwwLDEtMTcsMEw5NiwxMjksNDQsMTgxdjE1SDIyNEExMiwxMiwwLDAsMSwyMzYsMjA4WiIvPjwvc3ZnPg==";
+const GARAGE_ICON =
+    "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNTYgMjU2IiBmaWxsPSIjZjI1MzIyIj48cGF0aCBkPSJNMjQwLDE4OGgtNFY5OC42N0EyMCwyMCwwLDAsMCwyMjcuMDksODJsLTg4LTU4LjY2YTE5Ljk0LDE5Ljk0LDAsMCwwLTIyLjE4LDBMMjguOTEsODJBMjAsMjAsMCwwLDAsMjAsOTguNjdWMTg4SDE2YTEyLDEyLDAsMCwwLDAsMjRIMjQwYTEyLDEyLDAsMCwwLDAtMjRaTTQ0LDEwMC44MWw4NC01Niw4NCw1NlYxODhIMTk2VjEyMGExMiwxMiwwLDAsMC0xMi0xMkg3MmExMiwxMiwwLDAsMC0xMiwxMnY2OEg0NFpNMTcyLDEzMnYxNkgxNDBWMTMyWm0tNTYsMTZIODRWMTMyaDMyWk04NCwxNzJoMzJ2MTZIODRabTU2LDBoMzJ2MTZIMTQwWiIvPjwvc3ZnPg==";
+const TWITCH_ICON =
+    "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNTYgMjU2IiBmaWxsPSIjZjI1MzIyIj48cGF0aCBkPSJNMjA4LDI4SDQ4QTIwLDIwLDAsMCwwLDI4LDQ4VjE5MmEyMCwyMCwwLDAsMCwyMCwyMEg2MHYyOGExMiwxMiwwLDAsMCwxOS42OCw5LjIyTDEyNC4zNCwyMTJIMTY1LjFhMjAuMDYsMjAuMDYsMCwwLDAsMTIuODEtNC42NGw0Mi44OS0zNS43NGExOS45MywxOS45MywwLDAsMCw3LjItMTUuMzdWNDhBMjAsMjAsMCwwLDAsMjA4LDI4Wm0tNCwxMjYuMzhMMTYzLjY2LDE4OEgxMjBhMTIsMTIsMCwwLDAtNy42OCwyLjc4TDg0LDIxNC4zOFYyMDBhMTIsMTIsMCwwLDAtMTItMTJINTJWNTJIMjA0Wk0xNTYsMTM2Vjg4YTEyLDEyLDAsMCwxLDI0LDB2NDhhMTIsMTIsMCwwLDEtMjQsMFptLTQ4LDBWODhhMTIsMTIsMCwwLDEsMjQsMHY0OGExMiwxMiwwLDAsMS0yNCwwWiIvPjwvc3ZnPg==";
+
+const GAINS = [
+    [CHART_ICON, "Your battles on your page",
+        "with the loadouts, the crew and the real mark percent, which nothing else can see"],
+    [GARAGE_ICON, "Your real garage",
+        "every tank you own, the ones you have never driven included"],
+    [TWITCH_ICON, "Write in Twitch chat from a battle",
+        "reading it already works; writing is what needs the account"],
+];
+
 // What a player worried about their account needs before clicking, and
 // nothing they cannot check themselves. The first, second and fourth are the
 // site's own login modal word for word; the third is the one line on
@@ -107,6 +128,15 @@ const ASSURANCES = [
         "unicum.gg is open source, and the code that does this is the first " +
         "thing to read before trusting it."],
 ];
+
+const gains = div("gains", column);
+for (const [icon, label, note] of GAINS) {
+    const row = div("gain", gains);
+    div("gain-icon", row).style.backgroundImage = `url("${icon}")`;
+    const text = div("gain-text", row);
+    div("gain-label", text).textContent = label;
+    div("gain-note", text).textContent = note;
+}
 
 const card = div("card", column);
 for (const [icon, text] of ASSURANCES) {
@@ -176,7 +206,10 @@ div("note", done).textContent = "The two links above open in your own browser.";
 
 const cta = div("cta", div("cta-row", column));
 cta.textContent = "Continue with Wargaming";
-div("note", column).textContent = "The mod stays off until this is done.";
+// NOT "the mod stays off until this is done", which was the sentence here
+// and was simply untrue: ratings, flags and markers need no account at all.
+div("note", column).textContent =
+    "Ratings and flags already work without this.";
 
 // The way out, and the only one while the browser is on Wargaming's pages,
 // where we control nothing and a page that fails to load leaves no button at
