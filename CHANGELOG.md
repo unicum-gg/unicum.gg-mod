@@ -16,22 +16,8 @@
 - A setting for the order a detachment list opens in
 - The russian pages of the reload announcer and the detachment sort
 - The images actually sent to the minimap page
-- A probe for what the browser whitelist refuses
-- The account link inside the game's own browser
-- The exit page's links opening the player's own browser
-- The screen the player reads before the link opens
-- The screen that stands in front of the garage until the account is linked
-- The page's own door, and take the window's Close button away
-- The link window drawn without its close cross
-- The link window refusing the escape key too
-- The link opening itself when the garage has no account behind it
-- A check that the link opens itself without hounding the player
-- The link's first screen as a window of the game's own UI
-- The whole link happening in one window instead of two
-- The link's last screen drawn where its first one was
-- What the link buys to the screen that asks for it
-- The mod answering a refused sign-in itself
-- The link ending in the mod's window whatever it ends as
+- Linking your account from inside the game: one screen says what the account is for and what is read, Wargaming’s own page opens in that same window, and the answer is shown there too
+- The link offering itself when the garage has no account behind it
 
 ### Improved
 
@@ -42,15 +28,7 @@
 - The pack description to fit the hub's ceiling
 - The pack page to say what the mod really sends, in both languages
 - The detachment page for the fixes and the hub's ceiling
-- The twitch chain keeping the player's own browser
-- The link window closing as soon as the browser is back
-- Draw the link panel centred and at the screen's scale
-- Give the link window the site's own face and icons
-- Say what unicum.gg is before asking anyone to link to it
-- Ask for the account without selling statistics for it
-- Open the link window above anything that would cover it
-- Stop the last screen reopening a question the player just closed
-- Let the last screen say it worked and stop there
+- The link window drawn in the site’s own typeface and icons, centred and sized to the screen
 - Show the loadouts switch to everyone and say what it needs
 - Answer the loadouts switch with a dialog, not a garage notice
 
@@ -67,26 +45,7 @@
 - The settings window offering an order the room does not
 - The in-game link landing on wargaming.net's home page
 - The in-game link asking for a second confirmation
-- The link window hiding the button it asks you to press
 - The login screen losing its e-mail box when nothing is remembered
-- The sealed window trapping the player on Wargaming's pages
-- Open the link window on the client's real main window
-- The link screen's title breaking and its hatching running dense
-- The link window resizing under the player at step two
-- The assurance card's text running into its right border
-- The link window outliving the account it asks about
-- The link window covering the client's own escape menu
-- Two comments describing a close button that is taken away
-- The refusal screen keeping the badge and the links of a success
-- The hosted browser ignoring every click
-- The first click being dropped when the pointer never moved
-- The check still expecting the page the redirect no longer uses
-- The filter check counting one way to stop a navigation, not two
-- The door check reading the file the address left
-- A JSON key reading as an asset path to the package check
-- The native tab still hiding the loadouts switch
-- The check asserting a switch is hidden from who cannot use it
-- A refused switch staying ticked on a setting the site rejected
 
 ### Removed
 
