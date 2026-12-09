@@ -23,7 +23,7 @@ redirects. So the mod hands it a Wargaming URL and lets Wargaming send the
 browser on to unicum.gg.
 
   load()  https://<region>.wargaming.net/id/signin/token/?account_id=..&token=..
-          &continue_on_failure=1&next=<our linking page>
+          &continue_on_failure=1&next=<their own sign-in, which redirects to us>
 
 That is Wargaming's own pattern, not a trick found here: it is exactly what
 the client's gui_settings.xml does to open the premium shop already signed in
@@ -31,7 +31,7 @@ the client's gui_settings.xml does to open the premium shop already signed in
 from the game to wargaming.net and to nobody else, `continue_on_failure=1`
 means a refused token just shows the normal sign-in page rather than a dead
 end, and the player lands on our page already signed in, with at most one
-confirmation screen to click.
+confirmation screen to click. Both hops before ours are theirs.
 
 Nothing here touches the whitelist, and nothing here needs it to change.
 """

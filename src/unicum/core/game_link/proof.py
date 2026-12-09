@@ -16,7 +16,6 @@ import hashlib
 import json
 import logging
 import os
-import re
 import random
 import string
 import urllib
@@ -240,13 +239,11 @@ def _arena_account_id():
         return None
     return str(account_id) if account_id else None
 
-#: What a secret minted by the site looks like, against a link's 64 hex
-#: characters: `u1.<claims>.<signature>`, base64url throughout. Shape only,
-#: since only the site can tell a real one from a forgery.
-MINTED = re.compile(r'^u1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$')
-
-#: Where a client trades the game's one-shot token for a secret it can keep.
-
+# Nothing here describes a secret minted in exchange for a Wargaming token any
+# more, and nothing should: that exchange was the rejected one. The pattern a
+# minted secret matched and the address it was fetched from were still sitting
+# here, read by nobody, which is exactly the kind of leftover somebody reading
+# this file would take for a live path.
 
 
 def read_store(raw):
