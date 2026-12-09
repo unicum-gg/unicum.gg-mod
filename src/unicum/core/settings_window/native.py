@@ -87,13 +87,13 @@ def native_page(values, channel=u'', linked=False, card_shown=True,
 
     tab(u'Main')
     group(0, u'Your account')
-    # Shown to everybody, supporter or not, for the reason written out in
-    # `page.py` beside the same row: a setting nobody can see is a setting
-    # nobody knows exists. Ticking it without the subscription is answered
-    # in the garage notifications by `codec.to_settings`, which is shared,
-    # so this tab needs nothing else to be honest about it.
-    checkbox(HIDE_LABEL, HIDE_VAR)
+    # Both hiding boxes belong to the site's own page, so neither is drawn
+    # for a game linked to no account: `page.py` says the rest beside the
+    # same rows. Shown to every linked account, supporter or not; ticking it
+    # without the subscription is answered by `codec.to_settings`, which is
+    # shared, so this tab needs nothing else to be honest about it.
     if battles_hidden is not None:
+        checkbox(HIDE_LABEL, HIDE_VAR)
         checkbox(HIDE_BATTLES_LABEL, HIDE_BATTLES_VAR)
     checkbox(CARD_LABEL, CARD_VAR)
     # General, not Garage: the right-click entries on a PLAYER are drawn in

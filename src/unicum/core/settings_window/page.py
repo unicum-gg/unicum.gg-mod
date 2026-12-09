@@ -225,23 +225,30 @@ def template(values, channel=u'', linked=False, card_shown=True,
                          'vehicle: the carousel, the tech tree, the shop and the comparison.{/BODY}'),
     ])
     core_account = [_heading(templates, 'Your account')]
-    # Shown to everybody, including the accounts that cannot use it yet.
-    # It was drawn for supporters alone until 2026-12-09, on the grounds
-    # that a box nobody can tick is an advertisement rather than a setting.
-    # The cost of that turned out to be worse: a setting nobody can see is a
-    # setting nobody knows exists, and the question it answers -- can I keep
-    # my builds off my page -- is one a player asks before they would ever
-    # find the answer. So it is here, and the tooltip says what it needs.
-    _needs_support = ('' if supporter else
-                      ' Changing it needs an active supporter subscription; '
-                      'Support, on the right of this page, is where that is.')
-    core_account.append(checkbox(
-        HIDE_LABEL, HIDE_VAR,
-        tooltip='{HEADER}' + HIDE_LABEL + '{/HEADER}{BODY}Keeps sending your loadouts, so they still count '
-                'towards what the site can say about a tank, but takes them off your own public page. '
-                'Your loadouts are sent whenever this mod is installed, as your battles are; this is '
-                'what decides whether the page that names you shows them.'
-                + _needs_support + '{/BODY}'))
+    # Both hiding boxes are rows the SITE owns, on the page that names the
+    # player, so neither is drawn for a game that is linked to no account:
+    # there is no page to take anything off, and a box that commands nothing
+    # is a worse thing to show than no box at all. `battles_hidden` is None
+    # in exactly that case, which is what says so here.
+    if battles_hidden is not None:
+        # Shown to every linked account, including the ones that cannot use
+        # it yet. It was drawn for supporters alone until 2026-12-09, on the
+        # grounds that a box nobody can tick is an advertisement rather than
+        # a setting. The cost of that turned out to be worse: a setting
+        # nobody can see is a setting nobody knows exists, and the question
+        # it answers -- can I keep my builds off my page -- is one a player
+        # asks before they would ever find the answer. So it is here, and
+        # the tooltip says what it needs.
+        _needs_support = ('' if supporter else
+                          ' Changing it needs an active supporter subscription; '
+                          'Support, on the right of this page, is where that is.')
+        core_account.append(checkbox(
+            HIDE_LABEL, HIDE_VAR,
+            tooltip='{HEADER}' + HIDE_LABEL + '{/HEADER}{BODY}Keeps sending your loadouts, so they still count '
+                    'towards what the site can say about a tank, but takes them off your own public page. '
+                    'Your loadouts are sent whenever this mod is installed, as your battles are; this is '
+                    'what decides whether the page that names you shows them.'
+                    + _needs_support + '{/BODY}'))
     if battles_hidden is not None:
         core_account.append(checkbox(HIDE_BATTLES_LABEL, HIDE_BATTLES_VAR, tooltip=HIDE_BATTLES_TOOLTIP))
     core_account.extend([
