@@ -184,7 +184,31 @@ class SettingsTab(object):
             self._link.connect(labels.linked_notice)
 
 
+#: The tab in this load, for `repaint`. A list for the reason every other
+#: shared handle in this mod is one: a hot reload empties a dead module's
+#: globals, so a name bound at import time points at the old load for good.
+_LIVE = []
+
+
+def repaint():
+    """Make the next tick hand the page over even if it has not changed.
+
+    The tick only pushes a page that DIFFERS from the last one it pushed,
+    which is right nearly always and wrong in exactly one case: a switch the
+    player moved and the site refused. Nothing changed, so nothing is
+    pushed, and the box stays ticked while the site says otherwise.
+    """
+    for tab in _LIVE:
+        try:
+            tab._published.clear()
+        except Exception:
+            _logger.exception('the settings tab would not be redrawn')
+
+
 def install(session, settings, link=None):
     tab = SettingsTab(session, settings, link)
     tab.install()
+    del _LIVE[:]
+    _LIVE.append(tab)
+    session.on_close(lambda: _LIVE.remove(tab) if tab in _LIVE else None)
     return tab

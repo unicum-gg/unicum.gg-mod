@@ -102,6 +102,11 @@ def apply_window(raw, settings, link, room_choices=None):
         if hidden and not link.supporter:
             from unicum.core.settings_window.labels import supporter_dialog
             supporter_dialog()
+            # And put the box back where the site has it: nothing changed,
+            # so the tab would not redraw itself and the tick would leave it
+            # ticked on a setting that was refused.
+            from unicum.core import settings_tab
+            settings_tab.repaint()
         else:
             link.hide_loadouts(hidden)
     battles_hidden = raw.get(HIDE_BATTLES_VAR)
