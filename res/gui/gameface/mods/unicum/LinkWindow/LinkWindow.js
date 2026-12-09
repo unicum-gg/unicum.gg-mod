@@ -368,9 +368,11 @@ function showDone(json) {
     }
     doneTitle.appendChild(line);
 
+    // No word here about what the mod reads. It is on the screen that ASKS,
+    // where it answers a question the player is actually holding; repeated
+    // on the screen that confirms, it reopens a doubt they have just closed.
     doneLead.textContent = doneOk
-        ? "Your next battle is the first one that counts towards your page. " +
-          "What the mod reads can be turned off in its settings."
+        ? "Your next battle is the first one that counts towards your page."
         : refusal[1].replace("%s", name || "another player");
     backToGarage.textContent = doneOk ? "Back to the garage" : "Try again";
     doneNote.textContent = doneOk
