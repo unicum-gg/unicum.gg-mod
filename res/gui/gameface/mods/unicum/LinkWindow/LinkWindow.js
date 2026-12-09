@@ -233,6 +233,21 @@ function fit(screen) {
     }
 }
 
+// The one height the panel keeps on all three screens, in its own units:
+// the header, the web page, the hatch. Taken from the page's size because
+// that is the screen that cannot be made to fit anything else.
+function hold(state) {
+    if (!state.web) {
+        return;
+    }
+    const scale = panelScale(state.screen);
+    const tall = Math.round(state.web[1] / scale);
+    panel.style.height = `${BAR + tall + HATCH}px`;
+}
+
+const BAR = 56;
+const HATCH = 32;
+
 function render(state) {
     if (state.logo) {
         mark.style.backgroundImage = `url(${state.logo})`;
@@ -260,6 +275,7 @@ function render(state) {
     hostText.appendChild(bold);
 
     fit(state.screen);
+    hold(state);
 }
 
 // The web box comes from Python (`web_box` in entry_window.py) in SCREEN

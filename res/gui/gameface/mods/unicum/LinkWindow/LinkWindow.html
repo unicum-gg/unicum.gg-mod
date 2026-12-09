@@ -128,8 +128,14 @@
                 font-size: 13px;
             }
 
+            /* Takes whatever the header and the hatch leave. The panel's
+               height is set once, from the web page's, so the window does
+               not resize under the player between its three screens: the
+               entry screen used to be a third shorter than the page that
+               replaced it, and the whole thing jumped on the one click it
+               asks for. */
             main {
-                flex: none;
+                flex: 1;
                 display: flex;
                 align-items: center;
                 justify-content: center;
