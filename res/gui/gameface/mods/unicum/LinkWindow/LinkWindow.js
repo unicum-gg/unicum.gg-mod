@@ -59,6 +59,11 @@ web.setAttribute("data-browser-scroll-speed", "20");
 // enters it, and it has to: measured 2026-12-09, without this the wheel
 // reaches the page but a CLICK does not, so Wargaming's CONFIRM did
 // nothing at all and the whole link was dead with no error anywhere.
+// The web view ignores clicks unless it holds the focus, and it does not
+// keep it by itself. Entering and moving cover the ordinary case; the tick
+// below covers the one that bit: a pointer ALREADY inside the box when the
+// page appears enters nothing and moves not at all, so the first press --
+// Wargaming's CONFIRM, as often as not -- was simply dropped.
 web.addEventListener("mouseenter", () => send("focus"));
 web.addEventListener("mousemove", () => send("focus"));
 
@@ -451,7 +456,18 @@ function tick() {
     if (state) {
         showBrowser(parseInt(current.browser, 10) || 0, state);
     }
+    if (drawn) {
+        holding += 1;
+        if (holding >= 4) {
+            holding = 0;
+            send("focus");
+        }
+    }
 }
+
+// Once a second while the page is up, which is cheap and is the only thing
+// that makes a press work without a mouse move first.
+let holding = 0;
 
 setInterval(tick, 250);
 requestAnimationFrame(() => requestAnimationFrame(tick));
