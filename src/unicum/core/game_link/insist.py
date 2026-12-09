@@ -99,7 +99,7 @@ class Insist(object):
             # it themselves, from the button on it.
             self._not_before = 0.0
             from unicum.core.game_link import entry_window
-            entry_window.finished(name)
+            entry_window.finished(name, self._link)
             return
         _logger.info('the link was not finished; asking again in %gs', _AFTER_A_MISS)
 

@@ -508,17 +508,29 @@ def refused(state='error', name=''):
     _logger.info('the sign-in was refused with no window of ours to say so on')
 
 
-def finished(name):
-    """Say on the open window that the account is linked.
+def finished(name, link=None):
+    """Say that the account is linked, on a window of ours.
 
-    Nothing happens if there is no window: a link made from somewhere else
-    (the garage card on a client that cannot draw this) has its own ending.
+    Usually there is one: the window hosts the browser, so it is still up
+    when the link lands. `link` covers the case where it is not -- a client
+    that could not host it opened the client's own window instead, and this
+    one was taken away so as not to cover it. The player pressed a button
+    and is owed the answer in the place they were asked.
     """
     for window in _OPEN:
         if window.alive():
             window.finished(name)
             return
-    _logger.info('the link landed with no window of ours to say so on')
+    if link is None:
+        _logger.info('the link landed with no window of ours to say so on')
+        return
+    from unicum.core import config
+    window = EntryWindow(link, config.REGION, lambda: None)
+    if window.open() != ASKED:
+        _logger.info('the link landed and the ending could not be drawn')
+        return
+    _OPEN.append(window)
+    window.finished(name)
 
 
 def forget():

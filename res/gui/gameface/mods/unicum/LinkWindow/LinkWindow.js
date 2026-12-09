@@ -67,6 +67,7 @@ web.setAttribute("data-browser-scroll-speed", "20");
 web.addEventListener("mouseenter", () => send("focus"));
 web.addEventListener("mousemove", () => send("focus"));
 
+
 const title = document.createElement("h1");
 column.appendChild(title);
 
@@ -245,7 +246,16 @@ function fit(screen) {
     }
     document.body.style.width = `${width}px`;
     document.body.style.height = `${height}px`;
-    panel.style.transform = `scale(${panelScale(screen)})`;
+    // Only when it actually scales. A transform, even an identity one,
+    // gives the element its own coordinate space, and the engine works out
+    // where a click lands in the web view's texture from that: with it the
+    // press reached the page but never the browser.
+    const scale = panelScale(screen);
+    if (scale === 1) {
+        panel.style.transform = "";
+    } else {
+        panel.style.transform = `scale(${scale})`;
+    }
     const text = `${width},${height}`;
     if (text !== sized) {
         sized = text;

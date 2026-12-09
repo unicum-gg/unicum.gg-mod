@@ -936,9 +936,9 @@ def check_in_game_link():
 
     secret = new_secret()
     back = game_link_url('https://unicum.gg/', 'eu', secret, '554095149')
-    check("the game's browser is sent back to the callback that links",
-          back == 'https://unicum.gg/api/auth/callback/wargaming-game/%s'
-                  '?region=eu&account=554095149' % secret_hash(secret))
+    check("the game's browser is sent back under /connect/, which Cloudflare lets through",
+          back == 'https://unicum.gg/connect/start?hash=%s'
+                  '&region=eu&account=554095149' % secret_hash(secret))
     check('which carries the hash of the secret, never the secret',
           secret not in back and secret_hash(secret) in back)
 
