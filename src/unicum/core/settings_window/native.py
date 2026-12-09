@@ -83,8 +83,12 @@ def native_page(values, channel=u'', linked=False, card_shown=True,
 
     tab(u'Main')
     group(0, u'Your account')
-    if supporter:
-        checkbox(HIDE_LABEL, HIDE_VAR)
+    # Shown to everybody, supporter or not, for the reason written out in
+    # `page.py` beside the same row: a setting nobody can see is a setting
+    # nobody knows exists. Ticking it without the subscription is answered
+    # in the garage notifications by `codec.to_settings`, which is shared,
+    # so this tab needs nothing else to be honest about it.
+    checkbox(HIDE_LABEL, HIDE_VAR)
     if battles_hidden is not None:
         checkbox(HIDE_BATTLES_LABEL, HIDE_BATTLES_VAR)
     checkbox(CARD_LABEL, CARD_VAR)
