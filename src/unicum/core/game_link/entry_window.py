@@ -184,6 +184,7 @@ class EntryWindow(object):
         self._go = go
         self._window = None
         self._model = None
+        self._showing = 0
 
     def open(self):
         """Draw it, and say whether it could be drawn: ASKED, NOT_YET or NEVER."""
@@ -284,6 +285,8 @@ class EntryWindow(object):
         if model is None:
             return
         browser_id = int(browser_id or 0)
+        if not browser_id:
+            self._showing = 0
         try:
             model._setString(_BROWSER, str(browser_id) if browser_id else '')
         except Exception:
@@ -297,6 +300,7 @@ class EntryWindow(object):
             _logger.info('the link window is back to its first screen')
             return
         _logger.info('the link window is drawing browser %r', browser_id)
+        self._showing = browser_id
         self._focus(browser_id)
 
     @staticmethod
@@ -381,6 +385,12 @@ class EntryWindow(object):
 
     def _on_item(self, args):
         item = args.get('item')
+        if item == 'focus':
+            # The page says the pointer is over the web view. Without this
+            # the view never takes the focus and ignores every click.
+            if self._showing:
+                self._focus(self._showing)
+            return
         if item == 'log':
             # The page's only way to say anything. Gameface swallows its own
             # console, so without this a page that cannot draw says nothing

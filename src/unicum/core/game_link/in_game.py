@@ -376,8 +376,11 @@ class Window(object):
             try:
                 if not isinstance(url, basestring):
                     return BrowserFilterResult()
-                if url.startswith(self._home):
-                    _logger.info('linking: the browser went to %s',
+                # Ours only: the filter is offered every image and every
+                # stylesheet of Wargaming's pages too, and a log of all of
+                # them buries the four lines that say where the link went.
+                if url.startswith(self._home) and '/_next/' not in url:
+                    _logger.info('linking: the browser reached %s',
                                  _without_token(url))
                 refusal = _refusal(url) if url.startswith(ending) else None
                 if self._failed is not None and refusal is not None:

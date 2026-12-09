@@ -71,17 +71,24 @@ def game_link_url(api_base, region, secret, account_id):
     way.
 
     It points at the callback itself rather than at a page. There WAS a page
-    here, `/connect/start`, which read "nothing is linked yet, press this" --
-    and it was the last web screen left in a flow the mod now draws itself,
-    arriving in the mod's own window wearing its own header underneath ours
-    and asking for a third consent after "Continue with Wargaming" and
-    Wargaming's own CONFIRM. The callback needs no session and no cookie
-    (that is why it exists), so Wargaming's redirect can land on it directly
-    and the window shows the ending the mod draws.
+    here, `/connect/start`, reading "nothing is linked yet, press this": the
+    last web screen in a flow the mod now draws itself, arriving in the mod's
+    own window under a second header and asking for a third consent after
+    "Continue with Wargaming" and Wargaming's own CONFIRM. The callback needs
+    no session and no cookie, which is why it was built that way, so the
+    redirect lands on it and the window shows the ending the mod draws.
 
-    The page is NOT gone from the site and must not be: every version
-    already published points at it, and it still answers the endings the mod
-    cannot see.
+    Measured end to end in the client on 2026-12-09, 06:50: Wargaming
+    redirects here, the callback answers, and the window shows the ending.
+    It appeared to fail for half an hour first, and that was something else
+    entirely -- the hosted browser was not taking the focus, so it ignored
+    every click -- which is worth writing down because the failure looked
+    exactly like a rejected address: nothing happened, and nothing was
+    logged anywhere.
+
+    The page is NOT gone from the site and must not be: every published
+    version uses a different route that ends on `/connect/done`, and the
+    endings the mod cannot see still need it.
 
     `account` is the Wargaming account the game is logged in with, which
     the site compares against the one Wargaming confirmed: a browser that

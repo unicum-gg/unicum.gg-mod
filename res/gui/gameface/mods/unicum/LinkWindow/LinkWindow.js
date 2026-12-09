@@ -55,6 +55,13 @@ const column = div("column", main);
 const web = div("web", main);
 web.setAttribute("data-browser-scroll-speed", "20");
 
+// The client's own browser page focuses the web view when the pointer
+// enters it, and it has to: measured 2026-12-09, without this the wheel
+// reaches the page but a CLICK does not, so Wargaming's CONFIRM did
+// nothing at all and the whole link was dead with no error anywhere.
+web.addEventListener("mouseenter", () => send("focus"));
+web.addEventListener("mousemove", () => send("focus"));
+
 const title = document.createElement("h1");
 column.appendChild(title);
 
