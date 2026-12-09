@@ -1062,6 +1062,20 @@ def check_link_window_way_out():
           and 'text-decoration' not in rule)
     check('and then it is only the colour that moves',
           '.leave:hover { color: #f5f5f5; }' in style)
+    # The ending belongs to the window, not to whoever opened it. The
+    # automatic offer drew it and the account card's Connect did not, so
+    # linking from the card left the site's own /connect/done page showing
+    # inside our window, with its header under ours and its own Back to the
+    # garage button (screenshot from the client, 2026-12-09).
+    source = io.open(os.path.join(REPO, 'src', 'unicum', 'core', 'game_link',
+                                  'entry_window.py'), encoding='utf-8').read()
+    check("the window hands the link ITS OWN ending, not the caller's",
+          'link.connect(ended, twitch=twitch)' in source
+          and 'link.connect(done' not in source)
+    check('and draws the last screen before the caller hears about it',
+          'window.finished(name)' in source
+          and source.index('window.finished(name)') < source.index('done(name, twitch_state)'))
+
     check('and the bar keeps its one job, the page it is drawn over',
           '.panel.reading .back { display: block; }' in style
           and 'back.textContent = "Cancel";' in page)

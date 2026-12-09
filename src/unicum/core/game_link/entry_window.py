@@ -299,6 +299,26 @@ def ask(link, done=None, twitch=False):
     """
     from unicum.core import config
 
+    def ended(name, twitch_state=None):
+        """The ending, drawn HERE first, then handed to whoever asked.
+
+        The window is the container for the whole trip, so the last screen
+        is its job and not the caller's. It was the caller's: the automatic
+        offer drew it (`insist._done`) and the account card's Connect did
+        not (`labels.linked_notice` only pushes a garage notice), so a
+        player who linked from the card was left looking at the site's own
+        `/connect/done` page inside our window, under our header, with its
+        own header and its own Back to the garage. Measured in the client on
+        2026-12-09, from the screenshot of someone who had just done it.
+        """
+        try:
+            if name:
+                window.finished(name)
+        except Exception:
+            _logger.exception('the last screen would not be drawn')
+        if done is not None:
+            done(name, twitch_state)
+
     def go():
         from unicum.core.game_link import in_game
         # Drawn here from now on. Set at the moment the player says yes
@@ -306,7 +326,7 @@ def ask(link, done=None, twitch=False):
         # browser is caught by it.
         in_game.host(window.draw_browser, tuple(web_box(screen())),
                      failed=window.failed)
-        link.connect(done, twitch=twitch)
+        link.connect(ended, twitch=twitch)
 
     for open_window in _OPEN:
         if open_window.alive():
