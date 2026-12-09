@@ -118,6 +118,18 @@ def apply_window(raw, settings, link, room_choices=None):
     settings.update(from_window(raw, room_choices))
 
 
+def _still_sent(kind, uploads):
+    """Whether a kind survives the OTHER answers, which only the replay does not.
+
+    A replay is sent as part of a battle (`settings/store.sends_replays`), so
+    with the battle results off the replay box commands nothing. Drawing it
+    ticked would be a box that says a thing the mod does not do, which is
+    worse than a box that moved on its own: so it is drawn off, and
+    `_apply_uploads` writes it off, and the two never disagree.
+    """
+    return bool(uploads['battles']) if kind == 'replays' else True
+
+
 def _apply_uploads(raw, settings):
     """The three send boxes, written under the account that is signed in.
 
@@ -133,6 +145,13 @@ def _apply_uploads(raw, settings):
                     if isinstance(raw.get(var), bool))
     if not answered:
         return
+    # What the page drew, written as it was drawn: the replay box is off
+    # whenever the battles are, so this is what the player was looking at
+    # when they pressed Apply. Ticking the battles back does NOT bring the
+    # replays back on its own -- two boxes, two answers, and nothing
+    # remembered behind the player's back.
+    if answered.get('battles') is False and 'replays' in answered:
+        answered['replays'] = False
     account = settings.account()
     if not account:
         _logger.info('the send boxes came back with no account signed in; '
@@ -177,7 +196,7 @@ def to_window(values, card_shown=True, loadouts_hidden=False, battles_hidden=Fal
               'rememberAccounts': values['accounts']['remember']}
     if uploads is not None:
         for kind, var in SEND_VARS.items():
-            window[var] = bool(uploads[kind])
+            window[var] = bool(uploads[kind]) and _still_sent(kind, uploads)
     for key in _ALT_KEYS:
         window[_alt_key(key)] = 1 if values['altOnly'][key] else 0
     for key in _MENU_KEYS:

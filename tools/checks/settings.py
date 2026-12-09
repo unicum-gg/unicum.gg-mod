@@ -400,6 +400,38 @@ def check_settings_window():
     check('and drawn for one, each at that account\'s own answer',
           sending == {SEND_VARS['battles']: u'1', SEND_VARS['replays']: u'0',
                       SEND_VARS['loadouts']: u'1'})
+    # The replay box commands nothing with the battles off, so it is drawn
+    # off: a ticked box that does not do its one job is worse than a box
+    # that moved. `codec._apply_uploads` writes it off for the same reason,
+    # so the screen and the file never disagree.
+    from unicum.core.settings_window.codec import _apply_uploads, to_window
+    drawn = to_window(values, uploads={'battles': False, 'replays': True,
+                                       'loadouts': True})
+    check('the replay box is drawn off whenever the battles are',
+          drawn[SEND_VARS['replays']] is False
+          and drawn[SEND_VARS['loadouts']] is True)
+
+    class _Written(object):
+        """A store that only remembers what it was asked to write."""
+
+        def __init__(self):
+            self.changes = None
+
+        def account(self):
+            return '7'
+
+        def uploads(self, account=None):
+            return {'battles': True, 'replays': True, 'loadouts': True}
+
+        def update(self, changes):
+            self.changes = changes
+
+    written = _Written()
+    _apply_uploads({SEND_VARS['battles']: False, SEND_VARS['replays']: True,
+                    SEND_VARS['loadouts']: True}, written)
+    check('and written off, so ticking the battles back does not bring it back',
+          written.changes == {'uploads': {'7': {'battles': False, 'replays': False,
+                                                'loadouts': True}}})
     from unicum.core.settings import Settings
     forced = Settings.__new__(Settings)
     forced._values = validate({'enabled': False})

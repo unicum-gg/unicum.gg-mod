@@ -111,8 +111,11 @@ class Settings(object):
         collected anyway; saying so here means the answer is the same
         wherever it is read, and a reader of this file does not have to
         follow two modules to find out that one box turns off two things.
-        The box itself keeps the player's own answer, so putting the battles
-        back puts the replays back as they left them.
+
+        The window draws and writes the same rule (`settings_window/codec`),
+        so the replay box is seen unticked the moment the battles are: this
+        guard is for a settings.json edited by hand. Ticking the battles back
+        does not bring the replays back on its own.
 
         On by default. What the file carries is said in the mod's description
         and on the link screen rather than only here: everything this client
