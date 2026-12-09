@@ -59,16 +59,20 @@ PANEL_WIDE = 1006
 WEB_TALL = 760
 CHROME = 56 + 32 + 56
 
-#: The screen the panel is drawn for, and the most it may be enlarged.
-DESIGNED_FOR = 1080.0
+#: The screen the panel is drawn at 1:1 for, and the most it may be enlarged.
+DESIGNED_FOR = 1440.0
 BIGGEST = 1.6
 
 
 def _scale(screen_height):
     """How much larger the panel is drawn than it is written.
 
-    The client draws its own interface larger as the resolution goes up; a
-    panel measured in plain pixels reads as small print beside it at 1440p.
+    1440p and below, not at all. The first try measured against 1080 so the
+    panel would hold its own beside the client's interface, which does grow
+    with the resolution -- but the panel is the SITE's, down to its face and
+    its icons, and enlarged by a third beside the site it reads as zoomed in
+    rather than as the same product. Above 1440p it does grow, because 1006
+    plain pixels on a 4K screen is a postage stamp.
     """
     return min(BIGGEST, max(1.0, screen_height / DESIGNED_FOR))
 

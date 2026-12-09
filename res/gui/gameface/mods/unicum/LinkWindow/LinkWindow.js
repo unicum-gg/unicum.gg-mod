@@ -71,29 +71,47 @@ div("dot", host);
 const hostText = document.createElement("span");
 host.appendChild(hostText);
 
+// Phosphor's bold set, the four the site's own login modal puts on these
+// same four lines, in the same order. Carried as data URIs because the page
+// has no path to the mod's files for anything but its own folder, and
+// rasterised from markup rather than drawn as inline <svg>, which Gameface
+// only partly understands.
+const SHIELD_ICON =
+    "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNTYgMjU2IiBmaWxsPSIjN2Y3ZjdmIj48cGF0aCBkPSJNMjA4LDM2SDQ4QTIwLDIwLDAsMCwwLDI4LDU2djU2YzAsNTQuMjksMjYuMzIsODcuMjIsNDguNCwxMDUuMjksMjMuNzEsMTkuMzksNDcuNDQsMjYsNDguNDQsMjYuMjlhMTIuMSwxMi4xLDAsMCwwLDYuMzIsMGMxLS4yOCwyNC43My02LjksNDguNDQtMjYuMjksMjIuMDgtMTguMDcsNDguNC01MSw0OC40LTEwNS4yOVY1NkEyMCwyMCwwLDAsMCwyMDgsMzZabS00LDc2YzAsMzUuNzEtMTMuMDksNjQuNjktMzguOTEsODYuMTVBMTI2LjI4LDEyNi4yOCwwLDAsMSwxMjgsMjE5LjM4YTEyNi4xNCwxMjYuMTQsMCwwLDEtMzcuMDktMjEuMjNDNjUuMDksMTc2LjY5LDUyLDE0Ny43MSw1MiwxMTJWNjBIMjA0Wk03OS41MSwxNDQuNDlhMTIsMTIsMCwxLDEsMTctMTdMMTEyLDE0M2w0Ny41MS00Ny41MmExMiwxMiwwLDAsMSwxNywxN2wtNTYsNTZhMTIsMTIsMCwwLDEtMTcsMFoiLz48L3N2Zz4=";
+const KEY_ICON =
+    "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNTYgMjU2IiBmaWxsPSIjN2Y3ZjdmIj48cGF0aCBkPSJNMTk2LDc2YTE2LDE2LDAsMSwxLTE2LTE2QTE2LDE2LDAsMCwxLDE5Niw3NlptNDgsMjIuNzRBODQuMyw4NC4zLDAsMCwxLDE2MC4xMSwxODBIMTYwYTgzLjUyLDgzLjUyLDAsMCwxLTIzLjY1LTMuMzhsLTcuODYsNy44N0ExMiwxMiwwLDAsMSwxMjAsMTg4SDEwOHYxMmExMiwxMiwwLDAsMS0xMiwxMkg4NHYxMmExMiwxMiwwLDAsMS0xMiwxMkg0MGEyMCwyMCwwLDAsMS0yMC0yMFYxODcuMzFhMTkuODYsMTkuODYsMCwwLDEsNS44Ni0xNC4xNGw1My41Mi01My41MkE4NCw4NCwwLDEsMSwyNDQsOTguNzRaTTIwMi40Myw1My41N0E1OS40OCw1OS40OCwwLDAsMCwxNTgsMzZjLTMyLDEtNTgsMjcuODktNTgsNTkuODlhNTkuNjksNTkuNjksMCwwLDAsNC4yLDIyLjE5LDEyLDEyLDAsMCwxLTIuNTUsMTMuMjFMNDQsMTg5djIzSDYwVjIwMGExMiwxMiwwLDAsMSwxMi0xMkg4NFYxNzZhMTIsMTIsMCwwLDEsMTItMTJoMTlsOS42NS05LjY1YTEyLDEyLDAsMCwxLDEzLjIyLTIuNTVBNTkuNTgsNTkuNTgsMCwwLDAsMTYwLDE1NmguMDhjMzIsMCw1OC44Ny0yNi4wNyw1OS44OS01OEE1OS41NSw1OS41NSwwLDAsMCwyMDIuNDMsNTMuNTdaIi8+PC9zdmc+";
+const PHONE_ICON =
+    "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNTYgMjU2IiBmaWxsPSIjN2Y3ZjdmIj48cGF0aCBkPSJNMTc2LDEySDgwQTI4LDI4LDAsMCwwLDUyLDQwVjIxNmEyOCwyOCwwLDAsMCwyOCwyOGg5NmEyOCwyOCwwLDAsMCwyOC0yOFY0MEEyOCwyOCwwLDAsMCwxNzYsMTJaTTc2LDc2SDE4MFYxODBINzZabTQtNDBoOTZhNCw0LDAsMCwxLDQsNFY1Mkg3NlY0MEE0LDQsMCwwLDEsODAsMzZabTk2LDE4NEg4MGE0LDQsMCwwLDEtNC00VjIwNEgxODB2MTJBNCw0LDAsMCwxLDE3NiwyMjBaIi8+PC9zdmc+";
+const GITHUB_ICON =
+    "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNTYgMjU2IiBmaWxsPSIjN2Y3ZjdmIj48cGF0aCBkPSJNMjEyLjYyLDc1LjE3QTYzLjcsNjMuNywwLDAsMCwyMDYuMzksMjYsMTIsMTIsMCwwLDAsMTk2LDIwYTYzLjcxLDYzLjcxLDAsMCwwLTUwLDI0SDEyNkE2My43MSw2My43MSwwLDAsMCw3NiwyMGExMiwxMiwwLDAsMC0xMC4zOSw2LDYzLjcsNjMuNywwLDAsMC02LjIzLDQ5LjE3QTYxLjUsNjEuNSwwLDAsMCw1MiwxMDR2OGE2MC4xLDYwLjEsMCwwLDAsNDUuNzYsNTguMjhBNDMuNjYsNDMuNjYsMCwwLDAsOTIsMTkydjRINzZhMjAsMjAsMCwwLDEtMjAtMjAsNDQuMDUsNDQuMDUsMCwwLDAtNDQtNDQsMTIsMTIsMCwwLDAsMCwyNCwyMCwyMCwwLDAsMSwyMCwyMCw0NC4wNSw0NC4wNSwwLDAsMCw0NCw0NEg5MnYxMmExMiwxMiwwLDAsMCwyNCwwVjE5MmEyMCwyMCwwLDAsMSw0MCwwdjQwYTEyLDEyLDAsMCwwLDI0LDBWMTkyYTQzLjY2LDQzLjY2LDAsMCwwLTUuNzYtMjEuNzJBNjAuMSw2MC4xLDAsMCwwLDIyMCwxMTJ2LThBNjEuNSw2MS41LDAsMCwwLDIxMi42Miw3NS4xN1pNMTk2LDExMmEzNiwzNiwwLDAsMS0zNiwzNkgxMTJhMzYsMzYsMCwwLDEtMzYtMzZ2LThhMzcuODcsMzcuODcsMCwwLDEsNi4xMy0yMC4xMiwxMS42NSwxMS42NSwwLDAsMCwxLjU4LTExLjQ5LDM5LjksMzkuOSwwLDAsMS0uNC0yNy43MiwzOS44NywzOS44NywwLDAsMSwyNi40MSwxNy44QTEyLDEyLDAsMCwwLDExOS44Miw2OGgzMi4zNWExMiwxMiwwLDAsMCwxMC4xMS01LjUzLDM5Ljg0LDM5Ljg0LDAsMCwxLDI2LjQxLTE3LjgsMzkuOSwzOS45LDAsMCwxLS40LDI3LjcyLDEyLDEyLDAsMCwwLDEuNjEsMTEuNTNBMzcuODUsMzcuODUsMCwwLDEsMTk2LDEwNFoiLz48L3N2Zz4=";
+
 // What a player worried about their account needs before clicking, and
 // nothing they cannot check themselves. The first, second and fourth are the
 // site's own login modal word for word; the third is the one line on
 // Wargaming's confirmation screen that reads as a reason to back out, and
 // here they meet it seconds later rather than in another browser.
 const ASSURANCES = [
-    "You sign in on Wargaming's own page, not here. Your password is never " +
-        "typed on unicum.gg and never reaches us.",
-    "What Wargaming hands back is a token that reads your own account data: " +
-        "your battle results, the tanks in your garage, your nickname and " +
-        "clan. It is stored encrypted and renewed while this client stays " +
-        "linked. Each of those can be turned off in the mod's settings.",
-    "Wargaming's own confirmation screen lists a phone number. All it tells " +
-        "us is whether one is linked to your account, never the number " +
-        "itself, whatever their wording suggests.",
-    "unicum.gg is open source, and the code that does this is the first " +
-        "thing to read before trusting it.",
+    [SHIELD_ICON,
+        "You sign in on Wargaming's own page, not here. Your password is " +
+        "never typed on unicum.gg and never reaches us."],
+    [KEY_ICON,
+        "What Wargaming hands back is a token that reads your own account " +
+        "data: your battle results, the tanks in your garage, your nickname " +
+        "and clan. It is stored encrypted and renewed while this client " +
+        "stays linked. Each of those can be turned off in the mod's settings."],
+    [PHONE_ICON,
+        "Wargaming's own confirmation screen lists a phone number. All it " +
+        "tells us is whether one is linked to your account, never the " +
+        "number itself, whatever their wording suggests."],
+    [GITHUB_ICON,
+        "unicum.gg is open source, and the code that does this is the first " +
+        "thing to read before trusting it."],
 ];
 
 const card = div("card", column);
-for (const text of ASSURANCES) {
+for (const [icon, text] of ASSURANCES) {
     const line = div("line", card);
-    div("bullet", line);
+    div("icon", line).style.backgroundImage = `url("${icon}")`;
     const span = document.createElement("span");
     span.textContent = text;
     line.appendChild(span);
@@ -127,7 +145,7 @@ function say(text) {
 cta.addEventListener("click", () => send("continue"));
 back.addEventListener("click", () => send("cancel"));
 
-const DESIGNED_FOR = 1080;
+const DESIGNED_FOR = 1440;
 const BIGGEST = 1.6;
 
 // The same sum as `_scale` in entry_window.py, and it has to stay the same.
@@ -136,11 +154,8 @@ function panelScale(screen) {
     return Math.min(BIGGEST, Math.max(1, height / DESIGNED_FOR));
 }
 
-// The client draws its own interface larger as the resolution goes up, so a
-// panel measured in plain pixels reads as small print beside it at 1440p.
-// 1080 is the size the client's interface is drawn at, so that is the one
-// the panel is sized against; the ceiling keeps a very tall screen from
-// turning it into a poster.
+// 1:1 up to 1440p, and larger only above it, where 1006 plain pixels would
+// be a postage stamp. The same sum as `_scale` in entry_window.py.
 function fit(screen) {
     if (!screen || screen.length !== 2) {
         return;

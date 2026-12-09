@@ -4,6 +4,33 @@
         <meta charset="UTF-8" />
         <title>unicum.gg account link</title>
         <style>
+            /* The site's own face, shipped with the mod. Figtree is under
+               the SIL Open Font License (Figtree-OFL.txt beside this file),
+               which is what makes carrying it here legitimate rather than
+               convenient. Three weights, because that is what the page uses:
+               400 for running text, 500 for the button, 700 for the headings
+               and the words set in bold. */
+            @font-face {
+                font-family: "Figtree";
+                font-style: normal;
+                font-weight: 400;
+                src: url("Figtree-400.ttf");
+            }
+
+            @font-face {
+                font-family: "Figtree";
+                font-style: normal;
+                font-weight: 500;
+                src: url("Figtree-500.ttf");
+            }
+
+            @font-face {
+                font-family: "Figtree";
+                font-style: normal;
+                font-weight: 700;
+                src: url("Figtree-700.ttf");
+            }
+
             /* The page is the whole screen, because a window the client
                sizes comes wearing the client's frame: an olive caption with
                a close cross, which is the one control this screen must not
@@ -29,7 +56,7 @@
                inside the garage reads as part of the game. */
             body {
                 background-color: rgba(8, 8, 8, 0.88);
-                font-family: PFDINMax, sans-serif;
+                font-family: "Figtree", PFDINMax, sans-serif;
                 display: flex;
                 align-items: center;
                 justify-content: center;
@@ -46,7 +73,7 @@
                 background-color: #161616;
                 border: 1px solid rgba(255, 255, 255, 0.08);
                 color: #7f7f7f;
-                font-size: 15px;
+                font-size: 14px;
                 line-height: 1.6;
                 display: flex;
                 flex-direction: column;
@@ -183,13 +210,18 @@
 
             .line:last-child { margin-bottom: 0; }
 
-            .bullet {
-                width: 4px;
-                height: 4px;
-                border-radius: 2px;
-                background-color: #5a5a5a;
-                margin: 7px 10px 0 0;
+            /* The site's own icons, one per line and the same four it
+               shows in its login modal: Phosphor, bold weight, 14px, in the
+               muted colour the line is set in. They are background images
+               rather than inline <svg>, because Gameface rasterises an image
+               and only partly understands inline SVG markup. */
+            .icon {
+                width: 14px;
+                height: 14px;
+                margin: 3px 8px 0 0;
                 flex: none;
+                background-size: 100% 100%;
+                background-repeat: no-repeat;
             }
 
             .line b { color: #d4d4d4; }

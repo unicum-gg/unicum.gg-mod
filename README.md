@@ -229,3 +229,13 @@ hot reload safe, and [`CONTRIBUTING.md`](./CONTRIBUTING.md) for commits.
 ## License
 
 AGPL-3.0, same as unicum.gg.
+
+Two things in here are somebody else's, and are carried under their own
+terms rather than this one:
+
+- **Figtree**, the site's typeface, shipped with the account-link window so
+  that screen reads as the same product as unicum.gg
+  (`res/gui/gameface/mods/unicum/LinkWindow/Figtree-*.ttf`). SIL Open Font
+  License 1.1, copied beside it as `Figtree-OFL.txt`.
+- **Phosphor Icons**, the four marks on that window's assurances, the same
+  four the site's own login screen uses. MIT.
