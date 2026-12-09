@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.14.1
+
+### Improved
+
+- Say the way out in a line of its own, naming no other mod
+- Take the replays with the battles when they are turned off
+- Drop the battles still waiting when the box is unticked
+- Untick the replay box with the battle box, on screen and on disk
+- Tick the battle results back when the replays are asked for
+
+### Fixed
+
+- Draw the way out on the link window's first screen
+- Draw the last screen whoever opened the link window
+- Leave the loadout-hiding box out when no account is linked
+
 ## 0.14.0
 
 ### Added
