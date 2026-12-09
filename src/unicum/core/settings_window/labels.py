@@ -287,6 +287,15 @@ _MODES_TOOLTIP = ('{HEADER}Whose stats, per mode{/HEADER}{BODY}Enemies only or N
 _TAB_TOOLTIP = ('{HEADER}Tab screen{/HEADER}{BODY}Press Tab first, then Alt: Alt then Tab switches windows. The '
                 'random battles\' Tab screen shows no ratings either way.{/BODY}')
 
+def supporter_notice():
+    """Say why the loadouts box did not take, where the player is looking."""
+    from gui import SystemMessages
+    SystemMessages.pushMessage(
+        'unicum.gg: taking your loadouts off your page is part of supporting '
+        'the project. Everything the mod does stays free either way.',
+        type=SystemMessages.SM_TYPE.Warning)
+
+
 def linked_notice(name, twitch):
     """Tell the player, in the garage notifications, how linking ended."""
     from gui import SystemMessages

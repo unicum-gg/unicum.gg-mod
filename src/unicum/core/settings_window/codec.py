@@ -93,10 +93,17 @@ def apply_window(raw, settings, link, room_choices=None):
         else:
             link.hide_card()
     hidden = raw.get(HIDE_VAR)
-    # Absent from the page for anyone who is not a supporter, which is the
-    # same thing as leaving it alone.
+    # On the page for everybody now, so the answer for an account that may
+    # not use it is given here rather than by hiding the question. The site
+    # would refuse it anyway (403), and `hide_loadouts` only moves the local
+    # flag once the site has agreed -- so without this the box would simply
+    # tick itself back with no word to the player about why.
     if isinstance(hidden, bool) and link is not None and hidden != link.loadouts_hidden:
-        link.hide_loadouts(hidden)
+        if hidden and not link.supporter:
+            from unicum.core.settings_window.labels import supporter_notice
+            supporter_notice()
+        else:
+            link.hide_loadouts(hidden)
     battles_hidden = raw.get(HIDE_BATTLES_VAR)
     # Absent from the page for a game not linked to an account.
     if (isinstance(battles_hidden, bool) and link is not None

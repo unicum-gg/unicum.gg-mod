@@ -220,16 +220,23 @@ def template(values, channel=u'', linked=False, card_shown=True,
                          'vehicle: the carousel, the tech tree, the shop and the comparison.{/BODY}'),
     ])
     core_account = [_heading(templates, 'Your account')]
-    # Only for the accounts that may use it. A box drawn greyed out for
-    # everybody else would be advertising the subscription rather than
-    # describing a setting, and this list is a list of settings.
-    if supporter:
-        core_account.append(checkbox(
-            HIDE_LABEL, HIDE_VAR,
-            tooltip='{HEADER}' + HIDE_LABEL + '{/HEADER}{BODY}Keeps sending your loadouts, so they still count '
-                    'towards what the site can say about a tank, but takes them off your own public page. '
-                    'Your loadouts are sent whenever this mod is installed, as your battles are; this is '
-                    'what decides whether the page that names you shows them.{/BODY}'))
+    # Shown to everybody, including the accounts that cannot use it yet.
+    # It was drawn for supporters alone until 2026-12-09, on the grounds
+    # that a box nobody can tick is an advertisement rather than a setting.
+    # The cost of that turned out to be worse: a setting nobody can see is a
+    # setting nobody knows exists, and the question it answers -- can I keep
+    # my builds off my page -- is one a player asks before they would ever
+    # find the answer. So it is here, and the tooltip says what it needs.
+    _needs_support = ('' if supporter else
+                      ' Changing it needs an active supporter subscription; '
+                      'Support, on the right of this page, is where that is.')
+    core_account.append(checkbox(
+        HIDE_LABEL, HIDE_VAR,
+        tooltip='{HEADER}' + HIDE_LABEL + '{/HEADER}{BODY}Keeps sending your loadouts, so they still count '
+                'towards what the site can say about a tank, but takes them off your own public page. '
+                'Your loadouts are sent whenever this mod is installed, as your battles are; this is '
+                'what decides whether the page that names you shows them.'
+                + _needs_support + '{/BODY}'))
     if battles_hidden is not None:
         core_account.append(checkbox(HIDE_BATTLES_LABEL, HIDE_BATTLES_VAR, tooltip=HIDE_BATTLES_TOOLTIP))
     core_account.extend([
