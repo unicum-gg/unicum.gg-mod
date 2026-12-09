@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.14.0
+
+### Added
+
+- A box that stops each upload, kept per account
+
+### Improved
+
+- Say what the mod sends and when, on the link screen and in every listing
+
+<!-- 1 commit(s) not shown, being invisible to a player:
+     offer the link once per connection, and open nothing unprompted
+-->
+
 ## 0.13.0
 
 ### Added
