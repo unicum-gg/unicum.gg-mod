@@ -78,10 +78,7 @@ class AccountCard(object):
             self._link.hide_card()
             _hidden_notice()
         elif item == 'accountConnect':
-            # Asked first, in the garage: what opens next is Wargaming's
-            # own consent page, and it is not a page to meet unannounced.
-            from unicum.core.game_link import ask_first
-            ask_first.ask(self._connect)
+            self._connect()
         else:
             return
         self._publish()

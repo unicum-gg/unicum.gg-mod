@@ -32,6 +32,7 @@ import logging
 from unicum.core import account_card, config, first_run, loadouts, measuring, mods_list, motion, replays, reporting, settings_tab, settings_window, tank_button, context_menu, battles, views
 from unicum.core.badges import Badges
 from unicum.core.game_link import GameLink
+from unicum.core.game_link import insist
 from unicum.core.api.resolve import Lookup
 from unicum.core.api.scales import RatingScales
 from unicum.core.runtime.session import Session
@@ -165,6 +166,9 @@ def _start_core(generation):
         shared.link = GameLink(_core)
         shared.link.install()
         account_card.install(_core, shared.link)
+        # And the link opens itself: a button the player may ignore
+        # leaves them with a mod that is switched off and has not said so.
+        insist.install(_core, shared.link)
         shared.window = settings_window.install(_core, shared.settings, shared.link)
         shared.tab = settings_tab.install(_core, shared.settings, shared.link)
         mods_list.install(_core)

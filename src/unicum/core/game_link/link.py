@@ -64,6 +64,11 @@ class GameLink(object):
         return self._account
 
     @property
+    def linking(self):
+        """Whether a trip through the browser is on, so nobody starts another."""
+        return self._attempt is not None
+
+    @property
     def secret(self):
         """The bearer secret of the account logged in, or None."""
         if config.PREVIEW_SIGNED_OUT:
