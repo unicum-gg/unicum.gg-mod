@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.14.0
+
+### Added
+
+- A box that stops each upload, kept per account
+
+### Improved
+
+- Say what the mod sends and when, on the link screen and in every listing
+- Offer the account link once per sign-in, instead of every other minute, and
+  open nothing at all without showing that screen first
+
 ## 0.13.0
 
 ### Added
