@@ -4,13 +4,15 @@
         <meta charset="UTF-8" />
         <title>unicum.gg account link</title>
         <style>
-            /* The page is the window. Gameface does not size a window from
-               its content, so LinkWindow.js reports the size once laid out;
-               until then the body has to have one of its own or the page is
-               clipped to nothing. */
+            /* The page is the whole screen, because a window the client
+               sizes comes wearing the client's frame: an olive caption with
+               a close cross, which is the one control this screen must not
+               have. So the window is a fullscreen one and everything below
+               the panel -- the dimming, the centring -- is drawn here.
+               LinkWindow.js puts the screen's real pixels on the body. */
             html, body {
-                width: 1006px;
-                height: 820px;
+                width: 100%;
+                height: 100%;
                 margin: 0;
                 padding: 0;
                 overflow: hidden;
@@ -26,14 +28,30 @@
                have to ship inside the mod to be had here, and a screen drawn
                inside the garage reads as part of the game. */
             body {
-                background-color: #161616;
-                color: #7f7f7f;
+                background-color: rgba(8, 8, 8, 0.88);
                 font-family: PFDINMax, sans-serif;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+
+            /* What the player actually reads, floated in the middle of that.
+               Its width is fixed and its height is its content's; the scale
+               is set from the screen (LinkWindow.js), because the client's
+               own interface grows with the resolution and a page of ours
+               that did not would be small print beside it. */
+            .panel {
+                position: relative;
+                width: 1006px;
+                background-color: #161616;
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                color: #7f7f7f;
                 font-size: 15px;
                 line-height: 1.6;
-                position: relative;
                 display: flex;
                 flex-direction: column;
+                overflow: hidden;
+                transform-origin: center center;
             }
 
             /* The grid the site rules its pages with: two uprights the whole
@@ -74,17 +92,21 @@
                 color: #f5f5f5;
             }
 
+            /* Pushed to the far edge with flex rather than an auto margin:
+               Gameface lays the bar out but does not honour `margin-left:
+               auto` on it, and the label sat against the wordmark. */
             .where {
-                margin-left: auto;
+                flex: 1;
+                text-align: right;
                 font-size: 13px;
             }
 
             main {
-                flex: 1;
+                flex: none;
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                padding: 40px 59px;
+                padding: 44px 59px;
             }
 
             .column { width: 640px; }
@@ -107,8 +129,16 @@
                 margin: 26px 0;
             }
 
+            /* Row then pill, for the reason the button has one: Gameface
+               stretches an `inline-flex` block to its parent, and the pill
+               ran the width of the column with its dot on a line of its own. */
+            .host-row {
+                display: flex;
+                margin-bottom: 18px;
+            }
+
             .host {
-                display: inline-flex;
+                display: flex;
                 align-items: center;
                 border: 1px solid rgba(255, 255, 255, 0.06);
                 background-color: #1a1a1a;
@@ -116,7 +146,6 @@
                 padding: 7px 12px;
                 font-size: 13px;
                 color: #c9c9c9;
-                margin-bottom: 18px;
             }
 
             .dot {
@@ -158,11 +187,18 @@
 
             /* The site's primary button, which is fumadocs': 8px of padding,
                8px of radius, 14px medium, and a hover that only lightens. */
+            /* In a flex row of its own, so it is as wide as its words. A
+               block-level button filled the whole column, which is not a
+               shape the site has anywhere. */
+            .cta-row {
+                display: flex;
+                margin-top: 24px;
+            }
+
             .cta {
-                display: inline-flex;
+                display: flex;
                 align-items: center;
                 justify-content: center;
-                margin-top: 24px;
                 background-color: #f25322;
                 color: #ffffff;
                 font-size: 14px;

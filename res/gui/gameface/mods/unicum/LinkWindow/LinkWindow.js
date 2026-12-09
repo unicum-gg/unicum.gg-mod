@@ -27,18 +27,20 @@ function div(className, parent) {
     return node;
 }
 
-const ruleLeft = div("rule rule-left", document.body);
-const ruleRight = div("rule rule-right", document.body);
+const panel = div("panel", document.body);
+
+div("rule rule-left", panel);
+div("rule rule-right", panel);
 
 const bar = document.createElement("header");
 bar.className = "bar";
-document.body.appendChild(bar);
+panel.appendChild(bar);
 const mark = div("mark", bar);
 div("wordmark", bar).textContent = "unicum.gg";
 div("where", bar).textContent = "Account link";
 
 const main = document.createElement("main");
-document.body.appendChild(main);
+panel.appendChild(main);
 const column = div("column", main);
 
 const title = document.createElement("h1");
@@ -52,7 +54,7 @@ column.appendChild(lead);
 
 div("hr", column);
 
-const host = div("host", column);
+const host = div("host", div("host-row", column));
 div("dot", host);
 const hostText = document.createElement("span");
 host.appendChild(hostText);
@@ -85,11 +87,11 @@ for (const text of ASSURANCES) {
     line.appendChild(span);
 }
 
-const cta = div("cta", column);
+const cta = div("cta", div("cta-row", column));
 cta.textContent = "Continue with Wargaming";
 div("note", column).textContent = "The mod stays off until this is done.";
 
-const hatch = div("hatch", document.body);
+div("hatch", panel);
 
 function send(item) {
     if (model.model) {
@@ -116,21 +118,36 @@ function render(state) {
     const bold = document.createElement("b");
     bold.textContent = state.portal || "wargaming.net";
     hostText.appendChild(bold);
+
+    fit(state.screen);
 }
 
-// Gameface does not size a window from its content: it has to be told, and
-// telling it before the page is laid out does nothing. Two frames, like the
-// Twitch window's.
-function resize() {
-    const width = Math.ceil(document.body.getBoundingClientRect().width);
-    const height = Math.ceil(document.body.getBoundingClientRect().height);
-    const text = `${width},${height}`;
-    if (!width || !height || text === sized) {
+// The client draws its own interface larger as the resolution goes up, so a
+// panel measured in plain pixels reads as small print beside it at 1440p.
+// 1080 is the size the client's own interface is drawn at, so that is the
+// one the panel is sized against; the ceiling keeps a very tall screen from
+// turning it into a poster.
+const DESIGNED_FOR = 1080;
+const BIGGEST = 1.6;
+
+function fit(screen) {
+    if (!screen || screen.length !== 2) {
         return;
     }
-    sized = text;
-    if (typeof viewEnv !== "undefined" && viewEnv.resizeViewPx) {
-        viewEnv.resizeViewPx(width, height);
+    const [width, height] = screen;
+    if (!width || !height) {
+        return;
+    }
+    document.body.style.width = `${width}px`;
+    document.body.style.height = `${height}px`;
+    const scale = Math.min(BIGGEST, Math.max(1, height / DESIGNED_FOR));
+    panel.style.transform = `scale(${scale})`;
+    const text = `${width},${height}`;
+    if (text !== sized) {
+        sized = text;
+        if (typeof viewEnv !== "undefined" && viewEnv.resizeViewPx) {
+            viewEnv.resizeViewPx(width, height);
+        }
     }
 }
 
@@ -145,7 +162,6 @@ function tick() {
             send("log");
         }
     }
-    resize();
 }
 
 setInterval(tick, 250);
