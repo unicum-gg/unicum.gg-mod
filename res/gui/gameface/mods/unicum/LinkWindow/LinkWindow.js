@@ -58,13 +58,20 @@ web.setAttribute("data-browser-scroll-speed", "20");
 const title = document.createElement("h1");
 column.appendChild(title);
 
+// Written for someone who installed a mod and has never heard of the site.
+// It starts from the one thing they have already seen -- the ratings in
+// their battles -- says those need no account, and only then says what the
+// account is for. A screen that opens on "link your unicum.gg account" is
+// addressed to a player who already knows what that is, and most do not.
 const lead = document.createElement("p");
 lead.textContent =
-    "Wargaming's own page opens next, inside the game, and you type nothing " +
-    "on it. Nothing is linked until you come back here.";
+    "The ratings you already see in your battles come from unicum.gg, and " +
+    "they need no account. Linking this client is what puts your own on it.";
 column.appendChild(lead);
 
 div("hr", column);
+
+const gainsHolder = div("gains", column);
 
 const host = div("host", div("host-row", column));
 div("dot", host);
@@ -87,23 +94,27 @@ const GITHUB_ICON =
 
 // What the link actually buys, in the brand colour, above the four marks
 // that answer what it costs. Each line is a thing the site CANNOT have any
-// other way, checked against the code rather than written as a pitch: WG
-// publishes no loadouts, no mark percent and no garage, and the Twitch
-// receiver is installed only for a linked client.
+// other way, checked against the code rather than written as a pitch:
+// Wargaming publishes no loadouts, no mark percent, no garage, and a
+// personal wallet belongs to whoever reported the battle.
+//
+// Writing in Twitch chat belongs on this list and is not on it: it lives in
+// a separate archive, so a player who installed the core alone would read a
+// promise their client cannot keep.
 const CHART_ICON =
     "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNTYgMjU2IiBmaWxsPSIjZjI1MzIyIj48cGF0aCBkPSJNMjM2LDIwOGExMiwxMiwwLDAsMS0xMiwxMkgzMmExMiwxMiwwLDAsMS0xMi0xMlY0OGExMiwxMiwwLDAsMSwyNCwwdjk5bDQzLjUxLTQzLjUyYTEyLDEyLDAsMCwxLDE3LDBMMTI4LDEyN2w0My00M0gxNjBhMTIsMTIsMCwwLDEsMC0yNGg0MGExMiwxMiwwLDAsMSwxMiwxMnY0MGExMiwxMiwwLDAsMS0yNCwwVjEwMWwtNTEuNTEsNTEuNTJhMTIsMTIsMCwwLDEtMTcsMEw5NiwxMjksNDQsMTgxdjE1SDIyNEExMiwxMiwwLDAsMSwyMzYsMjA4WiIvPjwvc3ZnPg==";
 const GARAGE_ICON =
     "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNTYgMjU2IiBmaWxsPSIjZjI1MzIyIj48cGF0aCBkPSJNMjQwLDE4OGgtNFY5OC42N0EyMCwyMCwwLDAsMCwyMjcuMDksODJsLTg4LTU4LjY2YTE5Ljk0LDE5Ljk0LDAsMCwwLTIyLjE4LDBMMjguOTEsODJBMjAsMjAsMCwwLDAsMjAsOTguNjdWMTg4SDE2YTEyLDEyLDAsMCwwLDAsMjRIMjQwYTEyLDEyLDAsMCwwLDAtMjRaTTQ0LDEwMC44MWw4NC01Niw4NCw1NlYxODhIMTk2VjEyMGExMiwxMiwwLDAsMC0xMi0xMkg3MmExMiwxMiwwLDAsMC0xMiwxMnY2OEg0NFpNMTcyLDEzMnYxNkgxNDBWMTMyWm0tNTYsMTZIODRWMTMyaDMyWk04NCwxNzJoMzJ2MTZIODRabTU2LDBoMzJ2MTZIMTQwWiIvPjwvc3ZnPg==";
-const TWITCH_ICON =
-    "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNTYgMjU2IiBmaWxsPSIjZjI1MzIyIj48cGF0aCBkPSJNMjA4LDI4SDQ4QTIwLDIwLDAsMCwwLDI4LDQ4VjE5MmEyMCwyMCwwLDAsMCwyMCwyMEg2MHYyOGExMiwxMiwwLDAsMCwxOS42OCw5LjIyTDEyNC4zNCwyMTJIMTY1LjFhMjAuMDYsMjAuMDYsMCwwLDAsMTIuODEtNC42NGw0Mi44OS0zNS43NGExOS45MywxOS45MywwLDAsMCw3LjItMTUuMzdWNDhBMjAsMjAsMCwwLDAsMjA4LDI4Wm0tNCwxMjYuMzhMMTYzLjY2LDE4OEgxMjBhMTIsMTIsMCwwLDAtNy42OCwyLjc4TDg0LDIxNC4zOFYyMDBhMTIsMTIsMCwwLDAtMTItMTJINTJWNTJIMjA0Wk0xNTYsMTM2Vjg4YTEyLDEyLDAsMCwxLDI0LDB2NDhhMTIsMTIsMCwwLDEtMjQsMFptLTQ4LDBWODhhMTIsMTIsMCwwLDEsMjQsMHY0OGExMiwxMiwwLDAsMS0yNCwwWiIvPjwvc3ZnPg==";
+const COINS_ICON =
+    "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNTYgMjU2IiBmaWxsPSIjZjI1MzIyIj48cGF0aCBkPSJNMTg4LDg2LjExVjg0YzAtMTQuNjItMTAuODMtMjcuNTUtMzAuNTEtMzYuNEMxNDAuODcsNDAuMTIsMTE5LDM2LDk2LDM2UzUxLjEzLDQwLjEyLDM0LjUxLDQ3LjZDMTQuODMsNTYuNDUsNCw2OS4zOCw0LDg0djQwYzAsMTQuNjIsMTAuODMsMjcuNTUsMzAuNTEsMzYuNEExMzEuNjcsMTMxLjY3LDAsMCwwLDY4LDE2OS44OFYxNzJjMCwxNC42MiwxMC44MywyNy41NSwzMC41MSwzNi40QzExNS4xMywyMTUuODgsMTM3LDIyMCwxNjAsMjIwczQ0Ljg3LTQuMTIsNjEuNDktMTEuNkMyNDEuMTcsMTk5LjU1LDI1MiwxODYuNjIsMjUyLDE3MlYxMzJDMjUyLDEwOS44NiwyMjYuNzEsOTIuMDgsMTg4LDg2LjExWk0yMjgsMTMyYzAsNy43NS0yMS43NywyMi40OC02MS44MSwyMy44OEMxODAuMzMsMTQ3LjQsMTg4LDEzNi4zLDE4OCwxMjRWMTEwLjQ0QzIxMy44OCwxMTUuMTUsMjI4LDEyNS40OCwyMjgsMTMyWk0xMDcuMzcsMTQ3LjYzYy0zLjYzLjI0LTcuNDIuMzctMTEuMzcuMzctNS4wOCwwLTkuODktLjIyLTE0LjQzLS42MWExMC45NCwxMC45NCwwLDAsMC0xLjE0LS4wOWMtMS41MS0uMTQtMy0uMy00LjQzLS40OFYxMzAuOTNBMTg3LDE4NywwLDAsMCw5NiwxMzJhMTg3LDE4NywwLDAsMCwyMC0xLjA3djE1Ljg5Yy0yLjQ5LjMtNS4wNy41Ni03Ljc1Ljc1QzEwOCwxNDcuNTgsMTA3LjY2LDE0Ny42LDEwNy4zNywxNDcuNjNaTTE2NCwxMTcuMTRWMTI0YzAsNC43OC04LjI4LDEyLjIxLTI0LDE3LjU0di0xNWExMTUuMzIsMTE1LjMyLDAsMCwwLDE3LjQ5LTYuMTNRMTYwLjkzLDExOC44NiwxNjQsMTE3LjE0Wk05Niw2MGM0NCwwLDY4LDE1Ljg1LDY4LDI0cy0yNCwyNC02OCwyNFMyOCw5Mi4xNSwyOCw4NCw1Miw2MCw5Niw2MFpNMjgsMTI0di02Ljg2cTMuMDgsMS43MSw2LjUxLDMuMjZBMTE1LjMyLDExNS4zMiwwLDAsMCw1MiwxMjYuNTN2MTVDMzYuMjgsMTM2LjIxLDI4LDEyOC43OCwyOCwxMjRabTY0LDQ4djBjMS4zMywwLDIuNjYsMCw0LDBxNS40NCwwLDEwLjc3LS4zMiw0LjQ1LDEuNTcsOS4yMywyLjg2djE1QzEwMC4yOCwxODQuMjEsOTIsMTc2Ljc4LDkyLDE3MlptNDgsMjIuODJWMTc4Ljk0QTE4Ni40NSwxODYuNDUsMCwwLDAsMTYwLDE4MGExODcsMTg3LDAsMCwwLDIwLTEuMDd2MTUuODlhMTcwLjA4LDE3MC4wOCwwLDAsMS00MCwwWm02NC01LjI4di0xNWExMTUuMzIsMTE1LjMyLDAsMCwwLDE3LjQ5LTYuMTNxMy40NC0xLjU0LDYuNTEtMy4yNlYxNzJDMjI4LDE3Ni43OCwyMTkuNzIsMTg0LjIxLDIwNCwxODkuNTRaIi8+PC9zdmc+";
 
 const GAINS = [
     [CHART_ICON, "Your battles on your page",
         "with the loadouts, the crew and the real mark percent, which nothing else can see"],
     [GARAGE_ICON, "Your real garage",
         "every tank you own, the ones you have never driven included"],
-    [TWITCH_ICON, "Write in Twitch chat from a battle",
-        "reading it already works; writing is what needs the account"],
+    [COINS_ICON, "Your credits and XP",
+        "per mode and per tier, counted from your own battles"],
 ];
 
 // What a player worried about their account needs before clicking, and
@@ -129,9 +140,8 @@ const ASSURANCES = [
         "thing to read before trusting it."],
 ];
 
-const gains = div("gains", column);
 for (const [icon, label, note] of GAINS) {
-    const row = div("gain", gains);
+    const row = div("gain", gainsHolder);
     div("gain-icon", row).style.backgroundImage = `url("${icon}")`;
     const text = div("gain-text", row);
     div("gain-label", text).textContent = label;
@@ -206,10 +216,13 @@ div("note", done).textContent = "The two links above open in your own browser.";
 
 const cta = div("cta", div("cta-row", column));
 cta.textContent = "Continue with Wargaming";
-// NOT "the mod stays off until this is done", which was the sentence here
-// and was simply untrue: ratings, flags and markers need no account at all.
+// What happens next, which is the thing to know with a finger on the
+// button. What used to be here said "the mod stays off until this is done",
+// which was untrue -- ratings and flags need no account -- and the true
+// version of it has moved up into the opening line, where it belongs.
 div("note", column).textContent =
-    "Ratings and flags already work without this.";
+    "Wargaming's own page opens next, inside the game, and you type nothing " +
+    "on it. Nothing is linked until you come back here.";
 
 // The way out, and the only one while the browser is on Wargaming's pages,
 // where we control nothing and a page that fails to load leaves no button at
