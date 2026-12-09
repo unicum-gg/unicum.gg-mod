@@ -436,11 +436,27 @@ class _FakeSession(object):
 
 
 class _Settings(object):
+    """The store as the reporter reads it: one answer and one subscription.
+
+    `on_change` is how unticking the box drops the queue, so the double has
+    to carry it; `tell` is how a check moves the box and says so, which is
+    what the real store does when settings.json changes.
+    """
+
     def __init__(self, sends=True):
         self.sends = sends
+        self._listeners = []
 
     def sends_battles(self):
         return self.sends
+
+    def on_change(self, listener):
+        self._listeners.append(listener)
+
+    def tell(self, sends):
+        self.sends = sends
+        for listener in self._listeners:
+            listener()
 
 
 class _Arena(object):
@@ -589,6 +605,26 @@ def check_announced_battles():
         quiet = Reporter(_FakeSession(), _Settings(sends=False), link=None)
         quiet._ask_cache('666')
         check('sharing switched off asks for nothing', not quiet._asking)
+
+        # And unticking the box drops what was waiting rather than parking
+        # it: `flush` already refuses to send it, so left on disk it would
+        # go out the moment somebody ticked the box again -- battles played
+        # while the player had said no.
+        from unicum.core.battles.store import load_queue
+        settings = _Settings()
+        turning = Reporter(_FakeSession(), settings, link=None)
+        turning._queue = [{'arenaUniqueId': '777'}]
+        from unicum.core.battles.store import save_queue
+        save_queue(turning._queue)
+        settings.tell(True)
+        check('a change that is not the box leaves the queue alone',
+              len(turning._queue) == 1 and len(load_queue()) == 1)
+        settings.tell(False)
+        check('unticking the battles box drops what had not been sent',
+              turning._queue == [] and load_queue() == [])
+        settings.tell(True)
+        check('and ticking it back brings nothing of it back',
+              turning._queue == [] and load_queue() == [])
     finally:
         os.chdir(original)
         shutil.rmtree(workdir, ignore_errors=True)

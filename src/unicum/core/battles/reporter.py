@@ -17,7 +17,7 @@ from unicum.core.battles.sending import _BATCH, Sending
 from unicum.core.battles.squads import finder_for, squads
 from unicum.core.battles.store import (_MAX_QUEUED, append_queued, load_played,
                                   load_queue, load_settled, queued,
-                                  save_played, save_settled)
+                                  save_played, save_queue, save_settled)
 
 _logger = logging.getLogger('unicum.core.battles.reporter')
 
@@ -75,6 +75,10 @@ class Reporter(Sending, Claiming):
         # being pinned on the battle that earned it, and goes back up as soon
         # as a request succeeds. See `Sending._blame`.
         self._batch = _BATCH
+        # What the box said when it was last looked at, so `_on_setting` can
+        # tell a falling edge from any other change of any other setting.
+        self._sending = self._sends()
+        self._settings.on_change(self._on_setting)
 
     def install(self):
         """Read every mode's results, by patching the one place they all pass.
@@ -160,6 +164,33 @@ class Reporter(Sending, Claiming):
         except Exception:
             _logger.exception('could not read the battle setting')
             return False
+
+    def _on_setting(self):
+        """Unticking the box drops what was waiting, it does not park it.
+
+        `flush` already refuses to send with the box off, so without this the
+        battles played before it was unticked would sit in the queue on disk
+        and go out the moment somebody ticked it again -- battles from the
+        time the player had said no, sent because they later said yes to
+        something else. A box that says stop has to mean nothing is kept.
+
+        What was already SENT is not touched: those battles are a record of
+        thirty players and the site's Hide my battles from my page is the
+        control for them. This is about the ones still here.
+
+        Only the falling edge: every change of any setting is notified here,
+        so the previous answer is what makes this a moment.
+        """
+        sending = self._sends()
+        if self._sending and not sending and self._queue:
+            _logger.info('the battle results were turned off; dropping %d battle(s) '
+                         'that had not been sent', len(self._queue))
+            self._queue = []
+            try:
+                save_queue(self._queue)
+            except Exception:
+                _logger.exception('the dropped battles would not be written away')
+        self._sending = sending
 
     def _record(self, results):
         """One battle's results, straight off the server. Write it down."""
