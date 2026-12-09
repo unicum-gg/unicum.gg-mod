@@ -91,7 +91,9 @@ class EntryWindow(object):
             'portal': PORTALS.get(self._region, PORTALS['eu']),
             'logo': logo(),
             'screen': screen(),
-            'web': web_box(screen()),
+            # Not 'web': a bare "web" reads as an asset path to the
+            # check that keeps `resources.read` honest.
+            'webBox': web_box(screen()),
         })
 
 

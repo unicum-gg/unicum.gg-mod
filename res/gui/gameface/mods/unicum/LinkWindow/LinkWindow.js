@@ -269,11 +269,11 @@ function fit(screen) {
 // the header, the web page, the hatch. Taken from the page's size because
 // that is the screen that cannot be made to fit anything else.
 function hold(state) {
-    if (!state.web) {
+    if (!state.webBox) {
         return;
     }
     const scale = panelScale(state.screen);
-    const tall = Math.round(state.web[1] / scale);
+    const tall = Math.round(state.webBox[1] / scale);
     panel.style.height = `${BAR + tall + HATCH}px`;
 }
 
@@ -417,7 +417,7 @@ function showBrowser(id, state) {
             web.style.backgroundImage = "";
             return;
         }
-        const [wide, tall] = state.web;
+        const [wide, tall] = state.webBox;
         const scale = panelScale(state.screen);
         // The box is written in the panel's units; the panel's own transform
         // puts it back on the screen at the texture's exact pixel size, so
@@ -438,7 +438,7 @@ function showBrowser(id, state) {
     if (typeof viewEnv === "undefined" || !viewEnv.getWebBrowserTexturePath) {
         return;
     }
-    const [wide, tall] = state.web;
+    const [wide, tall] = state.webBox;
     const path = viewEnv.getWebBrowserTexturePath(id, wide, tall, 1);
     if (path) {
         web.style.backgroundImage = `url(${path})`;
