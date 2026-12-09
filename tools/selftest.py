@@ -24,7 +24,8 @@ from checks.accounts import (check_account_capture, check_account_default,
                             check_account_selector, check_account_screen,
                             check_account_secrecy, check_account_store,
                             check_account_wgc, check_accounts_without_crypt,
-                            check_in_game_link, check_link_window_door,
+                            check_in_game_link, check_link_opens_itself,
+                            check_link_window_door,
                             check_link_window_fits)
 from checks.agent import check_user_agent
 from checks.api import (check_browser_scope, check_entries, check_lookup, check_request_pacing,
@@ -170,6 +171,7 @@ def main():
         check_in_game_link()
         check_link_window_fits()
         check_link_window_door()
+        check_link_opens_itself()
         check_settings(workdir)
         check_settings_window()
         check_api_page_follows_products()

@@ -1074,3 +1074,85 @@ def check_link_window_door():
     check('every deferred call reads the live module, so a reload cannot strand it',
           sealed.count('from unicum.core.game_link import no_exit as live') == 3
           and 'BigWorld.callback(_CROSS_BACK_AFTER, _cross_back)' in sealed)
+
+
+def check_link_opens_itself():
+    """The window opens on its own, and does not hound the player.
+
+    An unlinked client is a mod that does nothing, so waiting for a click on
+    a card the player can ignore leaves them with something switched off that
+    never said so. But a window that comes straight back the moment it is
+    left is worse than the button was: on Wargaming's pages it can be
+    abandoned, and it has to be possible to abandon it and read something
+    else for a minute.
+
+    So three things hold: it only acts with no account behind the client, it
+    never starts a second trip over a first, and it waits after one that did
+    not finish.
+    """
+    import time
+
+    from unicum.core.game_link import insist
+
+    class Link(object):
+        secret = None
+        linking = False
+        opened = 0
+
+        def connect(self, done=None, twitch=True):
+            self.opened += 1
+            self.done = done
+
+    class Session(object):
+        def repeat(self, seconds, call):
+            self.every = seconds
+
+    held = {}
+    import sys
+    held['helpers'] = sys.modules.get('helpers')
+
+    class Helpers(object):
+        here = True
+
+        def isPlayerAccount(self):
+            return self.here
+
+    helpers = Helpers()
+    sys.modules['helpers'] = helpers
+    try:
+        link = Link()
+        gate = insist.Insist(Session(), link)
+
+        helpers.here = False
+        gate._tick()
+        check('it waits for the garage', link.opened == 0)
+
+        helpers.here = True
+        gate._tick()
+        check('and opens the link once it is there', link.opened == 1)
+
+        gate._tick()
+        check('once, not on every tick', link.opened == 1)
+
+        link.linking = True
+        gate._tick()
+        check('never a second trip over a first', link.opened == 1)
+
+        link.linking = False
+        gate._tick()
+        check('and not before the player has been left alone', link.opened == 1)
+
+        gate._not_before = time.time() - 1
+        gate._tick()
+        check('after that, the question comes back', link.opened == 2)
+
+        link.secret = 'linked'
+        gate._not_before = 0.0
+        gate._tick()
+        check('and a linked client is never asked at all', link.opened == 2)
+    finally:
+        if held['helpers'] is None:
+            sys.modules.pop('helpers', None)
+        else:
+            sys.modules['helpers'] = held['helpers']
+
