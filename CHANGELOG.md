@@ -9,10 +9,8 @@
 ### Improved
 
 - Say what the mod sends and when, on the link screen and in every listing
-
-<!-- 1 commit(s) not shown, being invisible to a player:
-     offer the link once per connection, and open nothing unprompted
--->
+- Offer the account link once per sign-in, instead of every other minute, and
+  open nothing at all without showing that screen first
 
 ## 0.13.0
 
