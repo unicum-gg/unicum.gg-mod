@@ -132,16 +132,17 @@ def _window_class():
         wide and drawn by the page itself, over a backdrop that is ours too,
         so the dimming and the centring stop being the engine's to get right.
 
-        And it is opened on OVERLAY rather than WINDOW. WINDOW is the
+        And it is opened on TOP_WINDOW rather than WINDOW. WINDOW is the
         layer every other mod's window sits on too, so one of them opening
         afterwards covers this one and the player reads somebody else's
-        screen through ours. OVERLAY is above TOP_WINDOW and the system
-        messages, which is where the client puts its own screens that must
-        not be covered.
+        screen through ours.
 
-        It stops below IME, the service layout, tooltips, the cursor and
-        the waiting screen, and that is deliberate: those are the ones
-        that strand a player if they go under. The cursor especially.
+        It stops there rather than going higher, and that is the whole
+        decision. OVERLAY was tried and measured: it covers the client's
+        own Escape menu as well, which is the last way out a player has
+        from this screen -- no settings, no quit, nothing but the task
+        manager. A screen that cannot be left is worth less than one that
+        a rare third-party window covers for a moment.
         """
         __slots__ = ()
 
@@ -203,7 +204,7 @@ class EntryWindow(object):
             view = ViewImpl(ViewSettings(layoutID=layout, flags=ViewFlags.VIEW,
                                          model=model))
             self._model = model
-            self._window = _window_class()(view, main, WindowLayer.OVERLAY)
+            self._window = _window_class()(view, main, WindowLayer.TOP_WINDOW)
             self._window.load()
         except Exception:
             _logger.exception('the link window would not open')
