@@ -362,8 +362,14 @@ def check_settings_window():
     from unicum.core.settings_window.labels import CONNECT_VAR
     from unicum.core.settings_window.native import native_page
     lines = [line.split(u'\t') for line in native_page(values, u'license__', True).split(u'\n')]
-    check('the hiding box is not offered to somebody who cannot use it',
-          not any(line[2] == HIDE_LABEL for line in lines if line[0] == u'checkbox'))
+    # Offered to everybody since 2026-12-09, and unticked for an account
+    # that cannot use it. Hidden, it was a setting nobody knew existed; the
+    # refusal is said in the garage notifications when it is ticked
+    # (`codec.to_settings`), which is the half this one cannot see.
+    not_yet = [line for line in lines
+               if line[0] == u'checkbox' and line[2] == HIDE_LABEL]
+    check('the hiding box is offered to everybody, unticked',
+          len(not_yet) == 1 and not_yet[0][3] == u'0')
     supporter = [line.split(u'\t') for line
                  in native_page(values, u'license__', True, True, True, True).split(u'\n')]
     boxes = [line[2] for line in supporter if line[0] == u'checkbox']
