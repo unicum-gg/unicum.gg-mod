@@ -338,6 +338,7 @@ function showDone(json) {
     if (!json) {
         panel.classList.remove("over");
         panel.classList.remove("refused");
+        panel.classList.remove("linked");
         return;
     }
     let name = "";
@@ -368,11 +369,12 @@ function showDone(json) {
     }
     doneTitle.appendChild(line);
 
-    // No word here about what the mod reads. It is on the screen that ASKS,
-    // where it answers a question the player is actually holding; repeated
-    // on the screen that confirms, it reopens a doubt they have just closed.
+    // A success says that it worked and stops. Every sentence that could go
+    // here is about what the mod will now read, and the screen that ASKS is
+    // where that belongs: said again on the screen that confirms, it reopens
+    // a question the player has just closed.
     doneLead.textContent = doneOk
-        ? "Your next battle is the first one that counts towards your page."
+        ? ""
         : refusal[1].replace("%s", name || "another player");
     backToGarage.textContent = doneOk ? "Back to the garage" : "Try again";
     doneNote.textContent = doneOk
@@ -382,7 +384,9 @@ function showDone(json) {
     // the badge and the two links stayed on a screen saying it had failed.
     if (doneOk) {
         panel.classList.remove("refused");
+        panel.classList.add("linked");
     } else {
+        panel.classList.remove("linked");
         panel.classList.add("refused");
     }
     panel.classList.add("over");

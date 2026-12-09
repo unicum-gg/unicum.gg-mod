@@ -313,6 +313,9 @@
 
             /* A sign-in that did not happen has no verified badge and no
                reason to offer the Discord: it is not a welcome. */
+            /* An empty paragraph still takes its margin. */
+            .panel.linked .done p { display: none; }
+
             .panel.refused .stamp,
             .panel.refused .out,
             .panel.refused .done .note { display: none; }
