@@ -131,6 +131,17 @@ def _window_class():
         whole area with no frame at all. The panel the player reads is 1006
         wide and drawn by the page itself, over a backdrop that is ours too,
         so the dimming and the centring stop being the engine's to get right.
+
+        And it is opened on OVERLAY rather than WINDOW. WINDOW is the
+        layer every other mod's window sits on too, so one of them opening
+        afterwards covers this one and the player reads somebody else's
+        screen through ours. OVERLAY is above TOP_WINDOW and the system
+        messages, which is where the client puts its own screens that must
+        not be covered.
+
+        It stops below IME, the service layout, tooltips, the cursor and
+        the waiting screen, and that is deliberate: those are the ones
+        that strand a player if they go under. The cursor especially.
         """
         __slots__ = ()
 
@@ -192,7 +203,7 @@ class EntryWindow(object):
             view = ViewImpl(ViewSettings(layoutID=layout, flags=ViewFlags.VIEW,
                                          model=model))
             self._model = model
-            self._window = _window_class()(view, main, WindowLayer.WINDOW)
+            self._window = _window_class()(view, main, WindowLayer.OVERLAY)
             self._window.load()
         except Exception:
             _logger.exception('the link window would not open')
