@@ -165,13 +165,21 @@ function render(state) {
     if (state.logo) {
         mark.style.backgroundImage = `url(${state.logo})`;
     }
+    // All of it inside ONE inline child. A text node that is a direct
+    // sibling of an element gets a block box of its own in Gameface, which
+    // put each of the three pieces on a line of its own.
     title.innerHTML = "";
-    title.appendChild(document.createTextNode("Link "));
+    const line = document.createElement("span");
+    line.appendChild(document.createTextNode("Link "));
     const who = document.createElement("span");
     who.className = "who";
     who.textContent = state.name || "this account";
-    title.appendChild(who);
-    title.appendChild(document.createTextNode(" to unicum.gg"));
+    line.appendChild(who);
+    // A no-break space, because an ordinary one at the START of a text node
+    // is dropped here: with it the title read "Easilyto unicum.gg". The
+    // space before the nickname survives, being at the END of its node.
+    line.appendChild(document.createTextNode(" to unicum.gg"));
+    title.appendChild(line);
 
     hostText.innerHTML = "";
     hostText.appendChild(document.createTextNode("You sign in on "));

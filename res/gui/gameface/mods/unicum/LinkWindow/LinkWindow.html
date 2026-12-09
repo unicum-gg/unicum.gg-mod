@@ -111,6 +111,11 @@
 
             .column { width: 640px; }
 
+            /* One inline child, never a run of text nodes beside an
+               element: Gameface gives each of those its own block box, which
+               is what put "Link", the nickname and "to unicum.gg" on three
+               lines of their own. The same rule is why the portal pill's dot
+               sat above its text until it was wrapped in a flex row. */
             h1 {
                 font-size: 30px;
                 line-height: 36px;
@@ -119,9 +124,13 @@
                 margin: 0 0 12px 0;
             }
 
+            h1 span { display: inline; }
+
             .who { color: #f25322; }
 
-            p { margin: 0; max-width: 540px; }
+            /* No measure of its own: the column already is one, and the
+               narrower limit left "here." alone on a line of its own. */
+            p { margin: 0; }
 
             .hr {
                 height: 1px;
@@ -240,13 +249,18 @@
 
             .back:hover { color: #f5f5f5; }
 
+            /* The site's own `.diagonal-pattern`, copied rather than
+               approximated: one hairline per 10px tile, where the first
+               attempt here repeated every 5px along the gradient's axis and
+               came out two to three times as dense. */
             .hatch {
                 height: 32px;
                 flex: none;
                 border-top: 1px solid rgba(255, 255, 255, 0.06);
                 background-image: repeating-linear-gradient(315deg,
-                    rgba(255, 255, 255, 0.05) 0px, rgba(255, 255, 255, 0.05) 1px,
-                    rgba(0, 0, 0, 0) 1px, rgba(0, 0, 0, 0) 5px);
+                    rgba(255, 255, 255, 0.05) 0, rgba(255, 255, 255, 0.05) 1px,
+                    rgba(255, 255, 255, 0) 0, rgba(255, 255, 255, 0) 50%);
+                background-size: 10px 10px;
             }
         </style>
     </head>
