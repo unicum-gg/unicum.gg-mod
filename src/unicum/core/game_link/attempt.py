@@ -125,10 +125,16 @@ class Attempt(object):
 
     def _finish(self, name, twitch):
         self._over = True
-        # A link that worked ends on a page with something on it: what
+        # A link that worked ends on a screen with something on it: what
         # happened, and where the Discord is. Closing the window from
         # under the player as they start reading would be worse than
-        # never showing it. The client's own Close button is right there.
+        # never showing it.
+        #
+        # Which screen depends on who drew the window. Hosted in the mod's
+        # own (`entry_window`), it is the mod's last screen and its "Back to
+        # the garage". On the fallback path the client's modal browser shows
+        # `/connect/done`, and its own close cross is NOT there -- `no_exit`
+        # takes it off -- so that page's own button is the only way out.
         #
         # Anything else ends on a page that says what went wrong and
         # nothing more, or on nothing at all when the attempt simply ran

@@ -922,11 +922,12 @@ def check_in_game_link():
     other, ours included, so the FIRST address has to be theirs or the window
     opens on a refusal. The game's web token is theirs too: it goes to their
     sign-in as their own query parameter, and must appear nowhere in what we
-    ask them to send us. And the address they send the browser back to is the
-    site's own Wargaming callback, not the page a browser with a session would
-    use: that page would start a second sign-in, and Wargaming's single-use
-    notification cookie is already spent by then, so the player would be asked
-    to confirm twice for one click.
+    ask them to send us. And the address they send the browser back to is
+    `/connect/start`, a page of ours, NOT the site's ordinary sign-in: that
+    one would start a second sign-in, and Wargaming's single-use notification
+    cookie is already spent by then, so the player would be asked to confirm
+    twice for one click. From `/connect/start` a single press reaches the
+    site's game callback, which is what links.
     """
     from urlparse import parse_qs, urlsplit
 
