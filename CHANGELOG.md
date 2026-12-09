@@ -1,5 +1,154 @@
 # Changelog
 
+## 0.13.0
+
+### Added
+
+- The restyle as a mod of the pack
+- A real backdrop filter behind the settings window
+- A local override to leave a mod uninstalled
+- The login-screen account selector with Game Center sign-in
+- The account settings to the settings window
+- The five minimap shots and the cover cut from them
+- The minimap hub page and its cross-links
+- The cross-links between every hub page, as names only
+- The russian page of the minimap mod
+- A setting for the order a detachment list opens in
+- The russian pages of the reload announcer and the detachment sort
+- The images actually sent to the minimap page
+- Linking your account from inside the game: one screen says what the account is for and what is read, Wargaming’s own page opens in that same window, and the answer is shown there too
+- The link offering itself when the garage has no account behind it
+
+### Improved
+
+- The backdrop into glass instead of a plain blur
+- The pack to install one archive per mod
+- Name the mod and its version in every request it makes
+- The minimap labels to start on the player name, behind Alt
+- The pack description to fit the hub's ceiling
+- The pack page to say what the mod really sends, in both languages
+- The detachment page for the fixes and the hub's ceiling
+- The link window drawn in the site’s own typeface and icons, centred and sized to the screen
+- Show the loadouts switch to everyone and say what it needs
+- Answer the loadouts switch with a dialog, not a garage notice
+
+### Fixed
+
+- The statistics archive shipping without its flags or its markers
+- The room flags never reaching the view
+- The minimap settings hiding with the ratings archive
+- Every tank menu entry doing nothing when clicked
+- The description leaving out the battles and the replays it sends
+- The sort dropdown drawing without the mod that names its orders
+- The settings window naming the detachment orders its own way
+- The rating order being offered without the archive that fills it
+- The settings window offering an order the room does not
+- The in-game link landing on wargaming.net's home page
+- The in-game link asking for a second confirmation
+- The login screen losing its e-mail box when nothing is remembered
+
+### Removed
+
+- The minimap labels from the ratings page
+- The wargaming token from every upload
+- The full-screen screen drawn over the garage
+- The Manoeuvres probe, which had outlived its question
+
+<!-- 31 commit(s) not shown, being invisible to a player:
+     the ratings product's name to statistics
+     the hub pages' text to the repo, and a check that it has not drifted
+     the hub page write sending the language as the object it reads back
+     the four product pages, and cross-link every page to the others
+     a generator for the pages' cross-links, and keep dead ones off the pack
+     the hub publisher to take any product, not only the pack
+     the product vocabulary to mod, and name the whole thing the pack
+     the restyle of every olive control, from the client's own recipes
+     the minimap labels into their own mod
+     the suite testing a developer's own overrides
+     the size ratchet with the module that grew unwatched
+     the suite running a developer's probe in every run
+     a game client per worktree, so two agents stop sharing one
+     drop the layout road openwg stopped answering at 1.2.2
+     another mod's name from the hangar button's note
+     the install guide's reason for the first restart
+     the dev bootstrap reporting a version that never existed
+     the release check to read a release as its archives
+     the ci and the docs for the pack's new shape
+     the pack's install guide counting files the zip no longer has
+     a development status, so an unfinished mod reaches no player
+     the release notes to hold back a mod in development
+     the hub publisher raising before it sends anything
+     the account suite and its login fakes
+     the minimap mod to the title it ships under
+     the release notes announcing work no player receives
+     the Game Center login prototype
+     the release notes counting the caption mark as shipped art
+     the in-game link to come back on our own page
+     the link measured working end to end, in one window
+     split the two link modules the night had grown past 400 lines
+-->
+
+<!-- 57 commit(s) held back, touching only a mod this release does not
+     ship (in development: restyle):
+     the screenshot list the five hub pages need
+     the screenshot list to ask for whole screens only
+     the tools that restyle the client's window chrome, and the frame
+     the style guide, generated from the tokens the build draws with
+     the window frame from measurements of the client's own screens
+     the frame to be built from the client's textures, not from shapes
+     the restyle to reach the slider patterns and the stepper
+     the audit to see what it had been reporting clean
+     the install path to come from version.xml, not from a sort
+     the window to let the scene through, by lifting the right layer
+     the shape parser, the tag headers, and two checks that could not fail
+     the spacing by keeping the margins the client art leaves
+     the shape parser to see the styles declared mid shape
+     the settings tabs to answer the pointer again
+     the readme for the three symbols a group box takes
+     the tab note with what the screen actually shows
+     the restyle readme to the shape the other mods use
+     the extractor for the textures every drawing is built from
+     the context menu to the restyle
+     the context menu panel, which was 73 pixels too wide
+     the hangar blur behind the restyled windows
+     the restyle readme for the blur, and for the fourth library
+     the window to sit on a blurred garage, not a dark one
+     the ESC menu's own curtain, which was hiding the blur
+     the blur to catch the ESC menu instead of the window itself
+     the blur log to stop asking for a window that is not there yet
+     the blur to hold one slot instead of leaking a dictionary
+     the blur to frost the window instead of the whole screen
+     the restyle readme to what the archive actually ships
+     the two dividers that shared one name
+     the olive rule the whole tab strip sits on
+     the redesign readme to the five libraries it builds
+     three faults in the window blur, one of them mine twice over
+     the transparency arithmetic and name what the face depends on
+     the window showing a sharp ESC menu through its glass
+     a census that missed two script roots, and the last stale alphas
+     the hangar reading through the backdrop as a stain
+     the grain and the scratches from every surface
+     the scene blur still compensating for grain that is gone
+     the scroll pane shadow, and why it is not shipped
+     the tab hover covering only part of the tab
+     a check for replacements bigger than the art they replace
+     the slider handle filling its whole bitmap
+     the radio button to the restyle
+     a check for khaki a bitmap's average hides
+     what the shipped libraries still drew in khaki
+     the settings window keeping the old window face
+     the settings blur taking the restyle down with it
+     the release workflow for the new shape, and its stale pause note
+     the minimap shots to the screenshot list
+     one cover template the six hub pages share
+     the account selector to the shots and its cover
+     the minimap settings shot, which an open dropdown cannot hold
+     one gallery template the hub pages share
+     the gallery caption to carry the mark instead of a dash
+     the detachment settings shot to the list
+     the detachment settings shots
+-->
+
 ## 0.12.0
 
 ### Added
