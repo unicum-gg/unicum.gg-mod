@@ -51,12 +51,21 @@ class Insist(object):
 
     def _tick(self):
         try:
+            from helpers import isPlayerAccount
+            if not isPlayerAccount():
+                # No account behind this client at all: the login screen, or
+                # a battle. The window is asked for FIRST and closed here
+                # rather than only opened, because it outlives whatever it
+                # was hung on: a player who logged out sat looking at a
+                # question about an account they no longer had, over the
+                # client's own sign-in form, with no way to answer it.
+                from unicum.core.game_link import entry_window
+                entry_window.forget()
+                self._waiting_since = None
+                return
             if self._link.secret or self._link.linking:
                 return
             if time.time() < self._not_before:
-                return
-            from helpers import isPlayerAccount
-            if not isPlayerAccount():
                 return
         except Exception:
             _logger.exception('the link could not be offered')
