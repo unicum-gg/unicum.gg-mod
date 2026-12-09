@@ -71,6 +71,36 @@ def _copy(arena_id, started_at, tries=None):
     return entry
 
 
+def check_replays_follow_the_battles():
+    """A replay is never sent without the battle it belongs to.
+
+    It is sent AS PART of one: the battle is written down, that is what makes
+    its file wanted, and the site asks for the file against the battle it
+    already holds. So the two boxes are not independent, whatever the window
+    shows, and the gate says so rather than leaving it to be rediscovered in
+    `battles/reporter.offer`.
+
+    The box keeps the player's own answer either way: putting the battles
+    back puts the replays back as they left them.
+    """
+    from unicum.core.settings import Settings, validate
+
+    def answering(uploads):
+        settings = Settings.__new__(Settings)
+        settings._values = validate({'uploads': {'7': uploads}})
+        settings.account = lambda: '7'
+        return settings
+
+    check('an account that answered nothing sends both',
+          answering({}).sends_replays() and answering({}).sends_battles())
+    check('the replays alone are not sent with the battles off',
+          not answering({'battles': False, 'replays': True}).sends_replays())
+    check('and the battles do not drag a refused replay back',
+          not answering({'battles': True, 'replays': False}).sends_replays())
+    check('the battles are not touched by the replay box',
+          answering({'battles': True, 'replays': False}).sends_battles())
+
+
 def check_replay_answers():
     """Which answers end a copy's life, and which only mean "not yet"."""
     from unicum.core.replays.uploader import Uploader

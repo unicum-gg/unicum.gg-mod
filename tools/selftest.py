@@ -75,7 +75,7 @@ from checks.battles import (check_announced_battles, check_battle_answer, check_
 from checks.replays import (check_replay_answers, check_replay_confirmation,
                            check_replay_deadlines, check_replay_disowning,
                            check_replay_large_results, check_replay_retries,
-                           check_replay_wrong_copy)
+                           check_replay_wrong_copy, check_replays_follow_the_battles)
 from checks.extras import (check_a_tank_is_asked_for_before_alt,
                            check_alt_swaps_to_the_tank, check_badge_glyphs,
                            check_battle_count, check_columns_hold_their_place,
@@ -234,6 +234,7 @@ def main():
         check_package_assets()
         check_product_entry()
         check_core_alone()
+        check_replays_follow_the_battles()
         check_replay_answers()
         check_replay_confirmation()
         check_replay_deadlines()

@@ -104,6 +104,16 @@ class Settings(object):
     def sends_replays(self):
         """Whether this client also sends the replay file of those battles.
 
+        AND the battles, because a replay is sent as part of one: the battle
+        is written down first, that is what makes its file wanted
+        (`battles/reporter.offer`), and the site asks for the file against
+        the battle it already holds. With the battles off nothing was ever
+        collected anyway; saying so here means the answer is the same
+        wherever it is read, and a reader of this file does not have to
+        follow two modules to find out that one box turns off two things.
+        The box itself keeps the player's own answer, so putting the battles
+        back puts the replays back as they left them.
+
         On by default. What the file carries is said in the mod's description
         and on the link screen rather than only here: everything this client
         saw, the battle chat included, which is what the other twenty-nine
@@ -112,7 +122,8 @@ class Settings(object):
         cannot be collected after the fact, so a battle whose replay nobody
         sent can never gain one.
         """
-        return self.uploads()['replays']
+        answered = self.uploads()
+        return answered['replays'] and answered['battles']
 
     def measures_performance(self):
         """Whether the mod is timing itself. Not gated on `enabled`: a mod

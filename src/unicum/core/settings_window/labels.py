@@ -284,8 +284,10 @@ SEND_TOOLTIPS = {
                 'for the account you are signed in with, not for this computer.{/BODY}'),
     'replays': ('{HEADER}' + SEND_LABELS['replays'] + '{/HEADER}{BODY}' + REPLAYS_DESCRIPTION
                 + ' Untick it and the file stays on your disk; the result of the battle is still '
-                'sent if its own box is ticked. This is for the account you are signed in with, not '
-                'for this computer.{/BODY}'),
+                'sent if its own box is ticked. The other way round does not happen: a replay is '
+                'sent as part of a battle, so turning the battle results off takes the replays '
+                'with them, ticked or not. This is for the account you are signed in with, not for '
+                'this computer.{/BODY}'),
     'loadouts': ('{HEADER}' + SEND_LABELS['loadouts'] + '{/HEADER}{BODY}From the garage, how your '
                  'vehicles are set up: equipment, directives, crew skills, field modifications, '
                  'shells and consumables. It is read in the garage and never in a battle. Untick it '
