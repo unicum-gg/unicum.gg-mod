@@ -412,26 +412,42 @@ def check_settings_window():
           and drawn[SEND_VARS['loadouts']] is True)
 
     class _Written(object):
-        """A store that only remembers what it was asked to write."""
+        """A store that answers what it holds and remembers what it is told."""
 
-        def __init__(self):
+        def __init__(self, held):
+            self.held = held
             self.changes = None
 
         def account(self):
             return '7'
 
         def uploads(self, account=None):
-            return {'battles': True, 'replays': True, 'loadouts': True}
+            return dict(self.held)
 
         def update(self, changes):
             self.changes = changes
 
-    written = _Written()
-    _apply_uploads({SEND_VARS['battles']: False, SEND_VARS['replays']: True,
-                    SEND_VARS['loadouts']: True}, written)
-    check('and written off, so ticking the battles back does not bring it back',
-          written.changes == {'uploads': {'7': {'battles': False, 'replays': False,
-                                                'loadouts': True}}})
+    def applying(before, sent):
+        store = _Written(before)
+        _apply_uploads(dict((SEND_VARS[kind], value) for kind, value in sent.items()),
+                       store)
+        return (store.changes or {}).get('uploads', {}).get('7')
+
+    both = {'battles': True, 'replays': True, 'loadouts': True}
+    check('unticking the battles takes the replays with them',
+          applying(both, {'battles': False, 'replays': True, 'loadouts': True})
+          == {'battles': False, 'replays': False, 'loadouts': True})
+    # The other way round, which is the same rule read from the other end:
+    # asking for the file is asking for the battle it rides in.
+    off = {'battles': False, 'replays': False, 'loadouts': True}
+    check('and ticking the replays brings the battles back on',
+          applying(off, {'battles': False, 'replays': True, 'loadouts': True})
+          == {'battles': True, 'replays': True, 'loadouts': True})
+    check('the battles alone are still a choice',
+          applying(off, {'battles': True, 'replays': False, 'loadouts': True})
+          == {'battles': True, 'replays': False, 'loadouts': True})
+    check('and nothing is written when nothing moved',
+          applying(both, {'battles': True, 'replays': True, 'loadouts': True}) is None)
     from unicum.core.settings import Settings
     forced = Settings.__new__(Settings)
     forced._values = validate({'enabled': False})

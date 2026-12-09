@@ -145,20 +145,41 @@ def _apply_uploads(raw, settings):
                     if isinstance(raw.get(var), bool))
     if not answered:
         return
-    # What the page drew, written as it was drawn: the replay box is off
-    # whenever the battles are, so this is what the player was looking at
-    # when they pressed Apply. Ticking the battles back does NOT bring the
-    # replays back on its own -- two boxes, two answers, and nothing
-    # remembered behind the player's back.
-    if answered.get('battles') is False and 'replays' in answered:
-        answered['replays'] = False
     account = settings.account()
     if not account:
         _logger.info('the send boxes came back with no account signed in; '
                      'they belong to one, so nothing is written')
         return
-    if answered != settings.uploads(account):
+    before = settings.uploads(account)
+    _pair_the_replays(answered, before)
+    if answered != before:
         settings.update({'uploads': {str(account): answered}})
+
+
+def _pair_the_replays(answered, before):
+    """Keep the two boxes a pair: a replay is sent as part of a battle.
+
+    One rule, both ways, and which way it runs is decided by the box the
+    player just moved -- `before` is what they were looking at:
+
+      they unticked the battles -> the replays go off with them, because the
+          mod is about to send neither and a ticked box that commands
+          nothing is a worse thing to show than a box that moved;
+      they ticked the replays   -> the battles come on, because asking for
+          the file is asking for the battle it rides in. Nobody means "send
+          me nothing, but send the replay of it".
+
+    Both at once is a contradiction, and the half that keeps something from
+    being sent wins it: that is the half a player cannot undo afterwards.
+    """
+    if 'battles' not in answered or 'replays' not in answered:
+        return
+    if answered['battles'] or not answered['replays']:
+        return
+    if before.get('battles') and not answered['battles']:
+        answered['replays'] = False
+    else:
+        answered['battles'] = True
 
 def to_window(values, card_shown=True, loadouts_hidden=False, battles_hidden=False,
               room_choices=None, uploads=None):

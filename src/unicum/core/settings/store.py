@@ -112,10 +112,10 @@ class Settings(object):
         wherever it is read, and a reader of this file does not have to
         follow two modules to find out that one box turns off two things.
 
-        The window draws and writes the same rule (`settings_window/codec`),
-        so the replay box is seen unticked the moment the battles are: this
-        guard is for a settings.json edited by hand. Ticking the battles back
-        does not bring the replays back on its own.
+        The window keeps the two boxes a pair both ways
+        (`settings_window/codec._pair_the_replays`): unticking the battles
+        unticks this one, and ticking this one ticks the battles back on.
+        This guard is what is left for a settings.json edited by hand.
 
         On by default. What the file carries is said in the mod's description
         and on the link screen rather than only here: everything this client
