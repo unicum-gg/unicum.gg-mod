@@ -1013,15 +1013,20 @@ def check_link_window_way_out():
 
     The window has no cross of its own: it is drawn WINDOW_FULLSCREEN so the
     client's olive caption and close button make way for the browser inside
-    it. That left the way out to the page, and the page drew it only over
-    Wargaming's pages (`.back` was `display: none` until a browser was
+    it. That left every exit to the page, and the page drew its only one over
+    Wargaming's pages (`.back` is `display: none` until a browser is
     showing). So the opening screen -- the one every player meets, every
     sign-in -- had no way out at all, and the only move on it was Continue.
 
     Measured in the running client on 2026-12-09, by the only person who
     could ask: "quelle croix ?". Wargaming's review had already said it in
-    other words. Both halves are asserted here: the control is drawn with no
-    state on the panel, and it says which of its two jobs it is doing.
+    other words.
+
+    What it is now is a few words of the sentence under the button, which is
+    the sentence that says why leaving costs nothing. So this asserts the
+    three things that make it an exit rather than a decoration: it is in that
+    note, it answers the click, and the only thing that moves under the
+    pointer is its colour.
     """
     import io
     import os
@@ -1032,20 +1037,34 @@ def check_link_window_way_out():
     style = io.open(os.path.join(where, 'LinkWindow.html'), encoding='utf-8').read()
     page = io.open(os.path.join(where, 'LinkWindow.js'), encoding='utf-8').read()
 
-    rule = style[style.index('.back {'):]
+    check('the way out is the line under the note, whole',
+          'const leave = div("leave", column);' in page
+          and 'Leave this for now and the offer comes back at your ' in page)
+    check('and it closes the window, through the item that already did',
+          'leave.addEventListener("click", () => send("cancel"));' in page)
+    # Why leaving is safe, which is the half Wargaming asked for, without
+    # naming a single other mod of the pack: whoever installed one of them
+    # and nothing else does not know what the others draw, and a list of
+    # things they do not have reads as a warning.
+    check('the note says nothing waits on the link',
+          'nothing you have ' in page and 'installed waits on it.' in page)
+    # The two lines themselves, without the comment above them, which is
+    # free to explain exactly what they must not say.
+    said = page[page.index('div("note", column).textContent ='):
+                page.index('leave.addEventListener')]
+    for other in ('minimap', 'flag', 'rating'):
+        check('and does not name the %s, which most readers do not have' % other,
+              other not in said)
+    rule = style[style.index('.leave {'):]
     rule = rule[:rule.index('}')]
-    check('the way out is drawn with no state on the panel',
-          'display: block' in rule and 'display: none' not in rule)
-    check('and taken off the last screen, which has a button of its own',
-          '.panel.over .back { display: none; }' in style)
-    check('it says it is not a refusal for good on the first screen',
-          'const BACK_AWAY = "Not now";' in page
-          and 'back.textContent = BACK_AWAY;' in page)
-    check('and reads as a step back while the page is showing',
-          'const BACK_FROM_PAGE = "Cancel";' in page
-          and 'back.textContent = BACK_FROM_PAGE;' in page)
-    check('one control, so a player who pressed it once knows where it is',
-          page.count('div("back", bar)') == 1)
+    check('it is the note continued until the pointer is on it',
+          'color: #5f5f5f' in rule and 'cursor: pointer' in rule
+          and 'text-decoration' not in rule)
+    check('and then it is only the colour that moves',
+          '.leave:hover { color: #f5f5f5; }' in style)
+    check('and the bar keeps its one job, the page it is drawn over',
+          '.panel.reading .back { display: block; }' in style
+          and 'back.textContent = "Cancel";' in page)
 
 
 def check_link_window_door():

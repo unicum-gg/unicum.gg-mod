@@ -209,22 +209,42 @@ const doneNote = div("note", done);
 const cta = div("cta", div("cta-row", column));
 cta.textContent = "Continue with Wargaming";
 // What happens next, which is the thing to know with a finger on the
-// button. What used to be here said "the mod stays off until this is done",
-// which was untrue -- ratings and flags need no account -- and the true
-// version of it has moved up into the opening line, where it belongs.
+// button, and the way out of the screen, which is a few words of that same
+// sentence rather than a control at the edge of the bar.
+//
+// It was nothing at all until 2026-12-09: the panel drew its one exit only
+// over Wargaming's pages, so the opening screen -- the one every player
+// meets at every sign-in -- could not be left. A cross would have read as
+// "close the mod", and a Cancel beside Continue reads as a choice between
+// two ways of linking. Saying it in the sentence that explains why leaving
+// costs nothing is the quiet version, and the one a player who is not
+// looking for it never has to notice.
+//
+// TWO LINES, AND THE SECOND IS THE WAY OUT, whole.
+//
+// It was one paragraph with three words of it clickable, and there is no
+// way to draw that here: a text node beside an element takes a block box of
+// its own, `display: inline` on spans does not change it, and the sentence
+// came out in three stacked pieces (measured in the client twice,
+// 2026-12-09). So the exit is a line of its own, which needs no inline
+// layout at all, and it reads as a sentence rather than a button.
+//
+// It names no other mod of the pack either. Whoever installed the reload
+// announcer and nothing else does not know what a flag or a minimap label
+// of ours is, and a list of things they do not have reads as a warning.
 div("note", column).textContent =
-    "Nothing is linked until you come back here.";
+    "Nothing is linked until you come back here, and nothing you have "
+    + "installed waits on it.";
+const leave = div("leave", column);
+leave.textContent = "Leave this for now and the offer comes back at your "
+    + "next sign-in.";
 
-// The way out, on both screens, and the only one while the browser is on
-// Wargaming's pages, where we control nothing and a page that fails to load
-// leaves no button at all. One control, two jobs, so it says which: over the
-// page it steps back to the screen above, and on that screen it closes the
-// window. Closing it is not refusing for good -- the offer comes back at the
-// next sign-in -- which is what "Not now" says and "Cancel" did not.
-const BACK_AWAY = "Not now";
-const BACK_FROM_PAGE = "Cancel";
+// The way back from Wargaming's pages, where we control nothing and a page
+// that fails to load leaves no button at all. It does not end the link: it
+// puts the player back on the screen above, where the sentence under the
+// button is the way out of the window itself.
 const back = div("back", bar);
-back.textContent = BACK_AWAY;
+back.textContent = "Cancel";
 
 div("hatch", panel);
 
@@ -242,6 +262,9 @@ function say(text) {
 
 cta.addEventListener("click", () => send("continue"));
 back.addEventListener("click", () => send("cancel"));
+// The same item as the bar's: with no attempt open, `cancel` closes the
+// window, which is exactly what this says it does.
+leave.addEventListener("click", () => send("cancel"));
 
 const DESIGNED_FOR = 1440;
 const BIGGEST = 1.6;
@@ -431,7 +454,6 @@ function showBrowser(id, state) {
         tries = 0;
         if (!id) {
             panel.classList.remove("reading");
-            back.textContent = BACK_AWAY;
             web.removeAttribute("data-browser-id");
             web.style.backgroundImage = "";
             return;
@@ -445,7 +467,6 @@ function showBrowser(id, state) {
         web.style.height = `${Math.round(tall / scale)}px`;
         web.setAttribute("data-browser-id", `${id}`);
         panel.classList.add("reading");
-        back.textContent = BACK_FROM_PAGE;
     }
     if (!id || tries > GIVE_UP) {
         return;

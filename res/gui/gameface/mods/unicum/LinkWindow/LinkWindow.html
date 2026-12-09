@@ -274,9 +274,26 @@
 
             .note {
                 font-size: 13px;
+                line-height: 19px;
                 color: #5f5f5f;
                 margin-top: 12px;
             }
+
+            /* The way out of the window: the line under the note, whole,
+               because a few clickable words inside a paragraph cannot be
+               drawn here (see the comment beside it in the page). At rest it
+               is the note continued -- same size, same weight, the same
+               colour, nothing underlined -- and the pointer is the only
+               thing that reveals it. */
+            .leave {
+                font-size: 13px;
+                line-height: 19px;
+                color: #5f5f5f;
+                margin-top: 4px;
+                cursor: pointer;
+            }
+
+            .leave:hover { color: #f5f5f5; }
 
             /* The two states of the panel. Reading the page, the column
                goes and the web view takes its place at the panel's own
@@ -289,23 +306,17 @@
             .panel.reading .web { display: block; background-size: 100% 100%; position: relative; }
             .panel.reading .back { display: block; }
 
-            /* The way out, and it is drawn on the FIRST screen as well as
-               over the page: it said nothing there until 2026-12-09, so the
-               opening screen had no way out at all and the only move was
-               Continue. That is the first thing Wargaming's review stopped
-               on. Quiet, at the far edge, and never a cross: a cross reads
-               as "close the mod", where this closes one question.
-
-               Not on the last screen, which has a button of its own. */
+            /* Out of the page and back to the screen above it. Quiet, at the
+               far edge, and never a cross: a cross reads as "close the mod",
+               and this one always leads somewhere. The way out of the window
+               itself is in the note under the button (`.leave`). */
             .back {
-                display: block;
+                display: none;
                 margin-left: 14px;
                 font-size: 13px;
                 color: #7f7f7f;
                 cursor: pointer;
             }
-
-            .panel.over .back { display: none; }
 
             .back:hover { color: #f5f5f5; }
 
