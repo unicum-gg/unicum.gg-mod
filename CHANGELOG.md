@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.14.2
+
+### Fixed
+
+- Take the wargaming token out of every address of ours
+
+### Removed
+
+- The leftovers of the proof the moderator refused
+
+<!-- 3 commit(s) held back, touching only a mod this release does not
+     ship (in development: restyle):
+     the detachment list crop the skirmish cover is built on
+     the five images sent to the skirmish page
+     put the composed gallery on the skirmish page, not raw frames
+-->
+
 ## 0.14.1
 
 ### Improved
