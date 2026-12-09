@@ -284,12 +284,18 @@ _OPEN = []
 def ask(link, done=None, twitch=False):
     """Show the screen, and link once the player has read it.
 
-    Answers ASKED, NOT_YET or NEVER. A client that can never draw the window
-    links anyway: the layout id only exists after a client start that saw
+    Answers ASKED, NOT_YET or NEVER. NEVER is a client that cannot draw the
+    window at all: the layout id only exists after a client start that saw
     `gui/gen_resources/unicum.json`, so the first run after an install has
-    none, and a player who installed the mod an hour ago should not be the one
-    who cannot link. NOT_YET is not that case and must not be read as it: the
-    caller is meant to come back a moment later.
+    none. It used to open Wargaming's page anyway, on the grounds that such a
+    player should still be able to link; what that actually did was send
+    somebody to a sign-in page having read nothing about why, which is the
+    first thing Wargaming's review stopped on. So NEVER now does nothing at
+    all, and the way to link on that client is the Connect button in the
+    settings, until its next start gives it a window.
+
+    NOT_YET is not that case and must not be read as it: the caller is meant
+    to come back a moment later.
     """
     from unicum.core import config
 
@@ -319,8 +325,8 @@ def ask(link, done=None, twitch=False):
         open_window.close()
     del _OPEN[:]
     if outcome != ASKED:
-        _logger.info('no link window on this client, opening the browser straight away')
-        link.connect(done, twitch=twitch)
+        _logger.info('no link window on this client; nothing is opened, and the '
+                     'settings window keeps the button that links')
         return NEVER
     _OPEN.append(window)
     return ASKED

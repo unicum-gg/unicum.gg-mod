@@ -1087,22 +1087,23 @@ def check_link_window_door():
 
 
 def check_link_opens_itself():
-    """The window opens on its own, and does not hound the player.
+    """The window opens on its own, once per connection, and then lets go.
 
     An unlinked client is a mod that does nothing, so waiting for a click on
     a card the player can ignore leaves them with something switched off that
-    never said so. But a window that comes straight back the moment it is
-    left is worse than the button was: on Wargaming's pages it can be
-    abandoned, and it has to be possible to abandon it and read something
-    else for a minute.
+    never said so. But it used to come back every two minutes until it got an
+    answer, and a client that could not draw the window was sent to
+    Wargaming's sign-in with nothing read at all. Wargaming's review of the
+    mods asked for neither (2026-12-09).
 
-    So three things hold: it only acts with no account behind the client, it
-    never starts a second trip over a first, and it waits after one that did
-    not finish.
+    So four things hold: it only acts with no account behind the client, it
+    asks ONCE per sign-in whatever the player does with the window, it never
+    opens a browser by itself, and a logout takes the window away.
     """
+    import sys
     import time
 
-    from unicum.core.game_link import insist
+    from unicum.core.game_link import entry_window, insist
 
     class Link(object):
         secret = None
@@ -1117,52 +1118,67 @@ def check_link_opens_itself():
         def repeat(self, seconds, call):
             self.every = seconds
 
-    held = {}
-    import sys
-    held['helpers'] = sys.modules.get('helpers')
-
     class Helpers(object):
         here = True
 
         def isPlayerAccount(self):
             return self.here
 
+    asked = []
+    forgotten = []
+    outcome = [entry_window.ASKED]
+    held = {'ask': entry_window.ask, 'forget': entry_window.forget,
+            'helpers': sys.modules.get('helpers')}
     helpers = Helpers()
     sys.modules['helpers'] = helpers
+
+    def ask(link, done=None, twitch=False):
+        asked.append(link)
+        return outcome[0]
+
+    entry_window.ask = ask
+    entry_window.forget = lambda *args: forgotten.append(True)
     try:
         link = Link()
         gate = insist.Insist(Session(), link)
 
         helpers.here = False
         gate._tick()
-        check('it waits for the garage', link.opened == 0)
+        check('it waits for the garage', not asked)
+        check('and a client with no account behind it holds no window',
+              len(forgotten) == 1)
 
         helpers.here = True
         gate._tick()
-        check('and opens the link once it is there', link.opened == 1)
+        check('and offers the link once it is there', len(asked) == 1)
 
-        gate._tick()
-        check('once, not on every tick', link.opened == 1)
+        for _ in range(5):
+            gate._tick()
+        check('once per connection, whatever the player did with the window',
+              len(asked) == 1)
+        check('and never a browser of its own', link.opened == 0)
 
-        link.linking = True
-        gate._tick()
-        check('never a second trip over a first', link.opened == 1)
+        # A garage that is not ready yet is the one case that does not spend
+        # the offer: the next tick is five seconds away.
+        waiting = insist.Insist(Session(), Link())
+        outcome[0] = entry_window.NOT_YET
+        waiting._tick()
+        waiting._tick()
+        check('a garage still drawing itself is asked again', len(asked) == 3)
+        waiting._waiting_since = time.time() - insist._PATIENCE - 1
+        waiting._tick()
+        check('and dropped for this connection once it never arrives',
+              waiting._offered and len(asked) == 4)
 
-        link.linking = False
-        gate._tick()
-        check('and not before the player has been left alone', link.opened == 1)
-
-        gate._not_before = time.time() - 1
-        gate._tick()
-        check('after that, the question comes back', link.opened == 2)
-
-        link.secret = 'linked'
-        gate._not_before = 0.0
-        gate._tick()
-        check('and a linked client is never asked at all', link.opened == 2)
+        outcome[0] = entry_window.ASKED
+        signed_in = Link()
+        signed_in.secret = 'linked'
+        insist.Insist(Session(), signed_in)._tick()
+        check('a linked client is never asked at all', len(asked) == 4)
     finally:
+        entry_window.ask = held['ask']
+        entry_window.forget = held['forget']
         if held['helpers'] is None:
             sys.modules.pop('helpers', None)
         else:
             sys.modules['helpers'] = held['helpers']
-
