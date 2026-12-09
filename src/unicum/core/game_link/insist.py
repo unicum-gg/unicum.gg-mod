@@ -83,8 +83,10 @@ class Insist(object):
 
     def _done(self, name, twitch):
         if name:
-            # Linked: nothing left to insist about.
+            # Linked: nothing left to insist about, and nothing left to show.
             self._not_before = 0.0
+            from unicum.core.game_link import entry_window
+            entry_window.forget()
             return
         _logger.info('the link was not finished; asking again in %gs', _AFTER_A_MISS)
 

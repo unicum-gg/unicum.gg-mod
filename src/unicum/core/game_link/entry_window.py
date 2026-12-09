@@ -46,6 +46,47 @@ ASKED = 'asked'
 NOT_YET = 'not-yet'
 NEVER = 'never'
 
+#: The model's properties, in the order they are added.
+_STATE = 0
+_BROWSER = 1
+
+#: The panel's own units: what the page is written in, before the screen.
+PANEL_WIDE = 1006
+
+#: What the web page is given of it, and what the chrome above and below
+#: takes. The ceiling is the height Wargaming's confirmation page needs to
+#: keep its CONFIRM button above the fold, measured 2026-12-08.
+WEB_TALL = 760
+CHROME = 56 + 32 + 56
+
+#: The screen the panel is drawn for, and the most it may be enlarged.
+DESIGNED_FOR = 1080.0
+BIGGEST = 1.6
+
+
+def _scale(screen_height):
+    """How much larger the panel is drawn than it is written.
+
+    The client draws its own interface larger as the resolution goes up; a
+    panel measured in plain pixels reads as small print beside it at 1440p.
+    """
+    return min(BIGGEST, max(1.0, screen_height / DESIGNED_FOR))
+
+
+def web_box(screen):
+    """The web page's size in SCREEN pixels, which is the one that matters.
+
+    Asked here and nowhere else. The client lays the page out at the size it
+    renders it and the page asks for a texture of exactly that size, so the
+    two have to come from one sum. The first attempt had the page compute its
+    own and they disagreed by a pixel and a scale factor, which Gameface
+    answered with a texture of nothing at all.
+    """
+    width, height = screen
+    scale = _scale(float(height))
+    tall = max(420, min(WEB_TALL, int(height / scale) - CHROME))
+    return [int(round(PANEL_WIDE * scale)), int(round(tall * scale))]
+
 
 def _model_class():
     from frameworks.wulf import ViewModel
@@ -55,11 +96,14 @@ def _model_class():
 
         def __init__(self, first):
             self._first = first
-            super(LinkWindowModel, self).__init__(properties=1, commands=1)
+            super(LinkWindowModel, self).__init__(properties=2, commands=1)
 
         def _initialize(self):
             super(LinkWindowModel, self)._initialize()
             self._addStringProperty('state', self._first)
+            # The id of the browser the page is to draw, once there is one,
+            # as a string because that is what the page reads everything as.
+            self._addStringProperty('browser', '')
             self.onItemClick = self._addCommand('onItemClick')
 
     return LinkWindowModel
@@ -150,12 +194,24 @@ class EntryWindow(object):
         _logger.info('the link window is open')
         return ASKED
 
+    def alive(self):
+        """Whether this window is still on screen."""
+        if self._window is None:
+            return False
+        try:
+            from frameworks.wulf import WindowStatus
+            return self._window.windowStatus not in (WindowStatus.DESTROYING,
+                                                     WindowStatus.DESTROYED)
+        except Exception:
+            return False
+
     def _state(self):
         return json.dumps({
             'name': self._account_name(),
             'portal': PORTALS.get(self._region, PORTALS['eu']),
             'logo': self._logo(),
             'screen': self._screen(),
+            'web': web_box(self._screen()),
         })
 
     @staticmethod
@@ -194,14 +250,79 @@ class EntryWindow(object):
             _logger.debug('the link window goes without its mark', exc_info=True)
             return u''
 
-    def _on_item(self, args):
-        if args.get('item') != 'continue':
+    # --- the browser, drawn here rather than in a window of the client's ----
+
+    def draw_browser(self, browser_id):
+        """Put the client's browser on this page.
+
+        The whole reason the window exists in this shape. The client can make
+        a browser without making a window for it, so the page the player
+        reads next is drawn inside the screen they are already looking at,
+        with our own backdrop still behind it, instead of a second container
+        arriving with the client's olive caption and a close cross on it.
+        """
+        model = self._model
+        if model is None:
             return
-        _logger.info('the player read the link window and went on')
-        self.close()
-        self._go()
+        browser_id = int(browser_id or 0)
+        try:
+            model._setString(_BROWSER, str(browser_id) if browser_id else '')
+        except Exception:
+            _logger.exception('the browser id would not reach the link window')
+            return
+        if not browser_id:
+            # The browser is gone and the account is not linked, or the link
+            # would have closed this window. So the player is back in front
+            # of the screen they started on, which is the one place in this
+            # flow that always has a way forward.
+            _logger.info('the link window is back to its first screen')
+            return
+        _logger.info('the link window is drawing browser %r', browser_id)
+        self._focus(browser_id)
+
+    @staticmethod
+    def _focus(browser_id):
+        """Give the browser the keyboard, which its own window used to do."""
+        try:
+            from unicum.core.game_link.in_game import _controller
+            controller = _controller()
+            browser = controller.getBrowser(browser_id) if controller else None
+            if browser is not None:
+                browser.focus()
+        except Exception:
+            _logger.debug('the browser would not take the focus', exc_info=True)
+
+    def _on_item(self, args):
+        item = args.get('item')
+        if item == 'log':
+            # The page's only way to say anything. Gameface swallows its own
+            # console, so without this a page that cannot draw says nothing
+            # at all and looks like a page that drew nothing.
+            _logger.info('link window: %s', args.get('text'))
+            return
+        if item == 'continue':
+            _logger.info('the player read the link window and went on')
+            # The window STAYS. It is the container for what comes next.
+            self._go()
+        elif item == 'cancel':
+            # Out of the page and back to the first screen, which is the
+            # only exit this flow has while the browser is on Wargaming's
+            # pages. Sealing it with no way back trapped the one person who
+            # had the log open, twice, within ten minutes of being written.
+            attempt = getattr(self._link, '_attempt', None)
+            if attempt is not None:
+                _logger.info('the player left the page and is back at the start')
+                attempt.cancel()
+            else:
+                _logger.info('the player backed out of the link window')
+                self.close()
 
     def close(self):
+        try:
+            from unicum.core.game_link import in_game
+            in_game.host(None)
+        except Exception:
+            _logger.debug('the browser host would not be let go', exc_info=True)
         window, model = self._window, self._model
         self._window = self._model = None
         if model is not None:
@@ -234,8 +355,20 @@ def ask(link, done=None, twitch=False):
     from unicum.core import config
 
     def go():
-        del _OPEN[:]
+        from unicum.core.game_link import in_game
+        # Drawn here from now on. Set at the moment the player says yes
+        # rather than at import, so nothing else in the client that opens a
+        # browser is caught by it.
+        in_game.host(window.draw_browser, tuple(web_box(window._screen())))
         link.connect(done, twitch=twitch)
+
+    for open_window in _OPEN:
+        if open_window.alive():
+            # Already on screen. Asking again would tear it down and build
+            # it back a frame later, which is what the player sees: the
+            # screen they were reading blinking out every couple of minutes
+            # because the clock that offers the link went round again.
+            return ASKED
 
     window = EntryWindow(link, config.REGION, go)
     outcome = window.open()

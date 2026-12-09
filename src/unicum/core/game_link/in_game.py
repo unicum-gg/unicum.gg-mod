@@ -115,6 +115,39 @@ def available():
     return _controller() is not None
 
 
+#: Who draws the browser, when it is not the client.
+#:
+#: A list, holding at most one callable, for the reason every other shared
+#: handle in this package is one: the hot reload empties a dead module's
+#: globals, so a name bound at import time points at the old load for good.
+#:
+#: It is module state rather than an argument because the caller that knows
+#: about the host (the entry window) and the caller that opens the browser
+#: (`attempt`) are three calls apart, and threading a drawing surface through
+#: `link.connect` and `Attempt.start` would put it in the signature of every
+#: one of them for the sake of the one that uses it.
+_HOST = []
+
+
+def host(draw, box=None):
+    """Say who draws the browser from here, or None for the client's window.
+
+    `draw` is called with the browser's id once the client has made it. The
+    client then draws NOTHING: no window, no caption, no close cross. What
+    the player sees is whatever the host puts that id into, which is the
+    whole point -- the screen they read before this one and the page they
+    read on it are then the same surface rather than two.
+
+    `box` is the host's own (width, height) in SCREEN pixels, and it has to
+    be: the page is laid out at the size the client renders it, the host asks
+    for a texture of exactly that size, and a measurement taken twice is a
+    measurement that will disagree with itself.
+    """
+    del _HOST[:]
+    if draw is not None:
+        _HOST.append((draw, box))
+
+
 class Window(object):
     """One in-game browser window, and the only thing worth doing to it.
 
@@ -123,13 +156,14 @@ class Window(object):
     gave up, the player clicked again) and every one of them closes.
     """
 
-    def __init__(self, arrived=None, home=None):
+    def __init__(self, arrived=None, home=None, drawn_by=None):
         self._id = None
         self._closed = False
         self._arrived = arrived
         self._home = home
         self._watched = None
         self._filter = None
+        self._drawn_by = drawn_by
 
     def _opened(self, browser_id):
         self._id = browser_id
@@ -137,8 +171,15 @@ class Window(object):
             # Closed while it was still opening: honour that now.
             self.close()
             return
-        no_exit.opening(False)
-        _logger.info('linking: the window is open (browser %r)', browser_id)
+        if self._drawn_by is None:
+            no_exit.opening(False)
+            _logger.info('linking: the window is open (browser %r)', browser_id)
+        else:
+            _logger.info('linking: browser %r, drawn in our own window', browser_id)
+            try:
+                self._drawn_by(browser_id)
+            except Exception:
+                _logger.exception('linking: the browser could not be handed to its host')
         self._watch()
         self._catch_links()
 
@@ -192,6 +233,13 @@ class Window(object):
         no_exit.unseal()
         self._unwatch()
         self._release_links()
+        if self._drawn_by is not None:
+            # Tell the host its texture is about to be nothing. Without this
+            # the page goes on painting a browser the client has destroyed.
+            try:
+                self._drawn_by(0)
+            except Exception:
+                _logger.exception('linking: the host would not let the browser go')
         if self._id is None:
             return
         browser_id, self._id = self._id, None
@@ -292,7 +340,7 @@ class Window(object):
 
 
 def open_window(url, title=TITLE, arrived=None, home=None):
-    """Show `url` in a modal in-game window. A `Window`, or None if it cannot.
+    """Show `url` in the game. A `Window`, or None if it cannot.
 
     None means the caller should fall back to the player's own browser: there
     is no client, or it would not make a browser. It never means the page
@@ -300,12 +348,19 @@ def open_window(url, title=TITLE, arrived=None, home=None):
 
     `arrived` is called, with nothing, the first time the browser lands on a
     URL under `home`. Both or neither.
+
+    Where it is drawn is `host`'s to say. With a host the client makes the
+    browser and no window (`useBrowserWindow=False`), and the host draws its
+    texture; without one the client opens its own modal window, which is the
+    fallback for a client whose Gameface side never came up.
     """
     controller = _controller()
     if controller is None:
         return None
-    window = Window(arrived=arrived, home=home)
-    no_exit.opening(True)
+    drawn_by, box = _HOST[0] if _HOST else (None, None)
+    window = Window(arrived=arrived, home=home, drawn_by=drawn_by)
+    if drawn_by is None:
+        no_exit.opening(True)
     try:
         # load() is @adisp_async: calling it runs nothing and returns a caller
         # that has to be invoked with its callback. Called plainly it fails
@@ -322,7 +377,10 @@ def open_window(url, title=TITLE, arrived=None, home=None):
                         # question with nothing else to do.
                         showCloseBtn=False,
                         isModal=True,
-                        browserSize=size())(callback=window._opened)
+                        # With a host there is no window to put a frame on,
+                        # and the two settings above stop meaning anything.
+                        useBrowserWindow=drawn_by is None,
+                        browserSize=box or size())(callback=window._opened)
     except Exception:
         no_exit.opening(False)
         _logger.exception('linking: the game would not open its browser')

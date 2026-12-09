@@ -216,6 +216,30 @@
                 margin-top: 12px;
             }
 
+            /* The two states of the panel. Reading the page, the column
+               goes and the web view takes its place at the panel's own
+               width: the header and the hatch stay, so the thing the player
+               is looking at never changes container. */
+            .web { display: none; }
+
+            .panel.reading .column { display: none; }
+            .panel.reading main { padding: 0; }
+            .panel.reading .web { display: block; background-size: 100% 100%; position: relative; }
+            .panel.reading .back { display: block; }
+
+            /* Out of the page and back to the screen above it. Quiet, at the
+               far edge, and never a cross: a cross reads as "close the mod",
+               and this one always leads somewhere. */
+            .back {
+                display: none;
+                margin-left: 14px;
+                font-size: 13px;
+                color: #7f7f7f;
+                cursor: pointer;
+            }
+
+            .back:hover { color: #f5f5f5; }
+
             .hatch {
                 height: 32px;
                 flex: none;

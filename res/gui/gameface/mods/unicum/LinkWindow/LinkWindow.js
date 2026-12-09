@@ -1,15 +1,23 @@
-// The screen a player reads before anything opens: whose account is about to
-// be linked, where the password is really typed, and what we read.
+// The one screen a player sees while their client is being linked, and the
+// one container it happens in.
 //
 // It is a window of ours rather than a page of the site's, and that is forced
 // rather than chosen. Measured on 2026-12-09: the client's own browser
 // answers 418 to unicum.gg, to unicum.gg on a window it has already opened,
 // and to a `data:` page with no domain at all. Nothing of ours can be the
 // first thing that window shows. So the first screen is this one, drawn by
-// the game's own UI engine, and the browser opens on Wargaming behind it.
+// the game's own UI engine.
+//
+// And the page that comes next is drawn HERE too, rather than in a window of
+// the client's. The client can make a browser without making a window for it
+// (`useBrowserWindow=False`), hand the page its texture, and route the mouse
+// into it from `data-browser-id`; its own browser page does exactly this and
+// nothing more. So the screen the player reads before Wargaming and the page
+// they read on Wargaming are the same surface, with the same header and the
+// same backdrop, instead of two containers with two different frames.
 //
 // Opened by src/unicum/core/game_link/entry_window.py, which puts the state
-// in this view's model (`state`) and answers its one button.
+// in this view's model (`state`, `browser`) and answers its buttons.
 
 import { ModelObserver } from "../../libs/model.js";
 
@@ -42,6 +50,10 @@ div("where", bar).textContent = "Account link";
 const main = document.createElement("main");
 panel.appendChild(main);
 const column = div("column", main);
+
+// Where the client's browser is painted.
+const web = div("web", main);
+web.setAttribute("data-browser-scroll-speed", "20");
 
 const title = document.createElement("h1");
 column.appendChild(title);
@@ -91,15 +103,63 @@ const cta = div("cta", div("cta-row", column));
 cta.textContent = "Continue with Wargaming";
 div("note", column).textContent = "The mod stays off until this is done.";
 
+// The way out, and the only one while the browser is on Wargaming's pages,
+// where we control nothing and a page that fails to load leaves no button at
+// all. It does not end the link: it puts the player back on the screen
+// above, which always has a way forward.
+const back = div("back", bar);
+back.textContent = "Cancel";
+
 div("hatch", panel);
 
-function send(item) {
+function send(item, text) {
     if (model.model) {
-        model.model.onItemClick({ item, text: "" });
+        model.model.onItemClick({ item, text: text || "" });
     }
 }
 
+// Gameface swallows its own console, so without this a page that cannot
+// draw says nothing at all and reads as a page that drew nothing.
+function say(text) {
+    send("log", text);
+}
+
 cta.addEventListener("click", () => send("continue"));
+back.addEventListener("click", () => send("cancel"));
+
+const DESIGNED_FOR = 1080;
+const BIGGEST = 1.6;
+
+// The same sum as `_scale` in entry_window.py, and it has to stay the same.
+function panelScale(screen) {
+    const height = screen && screen[1] ? screen[1] : DESIGNED_FOR;
+    return Math.min(BIGGEST, Math.max(1, height / DESIGNED_FOR));
+}
+
+// The client draws its own interface larger as the resolution goes up, so a
+// panel measured in plain pixels reads as small print beside it at 1440p.
+// 1080 is the size the client's interface is drawn at, so that is the one
+// the panel is sized against; the ceiling keeps a very tall screen from
+// turning it into a poster.
+function fit(screen) {
+    if (!screen || screen.length !== 2) {
+        return;
+    }
+    const [width, height] = screen;
+    if (!width || !height) {
+        return;
+    }
+    document.body.style.width = `${width}px`;
+    document.body.style.height = `${height}px`;
+    panel.style.transform = `scale(${panelScale(screen)})`;
+    const text = `${width},${height}`;
+    if (text !== sized) {
+        sized = text;
+        if (typeof viewEnv !== "undefined" && viewEnv.resizeViewPx) {
+            viewEnv.resizeViewPx(width, height);
+        }
+    }
+}
 
 function render(state) {
     if (state.logo) {
@@ -122,45 +182,72 @@ function render(state) {
     fit(state.screen);
 }
 
-// The client draws its own interface larger as the resolution goes up, so a
-// panel measured in plain pixels reads as small print beside it at 1440p.
-// 1080 is the size the client's own interface is drawn at, so that is the
-// one the panel is sized against; the ceiling keeps a very tall screen from
-// turning it into a poster.
-const DESIGNED_FOR = 1080;
-const BIGGEST = 1.6;
+// The web box comes from Python (`web_box` in entry_window.py) in SCREEN
+// pixels, because the client lays the page out at the size it renders it and
+// the texture has to be asked for at exactly that size. Measured 2026-12-09:
+// asked for with a scale factor instead, Gameface answered a texture of
+// nothing at all, silently, through a perfectly valid-looking path.
+let drawn = 0;
+let tries = 0;
+const GIVE_UP = 40;
 
-function fit(screen) {
-    if (!screen || screen.length !== 2) {
-        return;
-    }
-    const [width, height] = screen;
-    if (!width || !height) {
-        return;
-    }
-    document.body.style.width = `${width}px`;
-    document.body.style.height = `${height}px`;
-    const scale = Math.min(BIGGEST, Math.max(1, height / DESIGNED_FOR));
-    panel.style.transform = `scale(${scale})`;
-    const text = `${width},${height}`;
-    if (text !== sized) {
-        sized = text;
-        if (typeof viewEnv !== "undefined" && viewEnv.resizeViewPx) {
-            viewEnv.resizeViewPx(width, height);
+function showBrowser(id, state) {
+    if (id !== drawn) {
+        drawn = id;
+        tries = 0;
+        if (!id) {
+            panel.classList.remove("reading");
+            web.removeAttribute("data-browser-id");
+            web.style.backgroundImage = "";
+            return;
         }
+        const [wide, tall] = state.web;
+        const scale = panelScale(state.screen);
+        // The box is written in the panel's units; the panel's own transform
+        // puts it back on the screen at the texture's exact pixel size, so
+        // the page is drawn sharp rather than stretched.
+        web.style.width = `${Math.round(wide / scale)}px`;
+        web.style.height = `${Math.round(tall / scale)}px`;
+        web.setAttribute("data-browser-id", `${id}`);
+        panel.classList.add("reading");
+    }
+    if (!id || tries > GIVE_UP) {
+        return;
+    }
+    tries += 1;
+    // The texture does not exist the instant the browser does: the client
+    // logs `onTextureStateChanged` about seventy milliseconds later, and a
+    // path asked for before that paints nothing. So it is asked for again
+    // for a few seconds, and then left alone.
+    if (typeof viewEnv === "undefined" || !viewEnv.getWebBrowserTexturePath) {
+        return;
+    }
+    const [wide, tall] = state.web;
+    const path = viewEnv.getWebBrowserTexturePath(id, wide, tall, 1);
+    if (path) {
+        web.style.backgroundImage = `url(${path})`;
     }
 }
 
+let state = null;
+
 function tick() {
     const current = model.model;
-    const json = current && current.state;
+    if (!current) {
+        return;
+    }
+    const json = current.state;
     if (json && json !== shown) {
         shown = json;
         try {
-            render(JSON.parse(json));
+            state = JSON.parse(json);
+            render(state);
         } catch (error) {
-            send("log");
+            say("the state would not parse");
         }
+    }
+    if (state) {
+        showBrowser(parseInt(current.browser, 10) || 0, state);
     }
 }
 
