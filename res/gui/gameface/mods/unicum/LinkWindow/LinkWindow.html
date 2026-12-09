@@ -200,11 +200,18 @@
 
             .host b { color: #f5f5f5; }
 
+            /* Asymmetric on purpose. The text's real gutter on the left
+               is the padding PLUS the icon and its gap (17 + 14 + 8 = 39),
+               so an equal padding left a full line stopping 17px from the
+               edge where it had started 39px in, and the block read as
+               pushed against the right border. The right padding carries
+               the difference, because `padding-right` on the flex row that
+               holds each line is ignored here (measured 2026-12-09). */
             .card {
                 border: 1px solid rgba(255, 255, 255, 0.06);
                 border-radius: 10px;
                 background-color: #1a1a1a;
-                padding: 15px 17px;
+                padding: 15px 39px 15px 17px;
             }
 
             .line {
@@ -231,6 +238,14 @@
             }
 
             .line b { color: #d4d4d4; }
+
+            /* The text has to be told it may shrink. A flex item sizes
+               itself on its longest line by default, so it kept the width it
+               wanted and the card's padding changed nothing at all. */
+            .line span {
+                flex: 1;
+                min-width: 0;
+            }
 
             /* The site's primary button, which is fumadocs': 8px of padding,
                8px of radius, 14px medium, and a hover that only lightens. */
