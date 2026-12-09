@@ -289,16 +289,23 @@
             .panel.reading .web { display: block; background-size: 100% 100%; position: relative; }
             .panel.reading .back { display: block; }
 
-            /* Out of the page and back to the screen above it. Quiet, at the
-               far edge, and never a cross: a cross reads as "close the mod",
-               and this one always leads somewhere. */
+            /* The way out, and it is drawn on the FIRST screen as well as
+               over the page: it said nothing there until 2026-12-09, so the
+               opening screen had no way out at all and the only move was
+               Continue. That is the first thing Wargaming's review stopped
+               on. Quiet, at the far edge, and never a cross: a cross reads
+               as "close the mod", where this closes one question.
+
+               Not on the last screen, which has a button of its own. */
             .back {
-                display: none;
+                display: block;
                 margin-left: 14px;
                 font-size: 13px;
                 color: #7f7f7f;
                 cursor: pointer;
             }
+
+            .panel.over .back { display: none; }
 
             .back:hover { color: #f5f5f5; }
 

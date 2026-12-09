@@ -215,12 +215,16 @@ cta.textContent = "Continue with Wargaming";
 div("note", column).textContent =
     "Nothing is linked until you come back here.";
 
-// The way out, and the only one while the browser is on Wargaming's pages,
-// where we control nothing and a page that fails to load leaves no button at
-// all. It does not end the link: it puts the player back on the screen
-// above, which always has a way forward.
+// The way out, on both screens, and the only one while the browser is on
+// Wargaming's pages, where we control nothing and a page that fails to load
+// leaves no button at all. One control, two jobs, so it says which: over the
+// page it steps back to the screen above, and on that screen it closes the
+// window. Closing it is not refusing for good -- the offer comes back at the
+// next sign-in -- which is what "Not now" says and "Cancel" did not.
+const BACK_AWAY = "Not now";
+const BACK_FROM_PAGE = "Cancel";
 const back = div("back", bar);
-back.textContent = "Cancel";
+back.textContent = BACK_AWAY;
 
 div("hatch", panel);
 
@@ -427,6 +431,7 @@ function showBrowser(id, state) {
         tries = 0;
         if (!id) {
             panel.classList.remove("reading");
+            back.textContent = BACK_AWAY;
             web.removeAttribute("data-browser-id");
             web.style.backgroundImage = "";
             return;
@@ -440,6 +445,7 @@ function showBrowser(id, state) {
         web.style.height = `${Math.round(tall / scale)}px`;
         web.setAttribute("data-browser-id", `${id}`);
         panel.classList.add("reading");
+        back.textContent = BACK_FROM_PAGE;
     }
     if (!id || tries > GIVE_UP) {
         return;

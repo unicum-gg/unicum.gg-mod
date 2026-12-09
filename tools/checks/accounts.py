@@ -1008,13 +1008,52 @@ def check_link_window_fits():
             sys.modules['GUI'] = held
 
 
+def check_link_window_way_out():
+    """The first screen can be left, which is the whole of the offer.
+
+    The window has no cross of its own: it is drawn WINDOW_FULLSCREEN so the
+    client's olive caption and close button make way for the browser inside
+    it. That left the way out to the page, and the page drew it only over
+    Wargaming's pages (`.back` was `display: none` until a browser was
+    showing). So the opening screen -- the one every player meets, every
+    sign-in -- had no way out at all, and the only move on it was Continue.
+
+    Measured in the running client on 2026-12-09, by the only person who
+    could ask: "quelle croix ?". Wargaming's review had already said it in
+    other words. Both halves are asserted here: the control is drawn with no
+    state on the panel, and it says which of its two jobs it is doing.
+    """
+    import io
+    import os
+
+    from checks.common import check, REPO
+
+    where = os.path.join(REPO, 'res', 'gui', 'gameface', 'mods', 'unicum', 'LinkWindow')
+    style = io.open(os.path.join(where, 'LinkWindow.html'), encoding='utf-8').read()
+    page = io.open(os.path.join(where, 'LinkWindow.js'), encoding='utf-8').read()
+
+    rule = style[style.index('.back {'):]
+    rule = rule[:rule.index('}')]
+    check('the way out is drawn with no state on the panel',
+          'display: block' in rule and 'display: none' not in rule)
+    check('and taken off the last screen, which has a button of its own',
+          '.panel.over .back { display: none; }' in style)
+    check('it says it is not a refusal for good on the first screen',
+          'const BACK_AWAY = "Not now";' in page
+          and 'back.textContent = BACK_AWAY;' in page)
+    check('and reads as a step back while the page is showing',
+          'const BACK_FROM_PAGE = "Cancel";' in page
+          and 'back.textContent = BACK_FROM_PAGE;' in page)
+    check('one control, so a player who pressed it once knows where it is',
+          page.count('div("back", bar)') == 1)
+
+
 def check_link_window_door():
     """The page's own "Back to the garage" takes the window away.
 
-    The window keeps the client's close button, so this is not the only way
-    out of it -- what makes the link unskippable is the gate behind it, not a
-    trapped window, and a player stuck on Wargaming's page with no cross
-    would have been a worse bargain than an unlinked client.
+    The window has no close button of the client's own (see
+    `check_link_window_way_out`), so the page draws every exit there is: the
+    quiet one at the far edge of the bar, and this one at the end.
 
     What this is for is the ending: the page says "Back to the garage" and a
     page cannot close a window the client owns. So it asks for an address,
