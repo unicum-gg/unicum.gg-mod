@@ -317,6 +317,7 @@ function showDone(json) {
     ended = json;
     if (!json) {
         panel.classList.remove("over");
+        panel.classList.remove("refused");
         return;
     }
     let name = "";
@@ -352,8 +353,13 @@ function showDone(json) {
     doneNote.textContent = doneOk
         ? "The two links above open in your own browser."
         : "";
-    stamp.hidden = !doneOk;
-    outCard.hidden = !doneOk;
+    // A class, not `hidden`: setting the property does nothing here, and
+    // the badge and the two links stayed on a screen saying it had failed.
+    if (doneOk) {
+        panel.classList.remove("refused");
+    } else {
+        panel.classList.add("refused");
+    }
     panel.classList.add("over");
 }
 
