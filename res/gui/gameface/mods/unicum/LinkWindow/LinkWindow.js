@@ -153,9 +153,6 @@ const doneTitle = document.createElement("h1");
 done.appendChild(doneTitle);
 
 const doneLead = document.createElement("p");
-doneLead.textContent =
-    "Your next battle is the first one that counts towards your page. What " +
-    "the mod reads can be turned off in its settings.";
 done.appendChild(doneLead);
 
 // Both open in the player's OWN browser: twitch.tv and the support page are
@@ -178,10 +175,9 @@ for (const [where, label, note] of OUT) {
 }
 
 const backToGarage = div("cta", div("cta-row", done));
-backToGarage.textContent = "Back to the garage";
-backToGarage.addEventListener("click", () => send("close"));
+backToGarage.addEventListener("click", () => send(doneOk ? "close" : "retry"));
 
-div("note", done).textContent = "The two links above open in your own browser.";
+const doneNote = div("note", done);
 
 const cta = div("cta", div("cta-row", column));
 cta.textContent = "Continue with Wargaming";
@@ -302,6 +298,17 @@ let tries = 0;
 const GIVE_UP = 40;
 
 let ended = "";
+let doneOk = true;
+
+// The site's own words for a sign-in that did not happen, taken from
+// /connect/done and /connect/start so the two never drift. That page still
+// answers every ending this screen cannot know about -- a wrong account, a
+// client already taken -- and for the player's own browser it answers all of
+// them. This covers the one the mod CAN see: Wargaming cancelled.
+const REFUSED_TITLE = "That did not go through";
+const REFUSED_LEAD =
+    "Wargaming did not finish the sign-in, so there is nothing to link yet. " +
+    "Nothing was sent and nothing was changed.";
 
 function showDone(json) {
     if (json === ended) {
@@ -313,21 +320,40 @@ function showDone(json) {
         return;
     }
     let name = "";
+    doneOk = true;
     try {
-        name = JSON.parse(json).name || "";
+        const state = JSON.parse(json);
+        name = state.name || "";
+        doneOk = state.ok !== false;
     } catch (error) {
         say("the ending would not parse");
     }
+
     doneTitle.innerHTML = "";
     const line = document.createElement("span");
-    line.appendChild(document.createTextNode("This client is"));
-    if (name) {
-        const who = document.createElement("span");
-        who.className = "who";
-        who.textContent = " " + name;
-        line.appendChild(who);
+    if (doneOk) {
+        line.appendChild(document.createTextNode("This client is"));
+        if (name) {
+            const who = document.createElement("span");
+            who.className = "who";
+            who.textContent = " " + name;
+            line.appendChild(who);
+        }
+    } else {
+        line.appendChild(document.createTextNode(REFUSED_TITLE));
     }
     doneTitle.appendChild(line);
+
+    doneLead.textContent = doneOk
+        ? "Your next battle is the first one that counts towards your page. " +
+          "What the mod reads can be turned off in its settings."
+        : REFUSED_LEAD;
+    backToGarage.textContent = doneOk ? "Back to the garage" : "Try again";
+    doneNote.textContent = doneOk
+        ? "The two links above open in your own browser."
+        : "";
+    stamp.hidden = !doneOk;
+    outCard.hidden = !doneOk;
     panel.classList.add("over");
 }
 

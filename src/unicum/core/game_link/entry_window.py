@@ -324,12 +324,37 @@ class EntryWindow(object):
         if model is None:
             return
         try:
-            model._setString(_DONE, json.dumps({'name': name or ''}))
+            model._setString(_DONE, json.dumps({'ok': True, 'name': name or ''}))
             model._setString(_BROWSER, '')
         except Exception:
             _logger.exception('the link window would not show the last screen')
             return
         _logger.info('the link window is showing the last screen')
+
+    def failed(self):
+        """Wargaming did not sign the player in, so say so here too.
+
+        The site has a page for this and it is a good one, but it arrives
+        wearing its own header under ours, and the mod is the one that should
+        be answering: it asked the question. The ending is drawn where the
+        beginning was, whichever ending it is.
+        """
+        model = self._model
+        if model is None:
+            return
+        attempt = getattr(self._link, '_attempt', None)
+        if attempt is not None:
+            # Ends the attempt rather than leaving it polling for ten minutes
+            # for a link that was refused. Closing its window is what hands
+            # the browser back, so this must come before the state below.
+            attempt.cancel()
+        try:
+            model._setString(_DONE, json.dumps({'ok': False, 'name': ''}))
+            model._setString(_BROWSER, '')
+        except Exception:
+            _logger.exception('the link window would not show the refusal')
+            return
+        _logger.info('the link window is showing the refusal')
 
     def _out(self, where):
         """Open one of the last screen's two links in the player's browser.
@@ -365,6 +390,16 @@ class EntryWindow(object):
         elif item == 'close':
             _logger.info('the player is done and back in the garage')
             self.close()
+        elif item == 'retry':
+            # Back to the first screen, with the attempt already ended by
+            # `failed`. Pressing Continue there starts a clean one.
+            _logger.info('the player is trying the link again')
+            model = self._model
+            if model is not None:
+                try:
+                    model._setString(_DONE, '')
+                except Exception:
+                    _logger.exception('the link window would not go back')
         elif item == 'cancel':
             # Out of the page and back to the first screen, which is the
             # only exit this flow has while the browser is on Wargaming's
@@ -420,7 +455,8 @@ def ask(link, done=None, twitch=False):
         # Drawn here from now on. Set at the moment the player says yes
         # rather than at import, so nothing else in the client that opens a
         # browser is caught by it.
-        in_game.host(window.draw_browser, tuple(web_box(window._screen())))
+        in_game.host(window.draw_browser, tuple(web_box(window._screen())),
+                     failed=window.failed)
         link.connect(done, twitch=twitch)
 
     for open_window in _OPEN:
@@ -445,6 +481,15 @@ def ask(link, done=None, twitch=False):
         return NEVER
     _OPEN.append(window)
     return ASKED
+
+
+def refused():
+    """Say on the open window that Wargaming did not sign the player in."""
+    for window in _OPEN:
+        if window.alive():
+            window.failed()
+            return
+    _logger.info('the sign-in was refused with no window of ours to say so on')
 
 
 def finished(name):

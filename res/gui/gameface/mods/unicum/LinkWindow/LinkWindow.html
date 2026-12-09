@@ -309,6 +309,11 @@
             /* --- the last screen ------------------------------------
                A third state of the same panel, after the entry screen and
                the page. Same column, same face, the site's own words. */
+            /* Spelled out rather than assumed: Gameface carries no user
+               agent stylesheet of its own, so `hidden` is just an attribute
+               unless a rule says otherwise. */
+            [hidden] { display: none !important; }
+
             .done { display: none; width: 640px; }
 
             .panel.over .column,

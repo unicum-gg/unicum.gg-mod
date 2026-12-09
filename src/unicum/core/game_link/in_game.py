@@ -87,6 +87,20 @@ TITLE = 'unicum.gg'
 #: can open it.
 OUT_PATH = '/connect/out'
 
+#: Where Wargaming sends the browser back to, which is a page of ours and
+#: the only address of ours it may be sent to (`proof.game_link_url`).
+START_PATH = '/connect/start'
+
+
+def _signed_in(url):
+    """Whether Wargaming actually signed the player in on the way here.
+
+    The same test the page itself makes: a token, and a status that says so.
+    Cancelled, or refused, the browser still arrives here, with neither.
+    """
+    return 'status=ok' in url and 'access_token=' in url
+
+
 #: The one of them that is not a link out but a door. The page ends on
 #: "Back to the garage", and a page cannot close a window the client owns,
 #: so it asks for an address instead and this takes the window away. Handing
@@ -129,7 +143,7 @@ def available():
 _HOST = []
 
 
-def host(draw, box=None):
+def host(draw, box=None, failed=None):
     """Say who draws the browser from here, or None for the client's window.
 
     `draw` is called with the browser's id once the client has made it. The
@@ -145,7 +159,7 @@ def host(draw, box=None):
     """
     del _HOST[:]
     if draw is not None:
-        _HOST.append((draw, box))
+        _HOST.append((draw, box, failed))
 
 
 class Window(object):
@@ -156,7 +170,7 @@ class Window(object):
     gave up, the player clicked again) and every one of them closes.
     """
 
-    def __init__(self, arrived=None, home=None, drawn_by=None):
+    def __init__(self, arrived=None, home=None, drawn_by=None, failed=None):
         self._id = None
         self._closed = False
         self._arrived = arrived
@@ -164,6 +178,7 @@ class Window(object):
         self._watched = None
         self._filter = None
         self._drawn_by = drawn_by
+        self._failed = failed
 
     def _opened(self, browser_id):
         self._id = browser_id
@@ -298,10 +313,24 @@ class Window(object):
             return
         ours = self._home + OUT_PATH
         door = self._home + CLOSE
+        start = self._home + START_PATH
 
         def filter_link(url, tags):
             try:
-                if isinstance(url, basestring) and url.startswith(ours):
+                if not isinstance(url, basestring):
+                    return BrowserFilterResult()
+                if self._failed is not None and url.startswith(start)                         and not _signed_in(url):
+                    # Wargaming was cancelled, or would not finish. The site
+                    # has a page that says so, and it is a good one, but it
+                    # arrives wearing its own header under ours and the mod
+                    # is the one that should be answering here: it asked the
+                    # question. So the navigation is stopped and the window
+                    # draws the ending itself, as it does for a success.
+                    import BigWorld
+                    _logger.info('linking: Wargaming did not sign the player in')
+                    BigWorld.callback(0.0, self._failed)
+                    return BrowserFilterResult(stopNavigation=True)
+                if url.startswith(ours):
                     import BigWorld
                     if url.startswith(door):
                         _logger.info('linking: the page closed the window')
@@ -357,8 +386,8 @@ def open_window(url, title=TITLE, arrived=None, home=None):
     controller = _controller()
     if controller is None:
         return None
-    drawn_by, box = _HOST[0] if _HOST else (None, None)
-    window = Window(arrived=arrived, home=home, drawn_by=drawn_by)
+    drawn_by, box, failed = _HOST[0] if _HOST else (None, None, None)
+    window = Window(arrived=arrived, home=home, drawn_by=drawn_by, failed=failed)
     if drawn_by is None:
         no_exit.opening(True)
     try:
