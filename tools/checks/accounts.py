@@ -965,6 +965,141 @@ def check_in_game_link():
           and second['redirect_uri'] == [back])
 
 
+def check_no_wargaming_credential_in_our_addresses(workdir):
+    """Clicking Connect, both ways, and what each browser is handed.
+
+    The rule this stands guard over is Wargaming's, quoted in their developer
+    rules: "It is strictly prohibited to pass access token or any private user
+    data to third parties". We are the third party. A release was rejected on
+    2026-12-08 for sending the token with uploads, which is gone
+    (`checks/battles.check_no_upload_carries_a_wargaming_token`); this is the
+    other half, the one that survived that fix.
+
+    It survived because it looked safe and was argued in a comment: the token
+    rode in the FRAGMENT of our own linking address, and a fragment is never
+    put in a request, so no server of ours could receive it. All true, and all
+    beside the point. What a reviewer reads is a Wargaming credential in a
+    string pointing at unicum.gg, and the page on the other end is ours, so
+    its script holds the token whatever the network did. The fragment is gone.
+
+    Two paths, because the mod has two browsers:
+      - the player's own, the only one that can go on to Twitch: our address
+        is first, and it carries no credential at all. Nothing is even asked
+        of the client, so there is no token in the process to leak.
+      - the game's own window: Wargaming's address is first, since that
+        browser refuses ours, and the token is their parameter. That one is
+        allowed, and `check_in_game_link` reads the whole chain.
+    """
+    import sys
+    import types as modules
+
+    from unicum.core import config
+    from unicum.core.game_link import link as link_module
+    from unicum.core.game_link.link import GameLink
+
+    class Session(object):
+        def repeat(self, interval, callback):
+            pass
+
+        def fetch(self, *args, **kwargs):
+            pass
+
+    class Requester(object):
+        """The client's token requester, counting what was asked of it."""
+
+        def __init__(self):
+            self.asked = 0
+
+        def isInProcess(self):
+            return False
+
+        def request(self, timeout=None):
+            self.asked += 1
+
+            def answer(callback):
+                callback(Answer())
+            return answer
+
+    class Answer(object):
+        def isValid(self):
+            return True
+
+        def getDatabaseID(self):
+            return 554095149
+
+        def getToken(self):
+            return TOKEN
+
+    opened = {}
+
+    class FakeAttempt(object):
+        """Stands in for `Attempt`, which would open a browser."""
+
+        def __init__(self, link, secret, done, twitch, account):
+            opened['secret'] = secret
+
+        def start(self, inside, outside):
+            opened['inside'], opened['outside'] = inside, outside
+
+        def cancel(self):
+            pass
+
+    TOKEN = 'WGTOKEN'
+    requester = Requester()
+    held = dict((name, sys.modules.get(name)) for name in
+                ('helpers', 'constants', 'gui', 'gui.shared',
+                 'gui.shared.utils', 'gui.shared.utils.requesters'))
+    held_attempt = link_module.Attempt
+    try:
+        helpers = modules.ModuleType('helpers')
+        helpers.isPlayerAccount = lambda: True
+        sys.modules['helpers'] = helpers
+        constants = modules.ModuleType('constants')
+
+        class TokenType(object):
+            WGNI = 'WGNI'
+        constants.TOKEN_TYPE = TokenType
+        sys.modules['constants'] = constants
+        for name in ('gui', 'gui.shared', 'gui.shared.utils'):
+            sys.modules[name] = modules.ModuleType(name)
+        requesters = modules.ModuleType('gui.shared.utils.requesters')
+        requesters.getTokenRequester = lambda kind: requester
+        sys.modules['gui.shared.utils.requesters'] = requesters
+        link_module.Attempt = FakeAttempt
+
+        link = GameLink(Session(), store=workdir + '/credential-links.json',
+                        account_id=lambda: '554095149')
+        link._follow_account()
+
+        link.connect(twitch=True)
+        check("the player's browser is sent to our page, and nowhere else first",
+              opened['outside'].startswith(config.API_BASE.rstrip('/')
+                                           + '/api/connect/game/'))
+        check('which carries no Wargaming credential, in no part of the address',
+              '#' not in opened['outside'] and 'token' not in opened['outside']
+              and TOKEN not in opened['outside'])
+        check('and no window is opened on an address that was never built',
+              opened['inside'] is None)
+        check('nothing was asked of the client, so there is no token to leak',
+              requester.asked == 0)
+
+        opened.clear()
+        link.connect(twitch=False)
+        check('the window path does ask for one, which is what it is for',
+              requester.asked == 1)
+        check('and hands it to wargaming.net as their own parameter',
+              opened['inside'].startswith('https://eu.wargaming.net/id/signin/token/?')
+              and ('token=%s' % TOKEN) in opened['inside'])
+        check('while our address in the same attempt still carries none',
+              TOKEN not in opened['outside'] and '#' not in opened['outside'])
+    finally:
+        link_module.Attempt = held_attempt
+        for name, module in held.items():
+            if module is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = module
+
 def check_link_window_fits():
     """The window is as tall as the screen can hold, and never taller.
 

@@ -927,9 +927,15 @@ def check_no_upload_carries_a_wargaming_token():
               "getattr(self._link, 'secret', None)" in text
               and 'upload_secret' not in text)
 
-    # The link is the one place a Wargaming token is still touched, and it
-    # never reaches our server there: it travels in a URL fragment, which no
-    # server sees, and the browser hands it to wargaming.net itself.
+    # The link is the one place a Wargaming token is still minted at all, and
+    # the only address it is ever put in is wargaming.net's own. It used to
+    # ride in the fragment of OUR linking address too, which no server
+    # receives and which was still indefensible to anybody reading the code:
+    # `accounts.check_no_wargaming_credential_in_our_addresses` stands in
+    # front of that now, end to end, through a real `connect`.
     link = open(os.path.join(REPO, 'src/unicum/core/game_link/link.py')).read()
-    check('the account link still sends both halves, which is what they are for',
+    check('the account link still reads both halves, which is what they are for',
           'getDatabaseID()' in link and 'getToken()' in link)
+    check('and hands them to wargaming.net alone, never to a connect_url of ours',
+          'signed_in_url(' in link and 'account_id, twitch)' in link
+          and 'account_id, token, twitch)' not in link)

@@ -52,7 +52,10 @@ class Attempt(object):
         takes it on purpose rather than stranding the player on a page their
         client refuses, halfway through.
         """
-        self._window = None if self._twitch else in_game.open_window(
+        # `inside` is None when no token was asked for, which is the same
+        # case as `_twitch` and is spelled out rather than assumed: a window
+        # opened on nothing would be a blank browser over the garage.
+        self._window = None if (self._twitch or inside is None) else in_game.open_window(
             inside, arrived=self._came_back, home=config.API_BASE.rstrip('/'))
         if self._window is None:
             import BigWorld

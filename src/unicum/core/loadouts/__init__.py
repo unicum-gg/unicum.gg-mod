@@ -8,11 +8,21 @@ this module is the whole of that path.
 What it sends, and what proves it
 ---------------------------------
 Only ever this account's own vehicles, and the account is PROVEN rather than
-claimed. The client can mint a WGNI web token, the one the game uses for its
-own shop and portal, without asking the player anything; unicum.gg hands it to
-Wargaming, which answers with the account id it is bound to. A nickname in the
-body would be a claim, and the value of a published loadout rests entirely on
-nobody being able to invent builds under a good player's name.
+claimed. The proof is the secret of the account link, minted by unicum.gg for
+this client alone and held in `mods/configs/unicum/account.json`: a client
+nobody linked publishes nothing. A nickname in the body would be a claim, and
+the value of a published loadout rests entirely on nobody being able to invent
+builds under a good player's name.
+
+Until 2026-12-08 this paragraph described something else, and so did the code:
+the client minted a Wargaming web token and unicum.gg spent it at Wargaming to
+learn whose upload it was. Wargaming's developer rules forbid exactly that --
+"It is strictly prohibited to pass access token or any private user data to
+third parties" -- and a release was rejected over it. Nothing in this mod
+passes a Wargaming credential to unicum.gg any more, in a body, a header or an
+address; `sending.py` says the same thing where the request is actually made,
+and `game_link/proof.py` says it for the one place a token is still minted at
+all.
 
 Why it sends so little
 ----------------------

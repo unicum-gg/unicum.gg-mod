@@ -492,11 +492,15 @@ def check_twitch_send():
           len(secret) == 64 and connect_url('https://unicum.gg/', 'eu', secret)
           == 'https://unicum.gg/api/connect/game/%s?region=eu' % hashlib.sha256(secret).hexdigest()
           and secret not in connect_url('https://unicum.gg', 'eu', secret) and len(secret_hash(secret)) == 64)
-    # A token no hex secret can contain, so its absence before the fragment means something.
-    url = connect_url('https://unicum.gg', 'na', secret, '1001', 'wgtoken')
-    check('the Wargaming web token rides in the fragment, which no server receives',
-          url.split('#')[1] == 'account_id=1001&token=wgtoken' and 'region=na' in url.split('#')[0]
-          and 'wgtoken' not in url.split('#')[0])
+    # No Wargaming credential in an address of ours, in any part of it. This
+    # one is a barrier rather than a description: the fragment it forbids was
+    # shipped, was read by a moderator as the mod handing a token to its own
+    # site, and is not to come back. `proof.connect_url` argues it.
+    url = connect_url('https://unicum.gg', 'na', secret, '1001')
+    check('the linking address carries no Wargaming credential and no fragment',
+          url == 'https://unicum.gg/api/connect/game/%s?region=na&account=1001'
+          % hashlib.sha256(secret).hexdigest()
+          and '#' not in url and 'token' not in url)
     check('the account answer gives its name, Twitch access and channel, a refusal nothing',
           read_me(Response(200, '{"name": "Winnie", "twitch": "ready", "twitchLogin": "License__"}'))
           == ('Winnie', 'ready', 'license__')
@@ -676,7 +680,7 @@ def check_links_per_account(workdir):
     logged_in[0] = '2002'
     link._follow_account()
     check('the site is told which account the game is logged in with',
-          '&account=2002' in connect_url('https://unicum.gg', 'eu', secret_b, '2002', 't').split('#')[0])
+          '&account=2002' in connect_url('https://unicum.gg', 'eu', secret_b, '2002'))
 
 
 def check_unlinked_client_has_no_credential(workdir):

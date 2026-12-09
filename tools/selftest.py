@@ -25,6 +25,7 @@ from checks.accounts import (check_account_capture, check_account_default,
                             check_account_secrecy, check_account_store,
                             check_account_wgc, check_accounts_without_crypt,
                             check_in_game_link, check_link_opens_itself,
+                            check_no_wargaming_credential_in_our_addresses,
                             check_link_window_door,
                             check_link_window_fits,
                             check_link_window_way_out)
@@ -170,6 +171,7 @@ def main():
         check_account_game_center(workdir)
         check_account_selector()
         check_in_game_link()
+        check_no_wargaming_credential_in_our_addresses(workdir)
         check_link_window_fits()
         check_link_window_way_out()
         check_link_window_door()

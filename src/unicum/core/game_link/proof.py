@@ -35,20 +35,38 @@ def new_secret():
 def secret_hash(secret):
     return hashlib.sha256(secret).hexdigest()
 
-def connect_url(api_base, region, secret, account_id=None, token=None, twitch=True):
-    """The page that links this client; the Wargaming web token rides in the fragment.
+def connect_url(api_base, region, secret, account_id=None, twitch=True):
+    """The page that links this client. It carries NO Wargaming credential.
 
-    Without `twitch`, the account alone is linked and the page never goes on to Twitch.
-    `account` names the game's Wargaming account, which the site checks the
-    browser's session against before linking.
+    Not an oversight, and not to be put back: no address of ours may hold the
+    game's web token, not even in a fragment. A fragment is never put in a
+    request, so the token did not reach our server when it rode in one here --
+    and that is not the point. A reviewer reads the code, sees our domain and
+    a Wargaming token in the same string, and is right to stop there;
+    Wargaming's own developer rules say in as many words that an access token
+    is not to be passed to a third party, and we are the third party. The one
+    place a token still belongs is `signed_in_url`, which is wargaming.net's
+    own address and nobody else's.
+
+    What this costs, measured against what it buys: the page starts the
+    ordinary Wargaming sign-in instead of arriving already signed in, so a
+    player whose browser holds a wargaming.net session (the common case: the
+    portal, the shop, the forum all leave one) sees exactly what they saw
+    before, and a player whose browser holds none signs in on Wargaming's own
+    page rather than silently. The site needs no change for it: with no
+    fragment its page goes straight to the sign-in it resolved
+    (`apps/web/src/services/game/sign-in.ts`), which is what it has always
+    done when the mod had no token to give.
+
+    Without `twitch`, the account alone is linked and the page never goes on
+    to Twitch. `account` names the game's Wargaming account, which the site
+    checks the browser's session against before linking.
     """
     url = '%s/api/connect/game/%s?region=%s' % (api_base.rstrip('/'), secret_hash(secret), region)
     if account_id:
         url += '&account=%s' % account_id
     if not twitch:
         url += '&twitch=0'
-    if account_id and token:
-        url += '#' + urllib.urlencode([('account_id', account_id), ('token', token)])
     return url
 
 def game_link_url(api_base, region, secret, account_id):

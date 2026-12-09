@@ -271,22 +271,19 @@ class GameLink(object):
             # Clicking again starts over: the player closed the page, or it
             # got stuck.
             self._attempt.cancel()
-        from constants import TOKEN_TYPE
-        from gui.shared.utils.requesters import getTokenRequester
-        requester = getTokenRequester(TOKEN_TYPE.WGNI)
-        if requester.isInProcess():
-            return
         account = self._account
 
-        def received(response):
-            if not (response and response.isValid()):
-                _logger.warning('Wargaming did not hand out a web token')
-                if done:
-                    done(None, None)
-                return
+        def begin(account_id, token):
+            """Start the attempt, with the chain each browser can walk.
+
+            `token` is the game's Wargaming web token, and the ONLY address
+            it is ever put in is wargaming.net's own (`signed_in_url`). Our
+            page is handed none, in no part of the address, fragment
+            included: see `proof.connect_url` for why that line is not to be
+            put back. `token` is None when no window is to be opened, and
+            then nothing was asked of the client at all.
+            """
             secret = new_secret()
-            account_id = str(response.getDatabaseID())
-            token = str(response.getToken())
             self._attempt = Attempt(self, secret, done, twitch, account)
             # Two shapes of the same chain, because the two browsers reach
             # Wargaming by opposite ends.
@@ -294,22 +291,47 @@ class GameLink(object):
             # In the GAME's browser the first stop has to be Wargaming's,
             # since it opens their domains and no other, so the token is
             # their query parameter and our page is where they forward to:
-            # our page needs no fragment because the token never passes
-            # through it.
+            # the token never passes through our page.
             #
-            # In the PLAYER's browser our page is the first stop, and the
-            # fragment is how the token reaches Wargaming from there
-            # without ever being sent to our server: a fragment is not put
-            # in the request.
-            inside = signed_in_url(
+            # In the PLAYER's browser our page is the first stop, and it
+            # starts Wargaming's sign-in the ordinary way, with nothing of
+            # Wargaming's in the address it was opened on.
+            inside = None if token is None else signed_in_url(
                 config.REGION, account_id, token,
                 authorize_url(config.WG_API.get(config.REGION, config.WG_API['eu']),
                               config.WG_APPLICATION_ID,
                               game_link_url(config.API_BASE, config.REGION,
                                             secret, account_id)))
             outside = connect_url(config.API_BASE, config.REGION, secret,
-                                  account_id, token, twitch)
+                                  account_id, twitch)
             self._attempt.start(inside, outside)
+
+        if twitch:
+            # A chain that goes on to Twitch never opens the game's browser
+            # (`Attempt.start`: twitch.tv is not an address that browser will
+            # load), so there is no window to sign in and no reason to ask
+            # the client for a web token. One request fewer, one failure mode
+            # fewer -- the requester is a process-wide singleton with a
+            # single callback slot -- and nothing to keep out of our own
+            # address, since there is nothing to keep.
+            #
+            # The account id is the client's own (`current_account_id`), the
+            # same value the token response would have carried.
+            begin(account, None)
+            return
+        from constants import TOKEN_TYPE
+        from gui.shared.utils.requesters import getTokenRequester
+        requester = getTokenRequester(TOKEN_TYPE.WGNI)
+        if requester.isInProcess():
+            return
+
+        def received(response):
+            if not (response and response.isValid()):
+                _logger.warning('Wargaming did not hand out a web token')
+                if done:
+                    done(None, None)
+                return
+            begin(str(response.getDatabaseID()), str(response.getToken()))
 
         requester.request(timeout=10.0)(received)
 
