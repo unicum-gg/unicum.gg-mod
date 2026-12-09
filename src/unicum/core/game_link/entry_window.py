@@ -49,6 +49,7 @@ NEVER = 'never'
 #: The model's properties, in the order they are added.
 _STATE = 0
 _BROWSER = 1
+_DONE = 2
 
 #: The panel's own units: what the page is written in, before the screen.
 PANEL_WIDE = 1006
@@ -100,7 +101,7 @@ def _model_class():
 
         def __init__(self, first):
             self._first = first
-            super(LinkWindowModel, self).__init__(properties=2, commands=1)
+            super(LinkWindowModel, self).__init__(properties=3, commands=1)
 
         def _initialize(self):
             super(LinkWindowModel, self)._initialize()
@@ -108,6 +109,8 @@ def _model_class():
             # The id of the browser the page is to draw, once there is one,
             # as a string because that is what the page reads everything as.
             self._addStringProperty('browser', '')
+            # What the link ended as, once it has: the page's third screen.
+            self._addStringProperty('done', '')
             self.onItemClick = self._addCommand('onItemClick')
 
     return LinkWindowModel
@@ -296,6 +299,43 @@ class EntryWindow(object):
         except Exception:
             _logger.debug('the browser would not take the focus', exc_info=True)
 
+    def finished(self, name):
+        """The account is linked: show the last screen, here, like the first.
+
+        The site has a page for this (`/connect/done`) and it is what every
+        browser but this one sees. Inside the window it would arrive wearing
+        its own header, under ours, saying the same two words -- so the
+        ending is drawn where the beginning was instead, from the same page,
+        in the same face.
+        """
+        model = self._model
+        if model is None:
+            return
+        try:
+            model._setString(_DONE, json.dumps({'name': name or ''}))
+            model._setString(_BROWSER, '')
+        except Exception:
+            _logger.exception('the link window would not show the last screen')
+            return
+        _logger.info('the link window is showing the last screen')
+
+    def _out(self, where):
+        """Open one of the last screen's two links in the player's browser.
+
+        Through `/connect/out` rather than at the destination: the site owns
+        where those go, this only has to say which one was pressed. Same
+        prefix the in-game browser's filter watches for, so the two agree.
+        """
+        try:
+            import BigWorld
+            from unicum.core import config
+            from unicum.core.game_link.in_game import OUT_PATH
+            BigWorld.wg_openWebBrowser('%s%s?to=%s' % (
+                config.API_BASE.rstrip('/'), OUT_PATH, where))
+            _logger.info('the last screen opened %s outside the game', where)
+        except Exception:
+            _logger.exception('the last screen could not open %s', where)
+
     def _on_item(self, args):
         item = args.get('item')
         if item == 'log':
@@ -308,6 +348,11 @@ class EntryWindow(object):
             _logger.info('the player read the link window and went on')
             # The window STAYS. It is the container for what comes next.
             self._go()
+        elif item in ('discord', 'support'):
+            self._out(item)
+        elif item == 'close':
+            _logger.info('the player is done and back in the garage')
+            self.close()
         elif item == 'cancel':
             # Out of the page and back to the first screen, which is the
             # only exit this flow has while the browser is on Wargaming's
@@ -388,6 +433,19 @@ def ask(link, done=None, twitch=False):
         return NEVER
     _OPEN.append(window)
     return ASKED
+
+
+def finished(name):
+    """Say on the open window that the account is linked.
+
+    Nothing happens if there is no window: a link made from somewhere else
+    (the garage card on a client that cannot draw this) has its own ending.
+    """
+    for window in _OPEN:
+        if window.alive():
+            window.finished(name)
+            return
+    _logger.info('the link landed with no window of ours to say so on')
 
 
 def forget():

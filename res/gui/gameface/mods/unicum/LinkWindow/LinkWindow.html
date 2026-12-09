@@ -285,6 +285,77 @@
                approximated: one hairline per 10px tile, where the first
                attempt here repeated every 5px along the gradient's axis and
                came out two to three times as dense. */
+            /* --- the last screen ------------------------------------
+               A third state of the same panel, after the entry screen and
+               the page. Same column, same face, the site's own words. */
+            .done { display: none; width: 640px; }
+
+            .panel.over .column,
+            .panel.over .web { display: none; }
+
+            .panel.over .done { display: block; }
+
+            .panel.over main { padding: 44px 59px; }
+
+            /* The verified mark, in the blue the site paints it in. */
+            .stamp {
+                display: flex;
+                align-items: center;
+                margin-bottom: 14px;
+                font-size: 13px;
+                font-weight: 500;
+                color: #3b9eff;
+            }
+
+            .crest {
+                width: 18px;
+                height: 16px;
+                margin-right: 8px;
+                flex: none;
+                background-size: 100% 100%;
+                background-repeat: no-repeat;
+            }
+
+            /* The two links out, as one card with a rule between them. */
+            .out {
+                margin-top: 28px;
+                border: 1px solid rgba(255, 255, 255, 0.06);
+                border-radius: 10px;
+                background-color: #1a1a1a;
+                overflow: hidden;
+            }
+
+            .out-row {
+                display: flex;
+                align-items: center;
+                padding: 16px 20px;
+                cursor: pointer;
+            }
+
+            .out-row + .out-row { border-top: 1px solid rgba(255, 255, 255, 0.06); }
+
+            .out-row:hover { background-color: #202020; }
+
+            .out-text { flex: 1; }
+
+            .out-label {
+                font-size: 15px;
+                font-weight: 600;
+                color: #f5f5f5;
+            }
+
+            .out-note { font-size: 13px; }
+
+            .out-arrow {
+                flex: none;
+                font-size: 15px;
+                color: #7f7f7f;
+            }
+
+            .out-row:hover .out-arrow { color: #f25322; }
+
+            .panel.over .cta-row { margin-top: 28px; }
+
             .hatch {
                 height: 32px;
                 flex: none;

@@ -83,10 +83,12 @@ class Insist(object):
 
     def _done(self, name, twitch):
         if name:
-            # Linked: nothing left to insist about, and nothing left to show.
+            # Linked. The window does not go: it carries the last screen, so
+            # the ending is read where the beginning was. The player closes
+            # it themselves, from the button on it.
             self._not_before = 0.0
             from unicum.core.game_link import entry_window
-            entry_window.forget()
+            entry_window.finished(name)
             return
         _logger.info('the link was not finished; asking again in %gs', _AFTER_A_MISS)
 

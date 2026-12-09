@@ -117,6 +117,63 @@ for (const [icon, text] of ASSURANCES) {
     line.appendChild(span);
 }
 
+// --- the last screen ------------------------------------------------------
+//
+// The site has a page for this (`/connect/done`) and that is what every
+// browser but this one sees. Inside the window it would arrive wearing its
+// own header, underneath ours, saying the same two words. So the ending is
+// drawn where the beginning was, from the same page, in the same face, with
+// the site's own words and its own verified crest.
+
+// The crest the site paints beside a verified account: its flat-top hexagon,
+// its blue, its white check. Rebuilt here from the same numbers rather than
+// approximated, because it is an identity mark and a near-miss reads as a
+// different badge.
+const CREST =
+    "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgODYuNiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJjIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjM2I5ZWZmIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMWY2ZmQ2Ii8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHBhdGggZD0iTTI1IDEuNSBMNzUgMS41IEw5OSA0My4zIEw3NSA4NS4xIEwyNSA4NS4xIEwxIDQzLjMgWiIgZmlsbD0idXJsKCNjKSIgc3Ryb2tlPSIjMWY2ZmQ2IiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMjYgMyBINzQiIHN0cm9rZT0icmdiYSgyNTUsMjU1LDI1NSwuMzUpIiBzdHJva2Utd2lkdGg9IjMiIGZpbGw9Im5vbmUiLz48cGF0aCBkPSJNMzEgNDQgTDQ0IDU4IEw3MCAyOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjkiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg==";
+
+const done = div("done", main);
+
+const stamp = div("stamp", done);
+div("crest", stamp).style.backgroundImage = `url("${CREST}")`;
+const stampText = document.createElement("span");
+stampText.textContent = "Verified account";
+stamp.appendChild(stampText);
+
+const doneTitle = document.createElement("h1");
+done.appendChild(doneTitle);
+
+const doneLead = document.createElement("p");
+doneLead.textContent =
+    "Your next battle is the first one that counts towards your page. What " +
+    "the mod reads can be turned off in its settings.";
+done.appendChild(doneLead);
+
+// Both open in the player's OWN browser: twitch.tv and the support page are
+// not on the list the game's browser will load, and the mod answers these
+// two by handing the address over rather than navigating here.
+const OUT = [
+    ["discord", "Join the Discord", "where this gets built, and where to ask"],
+    ["support", "Support the project",
+        "the mod is free, this is what keeps it that way"],
+];
+
+const outCard = div("out", done);
+for (const [where, label, note] of OUT) {
+    const row = div("out-row", outCard);
+    const text = div("out-text", row);
+    div("out-label", text).textContent = label;
+    div("out-note", text).textContent = note;
+    div("out-arrow", row).textContent = "→";
+    row.addEventListener("click", () => send(where));
+}
+
+const backToGarage = div("cta", div("cta-row", done));
+backToGarage.textContent = "Back to the garage";
+backToGarage.addEventListener("click", () => send("close"));
+
+div("note", done).textContent = "The two links above open in your own browser.";
+
 const cta = div("cta", div("cta-row", column));
 cta.textContent = "Continue with Wargaming";
 div("note", column).textContent = "The mod stays off until this is done.";
@@ -214,6 +271,36 @@ let drawn = 0;
 let tries = 0;
 const GIVE_UP = 40;
 
+let ended = "";
+
+function showDone(json) {
+    if (json === ended) {
+        return;
+    }
+    ended = json;
+    if (!json) {
+        panel.classList.remove("over");
+        return;
+    }
+    let name = "";
+    try {
+        name = JSON.parse(json).name || "";
+    } catch (error) {
+        say("the ending would not parse");
+    }
+    doneTitle.innerHTML = "";
+    const line = document.createElement("span");
+    line.appendChild(document.createTextNode("This client is"));
+    if (name) {
+        const who = document.createElement("span");
+        who.className = "who";
+        who.textContent = " " + name;
+        line.appendChild(who);
+    }
+    doneTitle.appendChild(line);
+    panel.classList.add("over");
+}
+
 function showBrowser(id, state) {
     if (id !== drawn) {
         drawn = id;
@@ -269,6 +356,7 @@ function tick() {
             say("the state would not parse");
         }
     }
+    showDone(current.done || "");
     if (state) {
         showBrowser(parseInt(current.browser, 10) || 0, state);
     }
