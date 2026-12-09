@@ -68,15 +68,26 @@ def game_link_url(api_base, region, secret, account_id):
     every navigation and not only the first. A page of ours can therefore
     only be reached as the destination of a redirect from a Wargaming
     address, and the only redirector they offer signs the player in on the
-    way. So the reassurance is read after their confirmation screen rather
-    than before it, and the page is written for that position: nothing is
-    linked until the player presses the button on it.
+    way.
+
+    It points at the callback itself rather than at a page. There WAS a page
+    here, `/connect/start`, which read "nothing is linked yet, press this" --
+    and it was the last web screen left in a flow the mod now draws itself,
+    arriving in the mod's own window wearing its own header underneath ours
+    and asking for a third consent after "Continue with Wargaming" and
+    Wargaming's own CONFIRM. The callback needs no session and no cookie
+    (that is why it exists), so Wargaming's redirect can land on it directly
+    and the window shows the ending the mod draws.
+
+    The page is NOT gone from the site and must not be: every version
+    already published points at it, and it still answers the endings the mod
+    cannot see.
 
     `account` is the Wargaming account the game is logged in with, which
     the site compares against the one Wargaming confirmed: a browser that
     answers for somebody else must not get this client linked to them.
     """
-    return '%s/connect/start?hash=%s&region=%s&account=%s' % (
+    return '%s/api/auth/callback/wargaming-game/%s?region=%s&account=%s' % (
         api_base.rstrip('/'), secret_hash(secret), region, account_id)
 
 def authorize_url(api, application_id, redirect_uri):

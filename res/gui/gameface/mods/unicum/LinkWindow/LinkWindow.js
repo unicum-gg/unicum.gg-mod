@@ -300,15 +300,28 @@ const GIVE_UP = 40;
 let ended = "";
 let doneOk = true;
 
-// The site's own words for a sign-in that did not happen, taken from
-// /connect/done and /connect/start so the two never drift. That page still
-// answers every ending this screen cannot know about -- a wrong account, a
-// client already taken -- and for the player's own browser it answers all of
-// them. This covers the one the mod CAN see: Wargaming cancelled.
-const REFUSED_TITLE = "That did not go through";
-const REFUSED_LEAD =
-    "Wargaming did not finish the sign-in, so there is nothing to link yet. " +
-    "Nothing was sent and nothing was changed.";
+// The site's own words for each ending that is not a link, taken from
+// /connect/done so the two cannot drift. The page still answers all of them
+// for the player's own browser, and for every version already published;
+// these are the ones that can reach THIS window.
+const REFUSALS = {
+    "error": [
+        "That did not go through",
+        "Wargaming did not finish the sign-in, so there is nothing to link " +
+            "yet. Nothing was sent and nothing was changed.",
+    ],
+    "wrong-account": [
+        "That is not the account you are playing",
+        "Wargaming answered for %s, and this game is signed in as someone " +
+            "else. Sign out on wargaming.net, or link from the account the " +
+            "game is on.",
+    ],
+    "taken": [
+        "This client is already linked",
+        "Another unicum.gg account already holds this client. Unlink it " +
+            "there first, then link this one.",
+    ],
+};
 
 function showDone(json) {
     if (json === ended) {
@@ -321,14 +334,17 @@ function showDone(json) {
         return;
     }
     let name = "";
+    let why = "error";
     doneOk = true;
     try {
         const state = JSON.parse(json);
         name = state.name || "";
+        why = state.state || "error";
         doneOk = state.ok !== false;
     } catch (error) {
         say("the ending would not parse");
     }
+    const refusal = REFUSALS[why] || REFUSALS.error;
 
     doneTitle.innerHTML = "";
     const line = document.createElement("span");
@@ -341,14 +357,14 @@ function showDone(json) {
             line.appendChild(who);
         }
     } else {
-        line.appendChild(document.createTextNode(REFUSED_TITLE));
+        line.appendChild(document.createTextNode(refusal[0]));
     }
     doneTitle.appendChild(line);
 
     doneLead.textContent = doneOk
         ? "Your next battle is the first one that counts towards your page. " +
           "What the mod reads can be turned off in its settings."
-        : REFUSED_LEAD;
+        : refusal[1].replace("%s", name || "another player");
     backToGarage.textContent = doneOk ? "Back to the garage" : "Try again";
     doneNote.textContent = doneOk
         ? "The two links above open in your own browser."

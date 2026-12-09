@@ -87,18 +87,75 @@ TITLE = 'unicum.gg'
 #: can open it.
 OUT_PATH = '/connect/out'
 
-#: Where Wargaming sends the browser back to, which is a page of ours and
-#: the only address of ours it may be sent to (`proof.game_link_url`).
-START_PATH = '/connect/start'
+#: Where the link ends up when it did not work. Wargaming sends the browser
+#: to the site's game callback (`proof.game_link_url`); refused, that callback
+#: redirects here with a state saying which way it failed.
+DONE_PATH = '/connect/done'
+
+#: The one of those states the mod has a screen for: Wargaming did not finish
+#: the sign-in, so nothing was sent and nothing changed. The others
+#: (`wrong-account`, `taken`) are left to the site, which explains each one
+#: properly and which the mod would only be able to answer vaguely.
 
 
-def _signed_in(url):
-    """Whether Wargaming actually signed the player in on the way here.
+#: The endings the mod has a screen for. `linked` is deliberately NOT one of
+#: them: a success is not taken from an address, it is taken from the site
+#: answering that the account is really linked, which the polling does within
+#: a tick of landing here.
+#:
+#: `twitch` is not one either, and cannot be: a link that chains to Twitch
+#: never opens the game's browser at all (`attempt.start`), because twitch.tv
+#: is not an address this browser will load.
+REFUSALS = ('error', 'wrong-account', 'taken')
 
-    The same test the page itself makes: a token, and a status that says so.
-    Cancelled, or refused, the browser still arrives here, with neither.
+
+def _refusal(url):
+    """Which refusal this address carries, or None.
+
+    Written as "which refusal is it" rather than "did it succeed", and that
+    is the whole of it. The first attempt asked for a token and a status
+    that said ok, and treated everything else as a refusal -- which caught a
+    REAL sign-in on its way through and left the player pressing CONFIRM to
+    no effect. The one thing this must never do is stand in front of a link
+    that worked, so anything it does not recognise goes to the site.
     """
-    return 'status=ok' in url and 'access_token=' in url
+    for state in REFUSALS:
+        if 'state=' + state in url:
+            return state
+    return None
+
+
+def _named(url):
+    """The nickname the site put in the address, bounded, or ''.
+
+    Only `wrong-account` carries one, and it is Wargaming's answer for
+    somebody else: shown so the player can see WHICH account answered.
+    """
+    import re
+    found = re.search(r'[?&]name=([^&#]{1,32})(?:&|$)', url)
+    if not found:
+        return ''
+    try:
+        from urllib import unquote
+        name = unquote(found.group(1))
+    except Exception:
+        name = found.group(1)
+    return name if re.match(r'^[\w\-. ]{1,32}$', name) else ''
+
+
+def _without_token(url):
+    """The address with the token taken out, for the log.
+
+    `access_token` is a credential. It belongs in the client's browser and in
+    nothing we write to a file that players post in support threads.
+    """
+    out = []
+    for part in url.split('&'):
+        if part.split('=', 1)[0].endswith('access_token'):
+            out.append(part.split('=', 1)[0] + '=<token>')
+        else:
+            out.append(part)
+    return '&'.join(out)
 
 
 #: The one of them that is not a link out but a door. The page ends on
@@ -313,13 +370,17 @@ class Window(object):
             return
         ours = self._home + OUT_PATH
         door = self._home + CLOSE
-        start = self._home + START_PATH
+        ending = self._home + DONE_PATH
 
         def filter_link(url, tags):
             try:
                 if not isinstance(url, basestring):
                     return BrowserFilterResult()
-                if self._failed is not None and url.startswith(start)                         and not _signed_in(url):
+                if url.startswith(self._home):
+                    _logger.info('linking: the browser went to %s',
+                                 _without_token(url))
+                refusal = _refusal(url) if url.startswith(ending) else None
+                if self._failed is not None and refusal is not None:
                     # Wargaming was cancelled, or would not finish. The site
                     # has a page that says so, and it is a good one, but it
                     # arrives wearing its own header under ours and the mod
@@ -327,8 +388,10 @@ class Window(object):
                     # question. So the navigation is stopped and the window
                     # draws the ending itself, as it does for a success.
                     import BigWorld
-                    _logger.info('linking: Wargaming did not sign the player in')
-                    BigWorld.callback(0.0, self._failed)
+                    _logger.info('linking: the link ended as %r', refusal)
+                    name = _named(url)
+                    BigWorld.callback(
+                        0.0, lambda: self._failed(refusal, name))
                     return BrowserFilterResult(stopNavigation=True)
                 if url.startswith(ours):
                     import BigWorld

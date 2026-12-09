@@ -331,13 +331,18 @@ class EntryWindow(object):
             return
         _logger.info('the link window is showing the last screen')
 
-    def failed(self):
-        """Wargaming did not sign the player in, so say so here too.
+    def failed(self, state='error', name=''):
+        """An ending that is not a link, said here rather than on a page.
 
-        The site has a page for this and it is a good one, but it arrives
-        wearing its own header under ours, and the mod is the one that should
-        be answering: it asked the question. The ending is drawn where the
-        beginning was, whichever ending it is.
+        The site has a page for every one of these and it is a good one, but
+        in this window it arrives wearing its own header under ours, and the
+        mod is the one that should be answering: it asked the question.
+
+        `state` is the site's own word for what happened -- `error`,
+        `wrong-account`, `taken` -- and the page says it in the site's own
+        sentence. A success is NOT one of these: it is never taken from an
+        address, only from the site answering that the account is really
+        linked.
         """
         model = self._model
         if model is None:
@@ -349,12 +354,13 @@ class EntryWindow(object):
             # the browser back, so this must come before the state below.
             attempt.cancel()
         try:
-            model._setString(_DONE, json.dumps({'ok': False, 'name': ''}))
+            model._setString(_DONE, json.dumps(
+                {'ok': False, 'state': state, 'name': name or ''}))
             model._setString(_BROWSER, '')
         except Exception:
             _logger.exception('the link window would not show the refusal')
             return
-        _logger.info('the link window is showing the refusal')
+        _logger.info('the link window is showing %r', state)
 
     def _out(self, where):
         """Open one of the last screen's two links in the player's browser.
@@ -483,11 +489,11 @@ def ask(link, done=None, twitch=False):
     return ASKED
 
 
-def refused():
-    """Say on the open window that Wargaming did not sign the player in."""
+def refused(state='error', name=''):
+    """Say on the open window that the link ended without linking."""
     for window in _OPEN:
         if window.alive():
-            window.failed()
+            window.failed(state, name)
             return
     _logger.info('the sign-in was refused with no window of ours to say so on')
 

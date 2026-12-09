@@ -923,11 +923,10 @@ def check_in_game_link():
     opens on a refusal. The game's web token is theirs too: it goes to their
     sign-in as their own query parameter, and must appear nowhere in what we
     ask them to send us. And the address they send the browser back to is
-    `/connect/start`, a page of ours, NOT the site's ordinary sign-in: that
-    one would start a second sign-in, and Wargaming's single-use notification
-    cookie is already spent by then, so the player would be asked to confirm
-    twice for one click. From `/connect/start` a single press reaches the
-    site's game callback, which is what links.
+    the site's own GAME callback, NOT its ordinary sign-in: that one would
+    start a second sign-in, and Wargaming's single-use notification cookie is
+    already spent by then, so the player would be asked to confirm twice for
+    one click.
     """
     from urlparse import parse_qs, urlsplit
 
@@ -937,9 +936,9 @@ def check_in_game_link():
 
     secret = new_secret()
     back = game_link_url('https://unicum.gg/', 'eu', secret, '554095149')
-    check("the game's browser is sent back to a page of ours, not to a callback",
-          back == 'https://unicum.gg/connect/start?hash=%s'
-                  '&region=eu&account=554095149' % secret_hash(secret))
+    check("the game's browser is sent back to the callback that links",
+          back == 'https://unicum.gg/api/auth/callback/wargaming-game/%s'
+                  '?region=eu&account=554095149' % secret_hash(secret))
     check('which carries the hash of the secret, never the secret',
           secret not in back and secret_hash(secret) in back)
 
