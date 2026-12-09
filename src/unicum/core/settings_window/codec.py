@@ -100,8 +100,8 @@ def apply_window(raw, settings, link, room_choices=None):
     # tick itself back with no word to the player about why.
     if isinstance(hidden, bool) and link is not None and hidden != link.loadouts_hidden:
         if hidden and not link.supporter:
-            from unicum.core.settings_window.labels import supporter_notice
-            supporter_notice()
+            from unicum.core.settings_window.labels import supporter_dialog
+            supporter_dialog()
         else:
             link.hide_loadouts(hidden)
     battles_hidden = raw.get(HIDE_BATTLES_VAR)

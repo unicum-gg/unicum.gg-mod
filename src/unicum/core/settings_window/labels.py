@@ -287,13 +287,64 @@ _MODES_TOOLTIP = ('{HEADER}Whose stats, per mode{/HEADER}{BODY}Enemies only or N
 _TAB_TOOLTIP = ('{HEADER}Tab screen{/HEADER}{BODY}Press Tab first, then Alt: Alt then Tab switches windows. The '
                 'random battles\' Tab screen shows no ratings either way.{/BODY}')
 
-def supporter_notice():
-    """Say why the loadouts box did not take, where the player is looking."""
-    from gui import SystemMessages
-    SystemMessages.pushMessage(
-        'unicum.gg: taking your loadouts off your page is part of supporting '
-        'the project. Everything the mod does stays free either way.',
-        type=SystemMessages.SM_TYPE.Warning)
+SUPPORTER_TITLE = 'Hide my loadouts'
+
+SUPPORTER_MESSAGE = (
+    'Taking your loadouts off your page is part of supporting unicum.gg. '
+    'Everything the mod does stays free either way: the ratings, the flags, '
+    'the markers, and sending your own battles and loadouts to your page. '
+    'This switch only decides whether the page that names you shows the '
+    'builds.')
+
+
+def supporter_dialog():
+    """Say why the loadouts box did not take, in front of the player.
+
+    A dialog rather than a garage notification, and the difference is the
+    whole point: the box is ticked INSIDE the settings window, where a
+    message pushed behind it is read minutes later, by which time nobody
+    knows what it is answering.
+
+    Falls back to the notification if the client will not give us a dialog:
+    this is an explanation, and an explanation that raises is worse than a
+    plainer one.
+    """
+    try:
+        from gui import DialogsInterface
+        from gui.Scaleform.daapi.view.dialogs import (ConfirmDialogButtons,
+                                                      SimpleDialogMeta)
+    except ImportError:
+        return _supporter_message()
+
+    def answered(confirmed):
+        if not confirmed:
+            return
+        try:
+            from unicum.core import tank_button
+            tank_button.open_url(tank_button.support_url('settings-loadouts'))
+        except Exception:
+            _logger.exception('the support page would not open')
+
+    try:
+        DialogsInterface.showDialog(
+            SimpleDialogMeta(SUPPORTER_TITLE, SUPPORTER_MESSAGE,
+                             ConfirmDialogButtons('Support unicum.gg', 'Close')),
+            answered)
+    except Exception:
+        _logger.exception('the supporter dialog would not open')
+        _supporter_message()
+
+
+def _supporter_message():
+    """The same thing said in the garage, when there is no dialog to be had."""
+    try:
+        from gui import SystemMessages
+        SystemMessages.pushMessage(
+            'unicum.gg: taking your loadouts off your page is part of '
+            'supporting the project. Everything the mod does stays free '
+            'either way.', type=SystemMessages.SM_TYPE.Warning)
+    except Exception:
+        _logger.exception('the supporter notice would not show')
 
 
 def linked_notice(name, twitch):
