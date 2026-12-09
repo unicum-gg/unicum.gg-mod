@@ -25,6 +25,13 @@ _EVERY = 5.0
 #: coming back to the garage puts the question in front of them again.
 _AFTER_A_MISS = 120.0
 
+#: How long a garage that has not finished drawing itself is given before the
+#: browser is opened without the screen. The window hangs off the client's
+#: main window, which the garage has within a second or two of the account
+#: landing; a client that still has none after this is one that never will,
+#: and a player on it must still be able to link.
+_PATIENCE = 60.0
+
 
 class Insist(object):
 
@@ -32,6 +39,7 @@ class Insist(object):
         self._session = session
         self._link = link
         self._not_before = 0.0
+        self._waiting_since = None
 
     def install(self):
         from unicum.core.game_link import entry_window
@@ -51,10 +59,27 @@ class Insist(object):
         except Exception:
             _logger.exception('the link could not be offered')
             return
-        self._not_before = time.time() + _AFTER_A_MISS
-        _logger.info('no account behind this client, opening the link')
         from unicum.core.game_link import entry_window
-        entry_window.ask(self._link, self._done, twitch=False)
+        outcome = entry_window.ask(self._link, self._done, twitch=False)
+        if outcome == entry_window.NOT_YET:
+            # The garage is not ready this second. Do NOT spend the attempt on
+            # it: the next tick is five seconds away and the window costs
+            # nothing to try again. Measured on 2026-12-09: spending it here
+            # sent the player to Wargaming having read nothing.
+            if self._waiting_since is None:
+                self._waiting_since = time.time()
+                _logger.info('no account behind this client; waiting for the '
+                             'garage to be ready for the link window')
+            elif time.time() - self._waiting_since > _PATIENCE:
+                self._waiting_since = None
+                self._not_before = time.time() + _AFTER_A_MISS
+                _logger.info('the garage never got a main window; opening the '
+                             'link without the window')
+                self._link.connect(self._done, twitch=False)
+            return
+        self._waiting_since = None
+        self._not_before = time.time() + _AFTER_A_MISS
+        _logger.info('no account behind this client, the link is open (%s)', outcome)
 
     def _done(self, name, twitch):
         if name:

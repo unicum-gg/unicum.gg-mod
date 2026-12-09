@@ -38,6 +38,14 @@ PORTALS = {
     'asia': 'asia.wargaming.net',
 }
 
+#: What an ask came to. The middle one is the whole reason these are not a
+#: boolean: a garage that has not finished drawing itself is not a client that
+#: cannot draw our window, and spending the attempt on it sent the player
+#: straight to Wargaming without ever reading the screen.
+ASKED = 'asked'
+NOT_YET = 'not-yet'
+NEVER = 'never'
+
 
 def _model_class():
     from frameworks.wulf import ViewModel
@@ -62,12 +70,24 @@ def _window_class():
     from gui.impl.pub import WindowImpl
 
     class LinkWindow(WindowImpl):
+        """The whole screen, and on purpose.
+
+        A sized window gets the client's own frame around it: an olive
+        caption bar with a close cross in the corner, which is the one
+        control this screen must not have. WINDOW_FULLSCREEN is the client's
+        own answer for a view that owns the screen (its achievements catalog
+        and prebattle screens are built this way), and it hands the page the
+        whole area with no frame at all. The panel the player reads is 1006
+        wide and drawn by the page itself, over a backdrop that is ours too,
+        so the dimming and the centring stop being the engine's to get right.
+        """
         __slots__ = ()
 
         def __init__(self, content, parent, layer):
-            super(LinkWindow, self).__init__(WindowFlags.WINDOW, content=content,
-                                             layer=layer, parent=parent,
-                                             name='unicumLinkWindow')
+            super(LinkWindow, self).__init__(
+                WindowFlags.WINDOW | WindowFlags.WINDOW_FULLSCREEN,
+                content=content, layer=layer, parent=parent,
+                name='unicumLinkWindow')
 
         def _onReady(self):
             self.show(False)
@@ -76,14 +96,20 @@ def _window_class():
 
 
 def _main_window():
+    """The client's main window once loaded, or None.
+
+    Through the windows manager, which is the path the Twitch window has been
+    using in the shipped mod for months. The app loader's `mainWindow` was
+    tried first and read None on a garage that was plainly up (measured
+    2026-12-09, 01:58:29), so it is not the same thing.
+    """
     from frameworks.wulf import WindowStatus
     from helpers import dependency
-    from skeletons.gui.app_loader import IAppLoader
-    app = dependency.instance(IAppLoader).getApp()
-    window = getattr(app, 'mainWindow', None) if app is not None else None
-    if window is None or window.windowStatus != WindowStatus.LOADED:
+    from skeletons.gui.impl import IGuiLoader
+    main = dependency.instance(IGuiLoader).windowsManager.getMainWindow()
+    if main is None or main.proxy is None or main.windowStatus != WindowStatus.LOADED:
         return None
-    return window
+    return main
 
 
 class EntryWindow(object):
@@ -97,16 +123,16 @@ class EntryWindow(object):
         self._model = None
 
     def open(self):
-        """Draw it, and say whether it could be drawn at all."""
+        """Draw it, and say whether it could be drawn: ASKED, NOT_YET or NEVER."""
         layout = layout_id(LAYOUT)
         if layout is None:
             _logger.info('%s has no layout id in this client yet; there is a '
                          'link window after the next client start', FEATURE)
-            return False
+            return NEVER
         main = _main_window()
         if main is None:
-            _logger.info('no main window to hang the link window on')
-            return False
+            _logger.debug('the garage has no main window yet; the link window waits')
+            return NOT_YET
         try:
             from frameworks.wulf import ViewFlags, ViewSettings, WindowLayer
             from gui.impl.pub import ViewImpl
@@ -120,16 +146,33 @@ class EntryWindow(object):
         except Exception:
             _logger.exception('the link window would not open')
             self.close()
-            return False
+            return NEVER
         _logger.info('the link window is open')
-        return True
+        return ASKED
 
     def _state(self):
         return json.dumps({
             'name': self._account_name(),
             'portal': PORTALS.get(self._region, PORTALS['eu']),
             'logo': self._logo(),
+            'screen': self._screen(),
         })
+
+    @staticmethod
+    def _screen():
+        """The screen in pixels, which the page cannot read for itself.
+
+        It sizes its own canvas from this, and scales the panel with it: the
+        client's interface grows with the resolution and a page of ours that
+        did not would read as small print on a 1440p screen.
+        """
+        try:
+            import GUI
+            width, height = GUI.screenResolution()
+            return [int(width), int(height)]
+        except Exception:
+            _logger.debug('the link window goes without a screen size', exc_info=True)
+            return [1920, 1080]
 
     def _account_name(self):
         """The nickname the GAME is logged in with, so the player can see
@@ -181,10 +224,12 @@ _OPEN = []
 def ask(link, done=None, twitch=False):
     """Show the screen, and link once the player has read it.
 
-    A client that cannot draw the window links anyway. The layout id only
-    exists after a client start that saw `gui/gen_resources/unicum.json`, so
-    the first run after an install has none, and a player who installed the
-    mod an hour ago should not be the one who cannot link.
+    Answers ASKED, NOT_YET or NEVER. A client that can never draw the window
+    links anyway: the layout id only exists after a client start that saw
+    `gui/gen_resources/unicum.json`, so the first run after an install has
+    none, and a player who installed the mod an hour ago should not be the one
+    who cannot link. NOT_YET is not that case and must not be read as it: the
+    caller is meant to come back a moment later.
     """
     from unicum.core import config
 
@@ -192,15 +237,20 @@ def ask(link, done=None, twitch=False):
         del _OPEN[:]
         link.connect(done, twitch=twitch)
 
-    for window in _OPEN:
-        window.close()
-    del _OPEN[:]
     window = EntryWindow(link, config.REGION, go)
-    if not window.open():
+    outcome = window.open()
+    if outcome == NOT_YET:
+        window.close()
+        return NOT_YET
+    for open_window in _OPEN:
+        open_window.close()
+    del _OPEN[:]
+    if outcome != ASKED:
         _logger.info('no link window on this client, opening the browser straight away')
         link.connect(done, twitch=twitch)
-        return
+        return NEVER
     _OPEN.append(window)
+    return ASKED
 
 
 def forget():
