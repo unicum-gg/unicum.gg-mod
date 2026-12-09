@@ -57,8 +57,9 @@ class AccountCard(object):
         }})
 
     def _connect(self):
+        from unicum.core.game_link import entry_window
         from unicum.core.settings_window.labels import linked_notice
-        self._link.connect(linked_notice, twitch=False)
+        entry_window.ask(self._link, linked_notice, twitch=False)
 
     def on_item(self, args):
         item = args.get('item')

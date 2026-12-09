@@ -16,5 +16,14 @@
             "impl": "gameface"
         },
         "id": "R.mods.unicum.TwitchWindow.views.UnicumTwitchWindow"
+    },
+    {
+        "type": "Layout",
+        "path": "coui://gui/gameface/mods/unicum/LinkWindow/LinkWindow.html",
+        "parameters": {
+            "entrance": "UnicumLinkWindow",
+            "impl": "gameface"
+        },
+        "id": "R.mods.unicum.LinkWindow.views.UnicumLinkWindow"
     }
 ]

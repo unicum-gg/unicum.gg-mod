@@ -34,7 +34,9 @@ class Insist(object):
         self._not_before = 0.0
 
     def install(self):
+        from unicum.core.game_link import entry_window
         self._session.repeat(_EVERY, self._tick)
+        self._session.on_close(entry_window.forget)
         _logger.info('installed')
 
     def _tick(self):
@@ -51,7 +53,8 @@ class Insist(object):
             return
         self._not_before = time.time() + _AFTER_A_MISS
         _logger.info('no account behind this client, opening the link')
-        self._link.connect(self._done, twitch=False)
+        from unicum.core.game_link import entry_window
+        entry_window.ask(self._link, self._done, twitch=False)
 
     def _done(self, name, twitch):
         if name:

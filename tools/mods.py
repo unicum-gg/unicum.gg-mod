@@ -321,6 +321,10 @@ SHIPS = {
         # player never pays for the entries they do not use.
         'res/gui/gen_resources/unicum.json',
         'res/gui/gameface/mods/unicum/TankButton',
+        # The screen a player reads before the link opens, which is a
+        # window of the game's own UI because the client's browser
+        # takes nothing of ours (core/game_link/entry_window.py).
+        'res/gui/gameface/mods/unicum/LinkWindow',
         'build/icon/unicum.png',
         'build/icon/tankButton',
     ),

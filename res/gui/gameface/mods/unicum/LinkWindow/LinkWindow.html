@@ -1,0 +1,196 @@
+<!doctype html>
+<html>
+    <head>
+        <meta charset="UTF-8" />
+        <title>unicum.gg account link</title>
+        <style>
+            /* The page is the window. Gameface does not size a window from
+               its content, so LinkWindow.js reports the size once laid out;
+               until then the body has to have one of its own or the page is
+               clipped to nothing. */
+            html, body {
+                width: 1006px;
+                height: 820px;
+                margin: 0;
+                padding: 0;
+                overflow: hidden;
+            }
+
+            /* The site's own, measured in a browser rather than chosen here:
+               the window that opens one click later shows unicum.gg's real
+               pages, and the two have to be the same product. Background
+               #161616, text #f5f5f5 over #7f7f7f, rules at 6 per cent white,
+               the brand flat at #f25322 with 8px of radius and no glow.
+
+               The typeface is the client's, not the site's. Figtree would
+               have to ship inside the mod to be had here, and a screen drawn
+               inside the garage reads as part of the game. */
+            body {
+                background-color: #161616;
+                color: #7f7f7f;
+                font-family: PFDINMax, sans-serif;
+                font-size: 15px;
+                line-height: 1.6;
+                position: relative;
+                display: flex;
+                flex-direction: column;
+            }
+
+            /* The grid the site rules its pages with: two uprights the whole
+               height, crossbars the whole width, crossing rather than boxing
+               the content in. */
+            .rule {
+                position: absolute;
+                top: 0;
+                bottom: 0;
+                width: 1px;
+                background-color: rgba(255, 255, 255, 0.06);
+            }
+
+            .rule-left { left: 32px; }
+            .rule-right { right: 32px; }
+
+            .bar {
+                height: 56px;
+                flex: none;
+                display: flex;
+                align-items: center;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+                padding: 0 59px;
+            }
+
+            .mark {
+                width: 22px;
+                height: 22px;
+                background-size: contain;
+                background-repeat: no-repeat;
+                background-position: center;
+            }
+
+            .wordmark {
+                margin-left: 10px;
+                font-size: 16px;
+                font-weight: bold;
+                color: #f5f5f5;
+            }
+
+            .where {
+                margin-left: auto;
+                font-size: 13px;
+            }
+
+            main {
+                flex: 1;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 40px 59px;
+            }
+
+            .column { width: 640px; }
+
+            h1 {
+                font-size: 30px;
+                line-height: 36px;
+                font-weight: bold;
+                color: #f5f5f5;
+                margin: 0 0 12px 0;
+            }
+
+            .who { color: #f25322; }
+
+            p { margin: 0; max-width: 540px; }
+
+            .hr {
+                height: 1px;
+                background-color: rgba(255, 255, 255, 0.06);
+                margin: 26px 0;
+            }
+
+            .host {
+                display: inline-flex;
+                align-items: center;
+                border: 1px solid rgba(255, 255, 255, 0.06);
+                background-color: #1a1a1a;
+                border-radius: 8px;
+                padding: 7px 12px;
+                font-size: 13px;
+                color: #c9c9c9;
+                margin-bottom: 18px;
+            }
+
+            .dot {
+                width: 6px;
+                height: 6px;
+                border-radius: 3px;
+                background-color: #f25322;
+                margin-right: 8px;
+            }
+
+            .host b { color: #f5f5f5; }
+
+            .card {
+                border: 1px solid rgba(255, 255, 255, 0.06);
+                border-radius: 10px;
+                background-color: #1a1a1a;
+                padding: 15px 17px;
+            }
+
+            .line {
+                display: flex;
+                font-size: 12.5px;
+                line-height: 1.55;
+                margin-bottom: 11px;
+            }
+
+            .line:last-child { margin-bottom: 0; }
+
+            .bullet {
+                width: 4px;
+                height: 4px;
+                border-radius: 2px;
+                background-color: #5a5a5a;
+                margin: 7px 10px 0 0;
+                flex: none;
+            }
+
+            .line b { color: #d4d4d4; }
+
+            /* The site's primary button, which is fumadocs': 8px of padding,
+               8px of radius, 14px medium, and a hover that only lightens. */
+            .cta {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                margin-top: 24px;
+                background-color: #f25322;
+                color: #ffffff;
+                font-size: 14px;
+                font-weight: 500;
+                border-radius: 8px;
+                padding: 9px 16px;
+                cursor: pointer;
+            }
+
+            .cta:hover { background-color: rgba(242, 83, 34, 0.8); }
+
+            .note {
+                font-size: 13px;
+                color: #5f5f5f;
+                margin-top: 12px;
+            }
+
+            .hatch {
+                height: 32px;
+                flex: none;
+                border-top: 1px solid rgba(255, 255, 255, 0.06);
+                background-image: repeating-linear-gradient(315deg,
+                    rgba(255, 255, 255, 0.05) 0px, rgba(255, 255, 255, 0.05) 1px,
+                    rgba(0, 0, 0, 0) 1px, rgba(0, 0, 0, 0) 5px);
+            }
+        </style>
+    </head>
+    <body>
+        <script type="module" src="LinkWindow.js"></script>
+    </body>
+</html>
