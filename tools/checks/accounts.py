@@ -1037,8 +1037,14 @@ def check_link_window_door():
           and 'BigWorld.wg_openWebBrowser(url)' in source)
     check('the window is taken away on the next tick, not inside the answer',
           'BigWorld.callback(0.0, self.close)' in source)
-    check('and the navigation is stopped either way',
-          source.count('BrowserFilterResult(stopNavigation=True)') == 1)
+    # Twice, and each one is a different reason to stand in the way.
+    # One covers the door and the links out, which share a return. The other
+    # is the refusal: an ending the site would otherwise draw, under a second
+    # header, in a window the mod is already answering in. Anything else must
+    # be let through -- a filter that stops a navigation it does not
+    # recognise is how CONFIRM came to do nothing for an hour on 2026-12-09.
+    check('and the navigation is stopped for the door, the links and a refusal',
+          source.count('BrowserFilterResult(stopNavigation=True)') == 2)
 
     # Neither way out of the window is a parameter of `load`, so both are
     # answered through the client's own hooks. What follows are the ways that
