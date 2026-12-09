@@ -107,11 +107,19 @@ const PHONE_ICON =
 const GITHUB_ICON =
     "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNTYgMjU2IiBmaWxsPSIjN2Y3ZjdmIj48cGF0aCBkPSJNMjEyLjYyLDc1LjE3QTYzLjcsNjMuNywwLDAsMCwyMDYuMzksMjYsMTIsMTIsMCwwLDAsMTk2LDIwYTYzLjcxLDYzLjcxLDAsMCwwLTUwLDI0SDEyNkE2My43MSw2My43MSwwLDAsMCw3NiwyMGExMiwxMiwwLDAsMC0xMC4zOSw2LDYzLjcsNjMuNywwLDAsMC02LjIzLDQ5LjE3QTYxLjUsNjEuNSwwLDAsMCw1MiwxMDR2OGE2MC4xLDYwLjEsMCwwLDAsNDUuNzYsNTguMjhBNDMuNjYsNDMuNjYsMCwwLDAsOTIsMTkydjRINzZhMjAsMjAsMCwwLDEtMjAtMjAsNDQuMDUsNDQuMDUsMCwwLDAtNDQtNDQsMTIsMTIsMCwwLDAsMCwyNCwyMCwyMCwwLDAsMSwyMCwyMCw0NC4wNSw0NC4wNSwwLDAsMCw0NCw0NEg5MnYxMmExMiwxMiwwLDAsMCwyNCwwVjE5MmEyMCwyMCwwLDAsMSw0MCwwdjQwYTEyLDEyLDAsMCwwLDI0LDBWMTkyYTQzLjY2LDQzLjY2LDAsMCwwLTUuNzYtMjEuNzJBNjAuMSw2MC4xLDAsMCwwLDIyMCwxMTJ2LThBNjEuNSw2MS41LDAsMCwwLDIxMi42Miw3NS4xN1pNMTk2LDExMmEzNiwzNiwwLDAsMS0zNiwzNkgxMTJhMzYsMzYsMCwwLDEtMzYtMzZ2LThhMzcuODcsMzcuODcsMCwwLDEsNi4xMy0yMC4xMiwxMS42NSwxMS42NSwwLDAsMCwxLjU4LTExLjQ5LDM5LjksMzkuOSwwLDAsMS0uNC0yNy43MiwzOS44NywzOS44NywwLDAsMSwyNi40MSwxNy44QTEyLDEyLDAsMCwwLDExOS44Miw2OGgzMi4zNWExMiwxMiwwLDAsMCwxMC4xMS01LjUzLDM5Ljg0LDM5Ljg0LDAsMCwxLDI2LjQxLTE3LjgsMzkuOSwzOS45LDAsMCwxLS40LDI3LjcyLDEyLDEyLDAsMCwwLDEuNjEsMTEuNTNBMzcuODUsMzcuODUsMCwwLDEsMTk2LDEwNFoiLz48L3N2Zz4=";
 
+const UPLOAD_ICON =
+    "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNTYgMjU2IiBmaWxsPSIjN2Y3ZjdmIj48cGF0aCBkPSJNMjIwLDE2NHY0MGEyMCwyMCwwLDAsMS0yMCwyMEg1NmEyMCwyMCwwLDAsMS0yMC0yMFYxNjRhMTIsMTIsMCwwLDEsMjQsMHYzNkgxOTZWMTY0YTEyLDEyLDAsMCwxLDI0LDBaTTg0LjQ5LDEwMC40OSwxMTYsNjl2NzVhMTIsMTIsMCwwLDAsMjQsMFY2OWwzMS41MSwzMS41MmExMiwxMiwwLDAsMCwxNy0xN2wtNTItNTJhMTIsMTIsMCwwLDAtMTcsMGwtNTIsNTJhMTIsMTIsMCwwLDAsMTcsMTdaIi8+PC9zdmc+";
+
 // What a player worried about their account needs before clicking, and
-// nothing they cannot check themselves. The first, second and fourth are the
+// nothing they cannot check themselves. The first, second and fifth are the
 // site's own login modal word for word; the third is the one line on
 // Wargaming's confirmation screen that reads as a reason to back out, and
 // here they meet it seconds later rather than in another browser.
+//
+// The fourth is the other direction, and it is here because Wargaming's
+// review of the mods asked for it in those words: what this client sends,
+// and when. It is the same text as the hub listing and the settings
+// tooltips, so a player who reads it twice reads it the same.
 const ASSURANCES = [
     [SHIELD_ICON,
         "You sign in on Wargaming's own page, not here. Your password is " +
@@ -125,6 +133,12 @@ const ASSURANCES = [
         "Wargaming's own confirmation screen lists a phone number. All it " +
         "tells us is whether one is linked to your account, never the " +
         "number itself, whatever their wording suggests."],
+    [UPLOAD_ICON,
+        "What goes the other way is your own play: each battle's result and " +
+        "its replay file, sent once the battle is over and you are back in " +
+        "the garage, and how your vehicles are set up, read in the garage. " +
+        "Nothing is sent while you are in a battle, and each of the three " +
+        "has its own box in the mod's settings."],
     [GITHUB_ICON,
         "unicum.gg is open source, and the code that does this is the first " +
         "thing to read before trusting it."],

@@ -35,7 +35,8 @@ It starts on **Last one I picked**, the mod as it has always been. Pin an order 
 **What it sends**
 
 - Nothing. It opens no connection and contains no network code at all. The only things it writes anywhere are one small local file holding the name of the order you picked, and your settings.
-- The unicum.gg core ships inside this archive and is not optional. The core does send the battles this client plays, your vehicle setups and the replay file the client already wrote, which is what puts them on your unicum.gg page.
+- The unicum.gg core ships inside this archive and is not optional. The core does send the battles this client plays, your vehicle setups and the replay file the client already wrote, which is what puts them on your unicum.gg page. When: a battle's result and its replay file once the battle is over and you are back in the garage, your tank setups while you are in the garage, and nothing at all while you are in a battle.
+- None of that happens until you link an account, which the mod offers once per sign-in and which you can close: the labels, the ratings and the flags work without it. Once linked, each of the three has its own box in the mod's settings, under What this mod sends, kept per account and not per computer.
 
 **Fair play**
 

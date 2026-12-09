@@ -46,6 +46,8 @@ Every player's rating and the languages their clan speaks, from unicum.gg, on th
 - Only if you ask for figures on the tank: account id and vehicle id pairs, with the mode being played.
 - Nothing else. Answers are cached on your disk for a week so a game start draws before the network answers.
 - Setting a screen to "Nothing", or a mode to "Nobody", stops that screen asking at all.
+- The unicum.gg core ships inside this archive and is not optional. The core sends the battles this client plays, your vehicle setups and the replay file the client already wrote, which is what puts them on your unicum.gg page. When: a battle's result and its replay file once the battle is over and you are back in the garage, your tank setups while you are in the garage, and nothing at all while you are in a battle.
+- None of that happens until you link an account, which the mod offers once per sign-in and which you can close. Once linked, each of the three has its own box in the mod's settings, under What this mod sends, kept per account and not per computer.
 
 **Fair play**
 

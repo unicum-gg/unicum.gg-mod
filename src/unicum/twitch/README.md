@@ -50,6 +50,8 @@ Subscriber, moderator, VIP, broadcaster and the rest are drawn as images, both T
 - To unicum.gg: your in-game nickname, once, to find which Twitch channel you linked; and the channel's name, to fetch the badge images, because that list needs a Twitch token the mod cannot carry.
 - A message you typed is posted through unicum.gg, which holds the Twitch permission you granted. Only ever a message you sent yourself.
 - You can revoke that permission in your Twitch account settings at any time. With no channel linked and none written in the settings, nothing connects and nothing is asked.
+- The unicum.gg core ships inside this archive and is not optional. The core sends the battles this client plays, your vehicle setups and the replay file the client already wrote, which is what puts them on your unicum.gg page. When: a battle's result and its replay file once the battle is over and you are back in the garage, your tank setups while you are in the garage, and nothing at all while you are in a battle.
+- None of that happens until you link an account, which the mod offers once per sign-in and which you can close. Once linked, each of the three has its own box in the mod's settings, under What this mod sends, kept per account and not per computer.
 
 **Fair play**
 

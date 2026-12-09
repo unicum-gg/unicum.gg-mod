@@ -30,7 +30,8 @@ It is set to **Never** when you install it. Nothing is ever written in your team
 
 - Over the network, exactly one thing, and only when you have switched it on: the game's own "Reloading!" chat command, through the game's own chat, to your own team.
 - Nothing to unicum.gg. No account, no lookup, no upload, no telemetry. This is one of the few parts of the mod that asks the site for nothing at all.
-- The unicum.gg core ships inside this archive and is not optional. The core does send the battles this client plays, your vehicle setups and the replay file the client already wrote, which is what puts them on your unicum.gg page.
+- The unicum.gg core ships inside this archive and is not optional. The core does send the battles this client plays, your vehicle setups and the replay file the client already wrote, which is what puts them on your unicum.gg page. When: a battle's result and its replay file once the battle is over and you are back in the garage, your tank setups while you are in the garage, and nothing at all while you are in a battle.
+- None of that happens until you link an account, which the mod offers once per sign-in and which you can close: the labels, the ratings and the flags work without it. Once linked, each of the three has its own box in the mod's settings, under What this mod sends, kept per account and not per computer.
 
 **Fair play**
 
