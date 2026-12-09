@@ -211,7 +211,14 @@ def _start_core(generation):
 #:
 #: Each is present on one machine and absent everywhere else, the released
 #: archives included, because `tools/mods.py` ships them with no mod.
-_PROBES = ('maneuvers_probe',)
+#:
+#: Empty, and that is the resting state. `maneuvers_probe` lived here until
+#: 2026-12-09: it wrote the client's wgcg token to a scratch file on every
+#: start, for a validation that the server-side minting replaced on
+#: 2026-11-16, and it was the one file in the repository written in French.
+#: A probe outlives its question quietly, so the question to ask of one
+#: found here is what it is still answering.
+_PROBES = ()
 
 
 def _install_probe(session):
