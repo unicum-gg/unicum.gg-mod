@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.3
+
+### Fixed
+
+- Stop an upload the moment the player withdraws it, not after it
+- Carry an older choice to stop an upload forward, instead of dropping it
+- Say which box stops an upload, in the two tooltips that denied there was one
+
 ## 0.14.2
 
 ### Fixed
