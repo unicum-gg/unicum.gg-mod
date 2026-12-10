@@ -69,6 +69,7 @@ from checks.settings import (check_api_page_follows_products, check_live_setting
 from checks.loadouts import (check_crew_away, check_crew_from_last_battle, check_demounting,
                              check_garage_statement,
                              check_loadout_setting, check_loadout_store, check_loadouts,
+                             check_loadouts_stop_mid_sweep,
                              check_withdrawal)
 from checks.battles import (check_announced_battles, check_battle_answer, check_battle_blame, check_battle_claims, check_battle_lives, check_battle_tanks,
                             check_battle_queue, check_battle_reporter, check_battle_squads,
@@ -76,6 +77,7 @@ from checks.battles import (check_announced_battles, check_battle_answer, check_
 from checks.replays import (check_replay_answers, check_replay_confirmation,
                            check_replay_deadlines, check_replay_disowning,
                            check_replay_large_results, check_replay_retries,
+                           check_replay_stops_mid_upload,
                            check_replay_wrong_copy, check_replays_follow_the_battles)
 from checks.extras import (check_a_tank_is_asked_for_before_alt,
                            check_alt_swaps_to_the_tank, check_badge_glyphs,
@@ -237,6 +239,7 @@ def main():
         check_product_entry()
         check_core_alone()
         check_replays_follow_the_battles()
+        check_replay_stops_mid_upload()
         check_replay_answers()
         check_replay_confirmation()
         check_replay_deadlines()
@@ -263,6 +266,7 @@ def main():
         check_alt_swaps_to_the_tank()
         check_a_tank_is_asked_for_before_alt()
         check_withdrawal()
+        check_loadouts_stop_mid_sweep()
 
         first_hook = target.__dict__['addVehicleInfo']
         generation_before = stub._generation

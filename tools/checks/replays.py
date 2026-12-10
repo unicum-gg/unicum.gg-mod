@@ -42,11 +42,28 @@ class _Session(object):
 
 
 class _Settings(object):
+    """The box, and the one listener the uploader registers on it.
+
+    `on_change` is how unticking reaches the uploader at all: the real store
+    notifies every listener on every change, and the uploader tells a falling
+    edge from the rest. `tell()` is that notification, so a check can turn the
+    box off the way a player does.
+    """
+
     def __init__(self, sends=True):
         self.sends = sends
+        self.listeners = []
 
     def sends_replays(self):
         return self.sends
+
+    def on_change(self, listener):
+        self.listeners.append(listener)
+
+    def tell(self, sends):
+        self.sends = sends
+        for listener in list(self.listeners):
+            listener()
 
 
 class _Link(object):
@@ -191,6 +208,86 @@ def check_replay_confirmation():
     up.confirm(['9'])
     check('a battle named before its copy exists schedules nothing yet',
           up._session.scheduled == [])
+
+
+class _Answered(object):
+    """The client's response object, cut to what `answered` reads off it."""
+
+    def __init__(self, code=200, body=None):
+        self.responseCode = code
+        self.body = body
+
+
+def check_replay_stops_mid_upload():
+    """Unticking the box while a replay is going out stops the rest of it.
+
+    The defect this stands guard over, refused by Wargaming's review on
+    2026-12-10 in these words: "a replay can keep uploading after the player
+    turns off replay sharing or battle-result sharing. Please recheck the
+    sharing settings before sending each replay part and stop sending further
+    parts as soon as either option is off."
+
+    It was true. A replay goes out in up to four pieces, each started by the
+    answer to the one before, and the box was read once per replay rather
+    than once per piece. The window was as long as three round trips.
+
+    Driven to the wire here, which nothing in this suite did before: the
+    pieces are counted off the session's own record of what it was asked to
+    send. The piece size is cut down to four bytes for the length of the
+    check, so a ten byte file is three pieces instead of 17 MB.
+    """
+    from unicum.core.replays import sending
+    from unicum.core.replays.store import QUEUE
+
+    workdir = tempfile.mkdtemp(prefix='unicum-replays-')
+    original = os.getcwd()
+    held_size = sending._MAX_PART_BYTES
+    try:
+        os.chdir(workdir)
+        sending._MAX_PART_BYTES = 4
+        path = os.path.join(workdir, 'copy-1')
+        with open(path, 'wb') as handle:
+            handle.write(b'0123456789')
+        entry = {'arenaUniqueId': '1', 'startedAt': int(time.time()), 'file': path}
+        session, settings = _Session(), _Settings()
+        from unicum.core.replays.uploader import Uploader
+        up = Uploader(session, settings, _Link())
+        up._queue = [entry]
+        # Named by the server, which is what `_next` waits for.
+        up._known = set(['1'])
+        up._post()
+        check('a replay too big for one request goes out in pieces',
+              len(session.fetched) == 1 and 'part=0&parts=3' in session.fetched[0][0])
+        session.fetched[0][1](_Answered())
+        check('and the next piece follows the answer to the one before',
+              len(session.fetched) == 2 and 'part=1&parts=3' in session.fetched[1][0])
+
+        # The moment that matters: the player unticks between two pieces.
+        settings.tell(False)
+        session.fetched[1][1](_Answered())
+        check('unticking it stops the pieces that had not gone yet',
+              len(session.fetched) == 2)
+        check('and the pass ends rather than sitting in flight for ever',
+              up._busy_since is None)
+        check('the copy is dropped rather than kept for the next tick',
+              up._queue == [] and not os.path.exists(path))
+        check('which is written away, so a restart does not bring it back',
+              not (os.path.exists(QUEUE) and 'copy-1' in open(QUEUE).read()))
+
+        # The same guard covers the first piece, so a box unticked while a
+        # replay waits in the queue sends nothing at all.
+        quiet = _Settings(sends=False)
+        session = _Session()
+        up = Uploader(session, quiet, _Link())
+        up._queue = [dict(entry)]
+        up._known = set(['1'])
+        up._post()
+        check('and a replay whose box is already off sends no piece at all',
+              session.fetched == [])
+    finally:
+        sending._MAX_PART_BYTES = held_size
+        os.chdir(original)
+        shutil.rmtree(workdir, ignore_errors=True)
 
 
 def check_replay_deadlines():

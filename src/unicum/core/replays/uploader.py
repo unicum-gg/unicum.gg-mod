@@ -89,6 +89,44 @@ class Uploader(Sending, Deciding):
         self._busy_since = None
         self._quiet_until = 0.0
         self._last_flush = 0.0
+        # What the box said when it was last looked at, so `_on_setting` can
+        # tell a falling edge from any other change of any other setting.
+        self._sending = self._sends()
+        self._settings.on_change(self._on_setting)
+
+    def _on_setting(self):
+        """Unticking the box drops the copies, it does not park them.
+
+        The same rule the battle results follow (`battles/reporter.py`), and
+        for the same reason: `flush` refusing to send is not enough on its
+        own. The copies this mod took of the player's replay files would sit
+        in `mods/configs/unicum/replays/` and go out the moment somebody
+        ticked the box again -- replays of battles played while the player had
+        said no, sent because they later said yes. A box that says stop has to
+        mean nothing is kept.
+
+        The battles still wanted are dropped too. They are only a list of ids
+        waiting for the garage, and keeping them would collect the files
+        later, which is the same thing one step further back.
+
+        Only the falling edge: every change of any setting is notified here,
+        so the previous answer is what makes this a moment.
+        """
+        sending = self._sends()
+        if self._sending and not sending and (self._queue or self._wanted):
+            _logger.info('the replay upload was turned off; dropping %d copy(ies) and '
+                         '%d battle(s) that had not been collected',
+                         len(self._queue), len(self._wanted))
+            for entry in self._queue:
+                forget(entry)
+            self._queue = []
+            self._wanted = {}
+            try:
+                save_queue(self._queue)
+                save_wanted(self._wanted)
+            except Exception:
+                _logger.exception('the dropped replays would not be written away')
+        self._sending = sending
 
     def install(self):
         try:

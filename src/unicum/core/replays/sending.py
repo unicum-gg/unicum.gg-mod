@@ -137,7 +137,28 @@ class Sending(object):
         The hash is the WHOLE file's on every piece. It is what the server
         checks once it has put the pieces back together, and sending it with
         each one means a piece carries its own proof of what it belongs to.
+
+        THE BOX IS READ HERE, NOT ONCE PER REPLAY.
+
+        Four pieces of 5.7 MiB go out in series, each started by the answer to
+        the one before, so a replay takes as long as the slowest of four round
+        trips -- up to a minute each. `flush` and `_post` read the setting
+        before the first piece, and until 2026-12-10 nothing read it again:
+        unticking the box while a replay was in flight stopped the next
+        replay and let the rest of this one go out. Wargaming's review refused
+        the release over exactly that, and it was right to: a box that says
+        stop has to stop what is already running, which is what the battle
+        results have always done (`battles/sending.py`).
+
+        `sends_replays` is one call for both boxes -- the replay's own and the
+        battle results it rides in -- so either one being unticked stops here.
         """
+        if not self._sends():
+            _logger.info('the replay upload was turned off with piece %d of %d still '
+                         'to go for battle %s; sending no more of it',
+                         index + 1, parts, entry.get('arenaUniqueId'))
+            self._done()
+            return
         start = index * _MAX_PART_BYTES
         piece = data[start:start + _MAX_PART_BYTES]
         body = json.dumps({

@@ -269,6 +269,75 @@ class _Switch(object):
             listener()
 
 
+def check_loadouts_stop_mid_sweep():
+    """Unticking the box stops the batches that had not gone yet.
+
+    The same defect the replay upload was refused for on 2026-12-10, on the
+    other upload and over a longer window: a fleet goes out in batches of
+    fifty, each started by the answer to the one before, and the box was read
+    once when the sweep began. `uploader.py` has always treated unticking as a
+    withdrawal and asked the server to forget the account, which made it
+    worse rather than better -- the batches still in hand carried on arriving
+    AFTER that request, refilling what it had just emptied.
+
+    The batch size is cut to one for the length of the check, so three
+    vehicles are three batches instead of a hundred and fifty.
+    """
+    import os
+    import shutil
+    import tempfile
+    from unicum.core.loadouts import sending
+    from unicum.core.loadouts import store as loadouts
+    from unicum.core.loadouts.uploader import Uploader
+
+    folder = tempfile.mkdtemp()
+    store, loadouts.STORE = loadouts.STORE, os.path.join(folder, 'loadouts.json')
+    held_batch = sending._BATCH
+    try:
+        sending._BATCH = 1
+        session, switch = _Recorder(), _Switch(on=True)
+        session.answer = type('R', (object,), {'responseCode': 200, 'body': '{}'})()
+        link = type('L', (object,), {'secret': 'a-linked-client'})()
+        uploader = Uploader(session, switch, link)
+        uploader._sent = {}
+        fleet = [_with_crew(tank, 3) for tank in (7169, 7170, 7171)]
+        uploader._post(fleet, [])
+        check('a fleet bigger than one batch goes out in several',
+              len([call for call in session.calls if call[1] == 'POST']) == 3)
+
+        # And now the moment: the box goes off between two batches. The
+        # recorder answers each request as it is made, so unticking has to be
+        # done from inside the answer to the first.
+        session, switch = _Recorder(), _Switch(on=True)
+        link = type('L', (object,), {'secret': 'a-linked-client'})()
+        uploader = Uploader(session, switch, link)
+        uploader._sent = {}
+        answer = type('R', (object,), {'responseCode': 200, 'body': '{}'})()
+
+        posts = []
+
+        def answering(url, callback, headers=None, timeout=10.0, method='GET', post_data=''):
+            session.calls.append((url, method))
+            if method == 'POST':
+                posts.append(url)
+                if len(posts) == 1:
+                    switch.set(False)
+            callback(answer)
+
+        session.fetch = answering
+        uploader._post([_with_crew(tank, 3) for tank in (7169, 7170, 7171)], [])
+        check('unticking it stops the batches that had not gone yet',
+              len(posts) == 1)
+        check('and the withdrawal it asks for is the last word, not the first',
+              [call[1] for call in session.calls] == ['POST', 'DELETE'])
+        check('the sweep ends rather than holding the next one out',
+              uploader._busy is False)
+    finally:
+        sending._BATCH = held_batch
+        loadouts.STORE = store
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 def check_withdrawal():
     """Unticking the box has to take the player off the site, not freeze them there."""
     import os

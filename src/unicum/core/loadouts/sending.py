@@ -99,7 +99,28 @@ class Sending(object):
             save_sent(self._sent)
 
     def _post(self, pending, sold, at=0):
-        """One batch, then the next. Stops at the first failure."""
+        """One batch, then the next. Stops at the first failure.
+
+        And stops at the box being unticked, which is read here rather than
+        once per sweep. A fleet split into batches goes out over as many round
+        trips as it has batches, each started by the answer to the one before,
+        so the sweep that was allowed to begin can still be running minutes
+        later. `uploader.py` already treats unticking as a withdrawal and asks
+        the server to forget this account; without this guard the batches
+        still in hand would carry on arriving AFTER that request, which is the
+        plainest way there is of making a box a lie.
+
+        `_shares` is the box on its own, not `_sends`: whether the player is
+        in the garage and the client is signed in decided whether this sweep
+        could start, and neither has any business keeping it running once the
+        answer to "may this be sent" has changed to no.
+        """
+        if not self._shares():
+            _logger.info('loadout sharing was turned off with %d vehicle(s) still to '
+                         'send; sending no more of them', max(0, len(pending) - at))
+            self._busy = False
+            save_sent(self._sent)
+            return
         batch = pending[at:at + _BATCH]
         if not batch and (at > 0 or (not sold
                                      and not getattr(self, '_marks', None)
