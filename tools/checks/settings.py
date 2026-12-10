@@ -33,6 +33,27 @@ def check_settings(workdir):
           migrated['metric'] == 'wn7' and migrated['battle']['rating'] is True
           and migrated['contacts']['rating'] is False)
 
+    # An older install's answer about the uploads, read off a REAL file and
+    # across the rewrite that normalises it, which is where it used to be
+    # lost: the constructor writes the validated values back the first time
+    # they differ from the raw ones, and that is what took the flat keys off
+    # the disk in 0.12.0 while nothing had carried them anywhere.
+    older = os.path.join(workdir, 'settings-older', 'settings.json')
+    os.makedirs(os.path.dirname(older))
+    with open(older, 'w') as handle:
+        handle.write('{"sendReplays": false, "sendLoadouts": true, "metric": "wn8"}')
+    before = Settings(Session(generation=0), store=older)
+    check('a file that said no to the replays is still saying no',
+          not before.sends_replays() and before.sends_loadouts()
+          and before.sends_battles())
+    with open(older) as handle:
+        written = json.load(handle)
+    check('and the answer is on disk once the flat key has gone',
+          'sendReplays' not in written
+          and written['uploadsBefore'] == {'replays': False})
+    check('so the next start reads it back rather than starting afresh',
+          not Settings(Session(generation=0), store=older).sends_replays())
+
     store = os.path.join(workdir, 'settings-check', 'settings.json')
     settings = Settings(Session(generation=0), store=store)
     check('a first start writes the defaults', os.path.isfile(store))
@@ -464,6 +485,20 @@ def check_settings_window():
     check('the mod turned off still sends all three, because that switch is '
           'about what it draws',
           forced.sends_loadouts() and forced.sends_replays() and forced.sends_battles())
+    # It was not always about that. Up to 0.11.1 the same switch stopped the
+    # loadout and the replay upload as well, so a file from those builds that
+    # says the mod was off is a file that says those two were stopped, and
+    # Wargaming's review asked on 2026-12-10 for such an answer to be carried
+    # forward. What tells the two apart is a flat key only those builds wrote:
+    # without one, `enabled` means today what it says today, which is the
+    # assertion just above.
+    older = Settings.__new__(Settings)
+    older._values = validate({'enabled': False, 'sendReplays': True})
+    check('but a file from a build where it also stopped them holds those two',
+          not older.sends_loadouts() and not older.sends_replays())
+    check('and leaves the battles alone, which that switch never stopped',
+          older.sends_battles()
+          and older._values['uploadsBefore'] == {'replays': False, 'loadouts': False})
     said_no = Settings.__new__(Settings)
     said_no._values = validate({'uploads': {'7': {'battles': False, 'replays': False,
                                                   'loadouts': False}}})

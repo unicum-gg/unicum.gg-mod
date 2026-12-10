@@ -66,12 +66,20 @@ class Settings(object):
     def uploads(self, account=None):
         """What one account has answered about the three uploads: {kind: bool}.
 
-        Every kind is present, and a kind the account never answered is on:
-        that is what every install did before the boxes existed, and what a
-        new account on a client where somebody else said no gets.
+        Every kind is present. A kind the account never answered is on, which
+        is what every install did before the boxes existed and what a new
+        account on a client where somebody else said no gets -- UNLESS an
+        earlier build of this mod was told to stop that kind on this install,
+        which `uploadsBefore` carries and `defaults.py` explains. That answer
+        names no account, so it cannot be honoured for one account and
+        ignored for the rest: it holds the kind off for everybody who has not
+        answered for themselves.
         """
         answered = self._values['uploads'].get(str(account or self.account() or '')) or {}
-        return dict((kind, bool(answered.get(kind, True))) for kind in UPLOAD_KINDS)
+        before = self._values['uploadsBefore']
+        return dict((kind, bool(answered[kind]) if kind in answered
+                     else before.get(kind, True) is not False)
+                    for kind in UPLOAD_KINDS)
 
     def sends_loadouts(self):
         """Whether this client sends how the player has set its vehicles up.

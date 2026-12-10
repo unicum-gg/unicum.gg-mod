@@ -59,6 +59,50 @@ def _text_size(twitch, key):
     raw = twitch.get(key)
     return raw if raw in TEXT_SIZE_CHOICES else DEFAULTS['twitch'][key]
 
+#: Each upload and the flat key that governed it before the answers were per
+#: account: `sendLoadouts` and `sendReplays` up to 0.11.1, `sendBattles` up to
+#: 0.7.1. One switch per install, so a file carrying any of them was written
+#: by a build older than the map in `uploads`.
+_BEFORE_KEYS = (('battles', 'sendBattles'),
+                ('replays', 'sendReplays'),
+                ('loadouts', 'sendLoadouts'))
+
+def _uploads_before(raw):
+    """The uploads an earlier build was told to stop, which no account owns.
+
+    `defaults.py` says why this is kept apart from `uploads` and why a kind
+    named here stays off until the player says otherwise. This is the reading
+    of the file, and it has three sources.
+
+    The flat keys, each a plain refusal: `sendBattles`, `sendReplays`,
+    `sendLoadouts`.
+
+    `enabled: False`, but ONLY in a file that still carries one of those keys.
+    In those builds that switch stopped the loadout and replay uploads as well
+    as the drawing (0.11.1, `settings/store.py`: both reads were `enabled and
+    ...`), so a player who left the mod off had stopped them, whatever the
+    other keys said. Today `enabled` is about what the mod DRAWS and nothing
+    else, which is why the flat key has to be there before it is read this
+    way: without that guard, somebody who turns the mod off in 0.14 would come
+    back to find the uploads held, on the strength of a meaning the switch has
+    not had for three weeks.
+
+    And what a previous pass already wrote here, so the answer survives the
+    rewrite that normalises the file (`settings/store.py` writes the validated
+    values the first time they differ from the raw ones, which is how the flat
+    keys left the disk in the first place).
+    """
+    held = raw.get('uploadsBefore') if isinstance(raw.get('uploadsBefore'), dict) else {}
+    before = dict((kind, False) for kind in UPLOAD_KINDS if held.get(kind) is False)
+    for kind, key in _BEFORE_KEYS:
+        if raw.get(key) is False:
+            before[kind] = False
+    if raw.get('enabled') is False and any(isinstance(raw.get(key), bool)
+                                           for _, key in _BEFORE_KEYS):
+        before['replays'] = False
+        before['loadouts'] = False
+    return before
+
 def validate(raw):
     """A complete, valid settings dict: defaults for anything missing or wrong."""
     if not isinstance(raw, dict):
@@ -104,6 +148,7 @@ def validate(raw):
                         if isinstance(chosen.get(kind), bool))
         if answered:
             values['uploads'][account] = answered
+    values['uploadsBefore'] = _uploads_before(raw)
     accounts = raw.get('accounts') if isinstance(raw.get('accounts'), dict) else {}
     values['accounts'] = dict((key, _bool(accounts.get(key), default))
                               for key, default in DEFAULTS['accounts'].items())

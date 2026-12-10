@@ -148,6 +148,28 @@ DEFAULTS = dict({
     # nobody has touched behaves as it always did, and a new account on a
     # client where somebody else said no is not silently muted either.
     'uploads': {},
+    # THE SAME ANSWER, GIVEN BEFORE IT COULD NAME AN ACCOUNT.
+    #
+    # One entry per kind, and only ever `False`: the kinds an earlier build of
+    # this mod was told to stop. Those builds held one flat switch per install
+    # -- `sendLoadouts` and `sendReplays` until 0.11.1, `sendBattles` until
+    # 0.7.1 -- so the answer exists but belongs to no account, and `uploads`
+    # above cannot hold it: its keys are account ids and nothing else.
+    #
+    # A kind named here is OFF for every account that has not answered for
+    # itself, which is the only reading that cannot wrong the player. Dropping
+    # the answer because it is not addressed to an account turns a no into a
+    # yes on the strength of a file format changing, and that is what
+    # Wargaming's review refused on 2026-12-10, in these words: "If an old
+    # choice cannot be safely assigned to an account, keep that upload off
+    # until the player chooses to enable it."
+    #
+    # It is not cleared when an account answers. An account's own entry in
+    # `uploads` already wins for that account (`settings/store.py`), and the
+    # next account to sign in on this client never gave the answer that would
+    # lift it. So it stays, and it keeps meaning the one thing it says: on
+    # this install, somebody once said no.
+    'uploadsBefore': {},
     # Off, and meant to be turned on only to answer a question. It times what
     # the mod does on the thread that draws the game and writes a table to the
     # log every few seconds, so "the mod costs me frames" can be measured

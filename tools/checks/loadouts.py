@@ -399,9 +399,16 @@ def check_loadout_setting():
           validate({})['uploads'] == {}
           and validate({'uploads': {'7': {'loadouts': False}}})['uploads']
           == {'7': {'loadouts': False}})
-    check('and the flat key an older build wrote is not read as an answer',
+    # The flat key the builds up to 0.11.1 wrote names no account, and that
+    # was taken as reason to drop it until 2026-12-10, so a player who had
+    # turned sharing off found it on again after updating. Wargaming's review
+    # refused the release over it. The answer is kept apart from `uploads`,
+    # whose keys are account ids, and holds the kind off for every account
+    # that has not answered for itself.
+    check('and the flat key an older build wrote is still read as a refusal',
           'sendLoadouts' not in validate({'sendLoadouts': False})
-          and validate({'sendLoadouts': False})['uploads'] == {})
+          and validate({'sendLoadouts': False})['uploads'] == {}
+          and validate({'sendLoadouts': False})['uploadsBefore'] == {'loadouts': False})
     settings = Settings(Session(generation=0),
                         store=os.path.join(tempfile.mkdtemp(), 'settings.json'))
     check('a fresh install sends them', settings.sends_loadouts())

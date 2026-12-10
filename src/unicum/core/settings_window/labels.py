@@ -239,9 +239,18 @@ HIDE_LABEL = 'Hide my loadouts from my page'
 # since a player whose team practice would be readable by whoever they face
 # next should not have to pay to keep it quiet.
 #
-# This is the only battle switch there is. The battles themselves are always
-# sent while the mod is installed (see the defaults), so the words must not suggest
-# that ticking this stops anything: it hides the list, nothing more.
+# This is NOT the switch that stops the upload. That one is the row below,
+# one entry per Wargaming account, since 2026-12-09 (see the defaults); this
+# one hides the list on the player's own page and nothing more, so the words
+# must not suggest that ticking it stops anything being sent.
+#
+# THE TOOLTIP BELOW STILL SAYS OTHERWISE, and it is the player who reads it:
+# "Your battles are still sent, as they are whenever this mod is installed,
+# turned off included" was true when the boxes did not exist and has not been
+# true since. It is the author's own text, so it is left for him to rewrite
+# rather than quietly reworded here; the same sentence is in `page.py` on the
+# loadout row. A stale sentence about what this mod sends is exactly what
+# Wargaming's review refused a release over on 2026-12-08.
 HIDE_BATTLES_VAR = 'hideBattles'
 HIDE_BATTLES_LABEL = 'Hide my battles from my page'
 HIDE_BATTLES_TOOLTIP = (
