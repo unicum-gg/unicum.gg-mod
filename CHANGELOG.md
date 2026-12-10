@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.14.5
+
+### Fixed
+
+- Read the account and its link in one breath, so they cannot disagree
+- Send a battle only to the account that played it
+- Keep a replay with the account that played the battle it belongs to
+- Hold a loadout withdrawal to its account at the moment it is sent
+- Guess at nobody for a withdrawal that names no account
+
+<!-- 1 commit(s) held back, touching only a mod this release does not
+     ship (in development: restyle):
+     the reload page's gallery, waiting on the two shots only the player can take
+-->
+
 ## 0.14.4
 
 ### Fixed
