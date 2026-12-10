@@ -246,8 +246,8 @@ def template(values, channel=u'', linked=False, card_shown=True,
             HIDE_LABEL, HIDE_VAR,
             tooltip='{HEADER}' + HIDE_LABEL + '{/HEADER}{BODY}Keeps sending your loadouts, so they still count '
                     'towards what the site can say about a tank, but takes them off your own public page. '
-                    'Your loadouts are sent whenever this mod is installed, as your battles are; this is '
-                    'what decides whether the page that names you shows them.'
+                    'This one only decides whether the page that names you shows them; the box that stops '
+                    'them being sent at all is ' + SEND_LABELS['loadouts'] + ', at the bottom of this page.'
                     + _needs_support + '{/BODY}'))
     if battles_hidden is not None:
         core_account.append(checkbox(HIDE_BATTLES_LABEL, HIDE_BATTLES_VAR, tooltip=HIDE_BATTLES_TOOLTIP))

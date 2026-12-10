@@ -244,20 +244,13 @@ HIDE_LABEL = 'Hide my loadouts from my page'
 # one hides the list on the player's own page and nothing more, so the words
 # must not suggest that ticking it stops anything being sent.
 #
-# THE TOOLTIP BELOW STILL SAYS OTHERWISE, and it is the player who reads it:
-# "Your battles are still sent, as they are whenever this mod is installed,
-# turned off included" was true when the boxes did not exist and has not been
-# true since. It is the author's own text, so it is left for him to rewrite
-# rather than quietly reworded here; the same sentence is in `page.py` on the
-# loadout row. A stale sentence about what this mod sends is exactly what
-# Wargaming's review refused a release over on 2026-12-08.
+# They used to suggest the opposite: "as they are whenever this mod is
+# installed, turned off included" told the player there was no box at all, a
+# fortnight after there was one, and a stale sentence about what this mod
+# sends is what Wargaming's review refused a release over on 2026-12-08. The
+# tooltip is built below, where it names the sending box out of `SEND_LABELS`.
 HIDE_BATTLES_VAR = 'hideBattles'
 HIDE_BATTLES_LABEL = 'Hide my battles from my page'
-HIDE_BATTLES_TOOLTIP = (
-    '{HEADER}' + HIDE_BATTLES_LABEL + '{/HEADER}{BODY}Only you see the Battles tab of your unicum.gg '
-    'page. Your battles are still sent, as they are whenever this mod is installed, turned off '
-    'included, and still count in the site\'s statistics; the players you met still see you among '
-    'their encounters.{/BODY}')
 
 #: What the replay upload carries. Written when the box was removed, and the
 #: box is back: `SEND_TOOLTIPS` hands it to the replay row below, and the
@@ -303,6 +296,16 @@ SEND_TOOLTIPS = {
                  'and the setups already on your page are withdrawn as well as stopped. This is for '
                  'the account you are signed in with, not for this computer.{/BODY}'),
 }
+
+#: The two hiding boxes name the sending box, because the difference between
+#: them is the thing players get wrong: one takes a list off the page, the
+#: other stops the sending. The name comes out of `SEND_LABELS` so the
+#: sentence cannot end up pointing at a box that has been renamed.
+HIDE_BATTLES_TOOLTIP = (
+    '{HEADER}' + HIDE_BATTLES_LABEL + '{/HEADER}{BODY}Only you see the Battles tab of your unicum.gg '
+    'page. Your battles are still sent and still count in the site\'s statistics; the players you '
+    'met still see you among their encounters. The box that stops them being sent at all is '
+    + SEND_LABELS['battles'] + ', at the bottom of this page.{/BODY}')
 
 REMEMBER_LABEL = 'Remember the accounts I sign in with'
 
