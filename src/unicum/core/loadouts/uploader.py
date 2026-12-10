@@ -18,6 +18,7 @@ import time
 from unicum.core import config
 from unicum.core.loadouts.reading import entry_of, fingerprint, inventory, loadout
 from unicum.core.loadouts.sending import Sending
+from unicum.core.loadouts.withdrawal import Withdrawing
 from unicum.core.loadouts.store import (changed, demounted, load_marks_hash,
                                    drop_legacy_withdraw, load_legacy_withdraw,
                                    load_sent, load_withdrawals, marks_hash,
@@ -54,7 +55,7 @@ _START_DELAY = 8.0
 _CHANGE_DELAY = 20.0
 
 
-class Uploader(Sending):
+class Uploader(Sending, Withdrawing):
     """Reads the garage at the garage, and sends what moved."""
 
     def __init__(self, session, settings, link):
@@ -72,7 +73,12 @@ class Uploader(Sending):
         self._changed_at = 0.0
         # What the setting said last time we looked, so that turning it OFF is
         # a moment we can act on rather than a state we merely obey.
-        self._sharing = self._shares()
+        # What the box said for each account, so a falling edge is that
+        # account's own. One memory for the install turned "A had it on, B has
+        # it off" into "B just turned it off", which wrote a withdrawal for B
+        # and deleted the loadouts B had published without B touching a thing.
+        self._sharing = {}
+        self._watch_box()
         self._adopt_legacy_withdrawal()
         # Here rather than in `install`, which returns early when the client
         # has no player events: a mod that cannot upload anything must still
@@ -80,40 +86,6 @@ class Uploader(Sending):
         # uploaded.
         self._settings.on_change(self._on_setting)
 
-    def _adopt_legacy_withdrawal(self):
-        """The install-wide flag older builds wrote, given the account that asked.
-
-        It names nobody, and retrying it under whoever signs in next is the
-        defect this shape was refused for. There IS one piece of evidence on
-        disk: the request was written on the falling edge of a box that is
-        itself per account, so an account with the loadout box off is an
-        account that unticked it. When exactly one has, that is who asked.
-
-        When none or several have, it is dropped rather than guessed at:
-        delivering it would delete the loadouts of an account that may never
-        have asked, and the uploads are stopped either way. A player who still
-        wants off the site unticks the box again and is asked afresh.
-        """
-        if not load_legacy_withdraw():
-            return
-        try:
-            answered = self._settings['uploads'] or {}
-        except Exception:
-            _logger.exception('could not read the upload boxes; the old withdrawal is dropped')
-            drop_legacy_withdraw()
-            return
-        asked = [str(account) for account, chosen in answered.items()
-                 if isinstance(chosen, dict) and chosen.get('loadouts') is False]
-        if len(asked) == 1:
-            _logger.info('an older build left a withdrawal with no account on it; '
-                         'account %s is the only one with the box off, so it is theirs',
-                         asked[0])
-            save_withdrawal(asked[0], True)
-        else:
-            _logger.warning('an older build left a withdrawal with no account on it, and '
-                            '%d account(s) have the box off; it is dropped rather than '
-                            'delivered for the wrong one', len(asked))
-        drop_legacy_withdraw()
 
     def install(self):
         try:
@@ -137,29 +109,7 @@ class Uploader(Sending):
         self._owe_withdrawal()
         _logger.info('installed')
 
-    def _owe_withdrawal(self):
-        """Deliver the withdrawal of the account signed in, and no other.
 
-        The one request here owed to somebody, and the one that must never be
-        delivered on the wrong person's behalf: it deletes what an account has
-        published, signed with the link of whoever is signed in NOW
-        (`sending._request`). So only that account's own request may run.
-
-        It was one flag for the install until 2026-12-10, retried under
-        whatever link was there: switching accounts deleted the loadouts of an
-        account that had asked for nothing and marked the real request done.
-        `loadouts/store.load_withdrawals` quotes the review that refused it.
-        """
-        account = self._account()
-        if account and account in load_withdrawals():
-            self._session.callback(_START_DELAY, self._withdraw)
-
-    def _account(self):
-        try:
-            return str(self._settings.account() or '') or None
-        except Exception:
-            _logger.exception('could not read which account is signed in')
-            return None
 
     def _follow_changes(self):
         """Sweep when the player rebuilds a tank, not only when they leave.
@@ -234,72 +184,8 @@ class Uploader(Sending):
             _logger.exception('could not read the selected vehicle')
             return None
 
-    def _shares(self):
-        """What the setting says, on its own: no garage, no account, just the box."""
-        try:
-            return self._settings.sends_loadouts()
-        except Exception:
-            _logger.exception('could not read the loadout setting')
-            return False
 
-    def _on_setting(self):
-        """Unticking the box is a withdrawal, not merely a pause.
 
-        Stopping the uploads was all this used to do, which left everything
-        already sent on the player's page for good. Someone who unticks a box
-        that says they share their configurations has not asked us to freeze
-        their page, they have asked to be off it.
-
-        Only the falling edge. The setting is notified on every change of any
-        setting, so the previous value is what makes this a moment.
-        """
-        sharing = self._shares()
-        if self._sharing and not sharing:
-            # Written against the account that asked, which is the account
-            # signed in: the box itself is per account (`settings/defaults`),
-            # so there is always one when it moves.
-            account = self._account()
-            _logger.info('loadout sharing turned off for account %s; asking the server '
-                         'to forget it', account)
-            save_withdrawal(account, True)
-            if account:
-                self._withdraw()
-        self._sharing = sharing
-
-    def _withdraw(self):
-        """Ask the server to forget this account, and keep asking until it has.
-
-        The pending request outlives the attempt and the session: a refusal
-        here leaves rows published that the player believes are gone, so this
-        is the one request in the file that must not be allowed to fail
-        quietly. It is also the one that must not be delivered for anybody
-        else, so the account is read here and the answer clears that account
-        and no other: the player may have signed out and in as somebody else
-        between the request and this reply.
-        """
-        account = self._account()
-        if not account:
-            _logger.info('no account signed in; the withdrawal waits for one')
-            return
-
-        def answered(response):
-            code = getattr(response, 'responseCode', None)
-            if code != 200:
-                _logger.warning('the server would not forget this account (HTTP %s); '
-                                'asked again at the next garage', code)
-                return
-            # Both halves, or a re-tick would upload nothing: the fingerprints
-            # say the server already holds a carousel it has just dropped.
-            self._sent = {}
-            self._held = None
-            save_sent({})
-            # That account's request, and nobody else's: another account on
-            # this client may be owed one too, and it is not this reply.
-            save_withdrawal(account, False)
-            _logger.info('the server forgot account %s', account)
-
-        self._request('%s/api/game/loadouts' % config.API_BASE.rstrip('/'), answered,
-                      method='DELETE')
 
     def _on_garage(self, *args):
         # A withdrawal the player asked for in a previous session, or one the

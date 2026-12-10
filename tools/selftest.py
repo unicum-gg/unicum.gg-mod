@@ -66,7 +66,9 @@ from checks.settings import (check_api_page_follows_products, check_live_setting
                              check_res_mods_version, check_settings,
                              check_settings_preview, check_settings_registration,
                              check_settings_window)
-from checks.loadouts import (check_crew_away, check_crew_from_last_battle, check_demounting,
+from checks.loadouts import (check_withdrawal_survives_a_switch_mid_delay,
+                             check_withdrawal_is_cancelled_by_ticking_back,
+                             check_crew_away, check_crew_from_last_battle, check_demounting,
                              check_garage_statement,
                              check_loadout_setting, check_loadout_store, check_loadouts,
                              check_loadouts_stop_mid_sweep,
@@ -273,6 +275,8 @@ def main():
         check_withdrawal()
         check_loadouts_stop_mid_sweep()
         check_withdrawal_is_per_account()
+        check_withdrawal_survives_a_switch_mid_delay()
+        check_withdrawal_is_cancelled_by_ticking_back()
         check_legacy_withdrawal_is_attributed()
 
         first_hook = target.__dict__['addVehicleInfo']

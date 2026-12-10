@@ -262,6 +262,30 @@ class _Recorder(object):
             callback(self.answer)
 
 
+class _Link(object):
+    """The account signed in and the secret that belongs to it, together.
+
+    `GameLink` hands both back in one call so they cannot name two different
+    accounts, which is the defect Wargaming's review refused three times. A
+    double that let them disagree would let a check pass on a mod that still
+    does.
+    """
+
+    def __init__(self, account='7'):
+        self.signed_in = account
+        self._secrets = {'7': 'a-linked-client', '9': 'another-linked-client'}
+
+    @property
+    def secret(self):
+        return self._secrets.get(self.signed_in)
+
+    def credential(self):
+        return self.signed_in, self._secrets.get(self.signed_in)
+
+    def sign_in(self, account):
+        self.signed_in = account
+
+
 class _Switch(object):
     """Settings reduced to the one box this is about, and who is signed in.
 
@@ -299,6 +323,92 @@ class _Switch(object):
             listener()
 
 
+def check_withdrawal_survives_a_switch_mid_delay():
+    """The gap between asking for the retry and making it, which was the refusal.
+
+    Wargaming refused 0.14.4 over this: "a delayed loadout withdrawal can run
+    under a different account after a switch. Please keep each retry tied to
+    the account that requested it, and send it only if that same account is
+    still linked and its withdrawal is still pending."
+
+    The retry IS delayed: `_owe_withdrawal` runs at the garage and hands the
+    request to a callback seconds later. The check drives that gap by hand.
+    """
+    import os
+    import shutil
+    import tempfile
+    from unicum.core.loadouts import store as loadouts
+    from unicum.core.loadouts.uploader import Uploader
+
+    folder = tempfile.mkdtemp()
+    store, loadouts.STORE = loadouts.STORE, os.path.join(folder, 'loadouts.json')
+    try:
+        session, switch, link = _Recorder(), _Switch(on=True, account='7'), _Link('7')
+        session.answer = type('R', (object,), {'responseCode': 200, 'body': '{}'})()
+        uploader = Uploader(session, switch, link)
+        loadouts.save_withdrawal('7', True)
+
+        # The switch happens between the two, which is the whole point.
+        switch.sign_in('9')
+        link.sign_in('9')
+        before = len(session.calls)
+        uploader._withdraw()
+        check('the retry made after a switch asks nothing of the server',
+              len([c for c in session.calls[before:] if c[1] == 'DELETE']) == 0)
+        check('and the account that asked is still owed it',
+              loadouts.load_withdrawals() == set(['7']))
+
+        # And a link that is not that account's cannot carry it either.
+        switch.sign_in('7')
+        link.sign_in(None)
+        before = len(session.calls)
+        uploader._withdraw()
+        check('with no link signed in, nothing is sent',
+              len([c for c in session.calls[before:] if c[1] == 'DELETE']) == 0)
+
+        switch.sign_in('7')
+        link.sign_in('7')
+        uploader._withdraw()
+        check('the account that asked, back with its own link, is served',
+              loadouts.load_withdrawals() == set())
+    finally:
+        loadouts.STORE = store
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def check_withdrawal_is_cancelled_by_ticking_back():
+    """Changing their mind before it goes out takes the request back.
+
+    Unticking writes a request that outlives the session; ticking the box back
+    on said nothing, so the next garage deleted the page the player had just
+    asked to keep.
+    """
+    import os
+    import shutil
+    import tempfile
+    from unicum.core.loadouts import store as loadouts
+    from unicum.core.loadouts.uploader import Uploader
+
+    folder = tempfile.mkdtemp()
+    store, loadouts.STORE = loadouts.STORE, os.path.join(folder, 'loadouts.json')
+    try:
+        session, switch, link = _Recorder(), _Switch(on=True, account='7'), _Link('7')
+        session.answer = type('R', (object,), {'responseCode': 502, 'body': ''})()
+        uploader = Uploader(session, switch, link)
+        switch.set(False)
+        check('unticking owes the request', loadouts.load_withdrawals() == set(['7']))
+        switch.set(True)
+        check('ticking it back on before it goes out takes it back',
+              loadouts.load_withdrawals() == set())
+        before = len(session.calls)
+        uploader._owe_withdrawal()
+        check('so the next garage asks the server for nothing',
+              len([c for c in session.calls[before:] if c[1] == 'DELETE']) == 0)
+    finally:
+        loadouts.STORE = store
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 def check_withdrawal_is_per_account():
     """A withdrawal one account asked for is never delivered for another.
 
@@ -325,7 +435,7 @@ def check_withdrawal_is_per_account():
     try:
         session = _Recorder()
         switch = _Switch(on=True, account='7', uploads={'7': {'loadouts': True}})
-        link = type('L', (object,), {'secret': 'the-link-of-whoever-is-signed-in'})()
+        link = _Link('7')
         uploader = Uploader(session, switch, link)
         uploader._sent = {7169: {'f': 'abc', 'd': set(), 'c': 5}}
         loadouts.save_sent(uploader._sent)
@@ -339,6 +449,7 @@ def check_withdrawal_is_per_account():
         # The player signs out and in as somebody else. This is the moment
         # the reviewer described.
         switch.sign_in('9')
+        link.sign_in('9')
         session.answer = type('R', (object,), {'responseCode': 200, 'body': '{}'})()
         before = len(session.calls)
         uploader._on_garage()
@@ -354,7 +465,9 @@ def check_withdrawal_is_per_account():
         # other.
         session.answer = type('R', (object,), {'responseCode': 502, 'body': ''})()
         switch.on = True
-        uploader._sharing = True
+        # Account 9 arrives with its box on, which is what the mod notes the
+        # first time it sees an account; the untick after that is a change.
+        uploader._sharing['9'] = True
         switch.set(False)
         check('a second account unticking owes a second request',
               loadouts.load_withdrawals() == set(['7', '9']))
@@ -362,6 +475,7 @@ def check_withdrawal_is_per_account():
 
         # Back as 7, and this time it lands: only 7 is cleared.
         switch.sign_in('7')
+        link.sign_in('7')
         uploader._withdraw()
         check('the account that comes back has its request delivered',
               '7' not in loadouts.load_withdrawals())
@@ -392,7 +506,7 @@ def check_legacy_withdrawal_is_attributed():
         loadouts._write_store(document)
         session = _Recorder()
         switch = _Switch(on=True, account='7', uploads=uploads)
-        link = type('L', (object,), {'secret': 'a-linked-client'})()
+        link = _Link()
         Uploader(session, switch, link)
         return folder
 
@@ -447,7 +561,7 @@ def check_loadouts_stop_mid_sweep():
         sending._BATCH = 1
         session, switch = _Recorder(), _Switch(on=True)
         session.answer = type('R', (object,), {'responseCode': 200, 'body': '{}'})()
-        link = type('L', (object,), {'secret': 'a-linked-client'})()
+        link = _Link()
         uploader = Uploader(session, switch, link)
         uploader._sent = {}
         fleet = [_with_crew(tank, 3) for tank in (7169, 7170, 7171)]
@@ -459,7 +573,7 @@ def check_loadouts_stop_mid_sweep():
         # recorder answers each request as it is made, so unticking has to be
         # done from inside the answer to the first.
         session, switch = _Recorder(), _Switch(on=True)
-        link = type('L', (object,), {'secret': 'a-linked-client'})()
+        link = _Link()
         uploader = Uploader(session, switch, link)
         uploader._sent = {}
         answer = type('R', (object,), {'responseCode': 200, 'body': '{}'})()
@@ -499,7 +613,7 @@ def check_withdrawal():
     store, loadouts.STORE = loadouts.STORE, os.path.join(folder, 'loadouts.json')
     try:
         session, switch = _Recorder(), _Switch(on=True)
-        link = type('L', (object,), {'secret': 'a-linked-client'})()
+        link = _Link()
         uploader = Uploader(session, switch, link)
         uploader._sent = {7169: {'f': 'abc', 'd': set(), 'c': 5}}
         loadouts.save_sent(uploader._sent)
