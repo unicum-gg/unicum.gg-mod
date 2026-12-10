@@ -486,13 +486,17 @@ def check_withdrawal_is_per_account():
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def check_legacy_withdrawal_is_attributed():
-    """The install-wide flag older builds wrote, and who it is given to.
+def check_legacy_withdrawal_is_never_guessed_at():
+    """The install-wide flag older builds wrote is acted on for nobody.
 
-    It names nobody, so it cannot be retried as it is. The evidence is the box
-    itself: the request was written when a per-account box went off, so one
-    account with the box off is the account that asked. Two, and there is no
-    answer, so it is dropped rather than delivered for the wrong one.
+    It names no account. Attributing it to the one account whose loadout box
+    is off was refused by Wargaming on 2026-12-10: "For old requests without
+    an account, ask the player to confirm again instead of inferring the owner
+    from a sharing setting." The box says this account shares no more; it does
+    not say this account asked for what it already shared to be deleted.
+
+    So the flag is left exactly where it is, and nothing is owed because of
+    it. Asking the player is what can settle it, and this build does not ask.
     """
     import os
     import shutil
@@ -500,33 +504,21 @@ def check_legacy_withdrawal_is_attributed():
     from unicum.core.loadouts import store as loadouts
     from unicum.core.loadouts.uploader import Uploader
 
-    def uploader_over(document, uploads):
-        folder = tempfile.mkdtemp()
-        loadouts.STORE = os.path.join(folder, 'loadouts.json')
-        loadouts._write_store(document)
-        session = _Recorder()
-        switch = _Switch(on=True, account='7', uploads=uploads)
-        link = _Link()
-        Uploader(session, switch, link)
-        return folder
-
     store = loadouts.STORE
     folders = []
     try:
-        folders.append(uploader_over({'withdraw': True}, {'9': {'loadouts': False}}))
-        check('an old withdrawal goes to the only account with the box off',
-              loadouts.load_withdrawals() == set(['9']))
-        check('and the flag it came from is off the disk',
-              not loadouts.load_legacy_withdraw())
-
-        folders.append(uploader_over({'withdraw': True},
-                                     {'7': {'loadouts': False}, '9': {'loadouts': False}}))
-        check('two accounts with the box off leave it unattributable, so it is dropped',
-              loadouts.load_withdrawals() == set() and not loadouts.load_legacy_withdraw())
-
-        folders.append(uploader_over({'withdraw': True}, {}))
-        check('and so does none, rather than falling on whoever signs in',
-              loadouts.load_withdrawals() == set() and not loadouts.load_legacy_withdraw())
+        for uploads in ({'9': {'loadouts': False}},
+                        {'7': {'loadouts': False}, '9': {'loadouts': False}},
+                        {}):
+            folder = tempfile.mkdtemp()
+            folders.append(folder)
+            loadouts.STORE = os.path.join(folder, 'loadouts.json')
+            loadouts._write_store({'withdraw': True})
+            Uploader(_Recorder(), _Switch(on=True, uploads=uploads), _Link('7'))
+            check('an old withdrawal is owed by nobody, whoever has the box off',
+                  loadouts.load_withdrawals() == set())
+            check('and it is left on disk rather than quietly thrown away',
+                  loadouts.load_legacy_withdraw())
     finally:
         loadouts.STORE = store
         for folder in folders:

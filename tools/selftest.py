@@ -72,7 +72,7 @@ from checks.loadouts import (check_withdrawal_survives_a_switch_mid_delay,
                              check_garage_statement,
                              check_loadout_setting, check_loadout_store, check_loadouts,
                              check_loadouts_stop_mid_sweep,
-                             check_legacy_withdrawal_is_attributed,
+                             check_legacy_withdrawal_is_never_guessed_at,
                              check_withdrawal, check_withdrawal_is_per_account)
 from checks.battles import (check_battles_go_to_the_account_that_played_them,
                             check_announced_battles, check_battle_answer, check_battle_blame, check_battle_claims, check_battle_lives, check_battle_tanks,
@@ -277,7 +277,7 @@ def main():
         check_withdrawal_is_per_account()
         check_withdrawal_survives_a_switch_mid_delay()
         check_withdrawal_is_cancelled_by_ticking_back()
-        check_legacy_withdrawal_is_attributed()
+        check_legacy_withdrawal_is_never_guessed_at()
 
         first_hook = target.__dict__['addVehicleInfo']
         generation_before = stub._generation

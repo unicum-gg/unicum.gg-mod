@@ -42,39 +42,31 @@ class Withdrawing(object):
     """The consent half of the loadout uploader, mixed into it."""
 
     def _adopt_legacy_withdrawal(self):
-        """The install-wide flag older builds wrote, given the account that asked.
+        """The install-wide flag older builds wrote, and why it is not acted on.
 
-        It names nobody, and retrying it under whoever signs in next is the
-        defect this shape was refused for. There IS one piece of evidence on
-        disk: the request was written on the falling edge of a box that is
-        itself per account, so an account with the loadout box off is an
-        account that unticked it. When exactly one has, that is who asked.
+        It names nobody. The last attempt gave it to the one account whose
+        loadout box is off, reasoning that the request was written on that
+        box's falling edge, and Wargaming's review refused that too, in as
+        many words: "For old requests without an account, ask the player to
+        confirm again instead of inferring the owner from a sharing setting."
 
-        When none or several have, it is dropped rather than guessed at:
-        delivering it would delete the loadouts of an account that may never
-        have asked, and the uploads are stopped either way. A player who still
-        wants off the site unticks the box again and is asked afresh.
+        Which is fair. The box being off says this account does not share any
+        more; it does not say this account asked for what it already shared to
+        be deleted, and the two are different requests. A client where two
+        accounts have the box off, or where the asker turned theirs back on,
+        makes the guess plainly wrong.
+
+        So nothing is inferred and nothing is delivered. The flag is left on
+        disk, untouched, waiting for the one thing that can settle it: asking
+        the player. The mod can ask -- the client's own dialog carries a
+        yes/no (`settings_window/labels.supporter_dialog`) -- and what it
+        should say is the author's to write, so this logs once and stops.
         """
-        if not load_legacy_withdraw():
-            return
-        try:
-            answered = self._settings['uploads'] or {}
-        except Exception:
-            _logger.exception('could not read the upload boxes; the old withdrawal is dropped')
-            drop_legacy_withdraw()
-            return
-        asked = [str(account) for account, chosen in answered.items()
-                 if isinstance(chosen, dict) and chosen.get('loadouts') is False]
-        if len(asked) == 1:
-            _logger.info('an older build left a withdrawal with no account on it; '
-                         'account %s is the only one with the box off, so it is theirs',
-                         asked[0])
-            save_withdrawal(asked[0], True)
-        else:
-            _logger.warning('an older build left a withdrawal with no account on it, and '
-                            '%d account(s) have the box off; it is dropped rather than '
-                            'delivered for the wrong one', len(asked))
-        drop_legacy_withdraw()
+        if load_legacy_withdraw():
+            _logger.info('an older build left a withdrawal with no account on it. '
+                         'It is not delivered and not guessed at: whose it is can '
+                         'only be settled by asking the player, which this build '
+                         'does not yet do.')
 
     def _watch_box(self):
         """Note what this account's box says, so a later change IS a change.
