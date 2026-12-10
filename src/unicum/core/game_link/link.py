@@ -70,10 +70,43 @@ class GameLink(object):
 
     @property
     def secret(self):
-        """The bearer secret of the account logged in, or None."""
+        """The bearer secret of the account signed in RIGHT NOW, or None.
+
+        Asked of the client at every call, not read off `_account`, which a
+        two second poll leaves naming the PREVIOUS account for that long after
+        a switch -- long enough to sign one account's upload with another
+        account's link, since callers read who they act for from the client
+        and the secret from here. Both now come from one question, and the key
+        of `_links` is what makes the secret provably that account's, which is
+        what Wargaming's review asked for on 2026-12-10: "verify that the
+        pending request and the link used to send it both belong to that
+        account".
+        """
         if config.PREVIEW_SIGNED_OUT:
             return None
-        return self._links.get(self._account) if self._account else None
+        account = self.signed_in
+        return self._links.get(account) if account else None
+
+    @property
+    def signed_in(self):
+        """The account the client is signed in with, asked of the client now."""
+        try:
+            return self._account_id()
+        except Exception:
+            _logger.exception('could not read which account is signed in')
+            return None
+
+    def credential(self):
+        """(account, secret), either half possibly None, read in one breath.
+
+        What an upload asks before sending: the two cannot disagree, since the
+        secret is looked up under that very account. Check the work against
+        that account too and the review's demand is met whole.
+        """
+        account = self.signed_in
+        if not account or config.PREVIEW_SIGNED_OUT:
+            return None, None
+        return account, self._links.get(account)
 
     @property
     def card_hidden(self):
@@ -109,10 +142,16 @@ class GameLink(object):
             return
         self._account = account
         if None in self._links:
-            # The link saved before links were per account was made on the
-            # account the game first logs in with; refresh() drops it if not.
-            self._links.setdefault(account, self._links.pop(None))
-            self._save()
+            # A link saved before links were per account names nobody. It
+            # used to go to the first account that signed in, on the thought
+            # that refresh() would drop it otherwise. It does not: the site
+            # answers 200 with its real owner's name, nothing compares that
+            # name to this client, and the secret stays bolted to the wrong
+            # account -- signing its uploads, and the deletion of its
+            # published loadouts. Left here unused: the account links itself,
+            # one click in the garage, and that link is theirs by construction.
+            _logger.info('a link from before links named an account is on disk; '
+                         'it is not given to account %s, which can link itself', account)
         self.name = self.twitch = self.twitch_login = None
         self.supporter = self.loadouts_hidden = self.battles_hidden = False
         _logger.info('account %s, %s', account, 'linked' if self.secret else 'not linked')
@@ -188,34 +227,22 @@ class GameLink(object):
         the spot and silently failed would be the worst of both, telling the
         player they are hidden while their page still shows everything.
         """
-        secret = self.secret
-        if not secret:
-            if done:
-                done(False)
-            return
-
-        def answered(response):
-            if getattr(response, 'responseCode', None) != 200:
-                _logger.warning('the site would not change the loadout privacy (HTTP %s)',
-                                getattr(response, 'responseCode', None))
-                if done:
-                    done(False)
-                return
-            self._set_privacy(self.supporter, bool(hidden), self.battles_hidden)
-            if done:
-                done(True)
-
-        self._session.fetch(ME_PATH % config.API_BASE.rstrip('/'), answered,
-                            headers=bearer(secret), timeout=config.API_TIMEOUT,
-                            method='PATCH',
-                            post_data=json.dumps({'loadoutsHidden': bool(hidden)}))
+        self._hide('loadoutsHidden', hidden, done)
 
     def hide_battles(self, hidden, done=None):
         """Take this player's battle list off their page, or put it back.
 
         The same exchange as `hide_loadouts`, for every linked account rather
-        than supporters alone. It hides the list and nothing else: the battles
-        keep being sent, which is not a choice this mod offers.
+        than supporters alone. It hides the list and nothing else.
+        """
+        self._hide('battlesHidden', hidden, done)
+
+    def _hide(self, field, hidden, done):
+        """Either of the site's two privacy switches, which are one exchange.
+
+        Written once rather than twice: they differ by a field name, and two
+        copies of a request that signs itself with an account's link is two
+        places to get that link wrong.
         """
         secret = self.secret
         if not secret:
@@ -224,20 +251,22 @@ class GameLink(object):
             return
 
         def answered(response):
-            if getattr(response, 'responseCode', None) != 200:
-                _logger.warning('the site would not change the battle privacy (HTTP %s)',
-                                getattr(response, 'responseCode', None))
+            code = getattr(response, 'responseCode', None)
+            if code != 200:
+                _logger.warning('the site would not change %s (HTTP %s)', field, code)
                 if done:
                     done(False)
                 return
-            self._set_privacy(self.supporter, self.loadouts_hidden, bool(hidden))
+            self._set_privacy(
+                self.supporter,
+                bool(hidden) if field == 'loadoutsHidden' else self.loadouts_hidden,
+                bool(hidden) if field == 'battlesHidden' else self.battles_hidden)
             if done:
                 done(True)
 
         self._session.fetch(ME_PATH % config.API_BASE.rstrip('/'), answered,
                             headers=bearer(secret), timeout=config.API_TIMEOUT,
-                            method='PATCH',
-                            post_data=json.dumps({'battlesHidden': bool(hidden)}))
+                            method='PATCH', post_data=json.dumps({field: bool(hidden)}))
 
     def _forget(self):
         self._links.pop(self._account, None)

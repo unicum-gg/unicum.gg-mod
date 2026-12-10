@@ -657,8 +657,21 @@ def check_links_per_account(workdir):
     logged_in = ['1001']
     link = GameLink(Session(), store=store, account_id=lambda: logged_in[0])
     link._follow_account()
-    check('a link saved before links were per account goes to the first account logged in',
-          link.secret == secret_a and read_store(json.load(open(store)))[0] == {'1001': secret_a})
+    # It used to be handed to whoever signed in first, which is a guess about
+    # whose it was, and a wrong guess signed that account's uploads and the
+    # deletion of its loadouts with somebody else's link. The account links
+    # itself instead, in one click, and then the link is theirs by
+    # construction. Wargaming's review refused three releases over links and
+    # requests acting for an account that did not own them.
+    check('a link saved before links were per account is given to nobody',
+          link.secret is None
+          and read_store(json.load(open(store)))[0].get('1001') is None)
+    # So the account links itself, which is the one click the garage offers,
+    # and from here the two accounts are told apart by their own links.
+    link._linked('1001', secret_a, 'First', 'ready')
+    check('an account that links itself holds its own secret',
+          link.secret == secret_a
+          and read_store(json.load(open(store)))[0] == {'1001': secret_a})
     logged_in[0] = '2002'
     link._follow_account()
     check('another account logged in reads as not linked', link.secret is None)
