@@ -22,7 +22,7 @@ from unicum.core.loadouts.reading import (crewed, fingerprint, fleet_garage,
 from unicum.core.loadouts.store import (_keep_rejected, changed, garage_hash,
                                    load_garage_hash, load_marks_hash,
                                    load_sent, marks_hash, save_garage_hash,
-                                   save_marks_hash, save_sent, save_withdraw)
+                                   save_marks_hash, save_sent)
 
 _logger = logging.getLogger('unicum.core.loadouts.sending')
 

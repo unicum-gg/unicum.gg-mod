@@ -74,13 +74,25 @@ def check_loadout_store():
         # A withdrawal has to survive both a failed request and a closed game,
         # so it lives in the same file and must not be written over by the
         # fingerprints, nor they by it.
-        check('nothing is owed to a player who never asked', not loadouts.load_withdraw())
-        loadouts.save_withdraw(True)
-        check('an unticked box is remembered', loadouts.load_withdraw())
+        check('nothing is owed to a player who never asked',
+              loadouts.load_withdrawals() == set())
+        loadouts.save_withdrawal('7', True)
+        check('an unticked box is remembered, under the account that unticked it',
+              loadouts.load_withdrawals() == set(['7']))
         loadouts.save_sent({7169: {'f': 'abc', 'd': set(), 'c': 5}})
-        check('and survives a sweep saving over the same file', loadouts.load_withdraw())
-        loadouts.save_withdraw(False)
-        check('until the server confirms it', not loadouts.load_withdraw())
+        check('and survives a sweep saving over the same file',
+              loadouts.load_withdrawals() == set(['7']))
+        loadouts.save_withdrawal('9', True)
+        check('a second account asking is a second request, not the same one',
+              loadouts.load_withdrawals() == set(['7', '9']))
+        loadouts.save_withdrawal('7', False)
+        check('and a server that confirmed one clears only that one',
+              loadouts.load_withdrawals() == set(['9']))
+        loadouts.save_withdrawal('9', False)
+        check('until the server confirms it', loadouts.load_withdrawals() == set())
+        loadouts.save_withdrawal(None, True)
+        check('a withdrawal with no account on it is not written at all',
+              loadouts.load_withdrawals() == set())
         check('which leaves the fingerprints alone',
               loadouts.load_sent() == {7169: {'f': 'abc', 'd': set(), 'c': 5}})
     finally:
@@ -251,14 +263,32 @@ class _Recorder(object):
 
 
 class _Switch(object):
-    """Settings reduced to the one box this is about."""
+    """Settings reduced to the one box this is about, and who is signed in.
 
-    def __init__(self, on=True):
+    The account matters as much as the box since 2026-12-10: a withdrawal is
+    owed by one account, and `sign_in` is how a check switches account the way
+    a player does.
+    """
+
+    def __init__(self, on=True, account='7', uploads=None):
         self.on = on
         self.listeners = []
+        self.signed_in = account
+        self.uploads = uploads if uploads is not None else {}
 
     def sends_loadouts(self):
         return self.on
+
+    def account(self):
+        return self.signed_in
+
+    def sign_in(self, account):
+        self.signed_in = account
+
+    def __getitem__(self, key):
+        if key == 'uploads':
+            return self.uploads
+        raise KeyError(key)
 
     def on_change(self, listener):
         self.listeners.append(listener)
@@ -267,6 +297,126 @@ class _Switch(object):
         self.on = on
         for listener in self.listeners:
             listener()
+
+
+def check_withdrawal_is_per_account():
+    """A withdrawal one account asked for is never delivered for another.
+
+    The defect this stands guard over, refused by Wargaming's review on
+    2026-12-10: "a pending request to remove one account's shared loadouts can
+    be retried under another account after switching. Please save each pending
+    withdrawal against the account that requested it, retry it only with that
+    account's link, and clear only that account's request when it succeeds."
+
+    It was true, and it had two halves, both of them this file's fault: the
+    request was one flag for the whole install, and every garage retried it
+    with whatever link was signed in. So signing in as somebody else deleted
+    THEIR published loadouts, and marked the request that was really owed as
+    done. Driven here account by account, the way a player switches.
+    """
+    import os
+    import shutil
+    import tempfile
+    from unicum.core.loadouts import store as loadouts
+    from unicum.core.loadouts.uploader import Uploader
+
+    folder = tempfile.mkdtemp()
+    store, loadouts.STORE = loadouts.STORE, os.path.join(folder, 'loadouts.json')
+    try:
+        session = _Recorder()
+        switch = _Switch(on=True, account='7', uploads={'7': {'loadouts': True}})
+        link = type('L', (object,), {'secret': 'the-link-of-whoever-is-signed-in'})()
+        uploader = Uploader(session, switch, link)
+        uploader._sent = {7169: {'f': 'abc', 'd': set(), 'c': 5}}
+        loadouts.save_sent(uploader._sent)
+
+        # Account 7 unticks, and the network refuses: the request is owed.
+        session.answer = type('R', (object,), {'responseCode': 502, 'body': ''})()
+        switch.set(False)
+        check('the account that unticked the box is the one that owes it',
+              loadouts.load_withdrawals() == set(['7']))
+
+        # The player signs out and in as somebody else. This is the moment
+        # the reviewer described.
+        switch.sign_in('9')
+        session.answer = type('R', (object,), {'responseCode': 200, 'body': '{}'})()
+        before = len(session.calls)
+        uploader._on_garage()
+        check('another account signing in sends no DELETE at all',
+              len([c for c in session.calls[before:] if c[1] == 'DELETE']) == 0)
+        check('and the request stays owed by the account that made it',
+              loadouts.load_withdrawals() == set(['7']))
+        check('whose published loadouts are therefore still there to delete',
+              loadouts.load_sent() != {})
+
+        # Account 9 unticking is its own request, not the same one. Refused
+        # again, so both are owed at once and neither can stand in for the
+        # other.
+        session.answer = type('R', (object,), {'responseCode': 502, 'body': ''})()
+        switch.on = True
+        uploader._sharing = True
+        switch.set(False)
+        check('a second account unticking owes a second request',
+              loadouts.load_withdrawals() == set(['7', '9']))
+        session.answer = type('R', (object,), {'responseCode': 200, 'body': '{}'})()
+
+        # Back as 7, and this time it lands: only 7 is cleared.
+        switch.sign_in('7')
+        uploader._withdraw()
+        check('the account that comes back has its request delivered',
+              '7' not in loadouts.load_withdrawals())
+        check('and the other account is still owed its own',
+              loadouts.load_withdrawals() == set(['9']))
+    finally:
+        loadouts.STORE = store
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def check_legacy_withdrawal_is_attributed():
+    """The install-wide flag older builds wrote, and who it is given to.
+
+    It names nobody, so it cannot be retried as it is. The evidence is the box
+    itself: the request was written when a per-account box went off, so one
+    account with the box off is the account that asked. Two, and there is no
+    answer, so it is dropped rather than delivered for the wrong one.
+    """
+    import os
+    import shutil
+    import tempfile
+    from unicum.core.loadouts import store as loadouts
+    from unicum.core.loadouts.uploader import Uploader
+
+    def uploader_over(document, uploads):
+        folder = tempfile.mkdtemp()
+        loadouts.STORE = os.path.join(folder, 'loadouts.json')
+        loadouts._write_store(document)
+        session = _Recorder()
+        switch = _Switch(on=True, account='7', uploads=uploads)
+        link = type('L', (object,), {'secret': 'a-linked-client'})()
+        Uploader(session, switch, link)
+        return folder
+
+    store = loadouts.STORE
+    folders = []
+    try:
+        folders.append(uploader_over({'withdraw': True}, {'9': {'loadouts': False}}))
+        check('an old withdrawal goes to the only account with the box off',
+              loadouts.load_withdrawals() == set(['9']))
+        check('and the flag it came from is off the disk',
+              not loadouts.load_legacy_withdraw())
+
+        folders.append(uploader_over({'withdraw': True},
+                                     {'7': {'loadouts': False}, '9': {'loadouts': False}}))
+        check('two accounts with the box off leave it unattributable, so it is dropped',
+              loadouts.load_withdrawals() == set() and not loadouts.load_legacy_withdraw())
+
+        folders.append(uploader_over({'withdraw': True}, {}))
+        check('and so does none, rather than falling on whoever signs in',
+              loadouts.load_withdrawals() == set() and not loadouts.load_legacy_withdraw())
+    finally:
+        loadouts.STORE = store
+        for folder in folders:
+            shutil.rmtree(folder, ignore_errors=True)
 
 
 def check_loadouts_stop_mid_sweep():
@@ -364,14 +514,16 @@ def check_withdrawal():
               len(session.calls) == 1 and session.calls[0][1] == 'DELETE')
         check('and it is the loadouts endpoint it asks',
               session.calls[0][0].endswith('/api/game/loadouts'))
-        check('a refusal leaves the withdrawal owed', loadouts.load_withdraw())
+        check('a refusal leaves the withdrawal owed',
+              loadouts.load_withdrawals() == set(['7']))
         check('and leaves the fingerprints alone, so nothing is silently re-sent',
               loadouts.load_sent() != {})
 
         # The retry, as a new garage would make it, and this time it lands.
         session.answer = type('R', (object,), {'responseCode': 200, 'body': '{}'})()
         uploader._withdraw()
-        check('a confirmed withdrawal is no longer owed', not loadouts.load_withdraw())
+        check('a confirmed withdrawal is no longer owed',
+              loadouts.load_withdrawals() == set())
         check('and the fingerprints go with it', loadouts.load_sent() == {})
         check('so that re-ticking the box uploads the carousel afresh',
               uploader._sent == {} and uploader._held is None)

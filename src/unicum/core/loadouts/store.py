@@ -121,24 +121,62 @@ def garage_hash(garage):
     """
     return hashlib.md5(json.dumps(sorted(garage))).hexdigest()
 
-def load_withdraw():
-    """Whether the player asked us to be forgotten and the server has not said it did."""
-    return bool(_read_store().get('withdraw'))
+def load_withdrawals():
+    """The accounts that asked us to be forgotten: a set of ids, as strings.
 
-def save_withdraw(pending):
-    """Remember, across restarts, that a withdrawal is still owed.
+    PER ACCOUNT, and that is the whole point of the shape. It was one flag
+    for the install until 2026-12-10, and a flag cannot say whose rows are to
+    go: every garage retried it with whatever link was signed in, so an
+    account that had asked for nothing could have its own loadouts deleted by
+    somebody else's request, and the request that was really owed was marked
+    done. Wargaming's review refused the release over it: "a pending request
+    to remove one account's shared loadouts can be retried under another
+    account after switching. Please save each pending withdrawal against the
+    account that requested it, retry it only with that account's link, and
+    clear only that account's request when it succeeds."
+
+    The legacy flag is deliberately NOT read here: it names no account, and
+    `loadouts/uploader.py` is where the one piece of evidence that could
+    attribute it lives.
+    """
+    asked = _read_store().get('withdrawals')
+    if not isinstance(asked, dict):
+        return set()
+    return set(str(account) for account, pending in asked.items() if pending)
+
+def save_withdrawal(account, pending):
+    """Remember, across restarts, that one account is owed a withdrawal.
 
     A player unticks the box and closes the game, or the request fails
     because the network is down. Either way the rows are still published and
     the player believes they are not, so the ask has to outlive the session
-    that made it and be repeated until the server confirms.
+    that made it and be repeated until the server confirms -- but only for
+    the account that made it.
     """
+    if not account:
+        _logger.warning('a withdrawal was asked for with no account signed in; '
+                        'it belongs to one, so nothing is written')
+        return
     document = _read_store()
+    asked = document.get('withdrawals')
+    asked = dict(asked) if isinstance(asked, dict) else {}
     if pending:
-        document['withdraw'] = True
+        asked[str(account)] = True
     else:
-        document.pop('withdraw', None)
+        asked.pop(str(account), None)
+    document['withdrawals'] = asked
     _write_store(document)
+
+def load_legacy_withdraw():
+    """The one install-wide flag older builds wrote, if it is still there."""
+    return bool(_read_store().get('withdraw'))
+
+def drop_legacy_withdraw():
+    """Take the install-wide flag off the disk, once it has been dealt with."""
+    document = _read_store()
+    if 'withdraw' in document:
+        document.pop('withdraw', None)
+        _write_store(document)
 
 def _keep_rejected(code, batch):
     """Leave a refused batch on disk, beside the fingerprints.

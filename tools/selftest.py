@@ -70,7 +70,8 @@ from checks.loadouts import (check_crew_away, check_crew_from_last_battle, check
                              check_garage_statement,
                              check_loadout_setting, check_loadout_store, check_loadouts,
                              check_loadouts_stop_mid_sweep,
-                             check_withdrawal)
+                             check_legacy_withdrawal_is_attributed,
+                             check_withdrawal, check_withdrawal_is_per_account)
 from checks.battles import (check_announced_battles, check_battle_answer, check_battle_blame, check_battle_claims, check_battle_lives, check_battle_tanks,
                             check_battle_queue, check_battle_reporter, check_battle_squads,
                             check_battle_setting, check_battles)
@@ -267,6 +268,8 @@ def main():
         check_a_tank_is_asked_for_before_alt()
         check_withdrawal()
         check_loadouts_stop_mid_sweep()
+        check_withdrawal_is_per_account()
+        check_legacy_withdrawal_is_attributed()
 
         first_hook = target.__dict__['addVehicleInfo']
         generation_before = stub._generation
