@@ -72,7 +72,8 @@ from checks.loadouts import (check_crew_away, check_crew_from_last_battle, check
                              check_loadouts_stop_mid_sweep,
                              check_legacy_withdrawal_is_attributed,
                              check_withdrawal, check_withdrawal_is_per_account)
-from checks.battles import (check_announced_battles, check_battle_answer, check_battle_blame, check_battle_claims, check_battle_lives, check_battle_tanks,
+from checks.battles import (check_battles_go_to_the_account_that_played_them,
+                            check_announced_battles, check_battle_answer, check_battle_blame, check_battle_claims, check_battle_lives, check_battle_tanks,
                             check_battle_queue, check_battle_reporter, check_battle_squads,
                             check_battle_setting, check_battles)
 from checks.replays import (check_replay_answers, check_replay_confirmation,
@@ -229,6 +230,7 @@ def main():
         check_battle_queue()
         check_battle_reporter()
         check_battle_setting()
+        check_battles_go_to_the_account_that_played_them()
         check_battle_claims()
         check_battle_blame()
         check_announced_battles()

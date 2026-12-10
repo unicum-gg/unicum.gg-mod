@@ -107,7 +107,7 @@ def read_answer(body):
 
 def load_queue():
     """The battles a previous session wrote down and could not send."""
-    out = []
+    out, nameless = [], []
     try:
         with open(QUEUE, 'rb') as handle:
             lines = handle.read().decode('utf-8').splitlines()
@@ -123,8 +123,20 @@ def load_queue():
             # One torn line, from a crash mid-append, is not worth the rest of
             # the queue.
             continue
+        if isinstance(battle, dict) and not battle.get('account'):
+            # Written by a build that did not name the account a battle
+            # belongs to. Nobody can say whose it is, and sending it under
+            # whoever signs in next is precisely the defect the name was
+            # added for, so it is let go of rather than guessed at.
+            nameless.append(battle.get('arenaUniqueId'))
+            continue
         if isinstance(battle, dict) and battle.get('arenaUniqueId'):
             out.append(battle)
+    if nameless:
+        _logger.warning('%d battle(s) were written down before battles named the '
+                        'account that played them; they are dropped rather than '
+                        'sent under whichever account signs in', len(nameless))
+        save_queue(out)
     return out
 
 def append_queued(battle):

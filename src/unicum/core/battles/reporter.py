@@ -212,6 +212,16 @@ class Reporter(Sending, Claiming):
         if any(row.get('arenaUniqueId') == battle['arenaUniqueId']
                for row in self._queue):
             return
+        # WHOSE BATTLE THIS IS, written down with it.
+        #
+        # The queue outlives the session that filled it -- that is what it is
+        # for -- and the upload is signed with the link of whoever is signed
+        # in when it finally goes out. Without a name on the row, a battle
+        # played by one account and sent after a switch went out under the
+        # other account's link and landed on the other player's page. The mod
+        # ships an account selector on the login screen, so that switch is one
+        # click. `battles/sending` sends a row only to the account named here.
+        battle['account'] = self._link.signed_in if self._link is not None else None
         if self._motion is not None:
             # Taken and dropped, deliberately, until the server has somewhere to
             # put them.

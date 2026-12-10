@@ -372,8 +372,8 @@ def check_battle_queue():
     try:
         os.chdir(workdir)
         check('an empty store reads as an empty queue', load_queue() == [])
-        append_queued({'arenaUniqueId': '1', 'mapName': 'a'})
-        append_queued({'arenaUniqueId': '2', 'mapName': 'b'})
+        append_queued({'arenaUniqueId': '1', 'mapName': 'a', 'account': '7'})
+        append_queued({'arenaUniqueId': '2', 'mapName': 'b', 'account': '7'})
         check('appended battles read back in order',
               [row['arenaUniqueId'] for row in load_queue()] == ['1', '2'])
         # Appending is what keeps this off the thread that draws the game: it
@@ -384,9 +384,19 @@ def check_battle_queue():
             handle.write(b'{"arenaUniqueId": "3", "mapN')
         check('a line torn by a crash costs only itself',
               [row['arenaUniqueId'] for row in load_queue()] == ['1', '2'])
-        save_queue([{'arenaUniqueId': '2'}])
+        save_queue([{'arenaUniqueId': '2', 'account': '7'}])
         check('a rewrite keeps exactly what it was given',
               [row['arenaUniqueId'] for row in load_queue()] == ['2'])
+
+        # A battle written before battles named their account cannot be
+        # attributed, and sending it under whoever signs in next is the defect
+        # the name exists for. It is dropped, and the file rewritten so the
+        # next start does not read it again.
+        append_queued({'arenaUniqueId': '9', 'mapName': 'c'})
+        check('a battle with no account on it is let go of, not sent',
+              [row['arenaUniqueId'] for row in load_queue()] == ['2'])
+        check('and it is off the disk, not read again at every start',
+              len(open(QUEUE, 'rb').read().splitlines()) == 1)
     finally:
         os.chdir(original)
         shutil.rmtree(workdir, ignore_errors=True)
@@ -613,7 +623,7 @@ def check_announced_battles():
         from unicum.core.battles.store import load_queue
         settings = _Settings()
         turning = Reporter(_FakeSession(), settings, link=None)
-        turning._queue = [{'arenaUniqueId': '777'}]
+        turning._queue = [{'arenaUniqueId': '777', 'account': '7'}]
         from unicum.core.battles.store import save_queue
         save_queue(turning._queue)
         settings.tell(True)
@@ -766,6 +776,109 @@ def check_battle_blame():
                    if code in _PAYLOAD_FAULTS])
         check('a body refused for what it says, or for its size, does',
               400 in _PAYLOAD_FAULTS and 413 in _PAYLOAD_FAULTS)
+    finally:
+        os.chdir(original)
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
+class _Link(object):
+    """The account signed in and the secret that belongs to it, as GameLink gives them.
+
+    One object for both, because that is the point: a double that could answer
+    a different account from the secret it hands over would let the check pass
+    on a mod that signs one account's work with another's link.
+    """
+
+    def __init__(self, account='7', secrets=None):
+        self.signed_in = account
+        self._secrets = secrets if secrets is not None else {'7': 'secret-7', '9': 'secret-9'}
+
+    @property
+    def secret(self):
+        return self._secrets.get(self.signed_in)
+
+    def credential(self):
+        return self.signed_in, self._secrets.get(self.signed_in)
+
+    def sign_in(self, account):
+        self.signed_in = account
+
+
+def check_battles_go_to_the_account_that_played_them():
+    """A battle played by one account is never sent under another's link.
+
+    The defect this stands guard over, and it is worse than the one Wargaming's
+    review named on 2026-12-10: the queue outlives the session that filled it,
+    which is what it is for, and the upload is signed with the link of whoever
+    is signed in when it finally goes out. A battle played by one account and
+    sent after a switch went out under the other account's link, and landed on
+    the other player's page. The mod ships an account selector on the login
+    screen, so that switch is one click.
+
+    Driven to the wire: what the session was asked to send is what is counted.
+    """
+    import os
+    import shutil
+    import tempfile
+    from unicum.core.battles.sending import Sending
+    from unicum.core.battles.store import QUEUE, save_queue
+
+    workdir = tempfile.mkdtemp(prefix='unicum-battles-')
+    original = os.getcwd()
+    try:
+        os.chdir(workdir)
+        session, settings, link = _FakeSession(), _Settings(), _Link()
+        sender = Sending.__new__(Sending)
+        sender._session, sender._settings, sender._link = session, settings, link
+        sender._queue = [{'arenaUniqueId': '1', 'account': '7'},
+                         {'arenaUniqueId': '2', 'account': '9'}]
+        #  lives on the reporter that mixes this in; the box itself
+        # is read elsewhere (), so it is simply on here.
+        sender._sends = lambda: True
+        sender._batch = 10
+        sender._busy_since = None
+        sender._quiet_until = 0.0
+        sender._last_flush = 0.0
+        sender._settled = []
+        sender._replays = None
+        save_queue(sender._queue)
+
+        sender._post()
+        check('the account signed in sends its own battles',
+              len(session.fetched) == 1
+              and '"arenaUniqueId": "1"' in session.fetched[0][2].get('post_data', '')
+              .replace('"arenaUniqueId":"1"', '"arenaUniqueId": "1"'))
+        sent = session.fetched[0][2].get('post_data', '')
+        check('and not the one the other account played',
+              '"2"' not in sent)
+        check('whose battle stays on disk for it, rather than being dropped',
+              [row['arenaUniqueId'] for row in sender._queue] == ['1', '2'])
+        check('the request is signed by the link of that same account',
+              session.fetched[0][2].get('headers', {}).get('Authorization')
+              == 'Bearer secret-7')
+        check('and the account is ours, not something the wire carries',
+              'account' not in sent)
+
+        # The switch the reviewer described, one click on the login screen.
+        session.fetched = []
+        link.sign_in('9')
+        sender._busy_since = None
+        sender._post()
+        check('after a switch, the other account sends only what it played',
+              len(session.fetched) == 1 and '"2"' in session.fetched[0][2].get('post_data', '')
+              and '"1"' not in session.fetched[0][2].get('post_data', ''))
+        check('under its own link', session.fetched[0][2].get('headers', {}).get('Authorization')
+              == 'Bearer secret-9')
+
+        # Signed out: nothing is sent at all, rather than sent under the last
+        # link the client happened to hold.
+        session.fetched = []
+        link.sign_in(None)
+        sender._busy_since = None
+        sender._post()
+        check('signed out, nothing goes anywhere', session.fetched == [])
+        check('and the pass ends rather than staying in flight',
+              sender._busy_since is None)
     finally:
         os.chdir(original)
         shutil.rmtree(workdir, ignore_errors=True)

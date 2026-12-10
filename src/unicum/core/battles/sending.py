@@ -216,11 +216,25 @@ class Sending(object):
                          len(self._queue))
             self._done()
             return
-        batch = self._queue[:self._batch]
+        # ONLY THIS ACCOUNT'S BATTLES, SIGNED BY ITS OWN LINK.
+        #
+        # Both halves are read together (`GameLink.credential`) so they cannot
+        # name different accounts, and a row is sent only if it was written
+        # down by the account the secret belongs to. Rows of another account
+        # are left exactly where they are: that account is the only one who
+        # can send them, and it will when it next signs in.
+        account, secret = self._link.credential() if self._link is not None else (None, None)
+        if not account or not secret:
+            self._done()
+            return
+        batch = [row for row in self._queue if row.get('account') == account][:self._batch]
         if not batch:
             self._done()
             return
-        body = json.dumps({'battles': batch})
+        # `account` is ours, not the server's: it says which link may send the
+        # row, and the wire carries what it always carried.
+        body = json.dumps({'battles': [dict((key, value) for key, value in row.items()
+                                            if key != 'account') for row in batch]})
 
         def answered(response):
             code = getattr(response, 'responseCode', None)
