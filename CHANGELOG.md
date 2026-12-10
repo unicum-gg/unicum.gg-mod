@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.4
+
+### Fixed
+
+- Owe a loadout withdrawal to the account that asked for it, and to no other
+
 ## 0.14.3
 
 ### Fixed
