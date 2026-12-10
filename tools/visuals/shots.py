@@ -81,6 +81,10 @@ SETTINGS = (0.3267, 0.2599, 0.6725, 0.7366)
 #: The Skirmish window, middle of the garage: the member list, its header and
 #: the dropdown above it. Measured on the frames taken 2026-12-08.
 ROOM = (0.1660, 0.1320, 0.7820, 0.6000)
+#: The team chat, bottom left of a 16:9 frame: the lines themselves and the
+#: TO TEAM row under them. Measured on B6 on 2026-12-10, which is a frame of
+#: the same client at the same resolution as the ones this crops.
+CHAT = (0.0, 0.6550, 0.2700, 0.8450)
 
 #: Each page's gallery, in the order the hub shows it: the shot id from
 #: `dev/screenshots.md`, the layout, the region, and the caption.
@@ -93,6 +97,16 @@ GALLERY = {
         ('D1', 'single', ROOM, 'The detachment member list'),
         ('S9', 'single', SETTINGS, 'unicum.gg settings, Detachment'),
         ('D3', 'single', ROOM, 'The same list, sorted by rating'),
+    ),
+    # A chat line is wide and short, so `compare` cannot hold it: at that
+    # ratio the two panels shrink to fit the width and the gallery would
+    # jump from one image to the next, which is the one thing both layouts
+    # are built to avoid. The line says where it is on its own anyway, which
+    # is what the frame beside it would have been for.
+    'reload': (
+        ('B10', 'single', CHAT, 'Announce reloading: Every gun'),
+        ('S4', 'single', SETTINGS, 'unicum.gg settings, Reload'),
+        ('B11', 'single', CHAT, 'Announce reloading: Autoloaders only'),
     ),
     'minimap': (
         ('B6', 'compare', MINIMAP, 'Minimap labels: Player'),
