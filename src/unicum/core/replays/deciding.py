@@ -51,7 +51,7 @@ _MAX_TRIES = 6
 class Deciding(object):
     """Which copy goes next, and which is let go of."""
 
-    def _next(self):
+    def _next(self, account=None):
         """The first copy whose battle the server has said it holds.
 
         Not `self._queue[0]`. A copy is kept from the moment its file exists,
@@ -67,6 +67,10 @@ class Deciding(object):
         chosen = None
         stale = []
         for entry in self._queue:
+            if account is not None and entry.get('account') != account:
+                # Another account's copy. Not theirs to send, and not stale
+                # either: it waits for the account that made it.
+                continue
             if str(entry.get('arenaUniqueId')) in self._known:
                 if chosen is None:
                     chosen = entry

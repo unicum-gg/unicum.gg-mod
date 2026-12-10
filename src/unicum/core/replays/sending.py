@@ -94,7 +94,15 @@ class Sending(object):
         if not self._sends() or not self._queue:
             self._done()
             return
-        entry = self._next()
+        # ONLY THIS ACCOUNT'S COPIES, SIGNED BY ITS OWN LINK, like the battle
+        # the file belongs to (`battles/sending`). Both halves are read in one
+        # breath so they cannot name different accounts, and a copy another
+        # account made is left for that account to send.
+        account, secret = self._link.credential() if self._link is not None else (None, None)
+        if not account or not secret:
+            self._done()
+            return
+        entry = self._next(account)
         if entry is None:
             self._done()
             return

@@ -99,8 +99,20 @@ def load_queue():
         return []
     if not isinstance(parsed, list):
         return []
-    return [row for row in parsed
-            if isinstance(row, dict) and row.get('arenaUniqueId')]
+    kept = [row for row in parsed
+            if isinstance(row, dict) and row.get('arenaUniqueId') and row.get('account')]
+    nameless = [row for row in parsed
+                if isinstance(row, dict) and row.get('arenaUniqueId') and not row.get('account')]
+    for row in nameless:
+        # A copy of somebody's battle with nothing saying whose. It cannot be
+        # sent under a link that is provably its own, so the copy goes too:
+        # keeping a player's replay file for an upload that can never happen
+        # is the worst of both.
+        forget(row)
+    if nameless:
+        _logger.info('%d replay cop(ies) named no account and were dropped, '
+                     'file and all', len(nameless))
+    return kept
 
 def save_queue(entries):
     try:
@@ -120,12 +132,27 @@ def load_wanted():
         return {}
     if not isinstance(parsed, dict):
         return {}
-    out = {}
+    out, nameless = {}, 0
     for key, value in parsed.items():
+        # {id: {"at": <started at>, "account": <who played it>}}. An older
+        # build wrote the start time alone, which names nobody: the file it
+        # would go looking for belongs to whoever played, and copying it for
+        # whoever is signed in now is how one account's replay ended up sent
+        # under another's link. Those are let go of rather than guessed at.
+        if not isinstance(value, dict):
+            nameless += 1
+            continue
         try:
-            out[str(key)] = int(value)
+            at, account = int(value.get('at')), value.get('account')
         except (TypeError, ValueError):
             continue
+        if not account:
+            nameless += 1
+            continue
+        out[str(key)] = {'at': at, 'account': str(account)}
+    if nameless:
+        _logger.info('%d battle(s) were waiting for their replay without naming '
+                     'the account that played them; dropped', nameless)
     return out
 
 def save_wanted(wanted):

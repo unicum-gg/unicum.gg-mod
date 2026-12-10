@@ -142,7 +142,7 @@ class Uploader(Sending, Deciding):
         _logger.info('installed, %d replay(s) waiting, %d wanted',
                      len(self._queue), len(self._wanted))
 
-    def offer(self, arena_id, started_at):
+    def offer(self, arena_id, started_at, account=None):
         """Told by the battle reporter that this battle has been written down.
 
         Only remembered here. The file is not looked for until the garage: the
@@ -152,8 +152,25 @@ class Uploader(Sending, Deciding):
         """
         if not arena_id or not started_at:
             return
-        self._wanted[str(arena_id)] = int(started_at)
+        # The account that played it travels with it. Without a name the copy
+        # is made for whoever happens to be signed in at the next garage, and
+        # then sent under their link; `replays/store.load_wanted` says what
+        # that cost. A battle offered with nobody signed in is not waited for.
+        account = account or self._signed_in()
+        if not account:
+            _logger.info('battle %s was offered with no account signed in; '
+                         'its replay is not waited for', arena_id)
+            return
+        self._wanted[str(arena_id)] = {'at': int(started_at), 'account': str(account)}
         save_wanted(self._wanted)
+
+    def _signed_in(self):
+        """The account signed in now, as the link reads it from the client."""
+        try:
+            return self._link.signed_in if self._link is not None else None
+        except Exception:
+            _logger.exception('could not read which account is signed in')
+            return None
 
     def confirm(self, arena_ids):
         """Told which battles the server says it holds. Collection waits for this.
@@ -243,7 +260,15 @@ class Uploader(Sending, Deciding):
         # Listed once for the whole pass rather than once per battle: the
         # newest files on disk do not change while we read their headers.
         newest = candidates()
-        for arena_id, started_at in list(self._wanted.items()):
+        signed_in = self._signed_in()
+        for arena_id, waiting in list(self._wanted.items()):
+            started_at, account = waiting['at'], waiting['account']
+            if account != signed_in:
+                # Somebody else's battle. Left waiting rather than copied for
+                # the account that happens to be here: the box that decides
+                # whether it may be kept is theirs, and so is the link that
+                # would send it.
+                continue
             del self._wanted[arena_id]
             if any(row.get('arenaUniqueId') == arena_id for row in self._queue):
                 continue
@@ -263,6 +288,7 @@ class Uploader(Sending, Deciding):
                 forget(dropped)
             self._queue.append({'arenaUniqueId': arena_id,
                                 'startedAt': started_at,
+                                'account': account,
                                 'file': target})
             _logger.info('replay kept for battle %s, %d waiting',
                          arena_id, len(self._queue))

@@ -67,7 +67,26 @@ class _Settings(object):
 
 
 class _Link(object):
-    secret = 'a-secret'
+    """The account signed in and the secret that belongs to it, together.
+
+    One object for both, as `GameLink` hands them over, so a check cannot
+    pass on a mod that reads the account from one place and the secret from
+    another -- which is exactly the defect Wargaming's review named.
+    """
+
+    def __init__(self, account='7'):
+        self.signed_in = account
+        self._secrets = {'7': 'a-secret', '9': 'another-secret'}
+
+    @property
+    def secret(self):
+        return self._secrets.get(self.signed_in)
+
+    def credential(self):
+        return self.signed_in, self._secrets.get(self.signed_in)
+
+    def sign_in(self, account):
+        self.signed_in = account
 
 
 def _uploader(entries, wanted=None):
@@ -79,9 +98,10 @@ def _uploader(entries, wanted=None):
     return up
 
 
-def _copy(arena_id, started_at, tries=None):
+def _copy(arena_id, started_at, tries=None, account='7'):
     entry = {'arenaUniqueId': arena_id,
              'startedAt': started_at,
+             'account': account,
              'file': 'copy-%s' % arena_id}
     if tries is not None:
         entry['tries'] = tries
@@ -218,6 +238,65 @@ class _Answered(object):
         self.body = body
 
 
+def check_replays_go_to_the_account_that_played_them():
+    """A replay copied for one account is never sent under another's link.
+
+    The same defect as the battles it rides with, on a file: the queue and the
+    list of battles still wanted both outlive the session that filled them,
+    and the upload is signed with the link of whoever is signed in when it
+    goes out. The mod ships an account selector on the login screen, so the
+    switch is one click.
+
+    Driven account by account: what the session was asked to send is counted,
+    and what is copied off disk is counted too.
+    """
+    import os
+    import shutil
+    import tempfile
+    from unicum.core.replays.uploader import Uploader
+
+    workdir = tempfile.mkdtemp(prefix='unicum-replays-')
+    original = os.getcwd()
+    try:
+        os.chdir(workdir)
+        now = int(time.time())
+        session, link = _Session(), _Link('7')
+        up = Uploader(session, _Settings(), link)
+        up._queue = [_copy('1', now, account='7'), _copy('2', now, account='9')]
+        up._known = set(['1', '2'])
+
+        check('the account signed in sends its own copy',
+              up._next('7').get('arenaUniqueId') == '1')
+        check('and never the copy another account made',
+              up._next('9').get('arenaUniqueId') == '2')
+
+        # What a battle offered by one account is waited for under.
+        up._wanted = {}
+        up.offer('33', now)
+        check('a battle is waited for under the account that played it',
+              up._wanted.get('33', {}).get('account') == '7')
+        link.sign_in('9')
+        up.offer('44', now)
+        check('and the next account signs its own the same way',
+              up._wanted.get('44', {}).get('account') == '9')
+        link.sign_in(None)
+        up.offer('55', now)
+        check('a battle offered with nobody signed in is not waited for',
+              '55' not in up._wanted)
+
+        # The collection pass: it must not copy somebody else's file for the
+        # account that happens to be at the garage.
+        link.sign_in('9')
+        up._queue = []
+        up._wanted = {'33': {'at': now, 'account': '7'}}
+        up._collect()
+        check('the pass leaves a battle of the other account waiting for it',
+              '33' in up._wanted and up._queue == [])
+    finally:
+        os.chdir(original)
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
 def check_replay_stops_mid_upload():
     """Unticking the box while a replay is going out stops the rest of it.
 
@@ -248,7 +327,8 @@ def check_replay_stops_mid_upload():
         path = os.path.join(workdir, 'copy-1')
         with open(path, 'wb') as handle:
             handle.write(b'0123456789')
-        entry = {'arenaUniqueId': '1', 'startedAt': int(time.time()), 'file': path}
+        entry = {'arenaUniqueId': '1', 'startedAt': int(time.time()),
+                 'account': '7', 'file': path}
         session, settings = _Session(), _Settings()
         from unicum.core.replays.uploader import Uploader
         up = Uploader(session, settings, _Link())
