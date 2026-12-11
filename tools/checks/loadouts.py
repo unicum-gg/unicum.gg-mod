@@ -539,6 +539,13 @@ def check_loadouts_stop_mid_sweep():
     The batch size is cut to one for the length of the check, so three
     vehicles are three batches instead of a hundred and fifty.
     """
+    # The client is in the garage here: `helpers.isPlayerAccount` is shared
+    # between checks through sys.modules, and an upload refuses to continue
+    # into a battle (`runtime/lobby.in_the_lobby`).
+    import sys, types as _modules
+    _helpers = sys.modules.get('helpers') or _modules.ModuleType('helpers')
+    sys.modules['helpers'] = _helpers
+    _helpers.isPlayerAccount = lambda: True
     import os
     import shutil
     import tempfile

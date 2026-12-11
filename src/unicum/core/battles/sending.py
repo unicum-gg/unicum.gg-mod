@@ -16,6 +16,7 @@ import logging
 import time
 
 from unicum.core import config
+from unicum.core.runtime.lobby import in_the_lobby
 from unicum.core.api.http import said
 from unicum.core.battles.extract import _int
 from unicum.core.battles.store import (_MAX_SETTLED, read_answer, save_queue,
@@ -213,6 +214,13 @@ class Sending(object):
         # already running, not only the next one. A full queue is forty calls.
         if not self._sends():
             _logger.info('battle sharing turned off; %d battle(s) stay on disk',
+                         len(self._queue))
+            self._done()
+            return
+        if not in_the_lobby():
+            # Started in the garage, still running when the player queued up.
+            # The promise is that nothing is sent during a battle.
+            _logger.info('a battle started mid-flush; %d battle(s) wait for the garage',
                          len(self._queue))
             self._done()
             return

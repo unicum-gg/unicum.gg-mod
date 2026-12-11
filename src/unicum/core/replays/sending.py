@@ -20,6 +20,7 @@ import os
 import time
 
 from unicum.core import config
+from unicum.core.runtime.lobby import in_the_lobby
 from unicum.core.replays.store import QUEUE, forget, read_answer, save_queue
 
 _logger = logging.getLogger('unicum.core.replays.sending')
@@ -164,6 +165,15 @@ class Sending(object):
         if not self._sends():
             _logger.info('the replay upload was turned off with piece %d of %d still '
                          'to go for battle %s; sending no more of it',
+                         index + 1, parts, entry.get('arenaUniqueId'))
+            self._done()
+            return
+        if not in_the_lobby():
+            # The player queued up while this was going out. The mod says
+            # nothing is sent during a battle, so the rest waits for the
+            # garage rather than making that sentence false.
+            _logger.info('a battle started with piece %d of %d still to go for '
+                         'battle %s; the rest waits for the garage',
                          index + 1, parts, entry.get('arenaUniqueId'))
             self._done()
             return

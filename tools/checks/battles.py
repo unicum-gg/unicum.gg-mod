@@ -817,6 +817,13 @@ def check_battles_go_to_the_account_that_played_them():
 
     Driven to the wire: what the session was asked to send is what is counted.
     """
+    # The client is in the garage here: `helpers.isPlayerAccount` is shared
+    # between checks through sys.modules, and an upload refuses to continue
+    # into a battle (`runtime/lobby.in_the_lobby`).
+    import sys, types as _modules
+    _helpers = sys.modules.get('helpers') or _modules.ModuleType('helpers')
+    sys.modules['helpers'] = _helpers
+    _helpers.isPlayerAccount = lambda: True
     import os
     import shutil
     import tempfile

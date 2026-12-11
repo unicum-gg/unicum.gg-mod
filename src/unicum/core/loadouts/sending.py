@@ -17,6 +17,7 @@ import time
 
 from unicum.core import build, config, game_link
 from unicum.core.api.http import said
+from unicum.core.runtime.lobby import in_the_lobby
 from unicum.core.loadouts.reading import (crewed, fingerprint, fleet_garage,
                                      mounted)
 from unicum.core.loadouts.store import (_keep_rejected, changed, garage_hash,
@@ -118,6 +119,14 @@ class Sending(object):
         if not self._shares():
             _logger.info('loadout sharing was turned off with %d vehicle(s) still to '
                          'send; sending no more of them', max(0, len(pending) - at))
+            self._busy = False
+            save_sent(self._sent)
+            return
+        if not in_the_lobby():
+            # A sweep that began in the garage does not follow the player into
+            # a battle: the fleet is read there and sent there, or not at all.
+            _logger.info('a battle started with %d vehicle(s) still to send; they wait '
+                         'for the next sweep', max(0, len(pending) - at))
             self._busy = False
             save_sent(self._sent)
             return

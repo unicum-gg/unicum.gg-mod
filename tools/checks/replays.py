@@ -250,6 +250,13 @@ def check_replays_go_to_the_account_that_played_them():
     Driven account by account: what the session was asked to send is counted,
     and what is copied off disk is counted too.
     """
+    # The client is in the garage here: `helpers.isPlayerAccount` is shared
+    # between checks through sys.modules, and an upload refuses to continue
+    # into a battle (`runtime/lobby.in_the_lobby`).
+    import sys, types as _modules
+    _helpers = sys.modules.get('helpers') or _modules.ModuleType('helpers')
+    sys.modules['helpers'] = _helpers
+    _helpers.isPlayerAccount = lambda: True
     import os
     import shutil
     import tempfile
@@ -297,6 +304,70 @@ def check_replays_go_to_the_account_that_played_them():
         shutil.rmtree(workdir, ignore_errors=True)
 
 
+def check_nothing_is_sent_during_a_battle():
+    """A transfer that began in the garage does not follow the player into a battle.
+
+    The mod's own description says nothing is sent during a battle. Every
+    upload checked that before it started and never again, and an upload does
+    not finish where it starts: a replay goes out in up to four pieces, each
+    begun by the answer to the one before. A player who queued up mid-upload
+    took the client somewhere the promise says nothing is sent, and the rest
+    went anyway.
+
+    Wargaming's review on 2026-12-10: "remove the promise that nothing is sent
+    during battle unless the sender enforces it". This is the sender enforcing
+    it, so the sentence can stay.
+    """
+    import os
+    import shutil
+    import sys
+    import tempfile
+    import types as modules
+    from unicum.core.replays import sending
+    from unicum.core.replays.uploader import Uploader
+
+    helpers = sys.modules.get('helpers') or modules.ModuleType('helpers')
+    sys.modules['helpers'] = helpers
+    in_garage = [True]
+    helpers.isPlayerAccount = lambda: in_garage[0]
+
+    workdir = tempfile.mkdtemp(prefix='unicum-replays-')
+    original = os.getcwd()
+    held = sending._MAX_PART_BYTES
+    try:
+        os.chdir(workdir)
+        sending._MAX_PART_BYTES = 4
+        path = os.path.join(workdir, 'copy-1')
+        with open(path, 'wb') as handle:
+            handle.write(b'0123456789')
+        session, link = _Session(), _Link('7')
+        up = Uploader(session, _Settings(), link)
+        up._queue = [{'arenaUniqueId': '1', 'startedAt': int(time.time()),
+                      'account': '7', 'file': path}]
+        up._known = set(['1'])
+        up._post()
+        check('in the garage, the first piece goes out', len(session.fetched) == 1)
+        session.fetched[0][1](_Answered())
+        check('and the next follows it', len(session.fetched) == 2)
+
+        # The player queues up while the rest is still to go.
+        in_garage[0] = False
+        session.fetched[1][1](_Answered())
+        check('a battle stops the pieces that had not gone yet',
+              len(session.fetched) == 2)
+        check('and the pass ends rather than sitting in flight',
+              up._busy_since is None)
+
+        # Back in the garage, what was owed is still owed.
+        in_garage[0] = True
+        check('the copy is kept, not dropped', len(up._queue) == 1)
+    finally:
+        sending._MAX_PART_BYTES = held
+        helpers.isPlayerAccount = lambda: True
+        os.chdir(original)
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
 def check_replay_stops_mid_upload():
     """Unticking the box while a replay is going out stops the rest of it.
 
@@ -315,6 +386,13 @@ def check_replay_stops_mid_upload():
     send. The piece size is cut down to four bytes for the length of the
     check, so a ten byte file is three pieces instead of 17 MB.
     """
+    # The client is in the garage here: `helpers.isPlayerAccount` is shared
+    # between checks through sys.modules, and an upload refuses to continue
+    # into a battle (`runtime/lobby.in_the_lobby`).
+    import sys, types as _modules
+    _helpers = sys.modules.get('helpers') or _modules.ModuleType('helpers')
+    sys.modules['helpers'] = _helpers
+    _helpers.isPlayerAccount = lambda: True
     from unicum.core.replays import sending
     from unicum.core.replays.store import QUEUE
 
