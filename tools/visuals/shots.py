@@ -96,7 +96,12 @@ GALLERY = {
         ('D2', 'single', ROOM, 'The detachment member list, sort dropdown open'),
         ('D1', 'single', ROOM, 'The detachment member list'),
         ('S9', 'single', SETTINGS, 'unicum.gg settings, Detachment'),
-        ('D3', 'single', ROOM, 'The same list, sorted by rating'),
+        # The dropdown in this frame reads "By vehicle", which is one of the
+        # game's own four orders. The caption said "sorted by rating" and was
+        # published that way: a claim about the interface that the interface
+        # does not make. The rating order is the mod's whole point and no shot
+        # of it exists yet (`dev/screenshots.md`, D4).
+        ('D3', 'single', ROOM, 'The same list, sorted by vehicle'),
     ),
     # A chat line is wide and short, so `compare` cannot hold it: at that
     # ratio the two panels shrink to fit the width and the gallery would
