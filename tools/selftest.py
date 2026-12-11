@@ -78,7 +78,8 @@ from checks.battles import (check_battles_go_to_the_account_that_played_them,
                             check_announced_battles, check_battle_answer, check_battle_blame, check_battle_claims, check_battle_lives, check_battle_tanks,
                             check_battle_queue, check_battle_reporter, check_battle_squads,
                             check_battle_setting, check_battles)
-from checks.replays import (check_nothing_is_sent_during_a_battle,
+from checks.replays import (check_a_switch_stops_the_transfer,
+                           check_nothing_is_sent_during_a_battle,
                            check_replays_go_to_the_account_that_played_them,
                            check_replay_answers, check_replay_confirmation,
                            check_replay_deadlines, check_replay_disowning,
@@ -248,6 +249,7 @@ def main():
         check_replays_follow_the_battles()
         check_replay_stops_mid_upload()
         check_nothing_is_sent_during_a_battle()
+        check_a_switch_stops_the_transfer()
         check_replays_go_to_the_account_that_played_them()
         check_replay_answers()
         check_replay_confirmation()

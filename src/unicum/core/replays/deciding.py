@@ -105,9 +105,17 @@ class Deciding(object):
         self._queue = [row for row in self._queue
                        if str(row.get('arenaUniqueId')) != arena_id]
         started = int(entry.get('startedAt') or 0)
-        if started:
-            self._wanted[arena_id] = started
+        account = entry.get('account')
+        if started and account:
+            # Only the copy was wrong; the battle is still owed, and it is
+            # still owed to the SAME account. Re-wanting it without that name
+            # would either lose it at the next read or hand it to whoever is
+            # signed in when the file is found.
+            self._wanted[arena_id] = {'at': started, 'account': str(account)}
             save_wanted(self._wanted)
+        elif started:
+            _logger.info('battle %s had a wrong copy and no account on it; it is not '
+                         'looked for again', arena_id)
         save_queue(self._queue)
         _logger.info('the copy for battle %s was of another battle; dropped, '
                      'and the file is wanted again', arena_id)

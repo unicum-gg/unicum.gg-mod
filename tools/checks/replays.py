@@ -180,7 +180,19 @@ def check_replay_wrong_copy():
         check('the wrong copy is dropped',
               [row['arenaUniqueId'] for row in up._queue] == ['8'])
         check('but the battle is wanted again, so the disk is searched afresh',
-              up._wanted.get('7') == now)
+              up._wanted.get('7', {}).get('at') == now)
+        # And still owed to the account that played it. Without the name the
+        # file found next would be copied for whoever is signed in then, which
+        # is what Wargaming's review asked for on 2026-12-11: "keep the
+        # original account on any retry".
+        check('and it is still owed to the account that played it',
+              up._wanted.get('7', {}).get('account') == '7')
+        bare = dict(_copy('11', now))
+        bare.pop('account')
+        up._queue = [bare]
+        up._wrong_copy(bare)
+        check('a wrong copy with no account on it is not looked for again',
+              '11' not in up._wanted)
         check('and the pass ends rather than sending the same bytes again',
               up._busy_since is None)
 
@@ -300,6 +312,73 @@ def check_replays_go_to_the_account_that_played_them():
         check('the pass leaves a battle of the other account waiting for it',
               '33' in up._wanted and up._queue == [])
     finally:
+        os.chdir(original)
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
+def check_a_switch_stops_the_transfer():
+    """Switching account mid-transfer stops it; it does not re-sign it.
+
+    Wargaming's review, 2026-12-11: "Before sending another replay part or
+    loadout batch, check that sharing is still enabled and that the same
+    account is still signed in. If the account changed, stop the transfer
+    instead of sending the remaining data with the new account's link."
+
+    The piece after the switch is the one that mattered: the account was read
+    when the replay was picked, and the link is read again for every request,
+    so the remaining pieces of one account's replay went out signed by the
+    next account's link.
+    """
+    import os
+    import shutil
+    import sys
+    import tempfile
+    import types as modules
+    from unicum.core.replays import sending
+    from unicum.core.replays.uploader import Uploader
+
+    helpers = sys.modules.get('helpers') or modules.ModuleType('helpers')
+    sys.modules['helpers'] = helpers
+    helpers.isPlayerAccount = lambda: True
+
+    workdir = tempfile.mkdtemp(prefix='unicum-replays-')
+    original = os.getcwd()
+    held = sending._MAX_PART_BYTES
+    try:
+        os.chdir(workdir)
+        sending._MAX_PART_BYTES = 4
+        path = os.path.join(workdir, 'copy-1')
+        with open(path, 'wb') as handle:
+            handle.write(b'0123456789')
+        session, link = _Session(), _Link('7')
+        up = Uploader(session, _Settings(), link)
+        up._queue = [{'arenaUniqueId': '1', 'startedAt': int(time.time()),
+                      'account': '7', 'file': path}]
+        up._known = set(['1'])
+        up._post()
+        check('the first piece goes out under its own account',
+              len(session.fetched) == 1
+              and session.fetched[0][2]['headers']['Authorization'] == 'Bearer a-secret')
+        session.fetched[0][1](_Answered())
+        check('and so does the second', len(session.fetched) == 2)
+
+        # The player signs out and in as somebody else mid-transfer.
+        link.sign_in('9')
+        session.fetched[1][1](_Answered())
+        check('a switch stops the pieces that had not gone yet',
+              len(session.fetched) == 2)
+        check('the copy is kept for the account that played it',
+              len(up._queue) == 1 and up._queue[0]['account'] == '7')
+
+        # And an unlinked client sends nothing either.
+        link.sign_in('7')
+        up._busy_since = None
+        link._secrets = {}
+        up._post()
+        check('an unlinked account sends no piece at all',
+              len(session.fetched) == 2)
+    finally:
+        sending._MAX_PART_BYTES = held
         os.chdir(original)
         shutil.rmtree(workdir, ignore_errors=True)
 

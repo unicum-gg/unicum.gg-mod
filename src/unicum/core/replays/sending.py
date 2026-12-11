@@ -168,6 +168,19 @@ class Sending(object):
                          index + 1, parts, entry.get('arenaUniqueId'))
             self._done()
             return
+        account, secret = self._link.credential() if self._link is not None else (None, None)
+        if not secret or account != entry.get('account'):
+            # The account that played this battle is no longer the one signed
+            # in, or no longer linked. The pieces left would go out under
+            # somebody else's link, which is the defect Wargaming's review
+            # named on 2026-12-11: "If the account changed, stop the transfer
+            # instead of sending the remaining data with the new account's
+            # link." The copy stays for its own account to send.
+            _logger.info('account %s no longer holds this client with piece %d of %d '
+                         'to go for battle %s; the rest waits for it',
+                         entry.get('account'), index + 1, parts, entry.get('arenaUniqueId'))
+            self._done()
+            return
         if not in_the_lobby():
             # The player queued up while this was going out. The mod says
             # nothing is sent during a battle, so the rest waits for the

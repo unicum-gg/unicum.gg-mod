@@ -209,6 +209,11 @@ class Uploader(Sending, Withdrawing):
             return
         self._busy = True
         self._last_sweep = now
+        # Whose fleet this is. A sweep goes out a batch at a time over as many
+        # round trips as it has batches, and the account can change in the
+        # middle of that; `sending._post` stops rather than sending the rest
+        # under the new account's link.
+        self._sweeping_for = self._account()
         _Sweep(self, vehicles).step()
 
     def _wanted(self):

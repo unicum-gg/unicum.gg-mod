@@ -122,6 +122,14 @@ class Sending(object):
             self._busy = False
             save_sent(self._sent)
             return
+        owner = getattr(self, '_sweeping_for', None)
+        if owner is not None and self._account() != owner:
+            _logger.info('account %s no longer holds this client with %d vehicle(s) '
+                         'still to send; they wait for the next sweep', owner,
+                         max(0, len(pending) - at))
+            self._busy = False
+            save_sent(self._sent)
+            return
         if not in_the_lobby():
             # A sweep that began in the garage does not follow the player into
             # a battle: the fleet is read there and sent there, or not at all.
