@@ -134,11 +134,14 @@ const ASSURANCES = [
         "tells us is whether one is linked to your account, never the " +
         "number itself, whatever their wording suggests."],
     [UPLOAD_ICON,
-        "What goes the other way is your own play: each battle's result and " +
-        "its replay file, sent once the battle is over and you are back in " +
-        "the garage, and how your vehicles are set up, read in the garage. " +
-        "Nothing is sent while you are in a battle, and each of the three " +
-        "has its own box in the mod's settings."],
+        "What goes the other way is your own play, and it starts as soon as " +
+        "you link: each battle's result and its replay file, sent once the " +
+        "battle is over and you are back in the garage, and how your " +
+        "vehicles are set up, read in the garage. Nothing is sent while you " +
+        "are in a battle. Each of the three has its own box in the mod's " +
+        "settings, kept per account: unticking one stops everything of that " +
+        "kind that has not left yet, including the rest of a replay already " +
+        "going out, but it cannot recall what the site already has."],
     [GITHUB_ICON,
         "unicum.gg is open source, and the code that does this is the first " +
         "thing to read before trusting it."],
@@ -233,8 +236,8 @@ cta.textContent = "Continue with Wargaming";
 // announcer and nothing else does not know what a flag or a minimap label
 // of ours is, and a list of things they do not have reads as a warning.
 div("note", column).textContent =
-    "Nothing is linked until you come back here, and nothing you have "
-    + "installed waits on it.";
+    "Nothing is linked until you come back here, and everything you have "
+    + "installed keeps working without it.";
 const leave = div("leave", column);
 leave.textContent = "Leave this for now and the offer comes back at your "
     + "next sign-in.";

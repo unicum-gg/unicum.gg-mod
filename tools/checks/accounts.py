@@ -1181,8 +1181,11 @@ def check_link_window_way_out():
     # naming a single other mod of the pack: whoever installed one of them
     # and nothing else does not know what the others draw, and a list of
     # things they do not have reads as a warning.
-    check('the note says nothing waits on the link',
-          'nothing you have ' in page and 'installed waits on it.' in page)
+    # Wargaming's review asked on 2026-12-11 for the prompt to say plainly
+    # that linking can be skipped and the mod still works, so the note says
+    # what keeps working rather than what does not wait.
+    check('the note says what is installed keeps working without the link',
+          'everything you have ' in page and 'installed keeps working without it.' in page)
     # The two lines themselves, without the comment above them, which is
     # free to explain exactly what they must not say.
     said = page[page.index('div("note", column).textContent ='):
