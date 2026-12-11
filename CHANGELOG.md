@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.6
+
+### Fixed
+
+- Stop an upload at the door of a battle, not only before it starts
+- Stop a transfer when the account changes under it, rather than re-signing it
+
 ## 0.14.5
 
 ### Fixed
