@@ -43,9 +43,9 @@ def connect_url(api_base, region, secret, account_id=None, twitch=True):
     and that is not the point. A reviewer reads the code, sees our domain and
     a Wargaming token in the same string, and is right to stop there;
     Wargaming's own developer rules say in as many words that an access token
-    is not to be passed to a third party, and we are the third party. The one
-    place a token still belongs is `signed_in_url`, which is wargaming.net's
-    own address and nobody else's.
+    is not to be passed to a third party, and we are the third party. No
+    address the mod opens holds one at all now, this one or Wargaming's:
+    `check_no_sign_in_token_is_ever_opened` is what keeps that true.
 
     What this costs, measured against what it buys: the page starts the
     ordinary Wargaming sign-in instead of arriving already signed in, so a
@@ -68,6 +68,59 @@ def connect_url(api_base, region, secret, account_id=None, twitch=True):
         url += '&twitch=0'
     return url
 
+
+def game_link_url(api_base, region, secret, account_id):
+    """Where Wargaming sends the GAME's browser back, once it knows the player.
+
+    Not the address the player's own browser is given. That one lands on a
+    page of ours that wants a session of ours, and the game's browser has
+    none: its cookies are its own. This is the callback itself, which needs
+    no session and no cookie, so the redirect lands on it and the mod's own
+    window draws the ending.
+
+    It can only be reached as the destination of a redirect from a Wargaming
+    address. Measured on 2026-12-09: the client's browser answers 418 to our
+    domain even in a window it has already opened, so a navigation of ours is
+    refused however the window got there, while their redirect is let
+    through (`in_game`, which has the whitelist as the client logged it).
+
+    It carries the hash of OUR secret and the account the client is logged in
+    with, and no credential of Wargaming's. The site compares that account
+    against the one Wargaming confirmed, so a browser answering for somebody
+    else cannot get this client linked to them.
+    """
+    return '%s/api/auth/callback/wargaming-game/%s?region=%s&account=%s' % (
+        api_base.rstrip('/'), secret_hash(secret), region, account_id)
+
+def authorize_url(api, application_id, redirect_uri):
+    """Wargaming's own sign-in for third parties, pointed back at us.
+
+    `wot/auth/login/` is the documented Public API endpoint whose whole
+    purpose is telling an application which account a player is: it runs
+    Wargaming's OpenID and redirects to `redirect_uri` with the answer. Rule
+    1.2 of their developer rules says collection goes through the Public API,
+    and this is that API's own front door. It is also a Wargaming domain,
+    which is what lets the game's own window open it.
+
+    THIS IS THE FIRST ADDRESS THAT WINDOW IS OPENED ON, AND IT HOLDS NO
+    CREDENTIAL. There was a hop before it, their sign-in-by-token endpoint,
+    whose only job was to make the window arrive already signed in. The token went
+    to Wargaming alone and no server of ours ever saw it, and it leaked
+    anyway: the client writes the address it opens into game.log in full,
+    four lines an attempt. Measured on this machine 2026-12-12, 308 such
+    lines with the token in clear, and Wargaming's review refused the release
+    for it on 2026-12-11.
+
+    Dropping the hop costs a sign-in when the game's browser holds no
+    Wargaming session, and nothing when it holds one. Measured in that
+    browser's own cookie store on 2026-12-12: it keeps wargaming.net cookies
+    across launches, the client establishing them whenever it opens the shop
+    or an event hub, and the central session lives days rather than months.
+    So both cases are real, and the window carries a way out to the player's
+    own browser for the second.
+    """
+    return '%s/wot/auth/login/?application_id=%s&redirect_uri=%s' % (
+        api.rstrip('/'), application_id, urllib.quote(redirect_uri, safe=''))
 
 def bearer(secret):
     return {'Authorization': 'Bearer %s' % secret}

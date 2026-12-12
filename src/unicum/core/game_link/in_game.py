@@ -1,37 +1,26 @@
 # -*- coding: utf-8 -*-
 """The linking page in the game's own browser, so the player never leaves.
 
-Until now linking opened the player's SYSTEM browser
-(`BigWorld.wg_openWebBrowser`). It works, but it throws the player out of the
-game to another window, which is the single thing that stops people doing it,
-and the mod's whole exchange rests on them doing it.
+The client's browser will not open unicum.gg: it enforces a domain whitelist
+in its native CEF layer, nine Wargaming domains, set once per process with
+nothing in Python to extend. What makes this work is that the whitelist is
+applied to the URL handed to `load()` and NOT to where that page then
+redirects, so the first address is always Wargaming's and they send the
+browser on to us.
 
-The client has its own browser and it will not open unicum.gg. It enforces a
-domain whitelist in its native CEF layer, set once per process before any view
-exists, so there is nothing to copy around and nothing in Python to extend.
-Measured on a live client on 2026-12-08, from `[WL] Set CEF whitelist:` in
-game.log: nine entries, every one Wargaming's own (*.wargaming.net,
-*.worldoftanks.eu/com/asia, *.wgcdn.co, *.wotgame.cn, *.worldoftank.cn,
-*.wggames.cn, *.360.cn). The list Wargaming serves at
-wgcg-<region>.wargaming.net/whitelist, which the client re-reads every five
-minutes, is served EMPTY, so those nine are the `defaultWhitelist` out of
-server settings.
+  load()  https://api.worldoftanks.<tld>/wot/auth/login/?application_id=..
+          &redirect_uri=<our callback, which Wargaming redirects to>
 
-What makes this work anyway, also measured the same day: the whitelist is
-applied to the URL handed to `load()`, and NOT to where that page then
-redirects. So the mod hands it a Wargaming URL and lets Wargaming send the
-browser on to unicum.gg.
+`wot/auth/login/` is their Public API's own sign-in front door, and the
+address CARRIES NOTHING OF THE PLAYER'S. A hop before it once made the window
+arrive already signed in by carrying the game's web token; the client writes
+every address it opens into game.log in full, so it leaked there, and
+Wargaming's review refused the release for it on 2026-12-11. The mod now asks
+the client for no token at all.
 
-  load()  https://<region>.wargaming.net/id/signin/token/?account_id=..&token=..
-          &continue_on_failure=1&next=<their own sign-in, which redirects to us>
-
-That is Wargaming's own pattern, not a trick found here: it is exactly what
-the client's gui_settings.xml does to open the premium shop already signed in
-(`paymentURL`, with its $DB_ID and $WGNI_TOKEN macros). The web token goes
-from the game to wargaming.net and to nobody else, `continue_on_failure=1`
-means a refused token just shows the normal sign-in page rather than a dead
-end, and the player lands on our page already signed in, with at most one
-confirmation screen to click. Both hops before ours are theirs.
+`dev/in-game-browser.md` has the measurements behind each of those sentences,
+the whitelist as the client logged it, and what dropping that hop costs when
+the game browser's own Wargaming session has lapsed.
 
 Nothing here touches the whitelist, and nothing here needs it to change.
 """

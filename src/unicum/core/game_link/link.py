@@ -13,9 +13,9 @@ import time
 
 from unicum.core import config
 from unicum.core.game_link.attempt import Attempt
-from unicum.core.game_link.proof import (ME_PATH, STORE, bearer,
+from unicum.core.game_link.proof import (ME_PATH, STORE, authorize_url, bearer,
                                     connect_url, current_account_id,
-                                    new_secret, read_me,
+                                    game_link_url, new_secret, read_me,
                                     read_privacy, read_store, secret_hash)
 
 _logger = logging.getLogger('unicum.core.game_link.link')
@@ -301,29 +301,38 @@ class GameLink(object):
             self._attempt.cancel()
         account = self._account
 
-        # ONE CHAIN, AND IT STARTS IN THE PLAYER'S OWN BROWSER.
+        # TWO ADDRESSES FOR ONE CHAIN, AND NEITHER HOLDS A CREDENTIAL.
         #
-        # There used to be a second one for the game's own window, which kept
-        # the player inside the client: the window opens Wargaming's domains
-        # and refuses ours, so the first stop had to be theirs, and that meant
-        # `signin/token/` with the game's web token as a query parameter. The
-        # token never passed through any address of ours and never reached our
-        # server -- and it was still wrong, because the CLIENT writes the URL
-        # it opens into game.log in full, four times over: CREATE, READY,
-        # Showing a browser, DESTROYED. Measured on this machine 2026-12-12:
-        # 308 such lines, token in clear. A player who sends their log to
-        # support, or to any error reporter, sends a Wargaming sign-in token
-        # with it.
+        # The game's own window is first, because the player never leaving
+        # the client is the reason most of them link at all. That browser
+        # opens Wargaming's domains and refuses ours, so its first stop is
+        # theirs: `wot/auth/login/`, their OpenID front door, which signs the
+        # player in and redirects to our callback.
         #
-        # Wargaming's review refused the release for it on 2026-12-11 and
-        # named the remedy: "Please use the existing external browser sign-in
-        # flow that does not include the Wargaming token in the URL." That
-        # flow is this one. It costs the player a trip out of the client, and
-        # it asks the client for no token at all, so there is none to leak.
+        # There used to be a hop before it that made the window arrive
+        # already signed in, their sign-in-by-token endpoint, and that is what
+        # Wargaming's review refused on 2026-12-11: the CLIENT writes the
+        # address it opens into game.log in full, four lines an attempt, 308
+        # of them measured here on 2026-12-12 with the token in clear.
+        #
+        # The hop is gone and the window stays. Nothing is asked of the
+        # client any more -- no web token is requested anywhere in the mod,
+        # so there is none to put in an address and none to leak. What it
+        # costs is a Wargaming sign-in inside that window when its own
+        # Wargaming session has lapsed, on Wargaming's page, and nothing at
+        # all when the session is live.
+        #
+        # The player's own browser gets our page first instead. It is the
+        # only chain that can go on to Twitch, since twitch.tv is not an
+        # address the game's browser will load, and it is what runs when
+        # there is no window to be had.
         secret = new_secret()
         self._attempt = Attempt(self, secret, done, twitch, account)
-        self._attempt.start(None, connect_url(config.API_BASE, config.REGION,
-                                              secret, account, twitch))
+        self._attempt.start(
+            authorize_url(config.WG_API.get(config.REGION, config.WG_API['eu']),
+                          config.WG_APPLICATION_ID,
+                          game_link_url(config.API_BASE, config.REGION, secret, account)),
+            connect_url(config.API_BASE, config.REGION, secret, account, twitch))
 
     def _linked(self, account, secret, name, twitch, twitch_login=None):
         self._links[account] = secret

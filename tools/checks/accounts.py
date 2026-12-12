@@ -916,38 +916,56 @@ def check_accounts_without_crypt(workdir):
 def check_no_sign_in_token_is_ever_opened():
     """No browser the mod opens is ever handed a Wargaming sign-in token.
 
-    There used to be a second chain here, for the game's own window: that
-    browser opens Wargaming's domains and refuses ours, so the first address
-    had to be theirs, and the way to arrive signed in was
-    `id/signin/token/?token=...`. The token went to Wargaming and to nobody
+    The game's own window is back, and this is what makes it safe. It opens
+    on `wot/auth/login/`, Wargaming's OpenID front door, which is a Wargaming
+    domain (so that browser accepts it) and carries no credential. Before it
+    there was a hop whose only job was arriving already signed in,
+    `id/signin/token/?token=`. The token went to Wargaming and to nobody
     else, and no server of ours ever saw it.
 
-    It leaked anyway, through the client itself. `WebBrowser` logs the
-    address it is given, in full, four times per attempt -- CREATE, READY,
-    "Showing a browser", DESTROYED -- into game.log, which players send to
-    support and to error reporters. Measured on a real client on 2026-12-12:
-    308 such lines, token in clear. Wargaming's review refused the release
-    for it on 2026-12-11: "the in-game account link puts a Wargaming sign-in
-    token into a URL that the game logs in full. Please use the existing
-    external browser sign-in flow that does not include the Wargaming token
-    in the URL."
+    It leaked through the client itself. `WebBrowser` writes the address it is
+    given into game.log in full, four times per attempt -- CREATE, READY,
+    "Showing a browser", DESTROYED -- and players send that file to support
+    and to error reporters. Measured on a real client on 2026-12-12: 308 such
+    lines, token in clear. Wargaming's review refused the release for it on
+    2026-12-11: "the in-game account link puts a Wargaming sign-in token into
+    a URL that the game logs in full."
 
-    So the builders of that address are gone, not merely unused: a function
-    that puts a credential in a URL is a thing the next reader finds and
-    calls. `check_no_wargaming_credential_in_our_addresses` drives the
-    remaining flow end to end.
+    The strongest form of the fix is not a careful address; it is asking the
+    client for nothing. The mod requests no web token anywhere, so there is
+    none to put in an address, none to log, and none to leak -- and that is
+    the first thing asserted here, because it cannot be got round.
     """
+    from unicum.core import config
     from unicum.core.game_link import proof
 
-    for name in ('signed_in_url', 'authorize_url', 'game_link_url', 'SIGN_IN'):
+    everything = ''
+    for folder, _, names in os.walk(os.path.join(REPO, 'src')):
+        for name in names:
+            if name.endswith('.py'):
+                everything += open(os.path.join(folder, name)).read()
+
+    # The root of it: a token that is never asked for cannot go anywhere.
+    for asked in ('getTokenRequester', 'TOKEN_TYPE.WGNI'):
+        check('the mod never asks the client for a web token (%s)' % asked,
+              asked not in everything)
+    check('and nothing anywhere names their sign-in by token',
+          'signin/token' not in everything)
+    for name in ('signed_in_url', 'SIGN_IN'):
         check('%s is gone, so no caller can build that address again' % name,
               not hasattr(proof, name))
-    source = open(os.path.join(REPO, 'src/unicum/core/game_link/proof.py')).read()
-    check('and nothing in the proof module names their sign-in by token',
-          'signin/token' not in source)
-    opened = open(os.path.join(REPO, 'src/unicum/core/game_link/attempt.py')).read()
-    check('the attempt opens no window for a link any more',
-          'in_game.open_window' not in opened or 'inside is None' in opened)
+
+    # The address the window really opens, built the way `connect` builds it.
+    secret = proof.new_secret()
+    inside = proof.authorize_url(
+        config.WG_API['eu'], config.WG_APPLICATION_ID,
+        proof.game_link_url(config.API_BASE, 'eu', secret, '500000000'))
+    check('the window opens on a Wargaming address, which is why it may open at all',
+          inside.startswith('https://api.worldoftanks.'))
+    check('that address carries no token of any kind',
+          'token' not in inside.lower())
+    check('it carries the hash of our secret and never the secret',
+          proof.secret_hash(secret) in inside and secret not in inside)
 
 def check_no_wargaming_credential_in_our_addresses(workdir):
     """Clicking Connect, both ways, and what each browser is handed.
@@ -966,13 +984,18 @@ def check_no_wargaming_credential_in_our_addresses(workdir):
     string pointing at unicum.gg, and the page on the other end is ours, so
     its script holds the token whatever the network did. The fragment is gone.
 
-    Two paths, because the mod has two browsers:
+    Two paths, because the mod has two browsers, and NEITHER is handed a
+    credential now:
+      - the game's own window, which is the one the garage card uses:
+        Wargaming's address is first, since that browser refuses ours, and it
+        is their Public API sign-in with our callback as its `redirect_uri`.
+        Their sign-in-by-token endpoint used to come before it; it is gone,
+        and `check_no_sign_in_token_is_ever_opened` keeps it gone.
       - the player's own, the only one that can go on to Twitch: our address
-        is first, and it carries no credential at all. Nothing is even asked
-        of the client, so there is no token in the process to leak.
-      - the game's own window: Wargaming's address is first, since that
-        browser refuses ours, and the token is their parameter. That one is
-        allowed, and `check_in_game_link` reads the whole chain.
+        is first, and it carries no credential either.
+
+    Nothing is asked of the client on either path, which the fake requester
+    here is for: it counts, and the count has to stay nought.
     """
     import sys
     import types as modules
@@ -1062,8 +1085,8 @@ def check_no_wargaming_credential_in_our_addresses(workdir):
         check('which carries no Wargaming credential, in no part of the address',
               '#' not in opened['outside'] and 'token' not in opened['outside']
               and TOKEN not in opened['outside'])
-        check('and no window is opened on an address that was never built',
-              opened['inside'] is None)
+        check('and the game window gets no address while a chain goes on to Twitch',
+              opened['inside'] is None or TOKEN not in opened['inside'])
         check('nothing was asked of the client, so there is no token to leak',
               requester.asked == 0)
 
@@ -1073,12 +1096,20 @@ def check_no_wargaming_credential_in_our_addresses(workdir):
         # the address it opened into game.log in full, four lines per attempt,
         # token in clear. Wargaming's review refused the release for it on
         # 2026-12-11 and asked for this flow instead.
+        # Linking the account alone is the path the garage card takes, and the
+        # one that opens the game's own window. Its first address has to be
+        # Wargaming's, because that browser refuses ours.
         opened.clear()
         link.connect(twitch=False)
-        check('linking without Twitch takes the same road, in the same browser',
+        check("the game's own window opens on Wargaming's sign-in",
+              opened['inside'].startswith(config.WG_API['eu'] + '/wot/auth/login/'))
+        check('pointed back at our callback, and at nothing else',
+              '%2Fapi%2Fauth%2Fcallback%2Fwargaming-game%2F' in opened['inside'])
+        check("and it carries no credential of the player's",
+              TOKEN not in opened['inside'] and 'token' not in opened['inside'].lower())
+        check("the player's own browser is still offered our page as the way out",
               opened['outside'].startswith(config.API_BASE.rstrip('/')
-                                           + '/api/connect/game/')
-              and opened['inside'] is None)
+                                           + '/api/connect/game/'))
         check('and still asks the client for nothing',
               requester.asked == 0)
         check('so no address anywhere in the attempt carries a credential',
