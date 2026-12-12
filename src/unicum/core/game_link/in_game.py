@@ -1,34 +1,20 @@
 # -*- coding: utf-8 -*-
 """The linking page in the game's own browser, so the player never leaves.
 
-The client's browser will not open unicum.gg: it enforces a domain whitelist
-in its native CEF layer, nine Wargaming domains, set once per process with
-nothing in Python to extend. What makes this work is that the whitelist is
-applied to the URL handed to `load()` and NOT to where that page then
-redirects, so the first address is always Wargaming's and they send the
-browser on to us.
+The client's browser refuses unicum.gg -- a whitelist of nine Wargaming
+domains, in its native CEF layer -- and it writes every address it is asked
+to OPEN into game.log. So the window is opened blank, navigated to the real
+address (`blank_first`), and reaches our site only as the destination of
+Wargaming's own redirect, which nothing journals.
 
-  load()  https://api.worldoftanks.<tld>/wot/auth/login/?application_id=..
-          &redirect_uri=<our callback, which Wargaming redirects to>
-
-`wot/auth/login/` is their Public API's own sign-in front door, and the
-address CARRIES NOTHING OF THE PLAYER'S. A hop before it once made the window
-arrive already signed in by carrying the game's web token; the client writes
-every address it opens into game.log in full, so it leaked there, and
-Wargaming's review refused the release for it on 2026-12-11. The mod now asks
-the client for no token at all.
-
-`dev/in-game-browser.md` has the measurements behind each of those sentences,
-the whitelist as the client logged it, and what dropping that hop costs when
-the game browser's own Wargaming session has lapsed.
-
-Nothing here touches the whitelist, and nothing here needs it to change.
+`dev/in-game-browser.md` holds the measurements behind each of those
+sentences, and what the chain is made of.
 """
 from __future__ import absolute_import
 
 import logging
 
-from unicum.core.game_link import no_exit
+from unicum.core.game_link import blank_first, no_exit
 from unicum.core.game_link.addresses import (  # noqa: F401
     CLOSE, DONE_PATH, OUT_PATH, REFUSALS, _named, _refusal, _without_token)
 
@@ -133,11 +119,16 @@ class Window(object):
     gave up, the player clicked again) and every one of them closes.
     """
 
-    def __init__(self, arrived=None, home=None, drawn_by=None, failed=None):
+    def __init__(self, arrived=None, home=None, drawn_by=None, failed=None,
+                 go_to=None, instead=None):
         self._id = None
         self._closed = False
         self._arrived = arrived
         self._home = home
+        # The address the window is really for. `load()` is never given it
+        # (`blank_first`), so this is navigated to once the browser exists.
+        self._go_to = go_to
+        self._instead = instead
         self._watched = None
         self._filter = None
         self._drawn_by = drawn_by
@@ -160,6 +151,29 @@ class Window(object):
                 _logger.exception('linking: the browser could not be handed to its host')
         self._watch()
         self._catch_links()
+        self._go()
+
+    def _go(self):
+        """Send the browser where it is actually going (`blank_first`).
+
+        Last, after the watcher and the link filter: the trip can end on our
+        domain within a frame, and an arrival nothing listens for is lost.
+        """
+        if self._go_to is None:
+            return
+        if blank_first.send(_controller(), self._id, self._go_to):
+            return
+        # A window on a blank page is a dead end. Take it away and send the
+        # player out to their own browser, which is where they would have
+        # gone had the client refused to make a browser at all.
+        _logger.warning('linking: the window could not be sent on; '
+                        "falling back to the player's own browser")
+        self.close()
+        if self._instead is not None:
+            try:
+                self._instead()
+            except Exception:
+                _logger.exception('linking: the fallback would not open')
 
     def _watch(self):
         """Tell the caller when the browser comes back to our own domain.
@@ -170,10 +184,8 @@ class Window(object):
         including the query, and it fires for a page the whitelist refuses as
         readily as for one it allows.
 
-        It says the browser came BACK, not that the link worked, and those
-        are different: our page redirects on failure too. So this only brings
-        the next check forward; what closes the window is the site agreeing
-        that the account is linked.
+        It says the browser came BACK, not that the link worked: our page
+        redirects on failure too, so this only brings the next check forward.
         """
         if self._arrived is None or self._home is None:
             return
@@ -212,8 +224,7 @@ class Window(object):
         self._unwatch()
         self._release_links()
         if self._drawn_by is not None:
-            # Tell the host its texture is about to be nothing. Without this
-            # the page goes on painting a browser the client has destroyed.
+            # Without this the page paints a browser the client destroyed.
             try:
                 self._drawn_by(0)
             except Exception:
@@ -259,11 +270,9 @@ class Window(object):
         So the click opens their own browser, where they are signed in to
         Discord already, and the window they are reading stays put.
 
-        This handler is in a set the client SHARES with its own browsers,
-        the shop and the clan portal among them, and it is handed no browser
-        id, so it cannot tell whose navigation it is looking at. That is why
-        it answers to one address of ours and nothing else, and why it
-        always returns a result rather than None.
+        The handler sits in a set the client SHARES with its own browsers and
+        is handed no browser id, which is why it answers to one address of
+        ours and nothing else (`dev/in-game-browser.md`).
         """
         if not self._home:
             return
@@ -340,8 +349,12 @@ class Window(object):
             _logger.exception('linking: the link handler would not come out')
 
 
-def open_window(url, title=TITLE, arrived=None, home=None):
+def open_window(url, title=TITLE, arrived=None, home=None, instead=None):
     """Show `url` in the game. A `Window`, or None if it cannot.
+
+    `url` is NOT what the client is asked to open: the window opens blank and
+    navigates there (`blank_first`), and `instead` runs if it cannot, a
+    window left blank being a dead end.
 
     None means the caller should fall back to the player's own browser: there
     is no client, or it would not make a browser. It never means the page
@@ -359,23 +372,21 @@ def open_window(url, title=TITLE, arrived=None, home=None):
     if controller is None:
         return None
     drawn_by, box, failed = _HOST[0] if _HOST else (None, None, None)
-    window = Window(arrived=arrived, home=home, drawn_by=drawn_by, failed=failed)
+    window = Window(arrived=arrived, home=home, drawn_by=drawn_by, failed=failed,
+                    go_to=url, instead=instead)
     if drawn_by is None:
         no_exit.opening(True)
     try:
         # load() is @adisp_async: calling it runs nothing and returns a caller
         # that has to be invoked with its callback. Called plainly it fails
         # silently, which is the one mistake this signature invites.
-        controller.load(url=url,
+        controller.load(url=blank_first.BLANK,
                         title=title,
                         showActionBtn=False,
-                        # No Close button of its own. The link is not
-                        # optional, and a window that offers a way out of it
-                        # is the mod saying otherwise. What is left is the
-                        # cross the client draws on every browser window,
-                        # which this cannot reach, and the gate behind: a
-                        # player who presses it is back in front of the same
-                        # question with nothing else to do.
+                        # No Close button of its own: a window offering a
+                        # way out of the link is the mod saying the link is
+                        # optional. The client's own cross stays, and behind
+                        # it the gate, so pressing it changes nothing.
                         showCloseBtn=False,
                         isModal=True,
                         # With a host there is no window to put a frame on,

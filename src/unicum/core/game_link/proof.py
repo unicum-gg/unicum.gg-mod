@@ -122,6 +122,48 @@ def authorize_url(api, application_id, redirect_uri):
     return '%s/wot/auth/login/?application_id=%s&redirect_uri=%s' % (
         api.rstrip('/'), application_id, urllib.quote(redirect_uri, safe=''))
 
+#: Wargaming's own sign-in-by-token, per region. The client opens the premium
+#: shop through this exact endpoint (`paymentURL` in its own gui_settings.xml,
+#: with the $DB_ID and $WGNI_TOKEN macros), which is why it takes the game's
+#: web token and why `next` may be anywhere.
+SIGN_IN = 'https://%s.wargaming.net/id/signin/token/'
+
+def signed_in_url(region, account_id, token, destination):
+    """Wargaming signs the browser in, then sends it to `destination`.
+
+    THIS ADDRESS IS NEVER GIVEN TO `BrowserController.load()`. That is the
+    whole point of it, and `in_game.open_window` is where the rule lives: the
+    client writes the address handed to `load()` into game.log five times over
+    (INIT, CTRL Creating, CREATE, READY, CTRL Showing) and once more at
+    DESTROYED, and it writes NOTHING for a `navigate()`. Measured on this
+    machine 2026-12-12: of 424 INFO lines from `WebBrowser`, not one is a
+    navigation, and no address the browser reached by redirect appears
+    anywhere -- not Wargaming's OpenID, not our own callback, both of which
+    were visited. So the window opens blank and this is navigated to.
+
+    Wargaming's review refused the release on 2026-12-11 because this address
+    went to `load()`: "the in-game account link puts a Wargaming sign-in token
+    into a URL that the game logs in full." It is the logging that is the
+    defect, and it is the logging that is fixed; the token itself goes to
+    wargaming.net and to nowhere else, as it always did, and no server of ours
+    ever sees it.
+
+    `continue_on_failure` is what makes a stale token harmless: without it a
+    refused token ends the chain, with it the player simply gets the ordinary
+    sign-in page and carries on by hand.
+
+    `destination` has to be WARGAMING's, measured on 2026-12-08: given our own
+    URL this endpoint ignores it and drops the player on wargaming.net's home
+    page, signed in and going nowhere. Hand it `authorize_url` instead, which
+    is theirs, and let their own sign-in be what redirects to us.
+    """
+    return '%s?%s' % (SIGN_IN % region, urllib.urlencode([
+        ('account_id', str(account_id)),
+        ('token', str(token)),
+        ('continue_on_failure', '1'),
+        ('next', destination)]))
+
+
 def bearer(secret):
     return {'Authorization': 'Bearer %s' % secret}
 

@@ -16,7 +16,8 @@ from unicum.core.game_link.attempt import Attempt
 from unicum.core.game_link.proof import (ME_PATH, STORE, authorize_url, bearer,
                                     connect_url, current_account_id,
                                     game_link_url, new_secret, read_me,
-                                    read_privacy, read_store, secret_hash)
+                                    read_privacy, read_store, secret_hash,
+                                    signed_in_url)
 
 _logger = logging.getLogger('unicum.core.game_link.link')
 
@@ -301,38 +302,58 @@ class GameLink(object):
             self._attempt.cancel()
         account = self._account
 
-        # TWO ADDRESSES FOR ONE CHAIN, AND NEITHER HOLDS A CREDENTIAL.
+        # TWO BROWSERS, TWO SHAPES OF ONE CHAIN.
         #
-        # The game's own window is first, because the player never leaving
-        # the client is the reason most of them link at all. That browser
-        # opens Wargaming's domains and refuses ours, so its first stop is
-        # theirs: `wot/auth/login/`, their OpenID front door, which signs the
-        # player in and redirects to our callback.
+        # The GAME's own window, which the garage card uses and which is the
+        # reason most players link at all: Wargaming's address is first,
+        # since that browser refuses ours, so the game's web token is their
+        # query parameter and our page is where they forward to. The token
+        # passes through no address of ours, not even a fragment, and no
+        # server of ours ever sees it.
         #
-        # There used to be a hop before it that made the window arrive
-        # already signed in, their sign-in-by-token endpoint, and that is what
-        # Wargaming's review refused on 2026-12-11: the CLIENT writes the
-        # address it opens into game.log in full, four lines an attempt, 308
-        # of them measured here on 2026-12-12 with the token in clear.
+        # It does not reach game.log either, which is what Wargaming's review
+        # refused on 2026-12-11. The client journals the address it is asked
+        # to OPEN, six lines of it, and journals nothing for a navigation, so
+        # the window is opened blank and navigated here instead. That rule
+        # and its measurements are `blank_first`.
         #
-        # The hop is gone and the window stays. Nothing is asked of the
-        # client any more -- no web token is requested anywhere in the mod,
-        # so there is none to put in an address and none to leak. What it
-        # costs is a Wargaming sign-in inside that window when its own
-        # Wargaming session has lapsed, on Wargaming's page, and nothing at
-        # all when the session is live.
-        #
-        # The player's own browser gets our page first instead. It is the
-        # only chain that can go on to Twitch, since twitch.tv is not an
-        # address the game's browser will load, and it is what runs when
-        # there is no window to be had.
-        secret = new_secret()
-        self._attempt = Attempt(self, secret, done, twitch, account)
-        self._attempt.start(
-            authorize_url(config.WG_API.get(config.REGION, config.WG_API['eu']),
-                          config.WG_APPLICATION_ID,
-                          game_link_url(config.API_BASE, config.REGION, secret, account)),
-            connect_url(config.API_BASE, config.REGION, secret, account, twitch))
+        # The PLAYER's own browser: our page first, Wargaming's ordinary
+        # sign-in after it, nothing of theirs in the address. It is the only
+        # chain that can go on to Twitch, and the way out when no window can
+        # be made or sent on.
+        def begin(account_id, token):
+            secret = new_secret()
+            self._attempt = Attempt(self, secret, done, twitch, account)
+            inside = None if token is None else signed_in_url(
+                config.REGION, account_id, token,
+                authorize_url(config.WG_API.get(config.REGION, config.WG_API['eu']),
+                              config.WG_APPLICATION_ID,
+                              game_link_url(config.API_BASE, config.REGION,
+                                            secret, account_id)))
+            self._attempt.start(inside, connect_url(config.API_BASE, config.REGION,
+                                                    secret, account_id, twitch))
+
+        if twitch:
+            # A chain that goes on to Twitch never opens the game's window
+            # (twitch.tv is not an address that browser will load), so there
+            # is nothing to sign in and no reason to ask for a token at all.
+            begin(account, None)
+            return
+        from constants import TOKEN_TYPE
+        from gui.shared.utils.requesters import getTokenRequester
+        requester = getTokenRequester(TOKEN_TYPE.WGNI)
+        if requester.isInProcess():
+            return
+
+        def received(response):
+            if not (response and response.isValid()):
+                _logger.warning('Wargaming did not hand out a web token')
+                if done:
+                    done(None, None)
+                return
+            begin(str(response.getDatabaseID()), str(response.getToken()))
+
+        requester.request(timeout=10.0)(received)
 
     def _linked(self, account, secret, name, twitch, twitch_login=None):
         self._links[account] = secret

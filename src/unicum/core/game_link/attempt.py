@@ -55,14 +55,26 @@ class Attempt(object):
         # `inside` is None when no token was asked for, which is the same
         # case as `_twitch` and is spelled out rather than assumed: a window
         # opened on nothing would be a blank browser over the garage.
+        def outside_instead():
+            """The way out if the window opens but cannot be sent on.
+
+            `in_game` opens the window blank and navigates it, so the address
+            can fail after `open_window` has already returned a window, and a
+            window stranded on a blank page is worse than a trip outside.
+            """
+            import BigWorld
+            BigWorld.wg_openWebBrowser(outside)
+            _logger.info("linking: sent to the player's own browser instead")
+
         self._window = None if (self._twitch or inside is None) else in_game.open_window(
-            inside, arrived=self._came_back, home=config.API_BASE.rstrip('/'))
+            inside, arrived=self._came_back, home=config.API_BASE.rstrip("/"),
+            instead=outside_instead)
         if self._window is None:
             import BigWorld
             BigWorld.wg_openWebBrowser(outside)
-            _logger.info('linking: opened in the player\'s own browser')
+            _logger.info("linking: opened in the player's own browser")
         else:
-            _logger.info('linking: opened in the game')
+            _logger.info("linking: opened in the game")
         self._session.repeat(POLL_SECONDS, self._poll)
 
     def cancel(self):

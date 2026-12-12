@@ -3,6 +3,7 @@ and what the client is allowed to forget."""
 
 import json
 import os
+import re
 import shutil
 import tempfile
 
@@ -1070,18 +1071,31 @@ def check_no_upload_carries_a_wargaming_token():
               "getattr(self._link, 'secret', None)" in text
               and 'upload_secret' not in text)
 
-    # The link used to be the one place a Wargaming token was minted at all,
-    # for the game's own window, and it is no longer minted anywhere. The
-    # token never went to an address of ours even then -- but the CLIENT
-    # wrote the wargaming.net address it opened into game.log in full, token
-    # included, four lines an attempt, and Wargaming's review refused the
-    # release for it on 2026-12-11. Linking goes through the player's own
-    # browser now, which asks the client for nothing:
-    # `accounts.check_no_wargaming_credential_in_our_addresses` drives both
-    # ways of asking, end to end, through a real `connect`.
+    # The link is the one place a Wargaming token is minted, for the game's
+    # own window, and that is allowed: it goes to wargaming.net and to nobody
+    # else. What Wargaming's review refused on 2026-12-11 was not the minting
+    # but the logging -- the CLIENT wrote the address it was asked to open
+    # into game.log in full, token included, six lines an attempt. The window
+    # is navigated rather than opened now, which the client does not journal:
+    # `accounts.check_no_sign_in_token_is_ever_opened` walks that end to end,
+    # and `check_no_wargaming_credential_in_our_addresses` drives both ways
+    # of asking through a real `connect`.
+    #
+    # What belongs here is the division, read off the signatures: exactly one
+    # address builder can be handed a token, and it is Wargaming's own.
     link = open(os.path.join(REPO, 'src/unicum/core/game_link/link.py')).read()
-    check('the account link mints no Wargaming token at all',
-          'getToken()' not in link and 'getTokenRequester' not in link
-          and 'TOKEN_TYPE' not in link)
-    check('and opens nothing but our own linking address',
-          'signed_in_url(' not in link and 'connect_url(' in link)
+    check('the token the link mints goes to one builder, and it is theirs',
+          re.search(r'signed_in_url\(\s*config\.REGION,\s*account_id,\s*token',
+                    link) is not None)
+    check('and our own addresses are built in the same breath, without it',
+          'connect_url(' in link and 'game_link_url(' in link)
+
+    proof_source = open(os.path.join(REPO, 'src/unicum/core/game_link/proof.py')).read()
+    for ours in ('connect_url', 'game_link_url'):
+        found = re.search(r'def %s\(([^)]*)\)' % ours, proof_source)
+        check('%s is ours, and cannot be given a token by signature' % ours,
+              found is not None and 'token' not in found.group(1))
+    found = re.search(r'def signed_in_url\(([^)]*)\)', proof_source)
+    check('signed_in_url is the one that takes a token, and it opens theirs',
+          found is not None and 'token' in found.group(1)
+          and "SIGN_IN = 'https://%s.wargaming.net" in proof_source)
