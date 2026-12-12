@@ -946,30 +946,87 @@ def check_no_sign_in_token_is_ever_opened():
                '&continue_on_failure=1&next=https%%3A%%2F%%2Fexample.invalid'
                % TOKEN)
 
+    class Event(object):
+        """The client's `Event`, which is what `onReady` is."""
+
+        def __init__(self):
+            self._handlers = []
+
+        def __iadd__(self, handler):
+            self._handlers.append(handler)
+            return self
+
+        def __isub__(self, handler):
+            if handler in self._handlers:
+                self._handlers.remove(handler)
+            return self
+
+        def __call__(self, *args):
+            for handler in list(self._handlers):
+                handler(*args)
+
     class Browser(object):
         """A `WebBrowser` as far as this rule is concerned.
 
+        It reproduces the two behaviours that decide whether the rule works,
+        both read off the client's own source:
+
         `navigate` overwrites the attribute behind `initializationUrl`, which
-        is what the real one does and the whole reason `blank_first` has
-        anything to put back.
+        is what the DESTROYED line reads, so something has to put it back;
+        and `ready` calls `loadURL(initializationUrl)` ITSELF, after the
+        callback that hands the browser over, so a navigation made before
+        that is simply undone. The first version of `blank_first` navigated
+        straight away and the window stayed blank in a real client. This
+        fake is what would have caught it.
         """
 
         def __init__(self):
             self._WebBrowser__baseUrl = blank_first.BLANK
-            self.went_to = None
+            self.showing = blank_first.BLANK
+            self.isReady = False
+            self.onReady = Event()
 
         initializationUrl = property(lambda self: self._WebBrowser__baseUrl)
 
         def navigate(self, url):
-            self.went_to = url
             self._WebBrowser__baseUrl = url
+            self.showing = url
 
+        def ready(self, success=True):
+            """What the client does once the browser exists."""
+            self.isReady = True
+            self.showing = self._WebBrowser__baseUrl
+            self.onReady(self.showing, success)
+
+    # The real order: the browser is handed over, THEN the client readies it.
     browser = Browser()
-    check('the browser is sent to the address that carries the token',
-          blank_first.go(browser, address) and browser.went_to == address)
+    check('a browser that is not ready yet is taken on, not refused',
+          blank_first.go(browser, address) is True)
+    check('and nothing is navigated before the client has readied it',
+          browser.showing == blank_first.BLANK)
+    browser.ready()
+    check('once ready, the browser is showing the address with the token',
+          browser.showing == address)
     check('and the address the DESTROYED line reads holds no token',
           browser.initializationUrl == blank_first.BLANK
           and TOKEN not in browser.initializationUrl)
+
+    # A browser already ready when we get it is navigated on the spot.
+    browser = Browser()
+    browser.isReady = True
+    check('a browser already ready is sent straight away',
+          blank_first.go(browser, address) and browser.showing == address)
+    check('with the same address left behind for the journal',
+          browser.initializationUrl == blank_first.BLANK)
+
+    # A browser that failed to be made is the way out, not a retry.
+    browser, went_out = Browser(), []
+    check('a browser that is not ready is taken on',
+          blank_first.go(browser, address, lambda: went_out.append(True)) is True)
+    browser.ready(success=False)
+    check('and a failed creation falls back instead of navigating',
+          went_out == [True] and browser.showing == blank_first.BLANK)
+
     check('the page the window is opened on is blank, so there is nothing to log',
           'wargaming' not in blank_first.BLANK and '?' not in blank_first.BLANK)
 
@@ -1011,7 +1068,7 @@ def check_no_sign_in_token_is_ever_opened():
 
     held = blank_first.send
     try:
-        blank_first.send = lambda controller, browser_id, url: True
+        blank_first.send = lambda controller, browser_id, url, failed=None: True
         went_out = []
         window = in_game.Window(go_to=address, instead=lambda: went_out.append(True))
         window._go()

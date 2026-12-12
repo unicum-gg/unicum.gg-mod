@@ -1,14 +1,12 @@
 # -*- coding: utf-8 -*-
 """The linking page in the game's own browser, so the player never leaves.
 
-The client's browser refuses unicum.gg -- a whitelist of nine Wargaming
-domains, in its native CEF layer -- and it writes every address it is asked
-to OPEN into game.log. So the window is opened blank, navigated to the real
-address (`blank_first`), and reaches our site only as the destination of
-Wargaming's own redirect, which nothing journals.
+The client's browser refuses unicum.gg (a native CEF whitelist of nine
+Wargaming domains) and journals every address it is asked to OPEN. So the
+window opens blank, navigates to the real address (`blank_first`), and
+reaches our site only as the destination of Wargaming's own redirect.
 
-`dev/in-game-browser.md` holds the measurements behind each of those
-sentences, and what the chain is made of.
+`dev/in-game-browser.md` has the measurements behind every sentence here.
 """
 from __future__ import absolute_import
 
@@ -156,16 +154,20 @@ class Window(object):
     def _go(self):
         """Send the browser where it is actually going (`blank_first`).
 
-        Last, after the watcher and the link filter: the trip can end on our
-        domain within a frame, and an arrival nothing listens for is lost.
+        Last, so the watcher is already listening. The answer can come after
+        this returns -- the navigation waits for the browser to be ready --
+        so the way out goes in as a callback, not just a return value.
         """
         if self._go_to is None:
             return
-        if blank_first.send(_controller(), self._id, self._go_to):
+        if blank_first.send(_controller(), self._id, self._go_to, self._give_up):
             return
-        # A window on a blank page is a dead end. Take it away and send the
-        # player out to their own browser, which is where they would have
-        # gone had the client refused to make a browser at all.
+        self._give_up()
+
+    def _give_up(self):
+        """Take the window away: a blank one is a dead end in their garage."""
+        if self._closed:
+            return
         _logger.warning('linking: the window could not be sent on; '
                         "falling back to the player's own browser")
         self.close()
@@ -383,14 +385,12 @@ def open_window(url, title=TITLE, arrived=None, home=None, instead=None):
         controller.load(url=blank_first.BLANK,
                         title=title,
                         showActionBtn=False,
-                        # No Close button of its own: a window offering a
-                        # way out of the link is the mod saying the link is
-                        # optional. The client's own cross stays, and behind
-                        # it the gate, so pressing it changes nothing.
+                        # No Close button of its own: offering a way out
+                        # says the link is optional. The client's cross stays,
+                        # and the gate behind it, so it changes nothing.
                         showCloseBtn=False,
                         isModal=True,
-                        # With a host there is no window to put a frame on,
-                        # and the two settings above stop meaning anything.
+                        # With a host, the two settings above mean nothing.
                         useBrowserWindow=drawn_by is None,
                         browserSize=box or size())(callback=window._opened)
     except Exception:
