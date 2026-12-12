@@ -323,8 +323,38 @@ def build(version, py27, game):
     # Every archive of the release, and the wildcard is passed through: the
     # check expands it itself, so this one line works from cmd.exe as well as
     # from a shell that would have expanded it first.
-    run([py27, os.path.join('tools', 'release_check.py'),
-         os.path.join('dist', 'mods', '*.wotmod')])
+    run([py27, os.path.join('tools', 'release_check.py')] + _archives(version))
+
+
+def _the_zip(version):
+    """The one asset the release carries, found whatever the working directory.
+
+    It used to be a relative glob with `[0]` on the end. Run from `tools/`,
+    that matches nothing and raises IndexError -- after the tag has been made
+    and pushed, so the release is half done and the traceback says only "list
+    index out of range". Measured on 0.14.7, which had to be finished by hand.
+    """
+    found = glob.glob(os.path.join(REPO, 'dist', 'unicum.gg_%s_wot_*.zip' % version))
+    if not found:
+        raise SystemExit(
+            'no dist/unicum.gg_%s_wot_<client>.zip to attach: the pack did not '
+            'build, so there is nothing to publish.' % version)
+    return found[0]
+
+
+def _archives(version):
+    """This version's archives, by name rather than by wildcard.
+
+    `dist/mods/*.wotmod` keeps every build ever made there, so the wildcard
+    swept up an old `restyle` -- a mod still in development -- and the check
+    refused the release for carrying it, which was right. Naming the version
+    asks about what is being released and nothing else.
+    """
+    found = sorted(glob.glob(os.path.join(REPO, 'dist', 'mods',
+                                          '*_%s.wotmod' % version)))
+    if not found:
+        raise SystemExit('no dist/mods/*_%s.wotmod built: nothing to check.' % version)
+    return found
 
 
 def publish(version, notes):
@@ -341,7 +371,7 @@ def publish(version, notes):
     # them beside it would publish the same bytes twice. It is also the asset
     # the hub publisher looks for, by name (apps/wgmods in unicum-gg/unicum.gg).
     run(['gh', 'release', 'create', 'v%s' % version,
-         glob.glob(os.path.join('dist', 'unicum.gg_%s_wot_*.zip' % version))[0],
+         _the_zip(version),
          '--title', version, '--notes-file', path])
     os.unlink(path)
 
