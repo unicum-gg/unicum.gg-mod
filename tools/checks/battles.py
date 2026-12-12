@@ -1070,15 +1070,18 @@ def check_no_upload_carries_a_wargaming_token():
               "getattr(self._link, 'secret', None)" in text
               and 'upload_secret' not in text)
 
-    # The link is the one place a Wargaming token is still minted at all, and
-    # the only address it is ever put in is wargaming.net's own. It used to
-    # ride in the fragment of OUR linking address too, which no server
-    # receives and which was still indefensible to anybody reading the code:
-    # `accounts.check_no_wargaming_credential_in_our_addresses` stands in
-    # front of that now, end to end, through a real `connect`.
+    # The link used to be the one place a Wargaming token was minted at all,
+    # for the game's own window, and it is no longer minted anywhere. The
+    # token never went to an address of ours even then -- but the CLIENT
+    # wrote the wargaming.net address it opened into game.log in full, token
+    # included, four lines an attempt, and Wargaming's review refused the
+    # release for it on 2026-12-11. Linking goes through the player's own
+    # browser now, which asks the client for nothing:
+    # `accounts.check_no_wargaming_credential_in_our_addresses` drives both
+    # ways of asking, end to end, through a real `connect`.
     link = open(os.path.join(REPO, 'src/unicum/core/game_link/link.py')).read()
-    check('the account link still reads both halves, which is what they are for',
-          'getDatabaseID()' in link and 'getToken()' in link)
-    check('and hands them to wargaming.net alone, never to a connect_url of ours',
-          'signed_in_url(' in link and 'account_id, twitch)' in link
-          and 'account_id, token, twitch)' not in link)
+    check('the account link mints no Wargaming token at all',
+          'getToken()' not in link and 'getTokenRequester' not in link
+          and 'TOKEN_TYPE' not in link)
+    check('and opens nothing but our own linking address',
+          'signed_in_url(' not in link and 'connect_url(' in link)

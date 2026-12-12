@@ -913,57 +913,41 @@ def check_accounts_without_crypt(workdir):
     finally:
         engine.wg_cpdata = held
     check('with the call back, it works again', store.available())
-def check_in_game_link():
-    """The address chain the game's own browser is handed, end to end.
+def check_no_sign_in_token_is_ever_opened():
+    """No browser the mod opens is ever handed a Wargaming sign-in token.
 
-    Three things have to hold at once here, and only the first is obvious.
+    There used to be a second chain here, for the game's own window: that
+    browser opens Wargaming's domains and refuses ours, so the first address
+    had to be theirs, and the way to arrive signed in was
+    `id/signin/token/?token=...`. The token went to Wargaming and to nobody
+    else, and no server of ours ever saw it.
 
-    The client's browser opens the domains Wargaming lists and refuses every
-    other, ours included, so the FIRST address has to be theirs or the window
-    opens on a refusal. The game's web token is theirs too: it goes to their
-    sign-in as their own query parameter, and must appear nowhere in what we
-    ask them to send us. And the address they send the browser back to is
-    the site's own GAME callback, NOT its ordinary sign-in: that one would
-    start a second sign-in, and Wargaming's single-use notification cookie is
-    already spent by then, so the player would be asked to confirm twice for
-    one click. Measured end to end in the client on 2026-12-09.
+    It leaked anyway, through the client itself. `WebBrowser` logs the
+    address it is given, in full, four times per attempt -- CREATE, READY,
+    "Showing a browser", DESTROYED -- into game.log, which players send to
+    support and to error reporters. Measured on a real client on 2026-12-12:
+    308 such lines, token in clear. Wargaming's review refused the release
+    for it on 2026-12-11: "the in-game account link puts a Wargaming sign-in
+    token into a URL that the game logs in full. Please use the existing
+    external browser sign-in flow that does not include the Wargaming token
+    in the URL."
+
+    So the builders of that address are gone, not merely unused: a function
+    that puts a credential in a URL is a thing the next reader finds and
+    calls. `check_no_wargaming_credential_in_our_addresses` drives the
+    remaining flow end to end.
     """
-    from urlparse import parse_qs, urlsplit
+    from unicum.core.game_link import proof
 
-    from unicum.core.game_link import new_secret, secret_hash
-    from unicum.core.game_link.proof import (authorize_url, game_link_url,
-                                        signed_in_url)
-
-    secret = new_secret()
-    back = game_link_url('https://unicum.gg/', 'eu', secret, '554095149')
-    check("the game's browser is sent back to the callback that links",
-          back == 'https://unicum.gg/api/auth/callback/wargaming-game/%s'
-                  '?region=eu&account=554095149' % secret_hash(secret))
-    check('which carries the hash of the secret, never the secret',
-          secret not in back and secret_hash(secret) in back)
-
-    # A token no hex secret can contain, so finding it anywhere means something.
-    token = 'WGTOKEN'
-    authorize = authorize_url('https://api.worldoftanks.eu', 'APPID', back)
-    inside = signed_in_url('eu', '554095149', token, authorize)
-    first = urlsplit(inside)
-    check('the first address is Wargaming, which is all the whitelist takes',
-          first.scheme == 'https' and first.netloc == 'eu.wargaming.net'
-          and first.path == '/id/signin/token/')
-
-    sent = parse_qs(first.query)
-    check('the game token is a parameter of THEIR sign-in and of nothing else',
-          sent['token'] == [token] and sent['account_id'] == ['554095149']
-          and sent['continue_on_failure'] == ['1']
-          and token not in back and token not in authorize)
-    check('and they are asked to carry on to their own sign-in for applications',
-          sent['next'] == [authorize])
-
-    second = parse_qs(urlsplit(authorize).query)
-    check('which is handed our application id and our callback, undamaged',
-          second['application_id'] == ['APPID']
-          and second['redirect_uri'] == [back])
-
+    for name in ('signed_in_url', 'authorize_url', 'game_link_url', 'SIGN_IN'):
+        check('%s is gone, so no caller can build that address again' % name,
+              not hasattr(proof, name))
+    source = open(os.path.join(REPO, 'src/unicum/core/game_link/proof.py')).read()
+    check('and nothing in the proof module names their sign-in by token',
+          'signin/token' not in source)
+    opened = open(os.path.join(REPO, 'src/unicum/core/game_link/attempt.py')).read()
+    check('the attempt opens no window for a link any more',
+          'in_game.open_window' not in opened or 'inside is None' in opened)
 
 def check_no_wargaming_credential_in_our_addresses(workdir):
     """Clicking Connect, both ways, and what each browser is handed.
@@ -1083,15 +1067,23 @@ def check_no_wargaming_credential_in_our_addresses(workdir):
         check('nothing was asked of the client, so there is no token to leak',
               requester.asked == 0)
 
+        # And the other way of asking, which used to open the game's own
+        # window on wargaming.net's sign-in-by-token, is the same chain now.
+        # The token never reached our server there either; the CLIENT wrote
+        # the address it opened into game.log in full, four lines per attempt,
+        # token in clear. Wargaming's review refused the release for it on
+        # 2026-12-11 and asked for this flow instead.
         opened.clear()
         link.connect(twitch=False)
-        check('the window path does ask for one, which is what it is for',
-              requester.asked == 1)
-        check('and hands it to wargaming.net as their own parameter',
-              opened['inside'].startswith('https://eu.wargaming.net/id/signin/token/?')
-              and ('token=%s' % TOKEN) in opened['inside'])
-        check('while our address in the same attempt still carries none',
-              TOKEN not in opened['outside'] and '#' not in opened['outside'])
+        check('linking without Twitch takes the same road, in the same browser',
+              opened['outside'].startswith(config.API_BASE.rstrip('/')
+                                           + '/api/connect/game/')
+              and opened['inside'] is None)
+        check('and still asks the client for nothing',
+              requester.asked == 0)
+        check('so no address anywhere in the attempt carries a credential',
+              TOKEN not in opened['outside'] and '#' not in opened['outside']
+              and 'token' not in opened['outside'])
     finally:
         link_module.Attempt = held_attempt
         for name, module in held.items():
