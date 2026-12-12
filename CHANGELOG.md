@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.14.7
+
+### Improved
+
+- Link the account from inside the game, with no sign-in token written to game.log
+
+### Fixed
+
+- Say on the link screen that uploads start at once, and that skipping costs nothing
+- Keep every spelling of a token out of the lines the mod writes to the log
+
 ## 0.14.6
 
 ### Fixed
