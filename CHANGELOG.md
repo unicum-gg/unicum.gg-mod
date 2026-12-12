@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.14.7
+
+### Improved
+
+- Keep the account link inside the game, with no token anywhere
+
+### Fixed
+
+- Say on the link screen that uploads start at once, and that skipping costs nothing
+- Link through the player's own browser only, so no token reaches a log
+- Keep the token out of game.log instead of out of the flow
+- Drop every spelling of a token from the lines the mod logs itself
+
+<!-- 3 commit(s) held back, touching only a mod this release does not
+     ship (in development: restyle):
+     caption the sorted list with the order it is actually in
+     build the Detachment Sort cover on the list once it is sorted
+     the Detachment Sort page's own images, not only what builds them
+-->
+
 ## 0.14.6
 
 ### Fixed
