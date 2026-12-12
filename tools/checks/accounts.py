@@ -1020,6 +1020,26 @@ def check_no_sign_in_token_is_ever_opened():
     finally:
         blank_first.send = held
 
+    # AND NOTHING OF OURS WRITES ONE EITHER. The client's journal is not the
+    # only one: the mod logs into the same file, and a logger of ours put six
+    # lines of this token into a real game.log on 2026-12-09. That logger has
+    # gone, and what guards the next one is `_without_token`, which matched
+    # `access_token` alone and let the plain `token` of Wargaming's sign-in
+    # straight through.
+    from unicum.core.game_link.addresses import _without_token
+
+    shapes = {'as the first parameter': 'https://x/?token=%s' % TOKEN,
+              'as a later one': 'https://x/?a=1&token=%s' % TOKEN,
+              'spelled access_token': 'https://x/?a=1&access_token=%s' % TOKEN,
+              'spelled with a prefix': 'https://x/?a=1&wgni_token=%s' % TOKEN,
+              'in the real chain': address}
+    for where, shape in sorted(shapes.items()):
+        check('a log line of ours drops the token, %s' % where,
+              TOKEN not in _without_token(shape))
+    kept = _without_token(address)
+    check('and keeps everything in it that is not a credential',
+          'account_id=1' in kept and 'continue_on_failure=1' in kept)
+
 def check_no_wargaming_credential_in_our_addresses(workdir):
     """Clicking Connect, both ways, and what each browser is handed.
 

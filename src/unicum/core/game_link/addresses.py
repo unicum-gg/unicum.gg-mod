@@ -72,15 +72,26 @@ def _named(url):
 
 
 def _without_token(url):
-    """The address with the token taken out, for the log.
+    """The address with every credential taken out, for the log.
 
-    `access_token` is a credential. It belongs in the client's browser and in
-    nothing we write to a file that players post in support threads.
+    A token belongs in the client's browser and in nothing we write to a file
+    that players post in support threads. Wargaming's review refused a release
+    on 2026-12-11 over the CLIENT logging one of ours; writing one ourselves
+    would be the same defect with nobody else to blame.
+
+    It used to match `access_token` alone, and the plain `token` of
+    Wargaming's sign-in went straight through: six lines of one in a real
+    game.log on 2026-12-09, written by a logger of ours that has since gone.
+    So the match is on the parameter NAME, every spelling of it, and the first
+    parameter counts too -- it is the one that carries the `?`, which is why
+    the name is taken from after it.
     """
     out = []
     for part in url.split('&'):
-        if part.split('=', 1)[0].endswith('access_token'):
-            out.append(part.split('=', 1)[0] + '=<token>')
+        name = part.split('=', 1)[0]
+        bare = name.rsplit('?', 1)[-1].lower()
+        if bare == 'token' or bare.endswith('_token') or bare.endswith('access_token'):
+            out.append(name + '=<token>')
         else:
             out.append(part)
     return '&'.join(out)
