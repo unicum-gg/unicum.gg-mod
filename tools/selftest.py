@@ -78,6 +78,10 @@ from checks.battles import (check_battles_go_to_the_account_that_played_them,
                             check_announced_battles, check_battle_answer, check_battle_blame, check_battle_claims, check_battle_lives, check_battle_tanks,
                             check_battle_queue, check_battle_reporter, check_battle_squads,
                             check_battle_setting, check_battles)
+from checks.releasing import (check_a_version_cannot_reach_the_hub_without_notes,
+                             check_every_page_gets_its_own_download,
+                             check_the_page_changelog_is_written_and_read_back,
+                             check_the_publisher_and_the_release_agree_on_where_zips_live)
 from checks.replays import (check_a_switch_stops_the_transfer,
                            check_nothing_is_sent_during_a_battle,
                            check_replays_go_to_the_account_that_played_them,
@@ -262,6 +266,10 @@ def main():
         check_perf_naming()
         check_perf_setting()
         check_no_upload_carries_a_wargaming_token()
+        check_a_version_cannot_reach_the_hub_without_notes()
+        check_the_page_changelog_is_written_and_read_back()
+        check_every_page_gets_its_own_download()
+        check_the_publisher_and_the_release_agree_on_where_zips_live()
         check_battle_count()
         check_winrate_label()
         check_badge_glyphs()

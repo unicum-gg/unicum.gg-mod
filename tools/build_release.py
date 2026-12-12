@@ -126,6 +126,56 @@ def pack(built: dict, version: str, client: str) -> Path:
     return target
 
 
+def page_zips(built: dict, version: str, client: str) -> list:
+    """One zip per mod that has a hub page of its own: it, the core, openwg.
+
+    A page is its own product. Somebody who downloads the minimap from its
+    page gets the minimap, the core that runs it, and the Gameface library
+    the core needs -- and nothing else. The pack's zip carries all of them at
+    once, which is a different download for a different page.
+
+    These used to be composed by hand at publication time, which is exactly
+    how a release reached the hub with the pack updated and the other pages
+    still on the version before. Building them here means `publish_hub.py`
+    finds them where it already looks, and a release either has all of its
+    downloads or fails before anything is sent.
+
+    The layout is the one the hub has been served since 0.14.2, read back off
+    the published archives: three deflated entries, the mod and the core
+    under `mods/<client>/`, openwg under `mods/<client>/net.openwg/`.
+    """
+    gameface = sorted(GAMEFACE.glob('net.openwg.gameface_*.wotmod'))
+    if len(gameface) != 1:
+        raise SystemExit(f'expected one net.openwg.gameface_*.wotmod in {GAMEFACE}, '
+                         f'found {len(gameface)}')
+    core = built.get('core')
+    if core is None:
+        raise SystemExit('every page carries the core, and none was built')
+
+    folder = f'mods/{client}'
+    out = []
+    for key in mods.shipped():
+        mod = mods.MODS[key]
+        if key == 'core' or not mod.hub:
+            continue
+        where = built[key].parent
+        for stale in where.glob(f'{mod.mod_id}_{version}_wot_*.zip'):
+            stale.unlink()
+        target = where / f'{mod.mod_id}_{version}_wot_{client}.zip'
+        with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as handle:
+            handle.write(built[key], f'{folder}/{built[key].name}')
+            handle.write(core, f'{folder}/{core.name}')
+            handle.write(gameface[0], f'{folder}/net.openwg/{gameface[0].name}')
+        out.append(target)
+        print(f'wrote {target.name} ({target.stat().st_size / 1024:.0f} KB)')
+
+    pageless = [k for k in mods.shipped()
+                if k != 'core' and not mods.MODS[k].hub]
+    if pageless:
+        print('no page, so no zip: ' + ', '.join(pageless))
+    return out
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description='Build every unicum.gg archive and the pack zip.')
     parser.add_argument('--version', required=True, help='x.y.z')
@@ -158,6 +208,10 @@ def main() -> None:
     # development gets its archive from tools/build_mods.py instead.
     built = build_all(set(mods.shipped()), py27, args.version)
     pack(built, args.version, folder_version)
+    # Every hub page's own download, built in the same run as the pack: they
+    # used to be composed by hand at publication time, and that is how the
+    # pack went out updated while the other pages stayed a version behind.
+    page_zips(built, args.version, folder_version)
 
 
 if __name__ == '__main__':

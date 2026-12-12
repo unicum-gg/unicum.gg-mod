@@ -212,6 +212,62 @@ def changelog_of(version: str) -> str:
     return found.group(1).strip() if found else ''
 
 
+def as_prose(notes: str) -> str:
+    """CHANGELOG.md's markdown as the hub writes it: one line per heading.
+
+    The page's changelog is prose, not markdown: every entry already there
+    reads "Fixed: this. That. The other." A markdown block posted into it
+    renders as literal hashes and dashes, which is why this exists rather
+    than sending `notes` through unchanged.
+    """
+    out, heading, items = [], None, []
+
+    def flush():
+        if heading and items:
+            out.append('%s: %s' % (heading, ' '.join(
+                item if item.endswith('.') else item + '.' for item in items)))
+
+    for line in notes.splitlines():
+        line = line.strip()
+        if line.startswith('#'):
+            flush()
+            heading, items = line.lstrip('#').strip(), []
+        elif line.startswith('- '):
+            items.append(line[2:].strip())
+    flush()
+    return '\n\n'.join(out)
+
+
+def page_changelog(mod: dict) -> list:
+    """The entries on the mod's PAGE, which are not the versions' own notes.
+
+    Two different changelogs live on a hub mod and only one of them is filled
+    in by adding a version: `change_log` on the version, which the moderator
+    reads, and `change_log` on the MOD, a list of {version, body, date} that
+    players read on the page. Nothing links them. The pack's page sat at
+    0.14.5 while 0.14.6 and 0.14.7 had shipped, because every route to the
+    hub -- the form and this tool alike -- wrote only the first.
+    """
+    return list(mod.get('change_log') or [])
+
+
+def with_entry(entries: list, version: str, body: str) -> list:
+    """`entries` with this version at the top, replacing any entry for it."""
+    kept = [e for e in entries if str(e.get('version') or '') != version]
+    return [{'version': version, 'body': body, 'date': ''}] + kept
+
+
+def put_page_changelog(mod_id: int, session, csrf, entries: list) -> None:
+    """Write the page's changelog back, and read it to confirm it took."""
+    where = f'https://wgmods.net/api/mods/{mod_id}/'
+    status, raw = call(where, session, csrf, edit_url(mod_id), 'PATCH',
+                       json.dumps({'change_log': entries}).encode('utf-8'),
+                       'application/json')
+    if status not in (200, 202):
+        raise SystemExit(f'{where}: HTTP {status}' + chr(10)
+                         + raw[:400].decode('utf-8', 'replace'))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -273,9 +329,22 @@ def main() -> None:
 
     client_id = game_version_id(session, csrf, client, mod_id)
     notes = changelog_of(args.version)
+    # NO NOTES, NO PUBLICATION. It used to print "(none)" and carry on, and
+    # that is how versions reached the hub with nothing a player or a
+    # moderator could read. A release whose section is missing from
+    # CHANGELOG.md is a mistake upstream, not something to paper over here.
+    if not notes.strip():
+        raise SystemExit(
+            f'{args.version} has no section in CHANGELOG.md, so there are no '
+            f'notes to publish. Add "## {args.version}" with what changed, or '
+            f'cut the release with tools/release.py, which writes it.')
+    prose = as_prose(notes)
+    if not prose.strip():
+        raise SystemExit(
+            f'the section for {args.version} in CHANGELOG.md has no "- " items, '
+            f'so nothing can be written to the page changelog.')
     print(f'client   {client} is id {client_id} on the hub')
-    print(f'notes    {len(notes)} characters from CHANGELOG.md'
-          f'{"" if notes else " (none: the version has no section)"}')
+    print(f'notes    {len(notes)} characters from CHANGELOG.md')
 
     if not args.send:
         print('\nnothing sent. The version it would add:\n')
@@ -283,6 +352,9 @@ def main() -> None:
                           'game_version': {'id': client_id, 'version': client},
                           'change_log': notes[:300] + ('...' if len(notes) > 300 else ''),
                           'is_visible': True}, indent=2, ensure_ascii=False))
+        print('\nand the entry it would add to the PAGE changelog:\n')
+        print(json.dumps(with_entry(page_changelog(mod), args.version, prose)[0],
+                         indent=2, ensure_ascii=False))
         print('\nrun again with --send to add it.')
         return
 
@@ -323,6 +395,22 @@ def main() -> None:
         if status not in (200, 202):
             raise SystemExit(f'{instance}: HTTP {status}' + chr(10) + raw[:400].decode("utf-8", "replace"))
         print('notes    attached separately')
+
+    # THE PAGE'S OWN CHANGELOG, which adding a version does not touch. See
+    # `page_changelog`: this is the list players read, and it is the half that
+    # kept being forgotten.
+    put_page_changelog(mod_id, session, csrf,
+                       with_entry(page_changelog(mod), args.version, prose))
+    status, raw = call(owner, session, csrf, edit_url(mod_id))
+    if status != 200:
+        raise SystemExit(f'{owner}: HTTP {status} while checking the page changelog')
+    listed = page_changelog(json.loads(raw))
+    if not any(str(e.get('version') or '') == args.version for e in listed):
+        raise SystemExit(
+            f'the page changelog still does not list {args.version} after writing '
+            f'it. Nothing else was undone; run again once the hub answers.')
+    print(f'page     changelog now lists {args.version} '
+          f'({len(listed)} entr{"y" if len(listed) == 1 else "ies"})')
 
     print(f'sent     {args.version} for client {client}; Wargaming reviews it before it appears')
 
