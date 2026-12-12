@@ -64,7 +64,7 @@ PROOF = {
     'statistics': 'B2',
     'twitch': 'B7',
     'reload': 'B10',
-    'skirmish': 'D1',
+    'skirmish': 'D3',
     'minimap': 'B6',
     'accounts': 'L2',
 }
