@@ -32,7 +32,8 @@ from checks.accounts import (check_account_capture, check_account_default,
 from checks.agent import check_user_agent
 from checks.api import (check_browser_scope, check_entries, check_lookup, check_request_pacing,
                         check_scales)
-from checks.battle_options import check_alt_only, check_battle_modes, check_battle_results, check_reload_announcer
+from checks.battle_options import (check_alt_only, check_battle_modes, check_battle_results,
+                                   check_overheated_gun, check_reload_announcer)
 from checks.battles import check_no_upload_carries_a_wargaming_token
 from checks.boundaries import (check_core_alone, check_one_product, check_package_assets,
                                check_product_entry, check_products)
@@ -197,6 +198,7 @@ def main():
         check_settings_preview(workdir)
         check_battle_modes(workdir)
         check_reload_announcer()
+        check_overheated_gun()
         check_alt_only()
         check_battle_results()
         check_request_pacing()
