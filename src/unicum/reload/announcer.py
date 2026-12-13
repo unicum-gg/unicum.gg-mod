@@ -210,6 +210,9 @@ class AutoReload(object):
         self._settings = settings
         self._ammo = None
         self._announcer = None
+        # Which of 'on'/'off' this battle has already written down, so
+        # `_say_once` says each at most once. None at the start of a battle.
+        self._said = None
         # {name: wrapper} for each controller call we put our own over, so
         # _detach can take each back off again. Empty when nothing is
         # wrapped.
@@ -231,6 +234,8 @@ class AutoReload(object):
             return
         import BigWorld
         self._ammo = ammo
+        # A new battle says it again, since the setting may have changed.
+        self._said = None
         self._announcer = ReloadAnnouncer(BigWorld.time, self._send, self._on_skipped,
                                           self._settings.announces_reload,
                                           self._settings.shows_auto_reload)
@@ -344,7 +349,7 @@ class AutoReload(object):
 
     def _send(self):
         if not self._settings.shows_auto_reload():
-            _logger.debug('reload not announced: switched off in the settings')
+            self._say_once('off', 'reload not announced: switched off in the settings')
             return
         import BattleReplay
         from gui.battle_control import avatar_getter
@@ -355,7 +360,23 @@ class AutoReload(object):
             _logger.warning('reload not announced: no chat commands in this battle')
             return
         commands.sendReloadingCommand()
-        _logger.debug('reload announced')
+        self._say_once('on', 'reload announced')
+
+    def _say_once(self, state, message):
+        """Say it at INFO the first time a battle does it, and never again.
+
+        The line opening a battle says what the setting was AT THAT MOMENT,
+        and it is read again at every shot: a battle that starts switched off
+        and is switched on mid-fight announces from then on, and used to
+        leave nothing in game.log to show it, these lines being DEBUG and the
+        client writing no DEBUG at all. Measured 2026-12-13, which is why
+        this exists. Once per state per battle: a fast gun would otherwise
+        write a line a second.
+        """
+        if self._said == state:
+            return
+        self._said = state
+        _logger.info('%s', message)
 
 
 def _session_provider():
