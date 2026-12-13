@@ -366,12 +366,10 @@ class AutoReload(object):
         """Say it at INFO the first time a battle does it, and never again.
 
         The line opening a battle says what the setting was AT THAT MOMENT,
-        and it is read again at every shot: a battle that starts switched off
-        and is switched on mid-fight announces from then on, and used to
-        leave nothing in game.log to show it, these lines being DEBUG and the
-        client writing no DEBUG at all. Measured 2026-12-13, which is why
-        this exists. Once per state per battle: a fast gun would otherwise
-        write a line a second.
+        and it is read again at every shot: one switched on mid-fight
+        announces from then on, and used to leave nothing in game.log to show
+        it, these lines being DEBUG and the client writing none. Measured
+        2026-12-13. Once per state: a fast gun would write a line a second.
         """
         if self._said == state:
             return
@@ -398,3 +396,5 @@ def _ammo():
 
 def install(session, settings):
     AutoReload(session, settings).install()
+    from unicum.reload import first_default  # alone or in the pack: see there
+    first_default.choose(settings, session.callback)

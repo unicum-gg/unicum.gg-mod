@@ -873,3 +873,66 @@ def check_api_page_follows_products():
             sys.modules.pop('gui.modsSettingsApi', None)
         else:
             sys.modules['gui.modsSettingsApi'] = held
+
+def check_announcing_starts_on_only_when_the_mod_is_alone():
+    """The announcer starts on when downloaded alone, off inside the pack.
+
+    Downloaded from its own hub page it is what the player came for; inside
+    the pack it is one surface among several, and nobody asked for their team
+    chat to be written in. One archive serves both, so the value cannot live
+    in `defaults.py` and is chosen on the first run that has no choice on
+    disk.
+
+    What makes it safe to choose is `never_set`: a player who turns
+    announcing off writes "off", which reads exactly like the pack's default,
+    so a mod that looked at the VALUE would undo them at every start.
+    """
+    from unicum.reload import first_default
+
+    class Settings(object):
+        def __init__(self, raw):
+            self._raw = raw
+            self.written = []
+
+        def never_set(self, name):
+            return name not in self._raw
+
+        def update(self, changes):
+            self.written.append(changes)
+            self._raw.update(changes)
+
+    def run(raw, installed):
+        settings = Settings(dict(raw))
+        first_default.choose(settings, lambda seconds, call: call(),
+                             installed=lambda: set(installed))
+        return settings
+
+    alone = run({}, ['core', 'reload'])
+    check('installed on its own, announcing starts at every gun',
+          alone.written == [{'autoReload': 'all'}])
+
+    pack = run({}, ['core', 'reload', 'statistics', 'minimap'])
+    check('installed in the pack, it starts off',
+          pack.written == [{'autoReload': 'off'}])
+
+    # The one that matters: a player who turned it off has written the pack's
+    # own value, and must not be overruled on the next start.
+    chosen = run({'autoReload': 'off'}, ['core', 'reload'])
+    check('a player who turned it off is left alone, even installed on its own',
+          chosen.written == [])
+
+    kept = run({'autoReload': 'all'}, ['core', 'reload', 'statistics'])
+    check('and so is a player who turned it on inside the pack',
+          kept.written == [])
+
+    # A later start must not choose again: writing the value is what stops it.
+    twice = Settings({})
+    for _ in range(2):
+        first_default.choose(twice, lambda seconds, call: call(),
+                             installed=lambda: {'core', 'reload'})
+    check('it chooses once, and the second start finds the key there',
+          twice.written == [{'autoReload': 'all'}])
+
+    check('the two values it chooses between are the real setting\'s',
+          (first_default.ALONE, first_default.WITH_OTHERS) == ('all', 'off')
+          and first_default.SETTING == 'autoReload')

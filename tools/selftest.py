@@ -62,7 +62,8 @@ from checks.surfaces import (
 from checks.imports import check_imports
 from checks.probes import check_probes
 from checks.sizes import check_file_sizes
-from checks.settings import (check_api_page_follows_products, check_live_settings,
+from checks.settings import (check_announcing_starts_on_only_when_the_mod_is_alone,
+                             check_api_page_follows_products, check_live_settings,
                              check_res_mods_version, check_settings,
                              check_settings_preview, check_settings_registration,
                              check_settings_window)
@@ -266,6 +267,7 @@ def main():
         check_perf_naming()
         check_perf_setting()
         check_no_upload_carries_a_wargaming_token()
+        check_announcing_starts_on_only_when_the_mod_is_alone()
         check_a_version_cannot_reach_the_hub_without_notes()
         check_the_page_changelog_is_written_and_read_back()
         check_every_page_gets_its_own_download()

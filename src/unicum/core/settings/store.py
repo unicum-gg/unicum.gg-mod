@@ -349,6 +349,16 @@ class Settings(object):
             except Exception:
                 _logger.exception('a surface failed to apply the new settings')
 
+    def never_set(self, name):
+        """Whether the file on disk has never carried `name`.
+
+        Not the same question as "is it at its default": a player who turned
+        something off wrote the default, and a mod that reads only the value
+        cannot tell them apart. This is for a default that depends on how the
+        mod was installed, which may be chosen once and never again.
+        """
+        return not isinstance(self._raw, dict) or name not in self._raw
+
     def _read(self):
         """The validated settings and the file's stamp; keeps what was on disk in _raw."""
         self._raw = None
