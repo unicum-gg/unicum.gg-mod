@@ -77,7 +77,8 @@ class ReloadAnnouncer(object):
     announces, and tick() is called often to decide on a settled shot.
     """
 
-    def __init__(self, clock, send, skipped=None, allows=None, allows_press=None):
+    def __init__(self, clock, send, skipped=None, allows=None,
+                 allows_press=None, floor=None):
         self._clock = clock
         self._send = send
         # skipped(reason): a shot that is not announced, and why.
@@ -88,6 +89,7 @@ class ReloadAnnouncer(object):
         # change of shell or a manual clip reload. See the module docstring
         # for why neither asks `allows`.
         self._allows_press = allows_press or (lambda: True)
+        self._floor = floor or (lambda: COOLDOWN)
         self._quantities = {}
         self._pending = None
         self._reloads = []
@@ -193,8 +195,8 @@ class ReloadAnnouncer(object):
             if not self._allows(magazine):
                 self._skipped('this gun is not announced by the settings')
                 return
-        if time_left < COOLDOWN:
-            self._skipped('a %.1fs reload, under the chat cooldown' % time_left)
+        if time_left < self._floor():
+            self._skipped('a %.1fs reload, under the %.0fs floor set in the settings' % (time_left, self._floor()))
             return
         if self._last_sent is not None and now - self._last_sent < COOLDOWN:
             self._skipped('%.1fs after the last announcement' % (now - self._last_sent))
@@ -237,7 +239,8 @@ class AutoReload(object):
         self._said = set()   # a new battle says them again
         self._announcer = ReloadAnnouncer(BigWorld.time, self._send, self._on_skipped,
                                           self._settings.announces_reload,
-                                          self._settings.shows_auto_reload)
+                                          self._settings.shows_auto_reload,
+                                          self._settings.reload_floor)
         ammo.onShellsUpdated += self._on_shells
         ammo.onGunReloadTimeSet += self._on_reload
         self._watch_presses(ammo)
@@ -344,8 +347,7 @@ class AutoReload(object):
             _logger.exception('could not follow the reload')
 
     def _on_skipped(self, reason):
-        # Keyed without its numbers: "3 shells left" and "2 shells left"
-        # are one answer.
+        # Keyed without its numbers, so "3 shells" and "2 shells" are one.
         self._say_once(re.sub(r'[\d.]+', 'N', reason),
                        'reload not announced: %s' % reason)
 
@@ -367,10 +369,8 @@ class AutoReload(object):
     def _say_once(self, state, message):
         """Say each answer at INFO the first time a battle gives it.
 
-        All of this was DEBUG, which the client does not write, so a battle
-        that announced nothing left no trace of WHY -- measured twice on
-        2026-12-13. Once each: a fast gun would write a line a second.
-        """
+        All DEBUG before, which this client does not write, so a silent
+        battle left no trace of WHY. Once each: a fast gun would spam."""
         if state in self._said:
             return
         self._said.add(state)

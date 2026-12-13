@@ -64,8 +64,8 @@ TEAM_CHOICES = (
 # When a screen shows them: at once, or while the extended info key is held.
 WHEN_CHOICES = ('Always', 'While Alt is held')
 
-# Which reloads are announced, in the order of RELOAD_CHOICES.
 RELOAD_LABELS = ('Never', 'Every gun', 'Autoloaders only')
+RELOAD_FLOOR_LABELS = ('5 seconds and longer', '3 seconds and longer', 'Any reload')
 
 # What the minimap writes beside a vehicle. "Vehicle" is the client untouched.
 MINIMAP_NAME_LABELS = ('Vehicle', 'Player', 'Vehicle and player')

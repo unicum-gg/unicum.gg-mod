@@ -26,7 +26,7 @@ from unicum.core.settings_window.labels import (_ALT_SCREENS, _CHOICE_WIDTH,
                                            MINIMAP_NAME_LABELS, MINIMAP_WHEN_LABEL,
                                            ROOM_SORT_LABEL, ROOM_SORT_LABELS,
                                            REMEMBER_LABEL, _REMEMBER_TOOLTIP,
-                                           RELOAD_LABELS, RESET_BUTTON, RESET_LABEL,
+                                           RELOAD_FLOOR_LABELS, RELOAD_LABELS, RESET_BUTTON, RESET_LABEL,
                                            FIGURE_LABELS, FIGURES_LABEL,
                                            RESULTS_FIGURES_LABEL,
                                            _FIGURES_TOOLTIP,
@@ -352,8 +352,13 @@ def template(values, channel=u'', linked=False, card_shown=True,
             choice('Announce reloading', 'autoReload', RELOAD_LABELS,
                    tooltip='{HEADER}Announce reloading{/HEADER}{BODY}Sends the "Reloading!" message to your team '
                            'by itself, as F8 does. Every gun announces after each shot; autoloaders only, once a '
-                           'magazine is empty, which is far less talking. Reloads shorter than the 5-second limit '
-                           'of the chat are never announced.{/BODY}'),
+                           'magazine is empty, which is far less talking.{/BODY}'),
+            choice('Shortest reload announced', 'reloadFloor', RELOAD_FLOOR_LABELS,
+                   tooltip='{HEADER}Shortest reload announced{/HEADER}{BODY}The chat carries the same message '
+                           'once every five seconds, so a gun that reloads faster than this would have had its '
+                           'next announcement dropped. Five seconds is what that allows for; below it, reloads '
+                           'are announced as often as the chat will take them, which is every other one on a fast '
+                           'gun.{/BODY}'),
         ])
     # The minimap's own two lines, on the minimap's own entry in the sidebar.
     # They were drawn under `has('statistics')`, so the mod that owns them had

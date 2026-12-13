@@ -111,7 +111,20 @@ def check_reload_announcer():
     announcer.shells(1, 26, 1)
     announcer.reload(2.5, False)
     settle()
-    check('a reload shorter than the chat cooldown is not announced', len(sent) == 3)
+    check('a reload shorter than the floor is not announced', len(sent) == 3)
+
+    # The floor is a setting now, not the chat cooldown it used to be. A
+    # player whose gun reloads in 2.5s saw nothing ever and had no way to
+    # find out why, so they can lower it; what still spaces the sends is the
+    # cooldown below, which is a separate guard.
+    low = []
+    loose = ReloadAnnouncer(lambda: now[0], lambda: low.append(1), floor=lambda: 0.0)
+    loose.shells(1, 26, 1)
+    loose.shells(1, 25, 0)
+    loose.reload(2.5, False)
+    now[0] += 0.6
+    loose.tick()
+    check('and is announced once the floor is lowered to nothing', len(low) == 1)
 
     now[0] += COOLDOWN + 1
     announcer.shells(1, 25, 2)

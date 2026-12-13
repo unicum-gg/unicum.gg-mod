@@ -18,7 +18,7 @@ from unicum.core.settings.defaults import (_RATED_BY_DEFAULT, _TWITCH_CHANNEL,
                                       MAX_FLAGS, MAX_PANEL, METRICS,
                                       MIN_PANEL, MINIMAP_NAME_CHOICES, MODES,
                                       ROOM_SORT_CHOICES,
-                                      RELOAD_CHOICES, SURFACES,
+                                      RELOAD_CHOICES, RELOAD_FLOOR_CHOICES, SURFACES,
                                       TEXT_SIZE_CHOICES, UPLOAD_KINDS, WINDOWS)
 
 _logger = logging.getLogger('unicum.core.settings.validating')
@@ -30,6 +30,10 @@ def _reload_choice(raw):
     if raw is False or raw is None:
         return 'off'
     return raw if raw in RELOAD_CHOICES else DEFAULTS['autoReload']
+
+def _reload_floor(raw):
+    """The shortest reload announced; anything unknown is the default."""
+    return raw if raw in RELOAD_FLOOR_CHOICES else DEFAULTS['reloadFloor']
 
 def _minimap_names(raw):
     """The minimap label choice, falling back to the client's own."""
@@ -118,6 +122,7 @@ def validate(raw):
         'maxFlags': DEFAULTS['maxFlags'],
         'tankButton': _bool(raw.get('tankButton'), DEFAULTS['tankButton']),
         'autoReload': _reload_choice(raw.get('autoReload')),
+        'reloadFloor': _reload_floor(raw.get('reloadFloor')),
         'minimapNames': _minimap_names(raw.get('minimapNames')),
         'roomSort': _room_sort(raw.get('roomSort')),
     }

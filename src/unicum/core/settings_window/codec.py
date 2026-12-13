@@ -11,14 +11,14 @@ import logging
 
 from unicum.core.settings import (AVERAGED, BATTLE_CHAT_CHOICES, EXTRAS,
                              METRICS, MINIMAP_NAME_CHOICES, MODES, ROOM_SORT_CHOICES,
-                             RELOAD_CHOICES, SURFACES,
+                             RELOAD_FLOOR_CHOICES, RELOAD_CHOICES, SURFACES,
                              TEXT_SIZE_CHOICES, WINDOWS)
 from unicum.core.settings_window.labels import (_ALT_KEYS, _ALT_SCREENS,
                                            _MENU_KEYS, _SURFACE_LABELS,
                                            CARD_VAR, HIDE_BATTLES_VAR,
                                            HIDE_VAR,
                                            MINIMAP_NAME_LABELS, ROOM_SORT_LABELS,
-                                           RELOAD_LABELS, SEND_VARS, SHOW_CHOICES,
+                                           RELOAD_FLOOR_LABELS, RELOAD_LABELS, SEND_VARS, SHOW_CHOICES,
                                            TEAM_CHOICES, WHEN_CHOICES)
 from unicum.core.settings import FIGURE_CHOICES, FIGURED
 
@@ -203,6 +203,7 @@ def to_window(values, card_shown=True, loadouts_hidden=False, battles_hidden=Fal
               'enabled': values['enabled'], 'maxFlags': values['maxFlags'], 'tankButton': values['tankButton'],
               'measurePerformance': values['measurePerformance'],
               'autoReload': RELOAD_CHOICES.index(values['autoReload']),
+              'reloadFloor': RELOAD_FLOOR_CHOICES.index(values['reloadFloor']),
               'minimapNames': MINIMAP_NAME_CHOICES.index(values['minimapNames']),
               'roomSort': (room_choices.index(values['roomSort'])
                            if values['roomSort'] in room_choices else 0),
@@ -243,6 +244,9 @@ def from_window(raw, room_choices=None):
                 'measurePerformance', 'winrateDecimal'):
         if isinstance(raw.get(key), bool):
             changes[key] = raw[key]
+    floor = _index(raw.get('reloadFloor'), RELOAD_FLOOR_CHOICES)
+    if floor is not None:
+        changes['reloadFloor'] = RELOAD_FLOOR_CHOICES[floor]
     announced = _index(raw.get('autoReload'), RELOAD_CHOICES)
     if announced is not None:
         changes['autoReload'] = RELOAD_CHOICES[announced]

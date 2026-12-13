@@ -230,10 +230,26 @@ DEFAULTS = dict({
     # pins an order, and pinning one IS the "do not remember mine" switch,
     # which is why there is no second box for it.
     'roomSort': 'last',
+    # The shortest reload worth announcing, in seconds, as one of
+    # RELOAD_FLOOR_CHOICES. '5' is the chat's own limit and the value this
+    # behaved as before it was a setting: the server refuses the same battle
+    # command twice inside five seconds, so a gun reloading faster than that
+    # would have had its next announcement dropped.
+    #
+    # It defaulted to that and said so only in a tooltip, which is how a
+    # player with a 4.9s gun could turn announcing on, see nothing ever, and
+    # have no way to find out why. The rule is a line in the settings now.
+    'reloadFloor': '5',
 }, **dict((surface, _surface(surface)) for surface in SURFACES))
 
 # What is announced: nothing, every reload, or only an autoloader's.
 RELOAD_CHOICES = ('off', 'all', 'magazine')
+
+# The shortest reload that is announced, in seconds. '0' announces whatever
+# the gun does; the announcements themselves are still spaced by the chat's
+# five seconds, so a fast gun announces every other reload rather than every
+# one, and never faster than the server would carry.
+RELOAD_FLOOR_CHOICES = ('5', '3', '0')
 
 # What the minimap labels a vehicle with.
 #

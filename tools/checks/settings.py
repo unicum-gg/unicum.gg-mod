@@ -531,7 +531,7 @@ def check_settings_window():
           and any(line.startswith(u'checkbox\taccountCard\t') for line in alone.split(u'\n')))
     flags = [line for line in lines if line[0] == u'dropdown' and line[1] == u'maxFlags'][0]
     check('a dropdown carries its index, its offset and its options',
-          flags[3:] == [u'1', u'1', u'1|2|3'] and len([l for l in lines if l[0] == u'dropdown']) == 34)
+          flags[3:] == [u'1', u'1', u'1|2|3'] and len([l for l in lines if l[0] == u'dropdown']) == 35)
     check('a linked Twitch shows its channel, an unlinked one a Connect button',
           [u'text', u'Channel: license__'] in lines
           and [u'button', CONNECT_VAR, u'Channel: not linked', u'Connect'] in
@@ -803,8 +803,8 @@ def check_api_page_follows_products():
         from unicum.core.settings_window.window import PRODUCT_ENTRIES
         pages = dict((key, template(values, installed={key}, title=title))
                      for key, _linkage, title in PRODUCT_ENTRIES)
-        check('the reload announcer is a page of exactly its one setting',
-              vars_of(pages['reload']) == {'autoReload'})
+        check('the reload announcer is a page of exactly its two settings',
+              vars_of(pages['reload']) == {'autoReload', 'reloadFloor'})
         check('the detachment sort is a page of exactly its one setting',
               vars_of(pages['skirmish']) == {'roomSort'})
         check('and the minimap labels are a page of exactly their two',

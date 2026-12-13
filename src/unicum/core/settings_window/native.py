@@ -21,7 +21,7 @@ from unicum.core.settings_window.labels import (BATTLE_CHAT_LABEL, BATTLE_CHAT_L
 from unicum.core.settings_window.page import (EXTRAS, FIGURE_LABELS, MAX_FLAGS, METRICS,
                                               MINIMAP_NAME_LABEL, MINIMAP_NAME_LABELS,
                                               ROOM_SORT_LABEL, ROOM_SORT_LABELS,
-                                              MINIMAP_WHEN_LABEL, MODES, RELOAD_LABELS,
+                                              MINIMAP_WHEN_LABEL, MODES, RELOAD_FLOOR_LABELS, RELOAD_LABELS,
                                               SHOW_CHOICES, TEAM_CHOICES, UPLOAD_KINDS,
                                               WHEN_CHOICES, WINDOWS,
                                               _ALT_SCREENS, _EXTRA_LABELS, _GARAGE_SURFACES,
@@ -160,6 +160,7 @@ def native_page(values, channel=u'', linked=False, card_shown=True,
         tab(u'Reload')
         group(0, u'Announce your reload')
         dropdown(u'Announce reloading', 'autoReload', RELOAD_LABELS)
+        dropdown(u'Shortest reload announced', 'reloadFloor', RELOAD_FLOOR_LABELS)
 
     # Its own sub-tab, and the mod's first setting: until now it had none at
     # all, so a player who installed it alone had a unicum.gg tab with nothing

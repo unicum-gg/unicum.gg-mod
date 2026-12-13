@@ -35,7 +35,8 @@ from unicum.core.settings.defaults import (AVERAGED, BATTLE_CHAT_CHOICES,
                                       FIGURE_CHOICES, FIGURED,
                                       MAX_FLAGS, MAX_PANEL, METRICS,
                                       MIN_PANEL, MINIMAP_NAME_CHOICES, ROOM_SORT_CHOICES,
-                                      MODES, RELOAD_CHOICES, STORE,
+                                      MODES, RELOAD_CHOICES,
+                                      RELOAD_FLOOR_CHOICES, STORE,
                                       SURFACES, TEXT_SIZE_CHOICES,
                                       UPLOAD_KINDS, WINDOWS)
 from unicum.core.settings.store import Settings

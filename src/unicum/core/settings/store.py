@@ -159,6 +159,15 @@ class Settings(object):
         """Whether reloads are announced at all."""
         return self._values['enabled'] and self._values['autoReload'] != 'off'
 
+    def reload_floor(self):
+        """The shortest reload announced in seconds; 0 is every one.
+
+        Spacing them is a separate guard: the chat cooldown."""
+        try:
+            return float(self._values['reloadFloor'])
+        except (TypeError, ValueError):
+            return float(DEFAULTS['reloadFloor'])
+
     def announces_reload(self, magazine):
         """Whether this reload is announced: `magazine` for a clip or autoloader.
 
@@ -352,11 +361,8 @@ class Settings(object):
     def never_set(self, name):
         """Whether the file on disk has never carried `name`.
 
-        Not the same question as "is it at its default": a player who turned
-        something off wrote the default, and a mod that reads only the value
-        cannot tell them apart. This is for a default that depends on how the
-        mod was installed, which may be chosen once and never again.
-        """
+        Not "is it at its default": a player who turned something off wrote
+        the default, and the value alone cannot tell them apart."""
         return not isinstance(self._raw, dict) or name not in self._raw
 
     def _read(self):
