@@ -146,8 +146,18 @@ the crop to blur them.
 - [ ] **B10. The team chat right after a reload announcement**, showing the
       game's own "Reloading!" line. Switch Announce reloading to Every gun
       first, and take it with a slow gun so the line stays legible.
-- [ ] **B11. The same with a clip gun**, where the line names the shells in the
-      magazine. Nice to have.
+- [ ] **B11. The line that names the shells left in a magazine**, which takes a
+      PARTIAL reload: fire some of the clip, not all of it, then press C. Nice
+      to have.
+
+      Not "the same with a clip gun": emptying a magazine does not produce it.
+      The client picks the wording in `create4Reload`
+      (`messenger/proto/bw_chat2/battle_chat_cmd.py`), and the shells-left
+      message `RELOADING_CASSETE` is chosen only when `isCassetteClip` AND
+      `quantity > 0`. Announcing after the last shell of a clip leaves
+      `quantity` at 0, so the line is `RELOADINGGUN`, word for word what a
+      single-shot gun sends -- which is B10 again. The C key is the one path
+      that reloads with shells still in the magazine.
 
 ## After the battle
 
