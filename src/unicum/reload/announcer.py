@@ -30,6 +30,7 @@ Fair play: this announces the player's own reload to their team, as F8
 would. Nothing about other vehicles is read.
 """
 import logging
+import re
 
 _logger = logging.getLogger('unicum.reload.announcer')
 
@@ -210,9 +211,8 @@ class AutoReload(object):
         self._settings = settings
         self._ammo = None
         self._announcer = None
-        # Which of 'on'/'off' this battle has already written down, so
-        # `_say_once` says each at most once. None at the start of a battle.
-        self._said = None
+        # Every answer this battle has written down, so each is said once.
+        self._said = set()
         # {name: wrapper} for each controller call we put our own over, so
         # _detach can take each back off again. Empty when nothing is
         # wrapped.
@@ -234,8 +234,7 @@ class AutoReload(object):
             return
         import BigWorld
         self._ammo = ammo
-        # A new battle says it again, since the setting may have changed.
-        self._said = None
+        self._said = set()   # a new battle says them again
         self._announcer = ReloadAnnouncer(BigWorld.time, self._send, self._on_skipped,
                                           self._settings.announces_reload,
                                           self._settings.shows_auto_reload)
@@ -345,7 +344,10 @@ class AutoReload(object):
             _logger.exception('could not follow the reload')
 
     def _on_skipped(self, reason):
-        _logger.debug('reload not announced: %s', reason)
+        # Keyed without its numbers: "3 shells left" and "2 shells left"
+        # are one answer.
+        self._say_once(re.sub(r'[\d.]+', 'N', reason),
+                       'reload not announced: %s' % reason)
 
     def _send(self):
         if not self._settings.shows_auto_reload():
@@ -363,17 +365,15 @@ class AutoReload(object):
         self._say_once('on', 'reload announced')
 
     def _say_once(self, state, message):
-        """Say it at INFO the first time a battle does it, and never again.
+        """Say each answer at INFO the first time a battle gives it.
 
-        The line opening a battle says what the setting was AT THAT MOMENT,
-        and it is read again at every shot: one switched on mid-fight
-        announces from then on, and used to leave nothing in game.log to show
-        it, these lines being DEBUG and the client writing none. Measured
-        2026-12-13. Once per state: a fast gun would write a line a second.
+        All of this was DEBUG, which the client does not write, so a battle
+        that announced nothing left no trace of WHY -- measured twice on
+        2026-12-13. Once each: a fast gun would write a line a second.
         """
-        if self._said == state:
+        if state in self._said:
             return
-        self._said = state
+        self._said.add(state)
         _logger.info('%s', message)
 
 
