@@ -7,14 +7,6 @@ autoloader only when its magazine runs out. The message is the client's own: the
 battle's chat commands controller builds it from the reload time and shells
 left (sendReloadingCommand), special reloads included. This only chooses when.
 
-A magazine gun sends the SAME line as any other when announced after a shot.
-The client picks the wording in `create4Reload`
-(`messenger/proto/bw_chat2/battle_chat_cmd.py`), and the one that names the
-shells left, `RELOADING_CASSETE`, needs `isCassetteClip` and `quantity > 0`
-together. Announcing on the last shell of a clip leaves `quantity` at 0, so
-the line is `RELOADINGGUN`, word for word a single-shot gun's. The only path
-that reloads with shells still in the magazine is the C key below.
-
 And after either of the two presses that reload the gun on purpose, neither of
 which left anything to announce at all: the decision only ever armed on a
 shot, and a press fires nothing, so the reload arrived, paired with nothing
