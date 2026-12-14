@@ -205,11 +205,20 @@ def client_of(zip_path: Path) -> str:
 
 
 def changelog_of(version: str) -> str:
-    """This version's section of CHANGELOG.md, as the release notes use it."""
+    """This version's section of CHANGELOG.md, as the release notes use it.
+
+    Without the HTML comment `tools/release.py` leaves in it, which lists the
+    commits a player never sees and is NOT for them: release.yml strips it the
+    same way before it writes the GitHub notes. It stayed in here, so every
+    version this sent carried an internal commit subject to a public page,
+    0.15.0 very nearly included.
+    """
     text = (REPO / 'CHANGELOG.md').read_text(encoding='utf-8')
     found = re.search(r'^##\s*\[?%s\]?\s*$(.*?)(?=^##\s|\Z)' % re.escape(version),
                       text, re.S | re.M)
-    return found.group(1).strip() if found else ''
+    if not found:
+        return ''
+    return re.sub(r'<!--.*?-->', '', found.group(1), flags=re.S).strip()
 
 
 def as_prose(notes: str) -> str:
