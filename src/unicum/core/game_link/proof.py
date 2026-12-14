@@ -82,6 +82,13 @@ SIGN_IN_PATH = '%s/api/game/sign-in?region=%s&hash=%s'
 #: second lock on the same door rather than the only one, and it is the lock
 #: on OUR side of it: an answer of ours that named somewhere else would never
 #: be opened.
+#:
+#: It is also what makes the game's own window an EU/NA/ASIA affair, measured
+#: 2026-12-14: asked for the Chinese realm the site answers with
+#: `wgn.wggames.cn`, which is Wargaming's portal there and no domain of
+#: theirs this would accept, and `SIGN_IN` below could not reach it either.
+#: Nothing asks for that realm today (an unknown realm reads as EU, see
+#: `config.region_of`), and a client there takes the player's own browser.
 _THEIRS = re.compile(r'^https://[a-z0-9.-]+\.wargaming\.net/')
 
 
