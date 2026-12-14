@@ -89,8 +89,11 @@ the crop to blur them.
       under a dropdown. That preview is the single most convincing shot in the
       whole mod: it shows the player exactly what they will get.
 - [ ] **S3. The Twitch sub-tab**, with the channel line and Connect.
-- [ ] **S4. The Reload sub-tab**, the dropdown open on its three choices:
-      Never, Every gun, Autoloaders only.
+- [x] **S4. The Reload sub-tab**, the dropdown open on its three choices:
+      Never, Every gun, Autoloaders only. The frame in hand has the dropdown
+      CLOSED, on Every gun, with Shortest reload announced beside it: enough
+      for the gallery, which captions it "unicum.gg settings, Reload". Retake
+      it with the list open if the three choices ever need showing.
 - [ ] **S5. The third-party settings window**, the sidebar showing the
       unicum.gg entries, one per installed mod.
 - [ ] **S6. The Minimap sub-tab at rest**, nothing open, both its lines
@@ -143,7 +146,7 @@ the crop to blur them.
       TO ALL.
 - [ ] **B9. The Twitch chat window over the battle**, if you run it in window
       mode.
-- [ ] **B10. The team chat right after a reload announcement**, showing the
+- [x] **B10. The team chat right after a reload announcement**, showing the
       game's own "Reloading!" line. Switch Announce reloading to Every gun
       first, and take it with a slow gun so the line stays legible.
 - [ ] **B11. The same with a clip gun**, where the line names the shells in the

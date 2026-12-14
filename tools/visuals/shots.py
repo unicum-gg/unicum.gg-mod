@@ -82,9 +82,13 @@ SETTINGS = (0.3267, 0.2599, 0.6725, 0.7366)
 #: the dropdown above it. Measured on the frames taken 2026-12-08.
 ROOM = (0.1660, 0.1320, 0.7820, 0.6000)
 #: The team chat, bottom left of a 16:9 frame: the lines themselves and the
-#: TO TEAM row under them. Measured on B6 on 2026-12-10, which is a frame of
-#: the same client at the same resolution as the ones this crops.
-CHAT = (0.0, 0.6550, 0.2700, 0.8450)
+#: TO TEAM row under them. Re-measured on B10 on 2026-12-14, which is the frame
+#: this crops. The first reading, taken on B6, ran to 0.27 of the width and
+#: 0.655 of the height: a chat line is about 0.08 of the width, so three fifths
+#: of the panel came out ground, and the lines sat small inside it. Narrower is
+#: not emptier here -- `single` centres the panel and the gallery already shows
+#: a narrow one for every settings window.
+CHAT = (0.0, 0.6880, 0.1450, 0.8450)
 
 #: Each page's gallery, in the order the hub shows it: the shot id from
 #: `dev/screenshots.md`, the layout, the region, and the caption.
