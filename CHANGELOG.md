@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.15.1
+
+### Improved
+
+- The detachment readmes with the text the page already serves
+
+### Fixed
+
+- The hub notes carrying a commit a player never sees
+
+<!-- 1 commit(s) not shown, being invisible to a player:
+     the per-page zips to the release
+-->
+
+<!-- 1 commit(s) held back, touching only a mod this release does not
+     ship (in development: restyle):
+     the reload shots and the cover cut from them
+-->
+
 ## 0.15.0
 
 ### Added
