@@ -17,6 +17,7 @@ import json
 import logging
 import os
 import random
+import re
 import string
 import urllib
 
@@ -69,58 +70,79 @@ def connect_url(api_base, region, secret, account_id=None, twitch=True):
     return url
 
 
-def game_link_url(api_base, region, secret, account_id):
-    """Where Wargaming sends the GAME's browser back, once it knows the player.
+#: Where the mod ASKS for Wargaming's sign-in address, instead of composing
+#: one. `region` names the realm and `hash` the secret this linking is for;
+#: the account the client is logged in with rides along as `account`.
+SIGN_IN_PATH = '%s/api/game/sign-in?region=%s&hash=%s'
 
-    Not the address the player's own browser is given. That one lands on a
-    page of ours that wants a session of ours, and the game's browser has
-    none: its cookies are its own. This is the callback itself, which needs
-    no session and no cookie, so the redirect lands on it and the mod's own
-    window draws the ending.
+#: What a resolved sign-in address is allowed to be. Wargaming's own domain,
+#: and nothing else: this address is handed to `signed_in_url` as its
+#: destination, and that one carries the game's web token. Wargaming follows
+#: a destination of their own only (measured 2026-12-08), so this is the
+#: second lock on the same door rather than the only one, and it is the lock
+#: on OUR side of it: an answer of ours that named somewhere else would never
+#: be opened.
+_THEIRS = re.compile(r'^https://[a-z0-9.-]+\.wargaming\.net/')
 
-    It can only be reached as the destination of a redirect from a Wargaming
-    address. Measured on 2026-12-09: the client's browser answers 418 to our
-    domain even in a window it has already opened, so a navigation of ours is
-    refused however the window got there, while their redirect is let
-    through (`in_game`, which has the whitelist as the client logged it).
 
-    It carries the hash of OUR secret and the account the client is logged in
-    with, and no credential of Wargaming's. The site compares that account
-    against the one Wargaming confirmed, so a browser answering for somebody
-    else cannot get this client linked to them.
+def sign_in_url(api_base, region, secret, account_id=None):
+    """Where our server resolves Wargaming's sign-in, because we cannot.
+
+    `/wot/auth/login/` is the Public API endpoint that runs Wargaming's
+    OpenID and names the account to an application. The mod composed that
+    URL itself and had the game's browser open it, which cannot work for a
+    player: our Wargaming applications are "Server" type, so Wargaming checks
+    the CALLER's IP against the five addresses registered for the
+    application, and the caller there is the player's own machine. Every
+    player outside that list got
+
+        {"status":"error","error":{"code":407,
+         "message":"INVALID_IP_ADDRESS","field":"application_id", ...}}
+
+    in the window, with their own address quoted back at them, while the
+    addresses on the list (a developer's own, the server's) saw nothing
+    wrong. Reported by a player on 2026-12-14; the site met the same wall on
+    its own sign-in long before and has resolved the URL server-side ever
+    since.
+
+    So this asks, and `read_sign_in` reads the answer. What comes back is
+    Wargaming's `id/openid/` address, minted for OUR callback: the server
+    composes that callback from the three parameters here, rather than taking
+    one from the mod, so no caller can have Wargaming deliver an access token
+    to an address of their own choosing.
+
+    It also leaves the client holding no application of ours at all, and
+    sends the right application per realm, which one constant compiled into
+    the mod never could.
     """
-    return '%s/api/auth/callback/wargaming-game/%s?region=%s&account=%s' % (
-        api_base.rstrip('/'), secret_hash(secret), region, account_id)
+    url = SIGN_IN_PATH % (api_base.rstrip('/'), region, secret_hash(secret))
+    if account_id:
+        url += '&account=%s' % account_id
+    return url
 
-def authorize_url(api, application_id, redirect_uri):
-    """Wargaming's own sign-in for third parties, pointed back at us.
 
-    `wot/auth/login/` is the documented Public API endpoint whose whole
-    purpose is telling an application which account a player is: it runs
-    Wargaming's OpenID and redirects to `redirect_uri` with the answer. Rule
-    1.2 of their developer rules says collection goes through the Public API,
-    and this is that API's own front door. It is also a Wargaming domain,
-    which is what lets the game's own window open it.
+def read_sign_in(response):
+    """Wargaming's sign-in address from our server's answer, or None.
 
-    THIS IS THE FIRST ADDRESS THAT WINDOW IS OPENED ON, AND IT HOLDS NO
-    CREDENTIAL. There was a hop before it, their sign-in-by-token endpoint,
-    whose only job was to make the window arrive already signed in. The token went
-    to Wargaming alone and no server of ours ever saw it, and it leaked
-    anyway: the client writes the address it opens into game.log in full,
-    four lines an attempt. Measured on this machine 2026-12-12, 308 such
-    lines with the token in clear, and Wargaming's review refused the release
-    for it on 2026-12-11.
-
-    Dropping the hop costs a sign-in when the game's browser holds no
-    Wargaming session, and nothing when it holds one. Measured in that
-    browser's own cookie store on 2026-12-12: it keeps wargaming.net cookies
-    across launches, the client establishing them whenever it opens the shop
-    or an event hub, and the central session lives days rather than months.
-    So both cases are real, and the window carries a way out to the player's
-    own browser for the second.
+    None for every way this can fail -- no answer, not JSON, no address, an
+    address that is not Wargaming's -- and the caller treats all of them the
+    same way: the player's own browser, which is a chain that works. A window
+    is only ever opened on an address this returned.
     """
-    return '%s/wot/auth/login/?application_id=%s&redirect_uri=%s' % (
-        api.rstrip('/'), application_id, urllib.quote(redirect_uri, safe=''))
+    if getattr(response, 'responseCode', None) != 200:
+        return None
+    try:
+        payload = json.loads(response.body)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    url = payload.get('url')
+    if not isinstance(url, basestring):
+        return None
+    url = str(url)
+    return url if _THEIRS.match(url) else None
+
 
 #: Wargaming's own sign-in-by-token, per region. The client opens the premium
 #: shop through this exact endpoint (`paymentURL` in its own gui_settings.xml,

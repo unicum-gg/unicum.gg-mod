@@ -12,12 +12,11 @@ import os
 import time
 
 from unicum.core import config
+from unicum.core.game_link import sign_in
 from unicum.core.game_link.attempt import Attempt
-from unicum.core.game_link.proof import (ME_PATH, STORE, authorize_url, bearer,
-                                    connect_url, current_account_id,
-                                    game_link_url, new_secret, read_me,
-                                    read_privacy, read_store, secret_hash,
-                                    signed_in_url)
+from unicum.core.game_link.proof import (ME_PATH, STORE, bearer, connect_url,
+                                    current_account_id, new_secret, read_me,
+                                    read_privacy, read_store, secret_hash)
 
 _logger = logging.getLogger('unicum.core.game_link.link')
 
@@ -305,17 +304,12 @@ class GameLink(object):
         # TWO BROWSERS, TWO SHAPES OF ONE CHAIN.
         #
         # The GAME's own window, which the garage card uses and which is the
-        # reason most players link at all: Wargaming's address is first,
-        # since that browser refuses ours, so the game's web token is their
-        # query parameter and our page is where they forward to. The token
-        # passes through no address of ours, not even a fragment, and no
-        # server of ours ever sees it.
-        #
-        # It does not reach game.log either, which is what Wargaming's review
-        # refused on 2026-12-11. The client journals the address it is asked
-        # to OPEN, six lines of it, and journals nothing for a navigation, so
-        # the window is opened blank and navigated here instead. That rule
-        # and its measurements are `blank_first`.
+        # reason most players link at all. It is `sign_in` from here on: the
+        # address it opens is Wargaming's, the game's web token is a
+        # parameter of theirs, and where that address comes from is a
+        # question only the site can answer. The token reaches no address of
+        # ours and no server of ours, and `blank_first` keeps it out of
+        # game.log.
         #
         # The PLAYER's own browser: our page first, Wargaming's ordinary
         # sign-in after it, nothing of theirs in the address. It is the only
@@ -323,15 +317,25 @@ class GameLink(object):
         # be made or sent on.
         def begin(account_id, token):
             secret = new_secret()
-            self._attempt = Attempt(self, secret, done, twitch, account)
-            inside = None if token is None else signed_in_url(
-                config.REGION, account_id, token,
-                authorize_url(config.WG_API.get(config.REGION, config.WG_API['eu']),
-                              config.WG_APPLICATION_ID,
-                              game_link_url(config.API_BASE, config.REGION,
-                                            secret, account_id)))
-            self._attempt.start(inside, connect_url(config.API_BASE, config.REGION,
-                                                    secret, account_id, twitch))
+            attempt = Attempt(self, secret, done, twitch, account)
+            self._attempt = attempt
+            outside = connect_url(config.API_BASE, config.REGION, secret,
+                                  account_id, twitch)
+            if token is None:
+                # No token asked for, which is the chain that goes on to
+                # Twitch: it takes the player's own browser on purpose.
+                attempt.start(None, outside)
+                return
+
+            def ready(inside):
+                """The address to open, or None for the player's own browser."""
+                if self._attempt is not attempt:
+                    # Clicked again while we were asking: that click made its
+                    # own attempt, and this answer belongs to a dead one.
+                    return
+                attempt.start(inside, outside)
+
+            sign_in.resolve(self._session, secret, account_id, token, ready)
 
         if twitch:
             # A chain that goes on to Twitch never opens the game's window

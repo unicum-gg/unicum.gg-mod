@@ -43,12 +43,33 @@ Wargaming address, and the first address always has to be theirs.
 
 ## The chain
 
-Two hops, both Wargaming's, then us.
+Two hops, both Wargaming's, then us. The mod composes the first and asks the
+site for the second.
 
+    0. GET <api>/api/game/sign-in?region=..&hash=..&account=..   -> {"url": ..}
     1. https://<region>.wargaming.net/id/signin/token/?account_id=..&token=..
        &continue_on_failure=1&next=<hop 2>
-    2. https://api.worldoftanks.<tld>/wot/auth/login/?application_id=..
-       &redirect_uri=<our callback>
+    2. https://<region>.wargaming.net/id/openid/?openid...
+       &openid.return_to=<their id/complete, holding our callback>
+
+Hop 0 is not part of the chain the browser walks: it is the mod asking our
+server where hop 2 is, because Wargaming will not tell a player. Their
+`/wot/auth/login/` mints hop 2 for an application, and our applications are
+"Server" type, so it validates the CALLER's IP against the five addresses the
+application declares. The mod used to compose that call and let the game's
+browser make it, which worked from every address on that list (a developer's
+own, the server's) and from nowhere else: a player reported
+`407 INVALID_IP_ADDRESS` with their own address quoted back at them on
+2026-12-14. The site met the same wall on its own sign-in long before and has
+resolved the URL server-side ever since.
+
+So hop 0 is a request of ours, from the mod to our API, carrying the hash of
+the mod's secret and nothing of Wargaming's. The answer is checked against
+`^https://<something>.wargaming.net/` before anything opens it
+(`proof.read_sign_in`): the address goes on to be hop 1's `next`, and hop 1
+carries the game's web token, so an answer naming somewhere else would be an
+answer worth refusing. An answer that is missing, unreadable or not theirs
+sends the player to their own browser instead, which is a chain that works.
 
 Hop 1 signs the browser in with the game's own web token, so the player is not
 asked for anything. It is the client's own pattern, not something invented
@@ -60,10 +81,11 @@ Hop 1's `next` has to be WARGAMING's, measured 2026-12-08: handed our own URL,
 that endpoint ignores it and drops the player on wargaming.net's home page,
 signed in and going nowhere.
 
-Hop 2 is the documented Public API endpoint whose purpose is telling an
-application which account a player is (rule 1.2 of their developer rules says
-collection goes through the Public API). So the sign-in is theirs and the
-redirect to us is theirs.
+Hop 2 is what their documented Public API endpoint mints: their own OpenID,
+which tells an application which account a player is (rule 1.2 of their
+developer rules says collection goes through the Public API) and which
+redirects to our callback through `api.worldoftanks.<tld>/id/complete/`. So
+the sign-in is theirs and the redirect to us is theirs.
 
 Measured end to end in the client on 2026-12-09, 06:50: Wargaming redirects to
 our callback, it answers, and the window shows the ending the mod draws. It

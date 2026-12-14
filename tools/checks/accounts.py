@@ -1130,17 +1130,35 @@ def check_no_wargaming_credential_in_our_addresses(workdir):
     """
     import sys
     import types as modules
+    import urllib
 
     from unicum.core import config
     from unicum.core.game_link import link as link_module, proof
     from unicum.core.game_link.link import GameLink
 
+    #: What the site answers when the mod asks where Wargaming's sign-in is.
+    #: Their own address, as `wot/auth/login/` really resolves it.
+    OPENID = ('https://eu.wargaming.net/id/openid/?openid.mode=checkid_setup'
+              '&openid.return_to=https%3A%2F%2Funicum.gg%2Fapi%2Fid%2Fcomplete')
+
+    asked = {}
+    answer = {'code': 200, 'body': '{"url": "%s"}' % OPENID}
+
+    class Answered(object):
+        """The client's response object, as `session.fetch` hands it over."""
+
+        def __init__(self):
+            self.responseCode = answer['code']
+            self.body = answer['body']
+
     class Session(object):
         def repeat(self, interval, callback):
             pass
 
-        def fetch(self, *args, **kwargs):
-            pass
+        def fetch(self, url, callback=None, **kwargs):
+            asked['url'] = url
+            if callback is not None:
+                callback(Answered())
 
     class Requester(object):
         """The client's token requester, counting what was asked of it."""
@@ -1237,14 +1255,19 @@ def check_no_wargaming_credential_in_our_addresses(workdir):
                                           + '.wargaming.net/id/'))
         check('which is where the token goes, and the only address holding it',
               TOKEN in opened['inside'])
-        check('it hands Wargaming their own OpenID to forward to',
-              '%2Fwot%2Fauth%2Flogin%2F' in opened['inside']
-              or '/wot/auth/login/' in opened['inside'])
-        # Triple-encoded by the time it is here: our callback sits in the
-        # OpenID's redirect_uri, which sits in their next=.
-        check('which comes back to our callback, carrying the hash of our secret',
-              'wargaming-game' in opened['inside']
-              and proof.secret_hash(opened['secret']) in opened['inside'])
+        check('it forwards to the sign-in the site resolved, and to nothing else',
+              urllib.quote_plus(OPENID) in opened['inside'])
+        # The callback that comes back to us is composed by the SITE now, out
+        # of what was asked here: a redirect_uri taken from a caller would be
+        # a way to have Wargaming deliver an access token anywhere.
+        check('which the site was asked for, with the hash of our secret',
+              asked['url'].startswith(config.API_BASE.rstrip('/')
+                                      + '/api/game/sign-in?')
+              and proof.secret_hash(opened['secret']) in asked['url']
+              and 'region=' + config.REGION in asked['url']
+              and 'account=554095149' in asked['url'])
+        check('and that question carried no credential of the game\'s either',
+              TOKEN not in asked['url'] and 'token' not in asked['url'])
         check('the client was asked for that token once, and once only',
               requester.asked == 1)
         check("the player's own browser is still offered our page as the way out",
@@ -1253,6 +1276,29 @@ def check_no_wargaming_credential_in_our_addresses(workdir):
         check('and OUR address carries no credential, in no part of it',
               TOKEN not in opened['outside'] and '#' not in opened['outside']
               and 'token' not in opened['outside'])
+
+        # An answer that does not name a Wargaming address opens no window at
+        # all. The player goes to their own browser, which is a chain that
+        # works, rather than to a window on somebody else's page holding the
+        # game's own token.
+        for refused in ('{"url": "https://unicum.gg/api/connect/game/x"}',
+                        '{"url": "https://eu.wargaming.net.example.com/id/"}',
+                        '{"url": "javascript:alert(1)"}',
+                        '{"nothing": true}',
+                        'not json at all'):
+            answer['body'] = refused
+            opened.clear()
+            link.connect(twitch=False)
+            check('no window on an answer that is not theirs: %s' % refused[:44],
+                  opened.get('inside') is None
+                  and opened['outside'].startswith(config.API_BASE.rstrip('/')))
+        answer['body'] = '{"url": "%s"}' % OPENID
+        answer['code'] = 503
+        opened.clear()
+        link.connect(twitch=False)
+        check('nor on a site that did not answer at all',
+              opened.get('inside') is None)
+        answer['code'] = 200
     finally:
         link_module.Attempt = held_attempt
         for name, module in held.items():
