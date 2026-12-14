@@ -17,6 +17,10 @@ It uses the game's own relogin ticket to do it. Every time you sign in, the logi
 - Keeps up to ten accounts, the same ceiling the Wargaming Game Center has.
 - Shows only accounts of this client's own server region. A token from one region means nothing to another.
 
+**What it needs**
+
+- The unicum.gg core, which ships inside this archive.
+
 **Settings**
 
 One switch, in the unicum.gg tab of the game's own settings window, under **Login screen**: **Remember the accounts I sign in with**.
