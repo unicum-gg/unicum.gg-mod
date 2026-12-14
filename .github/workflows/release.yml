@@ -115,12 +115,34 @@ jobs:
         run: |
           set -eu
           cp build/client-files/manifest.json dist/client.json
-          # The zip and the client manifest, and nothing else: the zip
-          # carries all seven archives, so attaching them beside it would
-          # publish the same bytes twice, and it is the asset the hub
-          # publisher looks for by name.
+          # The pack, ONE ZIP PER HUB PAGE, and the client manifest.
+          #
+          # The per-page zips used to be built here and thrown away with the
+          # runner, on the grounds that the pack already carries every archive
+          # and attaching them beside it publishes the same bytes twice. The
+          # bytes repeat; the archives do not. Somebody who wants the reload
+          # announcer alone cannot use the pack's zip, which installs all
+          # seven, and the hub keeps a page per mod for exactly that.
+          #
+          # What it really cost: the publisher only ever found the pack's zip,
+          # so every page but 7928 was published by hand from whatever a
+          # developer's machine had built -- the one thing the client-files
+          # step above exists to prevent, since `statistics` ships
+          # `battleVehicleMarkersApp.swf`, which REPLACES the client's own.
+          # Measured on 0.15.0: 91 of the core's 119 members differed between
+          # this build and a local one.
+          #
+          # About 2 MB more per release, because each page zip repeats the core.
+          pages=(dist/mods/gg.unicum.*_"${VERSION}"_wot_*.zip)
+          # An unmatched glob stays itself in bash, so a release with no page
+          # zips would hand gh one literal path and fail halfway through the
+          # upload. Test the first entry instead and stop before the tag.
+          [ -e "${pages[0]}" ] || { echo "no per-page zip for $VERSION" >&2; exit 1; }
+          echo "attaching the pack and ${#pages[@]} page zips"
           gh release create "v$VERSION" \
-            "dist/unicum.gg_${VERSION}_wot_"*.zip dist/client.json \
+            "dist/unicum.gg_${VERSION}_wot_"*.zip \
+            "${pages[@]}" \
+            dist/client.json \
             --target "$GITHUB_SHA" --title "$VERSION" --notes-file build-notes.md
 
       # The hub has no API key, so the upload is done by a service that keeps a

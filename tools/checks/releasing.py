@@ -28,6 +28,7 @@ from checks.common import check, REPO
 
 PUBLISH = os.path.join(REPO, 'tools', 'publish_hub.py')
 BUILD = os.path.join(REPO, 'tools', 'build_release.py')
+RELEASE = os.path.join(REPO, '.github', 'workflows', 'release.yml')
 
 
 def _read(path):
@@ -120,3 +121,30 @@ def check_the_publisher_and_the_release_agree_on_where_zips_live():
     check('a rebuild for another client clears the stale one first',
           "glob(f'{mod.mod_id}_{version}_wot_*.zip')" in build
           and 'stale.unlink()' in build)
+
+
+def check_the_release_attaches_the_page_zips():
+    """The page zips reach the release, not just the runner's disk.
+
+    They were built and thrown away: `gh release create` took the pack and
+    `client.json` and nothing else, so the only download a publisher could
+    find was 7928's. Every other page was then filled in by hand, from a
+    build made on somebody's own machine -- which is the one thing the
+    client-files step exists to prevent, because `statistics` ships
+    `battleVehicleMarkersApp.swf` and that file REPLACES the client's own.
+
+    Reading the workflow as text, like the rest of this module: what has to
+    hold is structural, that the upload names the page zips at all.
+    """
+    release = _read(RELEASE)
+
+    create = release.split('gh release create')[-1].split('\n\n')[0]
+    check('the release attaches the page zips beside the pack',
+          'dist/mods/gg.unicum.' in create or 'pages[@]' in create)
+    check('the pack is still there', 'dist/unicum.gg_${VERSION}_wot_' in create)
+    check('and the client manifest, which release-pr.yml reads back',
+          'dist/client.json' in create)
+    check('a version with no page zip stops before the tag',
+          'no per-page zip' in release)
+    check('the old "and nothing else" rule is gone',
+          'and nothing else' not in release)
