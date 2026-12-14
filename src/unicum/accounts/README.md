@@ -44,7 +44,7 @@ It is **off** when you install it, and nothing at all is written until you turn 
 
 - Nothing. This mod reads what the client already holds and writes it back into the client's own form.
 - The unicum.gg core ships inside this archive and is not optional. The core does send the battles this client plays, your vehicle setups and the replay file the client already wrote, which is what puts them on your unicum.gg page. When: a battle's result and its replay file once the battle is over and you are back in the garage, your tank setups while you are in the garage, and nothing at all while you are in a battle.
-- None of that happens until you link an account, which the mod offers once per sign-in and which you can close: the labels, the ratings and the flags work without it. Once linked, each of the three has its own box in the mod's settings, under What this mod sends, kept per account and not per computer.
+- None of that happens until you link an account, which the mod offers once per sign-in and which you can close: everything this archive installs works without it. Once linked, all three start at once, and each has its own box in the mod's settings, under What this mod sends, kept per account and not per computer. Unticking one stops everything of that kind that has not left yet, the rest of a replay already going out included, but it cannot recall what the site already has.
 
 **Fair play**
 

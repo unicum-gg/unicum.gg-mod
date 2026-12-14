@@ -10,6 +10,10 @@ The minimap writes the vehicle under each blip and nothing else. This lets you c
 - Uses the name the client itself shows, through the client's own call. That keeps the game's handling of bots, of players with no name, and of whatever it decides to show in a replay, rather than reading the raw name and showing something the game had chosen to hide.
 - Starts behind the extended info key, the way the rest of the mod's battle surfaces can be put: "Minimap labels: when" chooses between **Always** and **While Alt is held**.
 
+**What it needs**
+
+- The unicum.gg core, which ships inside this archive.
+
 **Settings**
 
 Two dropdowns. **Minimap labels**, with three choices: **Vehicle**, **Player**, **Vehicle and player**. And **Minimap labels: when**, with two: **Always**, or **While Alt is held**.
@@ -27,7 +31,7 @@ It starts on **Player**, **While Alt is held**: hold Alt in your first battle an
 
 - Nothing. This mod reads a name the client already has and writes it back on the minimap. It makes no request of its own.
 - The unicum.gg core ships inside this archive and is not optional. The core does send the battles this client plays, your vehicle setups and the replay file the client already wrote, which is what puts them on your unicum.gg page. When: a battle's result and its replay file once the battle is over and you are back in the garage, your tank setups while you are in the garage, and nothing at all while you are in a battle.
-- None of that happens until you link an account, which the mod offers once per sign-in and which you can close: the labels, the ratings and the flags work without it. Once linked, each of the three has its own box in the mod's settings, under What this mod sends, kept per account and not per computer.
+- None of that happens until you link an account, which the mod offers once per sign-in and which you can close: everything this archive installs works without it. Once linked, all three start at once, and each has its own box in the mod's settings, under What this mod sends, kept per account and not per computer. Unticking one stops everything of that kind that has not left yet, the rest of a replay already going out included, but it cannot recall what the site already has.
 
 **Fair play**
 

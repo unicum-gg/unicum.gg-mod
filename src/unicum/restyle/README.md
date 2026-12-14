@@ -20,6 +20,10 @@ That is what makes it small, and it is also what makes the next line true.
 
 A window made translucent shows whatever is behind it, perfectly sharp, which looks like a mistake rather than a window. Flash cannot blur its own backdrop, so this asks the game to, the way the client already does behind its own translucent panels: it hands the engine the window's box and the engine softens the garage inside it, at the radius the new interface uses for frosted glass. The box is the point. Nothing outside the window changes, so the rest of your garage stays exactly as sharp as it was. It goes on when a window opens and off when it closes, and it never runs in a battle.
 
+**What it needs**
+
+- The unicum.gg core, which ships inside this archive.
+
 **Honest limits**
 
 - Those libraries are shared with the MODERN screens, so the windows the new interface draws change too. That is the point of the method and it is the thing to look at before deciding you want it.
@@ -33,7 +37,7 @@ A window made translucent shows whatever is behind it, perfectly sharp, which lo
 
 - Nothing. It contains no network code and opens no connection. It writes no file and reads nothing about you.
 - The unicum.gg core ships inside this archive and is not optional. The core does send the battles this client plays, your vehicle setups and the replay file the client already wrote, which is what puts them on your unicum.gg page. When: a battle's result and its replay file once the battle is over and you are back in the garage, your tank setups while you are in the garage, and nothing at all while you are in a battle.
-- None of that happens until you link an account, which the mod offers once per sign-in and which you can close: the labels, the ratings and the flags work without it. Once linked, each of the three has its own box in the mod's settings, under What this mod sends, kept per account and not per computer.
+- None of that happens until you link an account, which the mod offers once per sign-in and which you can close: everything this archive installs works without it. Once linked, all three start at once, and each has its own box in the mod's settings, under What this mod sends, kept per account and not per computer. Unticking one stops everything of that kind that has not left yet, the rest of a replay already going out included, but it cannot recall what the site already has.
 
 **Fair play**
 
@@ -41,11 +45,12 @@ It changes the colour of the client's own art, on your own screen. Every window 
 
 **More from unicum.gg**
 
-- [The full pack](https://wgmods.net/7928/): every unicum.gg mod in a single install
-- [Statistics](https://wgmods.net/8265/): player ratings and language flags across the game
-- [Twitch](https://wgmods.net/8266/): your Twitch chat in battle and in the garage
-- [Reload Announcer](https://wgmods.net/8264/): tells your team you are reloading, as F8 does
-- [Detachment Sort](https://wgmods.net/8267/): order the skirmish room member list
+- [The full pack](https://wgmods.net/7928/)
+- [Statistics](https://wgmods.net/8265/)
+- [Twitch](https://wgmods.net/8266/)
+- [Reload Announcer](https://wgmods.net/8264/)
+- [Detachment Sort](https://wgmods.net/8267/)
+- [Player names on Minimap](https://wgmods.net/8311/)
 
 Links
 [Website](https://unicum.gg)
