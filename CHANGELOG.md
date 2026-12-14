@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.15.0
+
+### Added
+
+- Make the hub steps that lived in my memory part of the tools
+- Say in the journal whether a battle is announcing, once each way
+- Start announcing on when the mod came alone, off when it came in the pack
+- Say why a reload was not announced, once per reason per battle
+- A setting for the shortest reload announced, which was a constant
+- Announce the gun overheating, which arrives nowhere near a reload
+- The realm the game's own window cannot serve
+
+### Improved
+
+- Build for the game client 2.4.2.1
+
+### Fixed
+
+- Find the release's own files, wherever the release is run from
+- Say which reload actually changes the chat line
+- The in-game link refusing every player but ours
+
+<!-- 1 commit(s) not shown, being invisible to a player:
+     Revert "📝 fix say which reload actually changes the chat line"
+-->
+
 ## 0.14.7
 
 ### Improved
