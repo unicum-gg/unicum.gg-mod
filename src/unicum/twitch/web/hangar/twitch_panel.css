@@ -25,7 +25,14 @@ body.UnicumPanelResizing, body.UnicumPanelResizing * {
 
    Gameface lays spans and inline-blocks out one under the other, so a line is
    a row of flex items: badges and name at their own size, then the text,
-   which takes the rest of the row and wraps inside it. */
+   which takes the rest of the row and wraps inside it. That sentence was an
+   observation; it is now a measurement. On 2026-12-15 the row was made a
+   plain block and `display: inline` was declared on both spans, to see
+   whether the engine merely lacked a UA rule for spans. It does not: the
+   name still took its own line and the message the next one. Gameface has no
+   inline flow, so a name and its message share a line only as flex items,
+   and a wrapped line can only return to the start of the text, never to the
+   panel's left edge the way Twitch's own chat does. Do not try this again. */
 
 .UnicumTwitchPanel {
     position: absolute;
@@ -343,6 +350,8 @@ body.UnicumPanelResizing, body.UnicumPanelResizing * {
     white-space: normal;
 }
 
+/* A row of flex items, for the reason the header gives: it is the only way
+   this engine puts a name and its message on one line. */
 .UnicumTwitchPanel_line {
     display: flex;
     flex-direction: row;
@@ -368,12 +377,24 @@ body.UnicumPanelResizing, body.UnicumPanelResizing * {
     color: #c8c8c8;
 }
 
+/* `overflow-wrap` is what keeps a pasted link inside the panel, and it is the
+   defect this block was written for: a URL is one word with nowhere to break,
+   so it ran past the right edge, and it was CLIPPED rather than widening the
+   panel because `min-width: 0` lets a flex item shrink below its longest
+   word, which is also what makes the row shrink properly in the first place.
+   `white-space: normal` is what `_heading` above already carries, spelled out
+   here for the same reason. Measured on dakillzor's chat on 2026-12-15: a
+   bot's clip link left the panel, a message of short words wrapped fine. The
+   window over the battle reads this same file (window/__init__.py), so it had
+   the defect too and is fixed by the same two lines. */
 .UnicumTwitchPanel_text {
     flex: 1 1 0;
     min-width: 0;
     padding-left: 4rem;
     font-size: var(--chat-text);
     color: #e6e2d8;
+    white-space: normal;
+    overflow-wrap: break-word;
 }
 
 .UnicumTwitchPanel_footer {
