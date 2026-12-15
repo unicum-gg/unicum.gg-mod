@@ -78,8 +78,13 @@ the crop to blur them.
       visible. Needs the channel live or recently active.
 - [ ] **G9. The Twitch panel folded to its header**, and **G10** the panel
       being resized, if you can catch it. Nice to have, not essential.
-- [ ] **G11. The Twitch card unlinked**, the small state that says "Link your
+- [x] **G11. The Twitch card unlinked**, the small state that says "Link your
       Twitch to see your chat here". Only if you can get back to it easily.
+      Taken on 2026-12-15 with no channel in the settings and none on the
+      unicum.gg profile, which is the only way back to this state once a
+      channel is set. The card sits under the unicum.gg one, bottom right,
+      and reads "Connected as Easily" above it: the two links are separate,
+      and this shot is the one place the page can show that.
 
 ## The settings window
 
@@ -88,7 +93,12 @@ the crop to blur them.
 - [ ] **S2. The Statistics sub-tab**, with the **live preview row** visible
       under a dropdown. That preview is the single most convincing shot in the
       whole mod: it shows the player exactly what they will get.
-- [ ] **S3. The Twitch sub-tab**, with the channel line and Connect.
+- [x] **S3. The Twitch sub-tab**, with the channel line and Connect. Taken on
+      2026-12-15 reading "Channel: not linked", which is the state the Connect
+      button exists for and which no retake can reach once Twitch is linked.
+      The sub-tab row shows Main and Twitch alone, because the Reload archive
+      was out of the folder: a Twitch page should not advertise another mod's
+      sub-tab.
 - [x] **S4. The Reload sub-tab**, the dropdown open on its three choices:
       Never, Every gun, Autoloaders only. The frame in hand has the dropdown
       CLOSED, on Every gun, with Shortest reload announced beside it: enough
