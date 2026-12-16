@@ -156,12 +156,17 @@ the crop to blur them.
       in the middle of a battle, so stop somewhere with several tanks on the
       minimap, change the dropdown between each, and do not move: three frames
       of the same scene make the comparison, three different scenes do not.
-- [ ] **B7. The battle chat with Twitch messages in it**: the Twitch logo,
-      viewer badges, names in their own colours.
-- [ ] **B8. The chat receiver selector showing TO TWITCH**, next to TO TEAM and
-      TO ALL.
-- [ ] **B9. The Twitch chat window over the battle**, if you run it in window
-      mode.
+- [x] **B7. The battle chat with Twitch messages in it**: the Twitch logo,
+      viewer badges, names in their own colours. Taken on 2026-12-16: three
+      viewers, three colours, badges on each, and the game's own TO TEAM line
+      under them, which is what shows that the Twitch chat is in the team chat
+      rather than beside it.
+- [x] **B8. The chat receiver selector showing TO TWITCH**, next to TO TEAM and
+      TO ALL. Taken on 2026-12-16. The field names one receiver at a time, so
+      the shot shows TO TWITCH alone in its purple, which is as close to "next
+      to the others" as the client's chat gets: Tab is what moves between them.
+- [ ] ~~**B9. The Twitch chat window over the battle**~~, if you run it in
+      window mode. Not needed, decided on 2026-12-16.
 - [x] **B10. The team chat right after a reload announcement**, showing the
       game's own "Reloading!" line. Switch Announce reloading to Every gun
       first, and take it with a slow gun so the line stays legible.
