@@ -203,7 +203,7 @@ the crop to blur them.
 |---|---|
 | The pack, 7928 | G1, G4, S1, B2, B5, A1, G8, D1 |
 | Statistics, 8265 | B2, B5, B1, B4, A1, A2, G6, D1, D5, S2 |
-| Twitch, 8266 | G8, B7, B8, B9, S3, G11 |
+| Twitch, 8266 | G8, B7, B8, S3, G11 |
 | Reload Announcer, 8264 | B10, S4, B11 |
 | Detachment Sort, 8267 | D2, D1, S9, D3 |
 | Player names on Minimap, no page yet | B6, B12, S6, B13, S8 |
