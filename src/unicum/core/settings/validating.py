@@ -17,7 +17,7 @@ from unicum.core.settings.defaults import (_RATED_BY_DEFAULT, _TWITCH_CHANNEL,
                                       EXTRAS, FIGURE_CHOICES, FIGURED,
                                       MAX_FLAGS, MAX_PANEL, METRICS,
                                       MIN_PANEL, MINIMAP_NAME_CHOICES, MODES,
-                                      ROOM_SORT_CHOICES,
+                                      PANEL_CHOICES, ROOM_SORT_CHOICES,
                                       RELOAD_CHOICES, RELOAD_FLOOR_CHOICES, SURFACES,
                                       TEXT_SIZE_CHOICES, UPLOAD_KINDS, WINDOWS)
 
@@ -43,20 +43,39 @@ def _room_sort(raw):
     """The order the detachment list opens in, falling back to the player's own."""
     return raw if raw in ROOM_SORT_CHOICES else DEFAULTS['roomSort']
 
-def _battle_chat(twitch):
-    """Where the Twitch chat shows in battle.
+def _panel(twitch):
+    """Where the chat panel shows.
 
-    True and False are what this was before it was a choice: a checkbox for
-    the battle chat, which is why True reads as 'chat' rather than as the
-    window that was not on offer then.
+    Two settings answered for it before this one: a tick box for the garage,
+    and the window half of the battle chat's choice. A file written by either
+    gives the same panel back, since every pair of the old two is one of the
+    four here.
     """
-    raw = twitch.get('battle')
-    if raw in BATTLE_CHAT_CHOICES:
+    raw = twitch.get('panel')
+    if raw in PANEL_CHOICES:
         return raw
-    legacy = twitch.get('battleChat')
-    if isinstance(legacy, bool):
-        return 'chat' if legacy else 'off'
-    return DEFAULTS['twitch']['battle']
+    garage = _bool(twitch.get('garage'), DEFAULTS['twitch']['panel'] in ('garage', 'both'))
+    battle = twitch.get('battle') in ('window', 'both')
+    if garage and battle:
+        return 'both'
+    return 'garage' if garage else ('battle' if battle else 'off')
+
+
+def _battle_chat(twitch):
+    """Whether the game's own battle chat carries the Twitch messages.
+
+    A tick box again, as it was before the panel's places were folded into
+    the same choice. `battleChat` is read first and means now what it meant
+    then, so the oldest files and the newest agree without a rule of their
+    own; `battle` in between held both this and the panel.
+    """
+    raw = twitch.get('battleChat')
+    if isinstance(raw, bool):
+        return raw
+    legacy = twitch.get('battle')
+    if legacy in BATTLE_CHAT_CHOICES:
+        return legacy in ('chat', 'both')
+    return DEFAULTS['twitch']['battleChat']
 
 def _text_size(twitch, key):
     """One chat text size step, falling back to the one that changes nothing."""
@@ -159,8 +178,8 @@ def validate(raw):
                               for key, default in DEFAULTS['accounts'].items())
     twitch = raw.get('twitch') if isinstance(raw.get('twitch'), dict) else {}
     values['twitch'] = {'channel': twitch_channel(twitch.get('channel')),
-                        'battle': _battle_chat(twitch),
-                        'garage': _bool(twitch.get('garage'), DEFAULTS['twitch']['garage']),
+                        'panel': _panel(twitch),
+                        'battleChat': _battle_chat(twitch),
                         'garageCollapsed': _bool(twitch.get('garageCollapsed'),
                                                  DEFAULTS['twitch']['garageCollapsed']),
                         'garagePosition': _position(twitch.get('garagePosition')),

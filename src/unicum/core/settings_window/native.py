@@ -10,9 +10,9 @@ The AS3 side reads this without a JSON parser, a line an item, its fields
 apart by tabs. `page.py` holds everything both renderers share: the encoding
 of the values, the keys, the previews and the labels.
 """
-from unicum.core.settings_window.labels import (BATTLE_CHAT_LABEL, BATTLE_CHAT_LABELS,
+from unicum.core.settings_window.labels import (BATTLE_CHAT_LABEL, PANEL_LABEL, PANEL_LABELS,
                                                 BATTLE_TEXT_LABEL, CARD_LABEL, CARD_VAR,
-                                                CONNECT_VAR, FIGURES_LABEL, GARAGE_CHAT_LABEL,
+                                                CONNECT_VAR, FIGURES_LABEL,
                                                 HIDE_BATTLES_LABEL, HIDE_BATTLES_VAR, HIDE_LABEL,
                                                 HIDE_VAR, LINKS, MEASURE_LABEL, PANEL_TEXT_LABEL,
                                                 REMEMBER_LABEL, RESET_BUTTON, RESET_LABEL,
@@ -151,9 +151,9 @@ def native_page(values, channel=u'', linked=False, card_shown=True,
             lines.append(u'text	' + channel_label(channel, linked))
         else:
             lines.append(u'button	%s	%s	Connect' % (CONNECT_VAR, channel_label(channel, linked)))
-        checkbox(GARAGE_CHAT_LABEL, 'twitchGarage')
+        dropdown(PANEL_LABEL, 'twitchPanel', PANEL_LABELS)
         dropdown(PANEL_TEXT_LABEL, 'twitchPanelText', TEXT_SIZE_LABELS)
-        dropdown(BATTLE_CHAT_LABEL, 'twitchBattle', BATTLE_CHAT_LABELS)
+        checkbox(BATTLE_CHAT_LABEL, 'twitchBattleChat')
         dropdown(BATTLE_TEXT_LABEL, 'twitchBattleText', TEXT_SIZE_LABELS)
 
     if has('reload'):

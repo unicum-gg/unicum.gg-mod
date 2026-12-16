@@ -7,7 +7,7 @@ Your own Twitch chat in the game: the messages with your viewers' badges in the 
 - Your chat in the game's own battle chat: the Twitch logo, the viewer's badges, their name in the colour they chose, then what they wrote.
 - A battle opens on what you missed rather than a blank screen: up to ten messages from the last ten minutes while you were in the garage.
 - A busy chat is paced so it cannot flood you, and messages said while the loading screen is up are held back and released together, because a line written there is thrown away with the screen.
-- Or, instead of the battle chat, a window of its own over the battle, with its own place on screen. Or both.
+- Or the chat panel itself over the battle, with its own place on screen. The panel and the battle chat are each their own setting, so you can have one, the other, both or neither.
 - While the game holds the mouse for aiming, that window cannot be clicked, dragged or typed in, so it can never spoil a shot.
 
 **Writing back**

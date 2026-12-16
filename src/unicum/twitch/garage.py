@@ -125,7 +125,14 @@ class TwitchPanel(object):
         elif item == 'twitchCollapse':
             self._settings.update({'twitch': {'garageCollapsed': args.get('text') == '1'}})
         elif item == 'twitchClose':
-            self._settings.update({'twitch': {'garage': False}})
+            # The cross takes the garage away and leaves the battle alone,
+            # which is exactly what it did while these were two settings: the
+            # window over a battle forwards this item too (window/placing.py),
+            # and closing it there turned off a panel that was not the one on
+            # screen. Unchanged here on purpose; one setting makes it visible
+            # rather than makes it new.
+            panel = self._settings['twitch']['panel']
+            self._settings.update({'twitch': {'panel': _WITHOUT_GARAGE.get(panel, panel)}})
             _closed_notice()
         elif item == 'twitchMove':
             self._settings.update({'twitch': {'garagePosition': parse_position(args.get('text'))}})
@@ -139,6 +146,10 @@ class TwitchPanel(object):
                 _report_hook()
 
 
+# The panel's places less the garage, for the cross on the panel's header.
+_WITHOUT_GARAGE = {'both': 'battle', 'garage': 'off'}
+
+
 def _notice(text):
     from gui import SystemMessages
     from gui.shared.notifications import NotificationPriorityLevel
@@ -147,9 +158,12 @@ def _notice(text):
 
 
 def _closed_notice():
-    from unicum.core.settings_window.labels import GARAGE_CHAT_LABEL
-    _notice(u'unicum.gg: the Twitch chat panel is off. Turn it back on with "%s" in the unicum.gg '
-            u'settings.' % GARAGE_CHAT_LABEL)
+    # Named after the line in the settings rather than after what it does, so
+    # a player sent looking for it finds exactly that wording there. It is a
+    # choice now and not a tick box, hence "set" rather than "turn back on".
+    from unicum.core.settings_window.labels import PANEL_LABEL, PANEL_LABELS
+    _notice(u'unicum.gg: the Twitch chat panel is off. Set "%s" to "%s" in the unicum.gg settings to '
+            u'bring it back.' % (PANEL_LABEL, PANEL_LABELS[1]))
 
 
 

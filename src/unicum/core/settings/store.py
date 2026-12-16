@@ -190,20 +190,20 @@ class Settings(object):
         return self._values['twitch']['channel'] or twitch_channel(linked)
 
     def shows_twitch_in_battle(self):
-        """Whether the battle chat carries the Twitch messages."""
-        return self._values['enabled'] and self._values['twitch']['battle'] in ('chat', 'both')
+        """Whether the game's own battle chat carries the Twitch messages."""
+        return self._values['enabled'] and self._values['twitch']['battleChat']
 
     def shows_twitch_window_in_battle(self):
-        """Whether the chat window stays up over the battle itself.
+        """Whether the chat panel stays up over the battle itself.
 
-        Not the battle's loading screen, which the window covers whenever the
-        garage panel is on: there it stands in for the panel the queue screen
-        took away, and it is the garage's setting that asks for it.
+        Not the battle's loading screen: there the panel stands in for the one
+        the queue screen took away, so the garage's half asks for it.
         """
-        return self._values['enabled'] and self._values['twitch']['battle'] in ('window', 'both')
+        return self._values['enabled'] and self._values['twitch']['panel'] in ('battle', 'both')
 
     def shows_twitch_in_garage(self):
-        return self._values['enabled'] and self._values['twitch']['garage']
+        """Whether the chat panel shows in the garage, and so in the queue."""
+        return self._values['enabled'] and self._values['twitch']['panel'] in ('garage', 'both')
 
     def shows_team(self, mode, ally):
         """Whether a battle of this kind shows the allies' (or enemies') ratings and flags."""

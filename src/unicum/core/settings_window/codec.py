@@ -9,7 +9,7 @@ from __future__ import absolute_import
 
 import logging
 
-from unicum.core.settings import (AVERAGED, BATTLE_CHAT_CHOICES, EXTRAS,
+from unicum.core.settings import (AVERAGED, EXTRAS, PANEL_CHOICES,
                              METRICS, MINIMAP_NAME_CHOICES, MODES, ROOM_SORT_CHOICES,
                              RELOAD_FLOOR_CHOICES, RELOAD_CHOICES, SURFACES,
                              TEXT_SIZE_CHOICES, WINDOWS)
@@ -208,10 +208,10 @@ def to_window(values, card_shown=True, loadouts_hidden=False, battles_hidden=Fal
               'roomSort': (room_choices.index(values['roomSort'])
                            if values['roomSort'] in room_choices else 0),
               'twitchChannel': values['twitch']['channel'],
-              'twitchBattle': BATTLE_CHAT_CHOICES.index(values['twitch']['battle']),
+              'twitchPanel': PANEL_CHOICES.index(values['twitch']['panel']),
               'twitchPanelText': TEXT_SIZE_CHOICES.index(values['twitch']['panelText']),
               'twitchBattleText': TEXT_SIZE_CHOICES.index(values['twitch']['battleText']),
-              'twitchGarage': values['twitch']['garage'],
+              'twitchBattleChat': values['twitch']['battleChat'],
               'metric': METRICS.index(values['metric']), 'window': WINDOWS.index(values['window']),
               'winrate': EXTRAS.index(values['winrate']), 'battles': EXTRAS.index(values['battles']),
               'winrateDecimal': values['winrateDecimal'],
@@ -267,11 +267,11 @@ def from_window(raw, room_choices=None):
     twitch = {}
     if isinstance(raw.get('twitchChannel'), basestring):
         twitch['channel'] = raw['twitchChannel']
-    battle = _index(raw.get('twitchBattle'), BATTLE_CHAT_CHOICES)
-    if battle is not None:
-        twitch['battle'] = BATTLE_CHAT_CHOICES[battle]
-    if isinstance(raw.get('twitchGarage'), bool):
-        twitch['garage'] = raw['twitchGarage']
+    panel = _index(raw.get('twitchPanel'), PANEL_CHOICES)
+    if panel is not None:
+        twitch['panel'] = PANEL_CHOICES[panel]
+    if isinstance(raw.get('twitchBattleChat'), bool):
+        twitch['battleChat'] = raw['twitchBattleChat']
     for var, key in (('twitchPanelText', 'panelText'), ('twitchBattleText', 'battleText')):
         step = _index(raw.get(var), TEXT_SIZE_CHOICES)
         if step is not None:

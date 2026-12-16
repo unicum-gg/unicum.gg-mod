@@ -521,7 +521,7 @@ def check_settings_window():
     check('and only the ones installed, when it is told which',
           tabs(alone) == [u'Main', u'Reload'])
     check('so no rating or Twitch setting is offered without its archive',
-          not any(line.split(u'\t')[1] in (u'metric', u'twitchGarage', u'minimapNames')
+          not any(line.split(u'\t')[1] in (u'metric', u'twitchPanel', u'minimapNames')
                   for line in alone.split(u'\n')
                   if line.startswith((u'dropdown\t', u'checkbox\t'))))
     check('while the reload announcer it does have is',
@@ -788,13 +788,13 @@ def check_api_page_follows_products():
 
         every, few = vars_of(whole), vars_of(alone)
         check('the third-party page draws everything when it is told nothing',
-              {'metric', 'twitchGarage', 'autoReload', 'tankButton'} <= every)
+              {'metric', 'twitchPanel', 'autoReload', 'tankButton'} <= every)
         check('and only the installed mods when it is told which',
               'autoReload' in few and 'tankButton' in few and 'accountCard' in few)
         check('so no rating setting is offered without that archive',
               not ({'metric', 'window', 'maxFlags', 'minimapNames'} & few))
         check('and no Twitch setting without that one',
-              not ({'twitchGarage', 'twitchBattle', 'twitchPanelText'} & few))
+              not ({'twitchPanel', 'twitchBattleChat', 'twitchPanelText'} & few))
         check('and the page is smaller for it, not merely reordered',
               len(few) < len(every))
         # The two edges: the smallest mod that still has a page, and the
@@ -849,7 +849,7 @@ def check_api_page_follows_products():
         # both renderers would happily draw a line for a mod that is not there.
         owned = {
             'statistics': {'metric', 'window', 'maxFlags', 'altOnlyPanel'},
-            'twitch': {'twitchGarage', 'twitchBattle', 'twitchPanelText', 'twitchBattleText'},
+            'twitch': {'twitchPanel', 'twitchBattleChat', 'twitchPanelText', 'twitchBattleText'},
             'reload': {'autoReload'},
             'minimap': {'minimapNames', 'altOnlyMinimap'},
             'accounts': {'rememberAccounts'},

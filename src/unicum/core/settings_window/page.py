@@ -17,7 +17,7 @@ from unicum.core.settings_window.labels import (_ALT_SCREENS, _CHOICE_WIDTH,
                                            _RULE, _SURFACE_LABELS,
                                            _TAB_TOOLTIP, _WINDOW_LABELS,
                                            HIDE_BATTLES_LABEL, BATTLE_CHAT_LABEL,
-                                           BATTLE_CHAT_LABELS, CARD_LABEL,
+                                           PANEL_LABEL, PANEL_LABELS, CARD_LABEL,
                                            CARD_VAR, CONNECT_VAR,
                                            DISCORD_VAR, HIDE_BATTLES_VAR,
                                            HIDE_VAR, LINKS,
@@ -36,7 +36,7 @@ from unicum.core.settings_window.labels import (_ALT_SCREENS, _CHOICE_WIDTH,
                                            TEAM_CHOICES, WHEN_CHOICES,
                                            _GARAGE_SURFACES, _MODE_LABELS,
                                            _SPACER, HIDE_BATTLES_TOOLTIP,
-                                           GARAGE_CHAT_LABEL, HIDE_LABEL,
+                                           HIDE_LABEL,
                                            PANEL_TEXT_LABEL, BATTLE_TEXT_LABEL,
                                            TEXT_SIZE_LABELS)
 from unicum.core.settings_window.codec import (_alt_key, _figures_key, _menu_key,
@@ -292,7 +292,14 @@ def template(values, channel=u'', linked=False, card_shown=True,
     if has('twitch'):
         garage.append(_heading(templates, 'Twitch'))
         garage.extend([
-            checkbox(GARAGE_CHAT_LABEL, 'twitchGarage'),
+            choice(PANEL_LABEL, 'twitchPanel', PANEL_LABELS,
+                   tooltip='{HEADER}' + PANEL_LABEL + '{/HEADER}{BODY}Where the chat panel shows. In the '
+                           'garage keeps it on the queue screen and the battle\'s loading screen too, '
+                           'which are the same panel standing in for itself once the hangar is gone. In '
+                           'battle keeps it up over the battle itself, drawn the same and draggable to a '
+                           'place of its own, which is remembered apart from the garage\'s. While you are '
+                           'aiming the game keeps the mouse to itself, so that one is there to read, not '
+                           'to type in.{/BODY}'),
             choice(PANEL_TEXT_LABEL, 'twitchPanelText', TEXT_SIZE_LABELS,
                    tooltip="{HEADER}" + PANEL_TEXT_LABEL + "{/HEADER}{BODY}How big the chat lines are "
                            "drawn in the panel, in the garage and in the window over a battle, which are "
@@ -328,8 +335,12 @@ def template(values, channel=u'', linked=False, card_shown=True,
     if has('twitch'):
         battle.extend([
             templates.createEmpty(_SPACER),
-            choice(BATTLE_CHAT_LABEL, 'twitchBattle', BATTLE_CHAT_LABELS,
-                   tooltip='{HEADER}' + BATTLE_CHAT_LABEL + '{/HEADER}{BODY}Where your Twitch chat shows once the battle has started. In the battle chat puts each message in the game\'s own chat, which is what this setting did when it was a tick box. In a window keeps the chat window of the queue screen up over the battle, drawn like the panel in the garage and draggable to a place of its own, which is remembered apart from the garage\'s. While you are aiming the game keeps the mouse to itself, so that window is there to read, not to type in.{/BODY}'),
+            checkbox(BATTLE_CHAT_LABEL, 'twitchBattleChat',
+                     tooltip='{HEADER}' + BATTLE_CHAT_LABEL + '{/HEADER}{BODY}Puts each Twitch message in '
+                             'the game\'s own chat, under the team\'s own lines, once the battle has '
+                             'started. The panel is the other way to read it in battle, and it has a line '
+                             'of its own, "' + PANEL_LABEL + '": the two are separate, and both at once '
+                             'shows every message twice, which some players want.{/BODY}'),
             choice(BATTLE_TEXT_LABEL, 'twitchBattleText', TEXT_SIZE_LABELS,
                    tooltip="{HEADER}" + BATTLE_TEXT_LABEL + "{/HEADER}{BODY}How big the Twitch lines are "
                            "drawn in the game's own battle chat. Asked as a step up or down from the size "

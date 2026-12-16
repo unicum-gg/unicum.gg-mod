@@ -198,7 +198,7 @@ DEFAULTS = dict({
     # read. Two settings rather than one because they are two renderers, not
     # two places: the panel is the same panel in the garage and in the window
     # over a battle, and the battle chat is the game's own.
-    'twitch': {'channel': '', 'battle': 'chat', 'garage': True, 'garageCollapsed': False,
+    'twitch': {'channel': '', 'panel': 'garage', 'battleChat': True, 'garageCollapsed': False,
                'garagePosition': None, 'garageSize': None, 'battlePosition': None,
                'panelText': 'normal', 'battleText': 'normal'},
     'modes': dict((mode, {'allies': True, 'enemies': True}) for mode in MODES),
@@ -266,10 +266,18 @@ MINIMAP_NAME_CHOICES = ('vehicle', 'player', 'both')
 # it falls back rather than selecting an entry that is not there.
 ROOM_SORT_CHOICES = ('last', 'default', 'vehicle', 'status', 'name', 'score', 'rating')
 
-# Where the Twitch chat shows in battle. 'chat' is the battle chat carrying
-# the messages, which is what the checkbox this replaces did; 'window' is the
-# chat window of the queue screen, kept up over the battle; 'both' puts every
-# message in both places.
+# Where the chat panel shows. 'garage' is the garage, and with it the queue
+# screen and the battle's loading screen, which are the same panel standing in
+# for itself where the hangar is gone; 'battle' is the window kept up over the
+# battle itself. The panel is one thing in one setting, which it was not:
+# 'garage' was a tick box of its own and 'battle' lived inside the battle
+# chat's choice, so two settings answered for the same window.
+PANEL_CHOICES = ('off', 'garage', 'battle', 'both')
+
+# LEGACY, read when an older settings.json is opened and written by nothing:
+# where the Twitch chat showed in battle when the panel and the battle chat
+# shared one choice. 'chat' is the battle chat carrying the messages,
+# 'window' the panel over the battle, 'both' both of them.
 BATTLE_CHAT_CHOICES = ('off', 'chat', 'window', 'both')
 
 # The steps the chat's text size offers. 'normal' is what both renderers have

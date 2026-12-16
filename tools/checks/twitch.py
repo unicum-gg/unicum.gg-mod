@@ -57,20 +57,30 @@ def check_twitch():
           [validate({'twitch': {'channel': value}})['twitch']['channel'] for value in
            ('Unicum_GG', '#unicum_gg', 'https://www.twitch.tv/unicum_gg/', 'no spaces!', 42)] ==
           ['unicum_gg', 'unicum_gg', 'unicum_gg', '', ''])
-    from unicum.core.settings import BATTLE_CHAT_CHOICES
-    values = validate({'twitch': {'channel': 'unicum_gg', 'battle': 'window'}})
+    from unicum.core.settings import PANEL_CHOICES
+    values = validate({'twitch': {'channel': 'unicum_gg', 'panel': 'battle'}})
     window = to_window(values)
-    check('the channel and the battle choice go to the window and back',
+    check('the channel and the panel choice go to the window and back',
           window['twitchChannel'] == 'unicum_gg'
-          and window['twitchBattle'] == BATTLE_CHAT_CHOICES.index('window')
+          and window['twitchPanel'] == PANEL_CHOICES.index('battle')
           and validate(dict(values, **from_window(window))) == values)
-    # The tick box this choice replaces. A player who had it on keeps the battle
-    # chat and one who had it off keeps nothing, rather than both being handed
-    # whatever the new default happens to be.
-    check('the battle chat tick box becomes the choice it stood for',
-          [validate({'twitch': twitch})['twitch']['battle'] for twitch in
-           ({'battleChat': True}, {'battleChat': False}, {}, {'battle': 'nonsense'})]
-          == ['chat', 'off', 'chat', 'chat'])
+    # The two settings this one replaces: a tick box for the garage, and the
+    # window half of the battle chat's choice, which is how the panel over a
+    # battle answered to a line that never mentioned it. Every pair of the old
+    # two is one of the four places, so no file loses the panel it had.
+    check('the panel keeps the places its two old settings named',
+          [validate({'twitch': twitch})['twitch']['panel'] for twitch in
+           ({'garage': True, 'battle': 'window'}, {'garage': True, 'battle': 'chat'},
+            {'garage': False, 'battle': 'both'}, {'garage': False, 'battle': 'off'},
+            {}, {'panel': 'nonsense'})]
+          == ['both', 'garage', 'battle', 'off', 'garage', 'garage'])
+    # A tick box again, and `battleChat` means what it meant when it last was
+    # one, so the oldest files and the newest need no rule between them.
+    check('and the battle chat is a tick box again, whichever spelling said so',
+          [validate({'twitch': twitch})['twitch']['battleChat'] for twitch in
+           ({'battleChat': True}, {'battleChat': False}, {'battle': 'both'},
+            {'battle': 'window'}, {'battle': 'off'}, {})]
+          == [True, False, True, False, False, True])
     check('a place of its own over a battle is kept, and a bad one dropped',
           [validate({'twitch': {'battlePosition': value}})['twitch']['battlePosition']
            for value in ([40, 500], [-5, 99999], 'x', None)]
@@ -100,28 +110,38 @@ def check_battle_choice():
     import tempfile
     from checks.common import REPO
     from unicum.core.runtime.session import Session
-    from unicum.core.settings import BATTLE_CHAT_CHOICES, Settings
-    from unicum.core.settings_window.labels import BATTLE_CHAT_LABELS
+    from unicum.core.settings import PANEL_CHOICES, Settings
+    from unicum.core.settings_window.labels import PANEL_LABELS
     from unicum.twitch.garage import PanelRect
     from unicum.twitch.window.placing import (battle_place, units_per_rem,
                                               window_place)
 
-    check('every battle choice has a label of its own',
-          len(BATTLE_CHAT_LABELS) == len(BATTLE_CHAT_CHOICES) == 4)
+    check('every panel place has a label of its own',
+          len(PANEL_LABELS) == len(PANEL_CHOICES) == 4)
 
 
     settings = Settings(Session(generation=0), store=os.path.join(tempfile.mkdtemp(), 'settings.json'))
 
-    def shows(choice):
-        settings.update({'twitch': {'battle': choice}})
-        return (settings.shows_twitch_in_battle(), settings.shows_twitch_window_in_battle())
+    def shows(place):
+        settings.update({'twitch': {'panel': place}})
+        return (settings.shows_twitch_in_garage(), settings.shows_twitch_window_in_battle())
 
-    check('each battle choice turns on only what it names',
-          [shows(choice) for choice in BATTLE_CHAT_CHOICES]
+    check('each panel place turns on only what it names',
+          [shows(place) for place in PANEL_CHOICES]
           == [(False, False), (True, False), (False, True), (True, True)])
-    settings.update({'twitch': {'battle': 'both'}, 'enabled': False})
+    # The two lines are each other's business and nobody else's: the panel in
+    # battle used to live inside the battle chat's choice, so one could not be
+    # had without a word about the other.
+    settings.update({'twitch': {'panel': 'off', 'battleChat': True}})
+    check('the battle chat stands without the panel, and the panel without it',
+          settings.shows_twitch_in_battle() and not settings.shows_twitch_window_in_battle())
+    settings.update({'twitch': {'panel': 'battle', 'battleChat': False}})
+    check('and the other way round',
+          settings.shows_twitch_window_in_battle() and not settings.shows_twitch_in_battle())
+    settings.update({'twitch': {'panel': 'both', 'battleChat': True}, 'enabled': False})
     check('the mod off shows the chat neither way',
-          not settings.shows_twitch_in_battle() and not settings.shows_twitch_window_in_battle())
+          not settings.shows_twitch_in_battle() and not settings.shows_twitch_window_in_battle()
+          and not settings.shows_twitch_in_garage())
 
     # 644 hangar pixels for 322 rem: two pixels to the rem, and the hangar is
     # as wide as the main window, so a rem is worth two of its units as well.

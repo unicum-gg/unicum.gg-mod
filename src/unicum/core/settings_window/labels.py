@@ -89,10 +89,8 @@ ROOM_SORT_LABEL = 'Order the member list opens in'
 MINIMAP_NAME_LABEL = 'Minimap labels'
 MINIMAP_WHEN_LABEL = 'Minimap labels: when'
 
-# Where the Twitch chat shows in battle, in the order of BATTLE_CHAT_CHOICES.
-# "In a window" is the chat window of the queue screen, kept up over the
-# battle; "In both" shows every message twice, which some players want.
-BATTLE_CHAT_LABELS = ('Off', 'In the battle chat', 'In a window', 'In both')
+# Where the chat panel shows, in the order of PANEL_CHOICES, which says more.
+PANEL_LABELS = ('Off', 'In the garage', 'In battle', 'In both')
 
 # The chat's text size, in the order of TEXT_SIZE_CHOICES. The same four
 # steps for both renderers, so a player sets one list the way they set the
@@ -222,8 +220,10 @@ CARD_VAR = 'accountCard'
 # window cannot name the same box differently. The Twitch panel's notice once
 # pointed at "Twitch chat in the garage", a box that never existed.
 CARD_LABEL = 'unicum.gg account card'
-GARAGE_CHAT_LABEL = 'Chat panel in the garage'
-BATTLE_CHAT_LABEL = 'Twitch chat in battle'
+# One line for the panel wherever it shows, one for the game's own chat. It was
+# one line per place, and PANEL_CHOICES in the defaults says what that cost.
+PANEL_LABEL = 'Chat panel'
+BATTLE_CHAT_LABEL = 'Twitch chat in the battle chat'
 # Named after what draws the chat rather than where the player is: the
 # panel is the same panel in the garage and in the window over a battle.
 PANEL_TEXT_LABEL = 'Chat text size in the panel'
