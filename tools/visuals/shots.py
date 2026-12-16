@@ -89,6 +89,18 @@ ROOM = (0.1660, 0.1320, 0.7820, 0.6000)
 #: not emptier here -- `single` centres the panel and the gallery already shows
 #: a narrow one for every settings window.
 CHAT = (0.0, 0.6880, 0.1450, 0.8450)
+#: The settings window down to where the Twitch group ends, rather than the
+#: whole of it: that sub-tab holds four lines, and SETTINGS below would give
+#: them the top left corner of a panel two thirds empty window. The tab row
+#: stays in, because "unicum.gg" beside the client's own tabs is half of what
+#: the image says. Measured on S3 of 2026-12-16.
+SETTINGS_TWITCH = (0.3439, 0.2780, 0.6604, 0.5420)
+#: The Twitch panel in the garage, under the account card on the mission
+#: column. Measured on G8 of 2026-12-16. The panel is where the player left
+#: it, so this frames the panel of THAT shot and not a place in the hangar: a
+#: retake that drags it elsewhere wants this read again, which is why the one
+#: it was measured on is written down.
+PANEL_ZONE = (0.8539, 0.5643, 0.9914, 0.7311)
 
 #: Each page's gallery, in the order the hub shows it: the shot id from
 #: `dev/screenshots.md`, the layout, the region, and the caption.
@@ -116,6 +128,18 @@ GALLERY = {
         ('B10', 'single', CHAT, 'Announce reloading: Every gun'),
         ('S4', 'single', SETTINGS, 'unicum.gg settings, Reload'),
         ('B11', 'single', CHAT, 'Announce reloading: Autoloaders only'),
+    ),
+    # The panel first: it is the one image where the whole thing is visible at
+    # once, badges, colours and all, and the hub crops its thumbnail from it.
+    # Then the same chat in the game's own, which is the other half of what the
+    # page offers, and only then the settings and the receiver. `single`
+    # throughout: the panel and the chat are both small corners of a hangar or
+    # a battle, and the frame around them is scenery.
+    'twitch': (
+        ('G8', 'single', PANEL_ZONE, 'The Twitch chat panel in the garage'),
+        ('B7', 'single', CHAT, 'The same chat in the battle chat'),
+        ('S3', 'single', SETTINGS_TWITCH, 'unicum.gg settings, Twitch'),
+        ('B8', 'single', CHAT, 'Writing back: the TO TWITCH receiver'),
     ),
     'minimap': (
         ('B6', 'compare', MINIMAP, 'Minimap labels: Player'),
