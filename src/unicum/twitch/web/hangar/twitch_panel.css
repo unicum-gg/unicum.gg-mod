@@ -23,16 +23,33 @@ body.UnicumPanelResizing, body.UnicumPanelResizing * {
    it: the hangar lights a card up because a card opens something, and this
    panel is not a button.
 
-   Gameface lays spans and inline-blocks out one under the other, so a line is
-   a row of flex items: badges and name at their own size, then the text,
-   which takes the rest of the row and wraps inside it. That sentence was an
-   observation; it is now a measurement. On 2026-12-15 the row was made a
-   plain block and `display: inline` was declared on both spans, to see
-   whether the engine merely lacked a UA rule for spans. It does not: the
-   name still took its own line and the message the next one. Gameface has no
-   inline flow, so a name and its message share a line only as flex items,
-   and a wrapped line can only return to the start of the text, never to the
-   panel's left edge the way Twitch's own chat does. Do not try this again. */
+   THIS ENGINE HAS NO INLINE FLOW, and a chat line is shaped around that.
+   Measured on 2026-12-15: the row was made a plain block and `display:
+   inline` declared on the name and the message, to see whether the engine
+   merely lacked a UA rule for spans. It does not -- the name took its own
+   line and the message the next -- and the client's own 532 stylesheets use
+   no `float`, no `text-indent`, no `vertical-align` and no `inline-block`.
+
+   The answer is NOT inline, and reading it as "a coloured name is impossible
+   here" cost a night and the colours with it. A flex line wraps: the same
+   532 stylesheets declare `flex-wrap: wrap` 567 times across 265 of them, so
+   line wrapping is what the publisher itself lays text out with. So a chat
+   line is ONE FLEX ITEM PER WORD, badges first, the name next, then every
+   word of the message, and the row is allowed to wrap. The engine breaks the
+   line where it must, every wrapped line starts at the row's left edge, and
+   the name keeps the colour its viewer chose on Twitch.
+
+   What failed before was two items -- the name, then the whole message --
+   because a flex item wraps inside its own column: every line below the
+   first began under the start of the message and left the width of a
+   nickname empty. That is a consequence of two items, not of the engine.
+
+   The space between two words is a NBSP at the end of each item rather than
+   a margin: it is the font's own space advance instead of a figure chosen
+   here, and at the end of a wrapped line it hangs past the last word where
+   nothing shows it. The battle chat is Scaleform rather than this and
+   composes its line with <font> tags (protocol.py), which is why a coloured
+   name had to be solved twice. */
 
 .UnicumTwitchPanel {
     position: absolute;
@@ -350,12 +367,15 @@ body.UnicumPanelResizing, body.UnicumPanelResizing * {
     white-space: normal;
 }
 
-/* A row of flex items, for the reason the header gives: it is the only way
-   this engine puts a name and its message on one line. */
+/* Badges, the name, then one item per word, and the row wraps: the header
+   above says why that is the shape. `align-content` so the lines stack from
+   the top rather than share out a height the row does not have. */
 .UnicumTwitchPanel_line {
     display: flex;
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: flex-start;
+    align-content: flex-start;
     padding: 3rem 0;
     line-height: calc(var(--chat-text) + 4rem);
 }
@@ -370,27 +390,32 @@ body.UnicumPanelResizing, body.UnicumPanelResizing * {
     background-position: center;
 }
 
+/* The name, in the colour its viewer picked on Twitch when they picked one
+   (twitch_panel.js sets it on the node). The fallback is the battle chat's
+   own for a viewer who never picked, so the two surfaces say the same thing
+   about the same person (protocol.py, _DEFAULT_NAME_COLOR). */
 .UnicumTwitchPanel_name {
-    flex-shrink: 0;
-    font-weight: bold;
     font-size: var(--chat-text);
     color: #c8c8c8;
 }
 
-/* `overflow-wrap` is what keeps a pasted link inside the panel, and it is the
-   defect this block was written for: a URL is one word with nowhere to break,
-   so it ran past the right edge, and it was CLIPPED rather than widening the
-   panel because `min-width: 0` lets a flex item shrink below its longest
-   word, which is also what makes the row shrink properly in the first place.
-   `white-space: normal` is what `_heading` above already carries, spelled out
-   here for the same reason. Measured on dakillzor's chat on 2026-12-15: a
-   bot's clip link left the panel, a message of short words wrapped fine. The
-   window over the battle reads this same file (window/__init__.py), so it had
-   the defect too and is fixed by the same two lines. */
+/* One word. NO `flex` of its own: a basis of 0 and a grow of 1, which this
+   rule carried while it held the whole message, would hand every word an
+   equal share of the line and space them out like a justified paragraph.
+   They take their natural width and the line wraps when the next one does
+   not fit.
+
+   `min-width: 0` and `overflow-wrap` are what keep a pasted link inside the
+   panel, and that was this block's first defect: a URL is one word with
+   nowhere to break, so it ran past the right edge. Wrapping puts an
+   over-wide word alone on its own line, where it is the only item and the
+   deficit shrinks it to the panel's width; without `min-width: 0` a flex
+   item never shrinks below its longest word, and the text was clipped at the
+   edge instead. Measured on dakillzor's chat on 2026-12-15. The window over
+   the battle reads this same file (window/__init__.py), so it had the defect
+   too and is fixed by the same two lines. */
 .UnicumTwitchPanel_text {
-    flex: 1 1 0;
     min-width: 0;
-    padding-left: 4rem;
     font-size: var(--chat-text);
     color: #e6e2d8;
     white-space: normal;

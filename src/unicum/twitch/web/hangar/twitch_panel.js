@@ -562,6 +562,26 @@ input.addEventListener("keyup", stop);
 root.addEventListener("mousedown", stop);
 root.addEventListener("wheel", onWheel);
 
+// One word of a chat line, as its own flex item. That is what lets a line
+// wrap here at all: this engine has no inline flow, so a coloured name cannot
+// share a line box with its message, but a flex line DOES wrap and every
+// wrapped line starts at the row's left edge. The name and the message used
+// to be one item each, which is why a wrapped line began under the start of
+// the message and left the width of a nickname empty, and why they were then
+// merged into one colourless text node. Neither was necessary.
+//
+// The space between two words is the NBSP carried at the end of each item:
+// the font's own space advance rather than a margin chosen here, and at the
+// end of a wrapped line it hangs past the last word where nothing shows it.
+// twitch_panel.css says the rest, and the battle chat solves this with
+// <font> tags because Scaleform is not this engine (protocol.py).
+function word(text, className) {
+    const span = document.createElement("span");
+    span.className = className;
+    span.textContent = text + "\u00a0";
+    return span;
+}
+
 function line(message) {
     const row = document.createElement("div");
     row.className = "UnicumTwitchPanel_line";
@@ -571,17 +591,16 @@ function line(message) {
         image.style.backgroundImage = `url(${badge})`;
         row.appendChild(image);
     }
-    const name = document.createElement("span");
-    name.className = "UnicumTwitchPanel_name";
-    name.textContent = `${message.name}:`;
-    if (message.color) {
-        name.style.color = message.color;
-    }
-    const text = document.createElement("span");
-    text.className = "UnicumTwitchPanel_text";
-    text.textContent = message.text;
+    const name = word(`${message.name}:`, "UnicumTwitchPanel_name");
+    // The colour this viewer picked on Twitch, where they picked one; the
+    // stylesheet holds what they look like when they did not.
+    name.style.color = message.color || "";
     row.appendChild(name);
-    row.appendChild(text);
+    for (const piece of String(message.text).split(/\s+/)) {
+        if (piece) {
+            row.appendChild(word(piece, "UnicumTwitchPanel_text"));
+        }
+    }
     return row;
 }
 
