@@ -562,6 +562,16 @@ input.addEventListener("keyup", stop);
 root.addEventListener("mousedown", stop);
 root.addEventListener("wheel", onWheel);
 
+// Characters that take up no room and are not spaces: the zero width ones,
+// and the whole Unicode tag plane (U+E0000 and up, matched as the surrogate
+// pair it is written with), which is what a Twitch bot appends to a message
+// so the server's duplicate filter lets it through. They go before the words
+// are counted, because one of them alone between two spaces is a word here:
+// an item of no width carrying the space every item carries, so the panel
+// showed two spaces where the chat shows one. Seen on Nightbot's line in the
+// garage shot of 2026-12-16.
+const INVISIBLE = /[​-‏⁠﻿]|[\udb40-\udb7f][\udc00-\udfff]/g;
+
 // One word of a chat line, as its own flex item. That is what lets a line
 // wrap here at all: this engine has no inline flow, so a coloured name cannot
 // share a line box with its message, but a flex line DOES wrap and every
@@ -596,7 +606,7 @@ function line(message) {
     // stylesheet holds what they look like when they did not.
     name.style.color = message.color || "";
     row.appendChild(name);
-    for (const piece of String(message.text).split(/\s+/)) {
+    for (const piece of String(message.text).replace(INVISIBLE, "").split(/\s+/)) {
         if (piece) {
             row.appendChild(word(piece, "UnicumTwitchPanel_text"));
         }
