@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.15.2
+
+### Improved
+
+- Align the shared paragraphs across every mod readme
+- Give the accounts readme the section the six others have
+- Give the Twitch panel one line of its own in the settings
+
+### Fixed
+
+- Keep a pasted link inside the Twitch panel
+- Give a Twitch name its colour back in the garage panel
+- Write resource files where the client reads them
+- Reopen a Twitch chat connection that has gone silent
+- Drop the invisible characters a Twitch bot pads its messages with
+
+<!-- 6 commit(s) held back, touching only a mod this release does not
+     ship (in development: restyle):
+     the first two Twitch shots, both unrepeatable
+     the garage Twitch panel with a live chat in it
+     the Twitch battle chat and its receiver
+     drop B9 from the Twitch page's shot list
+     retake the Twitch sub-tab on the settings it has now
+     the Twitch page's gallery and the crop its cover carries
+-->
+
 ## 0.15.1
 
 ### Improved
