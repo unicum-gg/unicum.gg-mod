@@ -99,9 +99,14 @@ the crop to blur them.
 - [ ] **S2. The Statistics sub-tab**, with the **live preview row** visible
       under a dropdown. That preview is the single most convincing shot in the
       whole mod: it shows the player exactly what they will get.
-- [x] **S3. The Twitch sub-tab**, with the channel line and Connect. Taken on
-      2026-12-15 reading "Channel: not linked", which is the state the Connect
-      button exists for and which no retake can reach once Twitch is linked.
+- [x] **S3. The Twitch sub-tab**, with the channel line and Connect. Retaken on
+      2026-12-16, because the first one showed two settings that no longer
+      exist: the panel's places and the battle chat were re-cut into a line
+      each that day. Reading "Channel: not linked", which is the state the
+      Connect button exists for. Reachable again by emptying the typed channel
+      WHEN the unicum.gg account has no Twitch channel of its own, which the
+      log says in one line ("linked Twitch channel: none"); with one linked,
+      no retake can reach it.
       The sub-tab row shows Main and Twitch alone, because the Reload archive
       was out of the folder: a Twitch page should not advertise another mod's
       sub-tab.
