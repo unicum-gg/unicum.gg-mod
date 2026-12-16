@@ -19,6 +19,10 @@ def check_twitch():
     check('a /me keeps its words', parse_line(
         ':viewer!v@v PRIVMSG #unicum :\x01ACTION waves\x01')[1].text == 'waves')
     check('a ping is answered with its server', parse_line('PING :tmi.twitch.tv') == ('ping', ':tmi.twitch.tv'))
+    # Twitch says this before it closes a connection on a server it is
+    # restarting. Ignoring it left the mod holding a socket nobody was
+    # on the other end of, for ten hours (chat.py says more).
+    check('a reconnection order is read', parse_line(':tmi.twitch.tv RECONNECT') == ('reconnect', None))
     check('other lines are ignored', parse_line(':tmi.twitch.tv 001 justinfan1 :Welcome, GLHF!') is None)
     check('a colour that is not one is left out',
           parse_line('@color=red;display-name=X :x!x@x PRIVMSG #c :t')[1].color is None)

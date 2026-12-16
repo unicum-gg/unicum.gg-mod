@@ -38,7 +38,7 @@ Message = collections.namedtuple('Message', 'name color text badges login')
 Message.__new__.__defaults__ = ((), '')
 
 def parse_line(line):
-    """('ping', server), ('message', Message) or None, for one IRC line."""
+    """('ping', server), ('reconnect', None), ('message', Message) or None."""
     tags = {}
     if line.startswith('@'):
         raw, _, line = line.partition(' ')
@@ -51,6 +51,13 @@ def parse_line(line):
     if line.startswith(':'):
         prefix, _, line = line[1:].partition(' ')
     command, _, rest = line.partition(' ')
+    if command == 'RECONNECT':
+        # Twitch restarting the chat server this connection is on. It says so
+        # before closing, and the close can take a while to arrive or never
+        # arrive at all, so a client that ignores this sits on a socket the
+        # other end has already given up on. Documented at
+        # dev.twitch.tv/docs/chat/irc under the RECONNECT command.
+        return 'reconnect', None
     if command != 'PRIVMSG':
         return None
     _, _, text = rest.partition(' :')

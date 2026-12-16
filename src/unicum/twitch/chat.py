@@ -29,6 +29,25 @@ URL = 'wss://irc-ws.chat.twitch.tv:443'
 # lost one waits before trying again.
 _CHECK_SECONDS = 2.0
 _RETRY_SECONDS = 30.0
+# After a RECONNECT, which is Twitch saying this connection has seconds to
+# live rather than this connection having failed: there is nothing to back
+# off from, and every second here is a second of the chat missed.
+_RECONNECT_SECONDS = 5.0
+
+# A connection can die without a close frame ever arriving: the socket stays
+# open as far as this client is concerned, and the chat simply stops. MEASURED
+# on 2026-12-16: joined at 01:39, nothing received from some point in the
+# night, still "connected" at 11:38 with the channel live on the other end and
+# ten hours of chat lost. Nothing in a WebSocket's own events says this, so
+# the silence is measured rather than trusted.
+#
+# Twitch's own PING comes about every five minutes (dev.twitch.tv/docs/chat/
+# irc), which on a channel nobody writes in is the only thing that moves. A
+# PING of ours is answered at once, so a minute of silence is asked about and
+# three means nobody is there: a connection that is still up cannot reach the
+# second mark, and one that is down cannot pass the first.
+_PING_AFTER = 60.0
+_GIVE_UP_AFTER = 180.0
 
 # The battle's loading screen has a chat of its own, and `_battle_chat_shown`
 # is already true while it is up: a message written there is thrown away with
@@ -51,6 +70,12 @@ class TwitchChat(object):
         self._channel = None
         self._opened = False
         self._retry_at = 0.0
+        # Wall clock of the last frame read, and whether the silence has
+        # already been asked about (`_watch`). Wall clock rather than
+        # BigWorld's: this spans a battle load, and the game's own clock can
+        # start over when the client changes space.
+        self._heard = 0.0
+        self._pinged = False
         self._queue = ChatQueue()
         self._linked = LinkedChannel(session)
         self._badges = ChatBadges(session)
@@ -125,9 +150,34 @@ class TwitchChat(object):
         if wanted != self._channel:
             self._close()
             self._retry_at = 0.0
-        if not wanted or self._client is not None or BigWorld.time() < self._retry_at:
+        if self._client is not None:
+            self._watch()
+            return
+        if not wanted or BigWorld.time() < self._retry_at:
             return
         self._open(wanted)
+
+    def _watch(self):
+        """Give up a connection gone quiet, which no event of its own announces.
+
+        The constants above say what the two marks are and why.
+        """
+        if not self._opened:
+            return
+        silent = time.time() - self._heard
+        if silent > _GIVE_UP_AFTER:
+            _logger.warning('nothing from the Twitch chat for %d seconds, opening it again',
+                            silent)
+            self._lost()
+        elif silent > _PING_AFTER and not self._pinged:
+            # Asked once per silence: the answer resets it, and no answer is
+            # what carries the connection to the mark above.
+            self._pinged = True
+            try:
+                self._client.sendText('PING :tmi.twitch.tv')
+            except Exception:
+                _logger.exception('could not ping the Twitch chat')
+                self._lost()
 
     def _linked_channel(self):
         from unicum.core import config
@@ -157,6 +207,8 @@ class TwitchChat(object):
 
     def _on_opened(self, server):
         self._opened = True
+        self._heard = time.time()
+        self._pinged = False
         # Anonymous: any justinfan nick, no password, read-only.
         for line in ('CAP REQ :twitch.tv/tags twitch.tv/commands',
                      'NICK justinfan%d' % random.randint(10000, 99999),
@@ -172,14 +224,14 @@ class TwitchChat(object):
         _logger.info('the Twitch chat connection closed: %s %s', code, reason)
         self._lost()
 
-    def _lost(self):
-        """Let go of a failed or closed connection, and try again later.
+    def _lost(self, after=_RETRY_SECONDS):
+        """Let go of a failed, closed or silent connection, and try again later.
 
         Called from the connection's own callbacks: it is torn down on the
         next tick rather than from inside them.
         """
         import BigWorld
-        self._retry_at = BigWorld.time() + _RETRY_SECONDS
+        self._retry_at = BigWorld.time() + after
         channel = self._channel
         self._session.callback(0.0, lambda: self._release(channel))
 
@@ -190,6 +242,10 @@ class TwitchChat(object):
             self._channel = channel
 
     def _on_message(self, code, payload):
+        # Any frame at all, a PING or the answer to ours included: this, and
+        # nothing else, is what says the connection is still there (`_watch`).
+        self._heard = time.time()
+        self._pinged = False
         try:
             if isinstance(payload, str):
                 payload = payload.decode('utf-8', 'replace')
@@ -206,6 +262,9 @@ class TwitchChat(object):
         kind, value = parsed
         if kind == 'ping':
             self._client.sendText('PONG %s' % value)
+        elif kind == 'reconnect':
+            _logger.info('the Twitch chat server asked for a reconnection')
+            self._lost(_RECONNECT_SECONDS)
         else:
             import BigWorld
             echo = self._echoes.consume(value.login, self._channel, value.text, BigWorld.time())
