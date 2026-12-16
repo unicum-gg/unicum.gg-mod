@@ -1,5 +1,6 @@
 """Settings that differ between a dev machine and a released mod."""
 import os
+import re
 
 # The unicum.gg region this client plays on, from the client's own realm.
 # unicum.gg covers the Wargaming servers only; anything else (a test server,
@@ -98,9 +99,20 @@ BADGES_RES_PATH = 'gui/maps/icons/unicum/badges'
 ICON_RES_PATH = 'gui/maps/icons/unicum/icon.png'
 
 
+# A client version folder and nothing else: digits and dots, as the client
+# names the one it reads. res_mods holds whatever a player has put there, and
+# a name of letters is not a version -- a folder parked by hand, a backup, an
+# installer's own. MEASURED on 2026-12-16: a `_restyle_aside` folder sorted
+# last and took every resource the mod writes, so Twitch badges were saved
+# where the client never looks and the rating badges fell back to numbers for
+# a week. The client reads res_mods/<its own version> and nothing beside it,
+# so a folder that cannot be a version cannot be the one to write in.
+_VERSION_NAME = re.compile(r'^\d+(\.\d+)*$')
+
+
 def _version_key(name):
     """2.10.0.0 after 2.9.0.0, which a plain string sort gets backwards."""
-    return [int(part) if part.isdigit() else part for part in name.split('.')]
+    return [int(part) for part in name.split('.')]
 
 
 # The res_mods version folder, found once. A client cannot be upgraded while
@@ -121,7 +133,8 @@ def _res_mods_root():
     root = 'res_mods'
     try:
         versions = sorted((name for name in os.listdir(root)
-                           if os.path.isdir(os.path.join(root, name))), key=_version_key)
+                           if _VERSION_NAME.match(name)
+                           and os.path.isdir(os.path.join(root, name))), key=_version_key)
     except OSError:
         versions = []
     # Cached even when nothing was found: a client with no res_mods folder
