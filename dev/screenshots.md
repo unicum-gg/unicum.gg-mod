@@ -74,8 +74,14 @@ the crop to blur them.
       each row. Scroll to a part of the list with several different flags.
 - [ ] **G7. A player's profile window**, flags and the rating after the name in
       the title.
-- [ ] **G8. The Twitch panel with real chat in it**, several messages, badges
-      visible. Needs the channel live or recently active.
+- [x] **G8. The Twitch panel with real chat in it**, several messages, badges
+      visible. Needs the channel live or recently active. Taken on 2026-12-16
+      at 01:51: three viewers, badges, two name colours, and a bot's clip link
+      wrapping inside the panel rather than running out of it. WORTH A RETAKE
+      while the channel is live: this one is from before the invisible
+      characters a bot pads its messages with were dropped, so Nightbot's line
+      carries two spaces where the chat shows one, after the name and again
+      before "How to:".
 - [ ] **G9. The Twitch panel folded to its header**, and **G10** the panel
       being resized, if you can catch it. Nice to have, not essential.
 - [x] **G11. The Twitch card unlinked**, the small state that says "Link your
