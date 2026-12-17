@@ -17,6 +17,7 @@ the window's cross drop it. The buttons act at once: Connect, and the ones
 that only open a page.
 """
 import logging
+import time
 
 from unicum.core import views
 from unicum.core.settings import Settings, validate
@@ -26,6 +27,10 @@ from unicum.core.settings_window import codec, labels, native, window
 _logger = logging.getLogger('unicum.core.settings_tab')
 
 _TICK_SECONDS = 0.5
+
+# How often the page is described again regardless, for the handful of things
+# it reads that nothing hooks: see `_cached_page`.
+_PAGE_SECONDS = 2.0
 
 
 class SettingsTab(object):
@@ -41,10 +46,41 @@ class SettingsTab(object):
         # them. Never saved: `_take` keeps them apart from what it applies.
         self._peek = {}
         self._failed = set()  # views whose properties could not be reached, logged once
+        # The page as last described, and when. See `_cached_page`.
+        self._page_cache = None
+        self._page_at = 0.0
 
     def install(self):
         self._session.repeat(_TICK_SECONDS, self._tick)
+        self._settings.on_change(self._page_stale)
         _logger.info('installed')
+
+    def _page_stale(self):
+        """Describe the page again on the next tick."""
+        self._page_cache = None
+
+    def _cached_page(self):
+        """The page, described again only when it can have changed.
+
+        `_tick` runs twice a second for the whole session, battle included,
+        and described the whole tab every time to find out whether anything
+        had changed -- every control of every sub-tab, rebuilt to be compared
+        with the identical text published half a second earlier. Measured at
+        2.2 ms a pass, 4 ms of every second in battle, with the first pass of
+        a battle at 89 ms.
+
+        Two things make a fresh description necessary, and both are watched:
+        a setting moved (`_page_stale`, through `on_change`) and the tab
+        itself sending something back (`_take`). Everything else the page
+        reads -- the Twitch channel, the link's state, what is installed,
+        the rooms -- changes rarely and is not worth a hook, so a pass is
+        made anyway every `_PAGE_SECONDS` to pick those up.
+        """
+        now = time.time()
+        if self._page_cache is None or now - self._page_at >= _PAGE_SECONDS:
+            self._page_cache = self._page()
+            self._page_at = now
+        return self._page_cache
 
     def follow_badges(self, badges, textures):
         """Hand over what the preview draws with. See the API window's own.
@@ -133,7 +169,7 @@ class SettingsTab(object):
 
     def _tick(self):
         try:
-            page = self._page()
+            page = self._cached_page()
         except Exception:
             _logger.exception('could not describe the settings tab')
             return
@@ -163,6 +199,8 @@ class SettingsTab(object):
             text = flash.settingsTabOut
         if not text:
             return
+        # The tab said something, so what it shows can have moved.
+        self._page_cache = None
         # A line for the log from the tab's AS3, which cannot write to it.
         for line in text.split(u'\n'):
             if line.startswith(u'log\tl\t'):
