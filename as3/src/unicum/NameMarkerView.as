@@ -54,6 +54,33 @@ package unicum
 
       private var _wanted:Array = [];
 
+      // What `layout` saw of the name field last time it measured, so a frame
+      // where nothing moved can say so and stop. See layout().
+      private var _measured:int = 0;
+
+      private var _wasShown:Boolean = false;
+
+      private var _wasName:String = null;
+
+      private var _wasX:Number = 0;
+
+      private var _wasY:Number = 0;
+
+      private var _wasWidth:Number = 0;
+
+      private var _wasHeight:Number = 0;
+
+      private var _wasRow:Boolean = false;
+
+      // Frames between two full measurements, however still the field looks.
+      // The guard below watches the field's own six properties, which covers
+      // everything observed to move it; this is for what it cannot see, such
+      // as a container between the field and this view being moved by the
+      // client. A quarter of a second of a badge sitting a few pixels off,
+      // in the rarest case, against measuring thirty of them sixty times a
+      // second for the whole battle.
+      private static const MEASURE_EVERY:int = 15;
+
       public function NameMarkerView()
       {
          super();
@@ -96,10 +123,18 @@ package unicum
          }
       }
 
+      // Forget what layout() last measured, so the next call measures again.
+      // Called by everything here that changes what layout() reads.
+      private function invalidate() : void
+      {
+         this._measured = 0;
+      }
+
       // The marker's player name field, which the rating follows.
       public function setAnchor(field:TextField) : void
       {
          this._anchor = field;
+         this.invalidate();
          this.layout();
       }
 
@@ -217,18 +252,60 @@ package unicum
                x += image.width + image.space;
             }
          }
+         this.invalidate();
          this.layout();
       }
 
       // Right of the name as drawn, centred on its line; hidden with it.
+      //
+      // Called once a frame for every vehicle on screen, which is what makes
+      // the three measurements below worth avoiding: getBounds walks the
+      // display list and allocates a Rectangle, textWidth has the field lay
+      // its text out, and getTextFormat allocates a TextFormat to read one
+      // property off it. Thirty vehicles at sixty frames is eighteen hundred
+      // of each a second, for an answer that changes a handful of times in a
+      // battle: a player's name keeps its width from the moment it is set.
+      //
+      // So a frame first asks the field whether anything moved, which is six
+      // plain property reads and no allocation, and stops there when nothing
+      // did. `invalidate()` is what the rest of this class calls when it
+      // changes something layout depends on.
+      //
+      // Measured in battle: 1276 calls over two seconds for 87 measurements,
+      // so 93% of the work is skipped -- and the frame rate did not move.
+      // Kept all the same: the work skipped is real, and a machine already
+      // short of its frame is where it would show, not one running at 115.
+      // What was actually costing frames was somewhere else entirely; see
+      // unicum.VehicleMarkers.drawIcons.
       public function layout() : void
       {
          var field:TextField = this._anchor;
          if(field == null || field.parent == null || this.parent == null)
          {
             visible = false;
+            this._measured = 0;
             return;
          }
+         if(this._measured > 0 && this._measured < MEASURE_EVERY
+            && field.visible == this._wasShown
+            && field.text == this._wasName
+            && field.x == this._wasX
+            && field.y == this._wasY
+            && field.width == this._wasWidth
+            && field.height == this._wasHeight
+            && this._row.visible == this._wasRow)
+         {
+            ++this._measured;
+            return;
+         }
+         this._measured = 1;
+         this._wasShown = field.visible;
+         this._wasName = field.text;
+         this._wasX = field.x;
+         this._wasY = field.y;
+         this._wasWidth = field.width;
+         this._wasHeight = field.height;
+         this._wasRow = this._row.visible;
          visible = field.visible && (this._row.visible || this._label.text != "");
          if(!visible)
          {
