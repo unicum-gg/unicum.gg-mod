@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.15.3
+
+### Improved
+
+- Build for the game client 2.4.2.2
+
+<!-- 1 commit(s) not shown, being invisible to a player:
+     releasing a new game client with no pull request to merge
+-->
+
 ## 0.15.2
 
 ### Improved
