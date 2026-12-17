@@ -78,6 +78,9 @@ class BattleFlags(Drawing):
         self._received = set()
         # (the battle view published to, what it was given)
         self._published = None
+        # What `_signature` answered on the pass that last built the drawing;
+        # None means "build it", which is what a battle starts at.
+        self._signed = None
         # The extended info key (Alt), set by install().
         self.alt = None
 
@@ -88,7 +91,7 @@ class BattleFlags(Drawing):
         for name in _ORDERED:
             self._session.patch(BattleStatisticsDataController, name, self._wrap_order)
         self._session.repeat(_PUBLISH_SECONDS, self._publish)
-        self._settings.on_change(self._redraw)
+        self._settings.on_change(self._settings_moved)
         _logger.info('installed on VehicleInfoComponent.addVehicleInfo, api=%s',
                      config.API_BASE)
 

@@ -39,6 +39,23 @@ def tank_of(vInfo):
     return getattr(getattr(vInfo, 'vehicleType', None), 'compactDescr', None)
 
 
+def default_order(arena):
+    """Each team's vehicle ids as the client sorts them for its screens.
+
+    What TeamsSortedIDsComposer sends: sorted by VehicleInfoSortKey, without
+    observers. Stands in until the client sends its own, which a mode may
+    sort its own way.
+    """
+    from gui.battle_control.arena_info import vos_collections
+
+    def ids(collection):
+        return [vehicle_id for vehicle_id in collection(sortKey=vos_collections.VehicleInfoSortKey).ids(arena)
+                if not arena.getVehicleInfo(vehicle_id).vehicleType.isObserver]
+
+    return {'leftItemsIDs': ids(vos_collections.AllyItemsCollection),
+            'rightItemsIDs': ids(vos_collections.EnemyItemsCollection)}
+
+
 def _mean(values):
     return sum(values) / float(len(values)) if values else None
 
@@ -109,6 +126,56 @@ class TeamNames(object):
             data[key] = u'%s  \u00d8 %s%s' % (
                 name, u' '.join(markup for markup, _ in parts),
                 self._column_names(parts))
+
+    def _signature(self, view, arena, held):
+        """Everything the published state depends on, without building it.
+
+        This runs twice a second for the whole battle, and in nearly every
+        pass there is nothing new to draw: the same thirty vehicles, no
+        answer back from the site, no setting moved and Alt where it was.
+        It used to find that out by building the whole thing first -- every
+        player's badge and flag markup, two regular expressions apiece to
+        measure it, twice over because the columns are measured in their own
+        pass -- and comparing the finished string. Measured in a thirty
+        vehicle battle: 4 ms a pass, 8 ms of every second, single passes at
+        11 ms, which is a frame dropped outright.
+
+        So the question is asked the cheap way instead. Each term is here
+        because leaving it out stops something from being drawn:
+
+        `revision`  an answer landing is the whole reason a battle redraws at
+                    all, and it changes nothing else this can see.
+        `held`      Alt, which decides whether the surfaces are hidden.
+        `_settings` is covered by `_settings_moved`, not by a term here:
+                    reading every setting the drawing consults would cost
+                    more than it saves and would go stale as settings are
+                    added.
+        the roster  a vehicle appearing, or its player or tank becoming
+                    known, changes a row.
+        the order   the client re-sorts the teams, and the view is given the
+                    order alongside the markers.
+        `_wg_mode`  looked up once per battle and read by `_marker`.
+
+        What is deliberately NOT here is anything derived from the markup,
+        which is exactly what this exists to avoid computing.
+        """
+        roster = []
+        for vInfo in arena.getVehiclesInfoIterator():
+            roster.append((vInfo.vehicleID, vInfo.team,
+                           getattr(vInfo.player, 'accountDBID', None),
+                           tank_of(vInfo), vInfo.isObserver()))
+        return (id(view), self._lookup.revision, held, tuple(roster),
+                tuple(self._order.get('leftItemsIDs') or ()),
+                tuple(self._order.get('rightItemsIDs') or ()),
+                len(self._received), self._wg_mode)
+
+    def _settings_moved(self):
+        """A setting changed: the next pass has to build the drawing again.
+
+        The signature cannot see the settings, so this is how they get in.
+        """
+        self._signed = None
+        self._redraw()
 
     def _column_names(self, parts):
         """Tab, then a chip per column, in the figures' own order, or ''.

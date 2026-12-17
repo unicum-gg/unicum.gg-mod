@@ -14,7 +14,7 @@ import logging
 
 from unicum.core import badges, modes, views
 from unicum.statistics.battle.markup import icon_markers, markup_width, padded, row_width
-from unicum.statistics.battle.teams import TeamNames, tank_of
+from unicum.statistics.battle.teams import TeamNames, default_order, tank_of
 from unicum.core.api.entry import PLAYERS
 
 
@@ -52,33 +52,10 @@ def _arena():
     from skeletons.gui.battle_session import IBattleSessionProvider
     return dependency.instance(IBattleSessionProvider).getArenaDP()
 
-def _default_order(arena):
-    """Each team's vehicle ids as the client sorts them for its screens.
-
-    What TeamsSortedIDsComposer sends: sorted by VehicleInfoSortKey, without
-    observers. Stands in until the client sends its own, which a mode may
-    sort its own way.
-    """
-    from gui.battle_control.arena_info import vos_collections
-
-    def ids(collection):
-        return [vehicle_id for vehicle_id in collection(sortKey=vos_collections.VehicleInfoSortKey).ids(arena)
-                if not arena.getVehicleInfo(vehicle_id).vehicleType.isObserver]
-
-    return {'leftItemsIDs': ids(vos_collections.AllyItemsCollection),
-            'rightItemsIDs': ids(vos_collections.EnemyItemsCollection)}
-
-
 class Drawing(TeamNames):
     """Putting ratings and flags on the battle surfaces."""
 
     def _publish(self):
-        # The view may have started drawing with no vehicle announced since,
-        # in which case `_mark` has had no chance to notice. This runs on a
-        # timer, so the rows marked before it was ready are taken back even
-        # when nothing else happens in the battle.
-        if views.html_team_names():
-            self._take_back()
         """Give the battle view the markers and the teams' order, when changed.
 
         Both are read from the arena each time rather than kept from the
@@ -86,6 +63,13 @@ class Drawing(TeamNames):
         order the client last sent is kept, since a mode may sort its own
         way; until one arrives, the client's default order stands in.
         """
+        # The view may have started drawing with no vehicle announced since,
+        # in which case `_mark` has had no chance to notice. This runs on a
+        # timer, so the rows marked before it was ready are taken back even
+        # when nothing else happens in the battle. Before the early return,
+        # and free unless a row is actually waiting.
+        if views.html_team_names():
+            self._take_back()
         view = views.battle_view()
         arena = _arena() if view is not None else None
         if arena is None:
@@ -95,7 +79,13 @@ class Drawing(TeamNames):
             self._published = None
             self._wg_mode = _UNASKED
             self._said_tanks = False
+            self._signed = None
             return
+        held = self.alt is not None and self.alt.down
+        signature = self._signature(view, arena, held)
+        if signature == self._signed:
+            return
+        self._signed = signature
         self._markers = {}
         self._drew_tank = 0
         shows = modes.team_filter(self._settings)
@@ -108,7 +98,7 @@ class Drawing(TeamNames):
             if flags or badge:
                 self._markers[vInfo.vehicleID] = icon_markers(flags, badge)
         if len(self._received) < len(self._order):
-            for key, ids in _default_order(arena).items():
+            for key, ids in default_order(arena).items():
                 if key not in self._received:
                     self._order[key] = ids
         # The client's Scaleform has no JSON to parse with.
@@ -116,7 +106,6 @@ class Drawing(TeamNames):
                            for k, v in sorted(self._markers.items())),
                  ','.join(str(i) for i in self._order['leftItemsIDs']),
                  ','.join(str(i) for i in self._order['rightItemsIDs']))
-        held = self.alt is not None and self.alt.down
         # The players panel, the Tab screen and the loading screen, each hidden
         # (averages included) while it waits for Alt and Alt is up.
         hidden = tuple(self._settings.alt_only(surface) and not held for surface in _ALT_SURFACES)
@@ -159,6 +148,8 @@ class Drawing(TeamNames):
             view.markersText, view.leftIds, view.rightIds = state[:3]
         except Exception:
             _logger.exception('could not give the battle view its markers')
+            # Not drawn, so not signed: the next pass must try again.
+            self._signed = None
             return
         try:
             view.panelHidden, view.tabHidden, view.loadingHidden = hidden
