@@ -113,16 +113,26 @@ def rows():
     return out
 
 
-def report(limit=15):
+def report(limit=15, note=None):
     """Write the table to the log, worst first.
 
     `per second` is the number that matters: a frame at 100 fps is 10 ms, so
     a line costing 2 ms per second of wall clock is 2 parts in a thousand of
     the thread, whatever its total. `worst` is beside it because a single
     30 ms call is a visible stutter even when its average is nothing.
+
+    `note` carries what this table cannot say about itself: the frame rate
+    while it was measured. Every one of these reports exists because somebody
+    is losing frames, and milliseconds alone cannot answer that. Three
+    milliseconds a second is nothing at sixty frames and still nothing at
+    twenty, and it is that second reading which says to stop reading this
+    table and go and look at the Flash and Gameface views, which this meter
+    cannot see.
     """
     measured = rows()
     elapsed = max(_now() - _since, 1e-6)
+    if note:
+        _logger.info('%s', note)
     if not measured:
         _logger.info('nothing measured in %.1f s (measuring %s)',
                      elapsed, 'on' if _on else 'OFF')
