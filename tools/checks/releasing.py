@@ -29,6 +29,8 @@ from checks.common import check, REPO
 PUBLISH = os.path.join(REPO, 'tools', 'publish_hub.py')
 BUILD = os.path.join(REPO, 'tools', 'build_release.py')
 RELEASE = os.path.join(REPO, '.github', 'workflows', 'release.yml')
+PROPOSE = os.path.join(REPO, '.github', 'workflows', 'release-pr.yml')
+DECIDE = os.path.join(REPO, 'tools', 'release_pr.py')
 
 
 def _read(path):
@@ -148,3 +150,47 @@ def check_the_release_attaches_the_page_zips():
           'no per-page zip' in release)
     check('the old "and nothing else" rule is gone',
           'and nothing else' not in release)
+
+
+def check_a_client_release_goes_out_on_its_own():
+    """A release due to the client alone needs no pull request and no person.
+
+    A client patch leaves every player's mods unloaded: the game only reads
+    `mods/<its own version>/`, so a package built for the previous folder
+    reaches nobody until a new one is approved. Waiting for somebody to press
+    Merge put six hours in front of a review that already takes about a day.
+
+    What makes it safe is that such a release contains nothing anybody wrote:
+    the version is a patch bump, the changelog is one generated line, and the
+    only real change is the folder the package targets and the client files it
+    was built on. So the test here is that the shortcut is narrow -- it is
+    taken ONLY when the client moved and no commit is announced.
+
+    And that the two traps it had to get past stay shut: a workflow cannot be
+    reached by an event its own token produced, and the tag has to sit on the
+    commit that was built rather than on the one the run started from.
+    """
+    decide = _read(DECIDE)
+    propose = _read(PROPOSE)
+    release = _read(RELEASE)
+
+    check('the decision says when a release needs nobody',
+          "out.write('auto=" in decide)
+    check('and only when the client moved with nothing announced',
+          re.search(r"auto=.*?\(\s*'yes'\s*if\s*due\s*and\s*moved\s*and\s*not\s*told", decide,
+                    re.S) is not None)
+
+    check('the release is handed over without a pull request',
+          "needs.propose.outputs.auto == 'yes'" in propose
+          and 'uses: ./.github/workflows/release.yml' in propose)
+    check('the pull request still opens for anything else',
+          "steps.decide.outputs.due == 'yes' && steps.decide.outputs.auto != 'yes'" in propose)
+    check('a proposal run is never cancelled mid-release',
+          'cancel-in-progress: true' not in propose)
+
+    check('release.yml can be called as a workflow', 'workflow_call:' in release)
+    check('and builds what it was handed, not what the run started on',
+          'ref: ${{ inputs.ref || github.ref }}' in release)
+    check('the tag sits on the commit that was built',
+          '--target "$GITHUB_SHA"' not in release
+          and '--target "$(git rev-parse HEAD)"' in release)

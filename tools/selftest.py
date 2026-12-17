@@ -80,7 +80,8 @@ from checks.battles import (check_battles_go_to_the_account_that_played_them,
                             check_announced_battles, check_battle_answer, check_battle_blame, check_battle_claims, check_battle_lives, check_battle_tanks,
                             check_battle_queue, check_battle_reporter, check_battle_squads,
                             check_battle_setting, check_battles)
-from checks.releasing import (check_a_version_cannot_reach_the_hub_without_notes,
+from checks.releasing import (check_a_client_release_goes_out_on_its_own,
+                             check_a_version_cannot_reach_the_hub_without_notes,
                              check_every_page_gets_its_own_download,
                              check_the_page_changelog_is_written_and_read_back,
                              check_the_publisher_and_the_release_agree_on_where_zips_live,
@@ -276,6 +277,7 @@ def main():
         check_every_page_gets_its_own_download()
         check_the_publisher_and_the_release_agree_on_where_zips_live()
         check_the_release_attaches_the_page_zips()
+        check_a_client_release_goes_out_on_its_own()
         check_battle_count()
         check_winrate_label()
         check_badge_glyphs()

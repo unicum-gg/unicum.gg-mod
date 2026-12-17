@@ -117,6 +117,15 @@ it and publishes the GitHub release, then hands it to the wgmods publisher
 (`apps/wgmods` in unicum-gg/unicum.gg), which uploads it to the hub. No game
 install and no command are involved.
 
+**A new game client releases itself.** The client is checked every hour, and
+when it is the only reason to release there is no pull request to merge: the
+version is a patch bump, the changelog is one generated line, and all that
+changes is the `mods/<version>` the package targets and the client files it is
+built on. It goes straight to main and out, because until a package built for
+the new folder is approved the game loads no mod at all, and the hub's review
+is already a day of that. A release that carries a commit keeps its pull
+request and its merge: somebody has to have read what players are given.
+
 By hand, from an installed client, which is the fallback:
 
 ```

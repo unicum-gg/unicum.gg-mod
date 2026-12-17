@@ -7,11 +7,24 @@ name: release-pr
 # Two things open or refresh it:
 #
 #   * a push to main, whose commits are what the release is made of;
-#   * the live client moving, checked every six hours, which is what replaced
-#     the issue client.yml used to open. "Moving" is the client's FILES and
+#   * the live client moving, checked every hour, which is what replaced the
+#     issue client.yml used to open. "Moving" is the client's FILES and
 #     not only its mods folder: Wargaming republished the vehicle markers app
 #     around 2026-10-29 under the same mods/2.4.1.1, and the package ships that
 #     file in place of the client's own (see tools/release_pr.py).
+#
+# WITH ONE EXCEPTION, and it is the whole point of the hourly check: when the
+# client is the ONLY reason (`auto=yes`, no commit announced), there is no pull
+# request at all. Nothing in such a release was written by anybody: the version
+# is a patch bump, the changelog is one generated line, and all that changes is
+# the mods/<version> the package targets and the client files it is built on.
+# So it goes straight to main and the release job below publishes it in the
+# same run. A client patch leaves every player's mods unloaded until a package
+# built for the new folder is approved, and waiting six hours for a human to
+# press Merge was the longest part of that.
+#
+# With a commit waiting, the pull request stays and so does the merge: a client
+# release carries those commits to players, and somebody has to have read them.
 #
 # The branch is regenerated from main every time, so an edit made to the
 # changelog on the pull request lasts until the next commit lands on main. Edit
@@ -25,7 +38,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "15 */6 * * *"
+    - cron: "15 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -34,7 +47,11 @@ permissions:
 
 concurrency:
   group: release-pr
-  cancel-in-progress: true
+  # NOT cancelled in progress any more: this run can now tag a release and hand
+  # it to the hub, and a push arriving mid-publish would have killed it between
+  # the tag and the upload. A proposal that queues behind another costs two
+  # minutes; a half-published release costs a manual re-run.
+  cancel-in-progress: false
 
 env:
   BRANCH: release/next
@@ -44,6 +61,9 @@ jobs:
     if: github.repository == 'unicum-gg/unicum.gg-mod'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      auto: ${{ steps.decide.outputs.auto }}
+      version: ${{ steps.decide.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -86,8 +106,38 @@ jobs:
         if: steps.pending.outputs.pending != 'yes'
         run: python3 -B tools/release_pr.py --client build/client-files --published build/published/client.json
 
+      # The client moved and nothing else did, so there is nothing to read and
+      # nobody to read it: the changelog this wrote is one generated line. It
+      # lands on main and the release job takes it from there, in this run.
+      - name: Release the rebuild on the spot
+        if: steps.decide.outputs.auto == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.decide.outputs.version }}
+          MODS: ${{ steps.decide.outputs.mods }}
+          BUILD: ${{ steps.decide.outputs.build }}
+        run: |
+          set -eu
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CHANGELOG.md
+          git commit -q -m "🔖 release $VERSION"
+          # Pushed, never rebased: a commit that landed on main during this run
+          # changes what the release should contain, and the next pass is what
+          # decides that. Failing here leaves nothing behind but this run.
+          git push -q origin HEAD:main
+          echo "$VERSION is on main, built for mods/$MODS (client build $BUILD)"
+          # The pull request has nothing left to propose. Closed rather than
+          # left open: its branch still carries this version, and the next pass
+          # would read it as a release waiting to be merged.
+          number=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // ""')
+          if [ -n "$number" ]; then
+            gh pr close "$number" --delete-branch \
+              --comment "Released straight to main: the client moved and no commit was waiting."
+          fi
+
       - name: Open or refresh the pull request
-        if: steps.decide.outputs.due == 'yes'
+        if: steps.decide.outputs.due == 'yes' && steps.decide.outputs.auto != 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.decide.outputs.version }}
@@ -150,3 +200,20 @@ jobs:
           if [ -n "$number" ]; then
             gh pr close "$number" --delete-branch --comment "Nothing left to release."
           fi
+
+  # The release the step above just pushed to main. A job and not a step
+  # because a workflow is called with `uses`, and this is the one way the
+  # release runs without an event: see release.yml's own header for why an
+  # event would be ignored. `ref: main` because the run started before that
+  # commit existed. If it fails, main carries a version with no tag, which the
+  # next pass reports as pending and leaves alone: re-run release.yml to
+  # finish it, exactly as after a merged pull request.
+  release:
+    needs: propose
+    if: needs.propose.outputs.auto == 'yes'
+    uses: ./.github/workflows/release.yml
+    permissions:
+      contents: write
+    secrets: inherit
+    with:
+      ref: main

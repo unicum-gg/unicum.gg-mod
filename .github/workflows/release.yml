@@ -20,11 +20,25 @@ name: release
 # A re-run or a manual run still hands a tagged version to the wgmods publisher,
 # which leaves alone what the hub already holds. A plain push does not, or a
 # later edit of the changelog could send back a version withdrawn from the hub.
+#
+# release-pr.yml calls this directly for a release due to the client alone.
+# It cannot reach it through a push: the release commit is authored by
+# github-actions[bot], and GitHub triggers no workflow on an event its own
+# token produced (measured 2026-12-02, which is why merging the release pull
+# request has always needed `gh workflow run release` afterwards). Called as a
+# workflow it is the same run, so there is no event to be ignored and no
+# personal token to keep anywhere.
 on:
   push:
     branches: [main]
     paths: [CHANGELOG.md]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: What to release; the run's own ref by default.
+        type: string
+        required: false
 
 permissions:
   contents: write
@@ -42,6 +56,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          # The caller pushes the release commit to main and then calls this in
+          # the same run, where github.ref still names what the run STARTED on.
+          # Without this the release would be cut from a tree whose changelog
+          # has no release section, and the version read below would be the one
+          # already tagged.
+          ref: ${{ inputs.ref || github.ref }}
 
       - name: The version to release
         id: version
@@ -139,11 +159,14 @@ jobs:
           # upload. Test the first entry instead and stop before the tag.
           [ -e "${pages[0]}" ] || { echo "no per-page zip for $VERSION" >&2; exit 1; }
           echo "attaching the pack and ${#pages[@]} page zips"
+          # HEAD and not $GITHUB_SHA: called from release-pr.yml the run started
+          # before the release commit existed, and the tag has to sit on what
+          # was actually built.
           gh release create "v$VERSION" \
             "dist/unicum.gg_${VERSION}_wot_"*.zip \
             "${pages[@]}" \
             dist/client.json \
-            --target "$GITHUB_SHA" --title "$VERSION" --notes-file build-notes.md
+            --target "$(git rev-parse HEAD)" --title "$VERSION" --notes-file build-notes.md
 
       # The hub has no API key, so the upload is done by a service that keeps a
       # logged-in browser (apps/wgmods in unicum-gg/unicum.gg). It reads the

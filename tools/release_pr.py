@@ -27,7 +27,10 @@ client.json; a release published before those existed has none, which reads as
 
 It writes CHANGELOG.md, replacing an unreleased section at the top rather than
 stacking a second one (a regenerated pull request, or a merge whose release
-failed), and appends `version=` and `due=` to $GITHUB_OUTPUT when it is set.
+failed), and appends `version=`, `due=`, `moved=`, `told=` and `auto=` to
+$GITHUB_OUTPUT when it is set. `auto=yes` means the second reason above is the
+ONLY one: the client moved and no commit is announced, so there is nothing for
+anybody to read and the workflow releases it without a pull request.
 Python 3, never shipped inside the mod.
 """
 import argparse
@@ -98,8 +101,9 @@ def main():
     # an unfinished mod. The notes carry the same count, in a comment nobody
     # reads before the run that wrote it.
     held = sum(1 for kind, _ in commits if kind == DEVELOPMENT)
+    told = sum(1 for kind, _ in commits if kind in TOLD)
 
-    due = any(kind in TOLD for kind, _ in commits) or moved
+    due = told > 0 or moved
     version = None
     if due:
         # A client that moved with nothing committed is still a release: the
@@ -125,6 +129,13 @@ def main():
             out.write('mods=%s\n' % live['mods'])
             out.write('build=%s\n' % live['versionName'])
             out.write('moved=%s\n' % ('yes' if moved else 'no'))
+            out.write('told=%d\n' % told)
+            # A release nobody has to read before it goes out: the client moved
+            # and not one commit is announced, so the only thing that changes
+            # is the mods/<version> the package targets and the client files it
+            # is built on. release-pr.yml sends that one straight to main and
+            # releases it in the same run, with no pull request in between.
+            out.write('auto=%s\n' % ('yes' if due and moved and not told else 'no'))
 
 
 if __name__ == '__main__':
