@@ -155,16 +155,27 @@ class TeamNames(object):
         the order   the client re-sorts the teams, and the view is given the
                     order alongside the markers.
         `_wg_mode`  looked up once per battle and read by `_marker`.
+        `waiting`   how many players are still worth asking the site about.
+                    `_marker` is what sends those requests, and the early
+                    return skips it, so without this term a request that
+                    failed would never go out again: `needs_fetch` goes back
+                    to True when its retry deadline passes, and nothing else
+                    here moves when it does. The per-vehicle records Alt asks
+                    for are not counted, being two dictionary reads each and
+                    only ever wanted while Alt is down; releasing the key and
+                    holding it again changes `held` and sends them.
 
         What is deliberately NOT here is anything derived from the markup,
         which is exactly what this exists to avoid computing.
         """
-        roster = []
+        roster, waiting = [], 0
         for vInfo in arena.getVehiclesInfoIterator():
-            roster.append((vInfo.vehicleID, vInfo.team,
-                           getattr(vInfo.player, 'accountDBID', None),
+            account = getattr(vInfo.player, 'accountDBID', None)
+            roster.append((vInfo.vehicleID, vInfo.team, account,
                            tank_of(vInfo), vInfo.isObserver()))
-        return (id(view), self._lookup.revision, held, tuple(roster),
+            if account and self._lookup.needs_fetch(PLAYERS, account):
+                waiting += 1
+        return (id(view), self._lookup.revision, held, tuple(roster), waiting,
                 tuple(self._order.get('leftItemsIDs') or ()),
                 tuple(self._order.get('rightItemsIDs') or ()),
                 len(self._received), self._wg_mode)
