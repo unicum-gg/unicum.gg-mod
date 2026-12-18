@@ -178,6 +178,26 @@ def check_a_link_out_cannot_be_opened_twice_over(bigworld):
           len(bigworld.opened) == 1
           and outside.open_link(bigworld.opened[0]) is False)
 
+    # A launch the client refuses opened nothing, so the next click is not a
+    # duplicate of anything and must not be made to wait for it. The wait is
+    # there to coalesce tabs; with no tab there is nothing to coalesce.
+    outside.forget()
+    del bigworld.opened[:]
+
+    def refuse(url):
+        raise RuntimeError('no browser on this machine')
+
+    opener = bigworld.wg_openWebBrowser
+    try:
+        bigworld.wg_openWebBrowser = refuse
+        check('an opening the client refuses answers no',
+              outside.open_link(discord, now=200.0) is False)
+    finally:
+        bigworld.wg_openWebBrowser = opener
+    check('and does not cost the player their next click',
+          outside.open_link(discord, now=200.1) is True
+          and bigworld.opened == [discord])
+
     # The incident itself. 190 asks over twenty minutes, which a plain
     # one-per-ten-seconds limit would have answered with 120 tabs: every
     # tenth second earns one when the asking never stops. The wait restarts

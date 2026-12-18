@@ -16,15 +16,20 @@ minutes, until the player uninstalled the mod (Uriel-panik-id's game.log,
 `in_game.host`; this is the floor under it, because the cost of that class of
 bug has to be one tab, not a browser the player has to kill.
 
-THE CLOCK RESTARTS ON EVERY ASK, NOT ON EVERY OPENING, and that is the whole
-of it rather than an implementation detail. A plain one-per-ten-seconds limit
-would have turned those 190 tabs into 120, which is not a floor: the clicks
-arrived several a second for twenty minutes and every tenth second would have
-earned one. Restarting the clock on the ask means a destination opens only
-after ten seconds of nobody asking for it -- so something asking in a loop
-opens exactly one tab, ever, and a player who really did mean to press
+AN ANSWERED ASK RESTARTS THE CLOCK, NOT JUST AN OPENING, and that is the
+whole of it rather than an implementation detail. A plain one-per-ten-seconds
+limit would have turned those 190 tabs into 120, which is not a floor: the
+clicks arrived several a second for twenty minutes and every tenth second
+would have earned one. Counting the refusals too means a destination opens
+only after ten seconds of nobody asking for it -- so something asking in a
+loop opens exactly one tab, ever, and a player who really did mean to press
 Discord again gets it as soon as they have stopped pressing. The first click
 is never the one refused.
+
+An ask that could not reach the browser AT ALL is the exception, and has to
+be: nothing opened, so there is nothing for the next click to be a duplicate
+of, and making the player wait ten seconds for a tab that never existed would
+be the guard charging them for its own failure.
 
 The two callers share the count, keyed on the address with its credentials
 stripped. That is what makes them one event: the very first click of the
@@ -68,12 +73,13 @@ def open_link(url, now=None):
     when = time.time() if now is None else now
     key = _without_token(url)
     last = _LAST.get(key)
-    # Before the refusal, and whatever comes of it: asking is what restarts
-    # the wait, so a caller in a loop keeps talking itself out of its turn.
     if len(_LAST) >= _CROWDED:
         _prune(when)
-    _LAST[key] = when
     if last is not None and 0.0 <= when - last < QUIET:
+        # Written down even though nothing opened: a caller in a loop has to
+        # keep talking itself out of its turn, or every tenth second earns a
+        # tab for as long as the loop runs.
+        _LAST[key] = when
         _logger.warning('linking: %s was asked for %.1fs ago, so it is not '
                         'opened again yet', key, when - last)
         return False
@@ -81,8 +87,11 @@ def open_link(url, now=None):
         import BigWorld
         BigWorld.wg_openWebBrowser(url)
     except Exception:
+        # Deliberately NOT written down. No tab exists, so the next click is
+        # not a duplicate of anything and must not be made to wait.
         _logger.exception('linking: %s could not be opened outside the game', key)
         return False
+    _LAST[key] = when
     _logger.info('linking: opening a link outside the game')
     return True
 
