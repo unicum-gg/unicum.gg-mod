@@ -49,6 +49,10 @@ class SettingsTab(object):
         # The page as last described, and when. See `_cached_page`.
         self._page_cache = None
         self._page_at = 0.0
+        # The room choices the cached page was drawn from. A reply names a
+        # choice by its position in that list, so it has to be read against
+        # the same one: see `_take`.
+        self._page_choices = None
 
     def install(self):
         self._session.repeat(_TICK_SECONDS, self._tick)
@@ -154,6 +158,7 @@ class SettingsTab(object):
             return None
 
     def _page(self):
+        self._page_choices = self._room_choices()
         link = self._link
         linked = bool(link is not None and link.secret)
         channel = self._chat.channel if self._chat is not None else u''
@@ -165,7 +170,7 @@ class SettingsTab(object):
             battles_hidden=link.battles_hidden if linked else None,
             uploads=self._settings.uploads() if linked else None,
             drawing=self._previewing(), installed=self._installed(),
-            room_orders=self._room_orders(), room_choices=self._room_choices())
+            room_orders=self._room_orders(), room_choices=self._page_choices)
 
     def _tick(self):
         try:
@@ -215,7 +220,16 @@ class SettingsTab(object):
             # so too, but the order the two lines arrive in is not worth
             # relying on.
             self._peek = {}
-            codec.apply_window(raw, self._settings, self._link, self._room_choices())
+            # The list the page was drawn from, not today's. A reply names
+            # a choice by its position, and that list can lose an entry with
+            # no setting moving: stopping the statistics mod takes "By score"
+            # out of the detachment order. Read against a shorter list, a
+            # click on the entry the player actually saw saves the one that
+            # moved up into its place.
+            codec.apply_window(raw, self._settings, self._link,
+                               self._page_choices
+                               if self._page_choices is not None
+                               else self._room_choices())
         # Each button once, however many times the message names it.
         for var in dict.fromkeys(buttons):
             window.handle_button(var, self._settings, 'settings-tab')
