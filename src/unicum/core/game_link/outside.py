@@ -53,6 +53,15 @@ _logger = logging.getLogger('unicum.core.game_link.outside')
 #: somebody who waited and pressed again is not told no.
 QUIET = 10.0
 
+#: And measured on a clock that only goes FORWARD, which `time.time` is not:
+#: Windows steps it when it syncs, and a step backwards would hand the loop
+#: this guard exists to stop another tab. `time.monotonic` does not exist on
+#: the client's Python 2.7, so what is left is `time.clock`, which on Windows
+#: is the performance counter -- wall seconds since its first call -- and the
+#: client is Windows only. Elsewhere it is CPU time, monotonic as well, and
+#: only ever read here as a difference.
+_CLOCK = getattr(time, 'monotonic', None) or time.clock
+
 #: When each destination was last ASKED for: {address: when}.
 _LAST = {}
 
@@ -70,7 +79,7 @@ def open_link(url, now=None):
     """
     if not url:
         return False
-    when = time.time() if now is None else now
+    when = _CLOCK() if now is None else now
     key = _without_token(url)
     last = _LAST.get(key)
     if len(_LAST) >= _CROWDED:

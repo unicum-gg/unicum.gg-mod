@@ -178,6 +178,13 @@ def check_a_link_out_cannot_be_opened_twice_over(bigworld):
           len(bigworld.opened) == 1
           and outside.open_link(bigworld.opened[0]) is False)
 
+    # Not the wall clock. Windows steps `time.time` when it syncs, and a step
+    # backwards makes the quiet interval read as negative, which lets the ask
+    # through -- one more tab for the loop this guard is here to stop.
+    import time as wall
+    check('the quiet interval is not measured on the wall clock',
+          outside._CLOCK is not wall.time)
+
     # A launch the client refuses opened nothing, so the next click is not a
     # duplicate of anything and must not be made to wait for it. The wait is
     # there to coalesce tabs; with no tab there is nothing to coalesce.
