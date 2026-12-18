@@ -25,6 +25,13 @@ _logger = logging.getLogger('unicum.core.replays.uploader')
 #: the garage is already the busiest moment in the client.
 _START_DELAY = 40.0
 
+# What the garage waits instead when the last pass was skipped for a battle.
+# The file of battle N-1 keeps its name until battle N ends, so a skipped
+# pass only loses it if the player starts another battle before the garage
+# comes back round -- forty seconds is long enough for somebody clicking
+# straight through, five is not.
+_CATCH_UP_DELAY = 5.0
+
 # How long after the battle is confirmed before its file is looked for.
 #
 # Not `_START_DELAY`. That one is forty seconds because the garage is the
@@ -55,6 +62,10 @@ def _in_battle():
 
 
 class Uploader(Sending, Deciding):
+
+    # Whether the last collection pass gave way to a battle; see _on_garage.
+    _skipped = False
+
     """Collects the file of each battle at the garage, and sends it."""
 
     #: Answers that mean this battle will never be wanted. The copy goes.
@@ -248,7 +259,8 @@ class Uploader(Sending, Deciding):
 
     def _on_garage(self, *args):
         try:
-            self._session.callback(_START_DELAY, self._collect)
+            self._session.callback(
+                _CATCH_UP_DELAY if self._skipped else _START_DELAY, self._collect)
         except Exception:
             _logger.exception('could not schedule the replay collection')
 
@@ -267,7 +279,9 @@ class Uploader(Sending, Deciding):
         and `_on_garage` brings us back the moment the garage appears.
         """
         if _in_battle():
+            self._skipped = True
             return
+        self._skipped = False
         if not self._sends():
             self._wanted = {}
             save_wanted(self._wanted)
