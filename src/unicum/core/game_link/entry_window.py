@@ -96,7 +96,6 @@ class EntryWindow(object):
             'webBox': web_box(screen()),
         })
 
-
     # --- the browser, drawn here rather than in a window of the client's ----
 
     def draw_browser(self, browser_id):
@@ -146,7 +145,7 @@ class EntryWindow(object):
             _logger.debug('the browser would not take the focus', exc_info=True)
 
     def finished(self, name):
-        """The account is linked: show the last screen, here, like the first.
+        """The account is linked: show the last screen, here, like the first. True if drawn.
 
         The site has a page for this (`/connect/done`) and it is what every
         browser but this one sees. Inside the window it would arrive wearing
@@ -156,7 +155,7 @@ class EntryWindow(object):
         """
         model = self._model
         if model is None:
-            return
+            return False
         # Nothing of the browser is on screen from here, so the pointer item
         # must stop handing it the focus (`_on_item`): the first click on this
         # screen used to reach the page underneath as well and open two tabs.
@@ -166,8 +165,9 @@ class EntryWindow(object):
             model._setString(_BROWSER, '')
         except Exception:
             _logger.exception('the link window would not show the last screen')
-            return
+            return False
         _logger.info('the link window is showing the last screen')
+        return True
 
     def failed(self, state='error', name=''):
         """An ending that is not a link, said here rather than on a page.
@@ -179,8 +179,7 @@ class EntryWindow(object):
         `state` is the site's own word for what happened -- `error`,
         `wrong-account`, `taken` -- and the page says it in the site's own
         sentence. A success is NOT one of these: it is never taken from an
-        address, only from the site answering that the account is really
-        linked.
+        address, only from the site answering that the account really linked.
         """
         model = self._model
         if model is None:
@@ -309,19 +308,22 @@ def ask(link, done=None, twitch=False):
         The window is the container for the whole trip, so the last screen
         is its job and not the caller's. It was the caller's: the automatic
         offer drew it (`insist._done`) and the account card's Connect did
-        not (`labels.linked_notice` only pushes a garage notice), so a
-        player who linked from the card was left looking at the site's own
-        `/connect/done` page inside our window, under our header, with its
-        own header and its own Back to the garage. Measured in the client on
-        2026-12-09, from the screenshot of someone who had just done it.
+        not, so a player who linked from the card was left looking at the
+        site's own `/connect/done` inside our window, under our header, with
+        its own header and Back to the garage (client shot, 2026-12-09).
         """
+        drawn = True
         try:
             if name:
-                window.finished(name)
+                drawn = window.finished(name)
         except Exception:
             _logger.exception('the last screen would not be drawn')
+            drawn = False
         if done is not None:
             done(name, twitch_state)
+        # False, and the browser underneath stays: it is showing the site's
+        # own ending, it is visible, and it is the only one left.
+        return drawn
 
     def go():
         from unicum.core.game_link import in_game

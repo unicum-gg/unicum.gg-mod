@@ -103,6 +103,26 @@ def check_a_finished_link_leaves_no_browser_behind():
         check('and the attempt is left holding no window at all',
               trip._window is None and link.ended == 1)
 
+        # AND THE ONE HOSTED LINKING THAT KEEPS ITS BROWSER: the one whose
+        # ending our own page could not draw. The page underneath is still
+        # the site's own `/connect/done`, still visible -- nothing cleared
+        # the browser out of the model -- and the only thing a player whose
+        # account IS linked has left to read. Taking it away would put them
+        # back on the screen that offers to link it. Only an explicit False
+        # counts: `insist._done` and the account card answer None.
+        del drawn[:]
+        in_game.host(draw, (800, 600))
+        window = in_game.open_window('https://unicum.gg/connect/go',
+                                     home='https://unicum.gg',
+                                     arrived=lambda: None)
+        trip = attempt_module.Attempt(_Link(), 'secret',
+                                      lambda name, twitch: False)
+        trip._window = window
+        trip._finish('Uriel', None)
+        check('a window that could not draw its ending keeps the browser',
+              trip._window is window
+              and controller.deleted[deleted:] == [1, 2])
+
         # AND THE ONE PATH THAT KEEPS ITS BROWSER. With no page of ours to
         # draw it, the client opens its own window on `/connect/done`, and
         # that page IS the ending: taking it away would leave the player

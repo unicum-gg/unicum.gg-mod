@@ -168,12 +168,21 @@ class Attempt(object):
             self._shut()
         self._link._ended()
         _logger.info('linking: done (%s, Twitch %s)', name, twitch)
+        shown = None
         try:
             if self._done:
-                self._done(name, twitch)
+                shown = self._done(name, twitch)
         finally:
-            if name is not None and hosted:
+            if name is not None and hosted and shown is not False:
                 # The last screen is up, so whatever the browser was showing
                 # is behind it. `finally` because a listener that raises is
                 # not a reason to leave a browser in somebody's garage.
+                #
+                # `shown is False` is the one case that keeps it: the window
+                # said it could not draw the ending, so the page underneath
+                # is still the site's own `/connect/done` and still visible,
+                # and taking it away would leave a player whose account IS
+                # linked looking at the screen that offers to link it. Only
+                # an explicit False counts -- every other caller of `done`
+                # answers None, and means nothing by it.
                 self._shut()
