@@ -155,25 +155,34 @@ class TeamNames(object):
         the order   the client re-sorts the teams, and the view is given the
                     order alongside the markers.
         `_wg_mode`  looked up once per battle and read by `_marker`.
-        `waiting`   how many players are still worth asking the site about.
-                    `_marker` is what sends those requests, and the early
-                    return skips it, so without this term a request that
-                    failed would never go out again: `needs_fetch` goes back
-                    to True when its retry deadline passes, and nothing else
-                    here moves when it does. The per-vehicle records Alt asks
-                    for are not counted, being two dictionary reads each and
-                    only ever wanted while Alt is down; releasing the key and
-                    holding it again changes `held` and sends them.
+        `waiting`   how much this battle is still worth asking the site
+                    about, players and per-vehicle records alike. `_marker`
+                    is what sends those requests and the early return skips
+                    it, so without this term a request that failed would
+                    never go out again: `needs_fetch` and `needs_vehicle` go
+                    back to True once their retry deadline passes, and
+                    nothing else here moves when they do. A battle whose
+                    lookups failed would have kept blank figures to the end
+                    of it, the site recovering changing nothing.
 
         What is deliberately NOT here is anything derived from the markup,
         which is exactly what this exists to avoid computing.
         """
         roster, waiting = [], 0
+        # None unless this battle has per-vehicle records at all, in which
+        # case it is held for the battle and costs nothing to ask for.
+        mode = (self._tank_mode()
+                if self._settings.wants_vehicle('battle') else None)
         for vInfo in arena.getVehiclesInfoIterator():
             account = getattr(vInfo.player, 'accountDBID', None)
-            roster.append((vInfo.vehicleID, vInfo.team, account,
-                           tank_of(vInfo), vInfo.isObserver()))
-            if account and self._lookup.needs_fetch(PLAYERS, account):
+            tank = tank_of(vInfo)
+            roster.append((vInfo.vehicleID, vInfo.team, account, tank,
+                           vInfo.isObserver()))
+            if not account:
+                continue
+            if self._lookup.needs_fetch(PLAYERS, account):
+                waiting += 1
+            if mode is not None and tank and self._lookup.needs_vehicle(account, tank, mode):
                 waiting += 1
         return (id(view), self._lookup.revision, held, tuple(roster), waiting,
                 tuple(self._order.get('leftItemsIDs') or ()),
