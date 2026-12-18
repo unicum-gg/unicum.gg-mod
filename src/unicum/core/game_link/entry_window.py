@@ -112,6 +112,7 @@ class EntryWindow(object):
         if model is None:
             return
         browser_id = int(browser_id or 0)
+        was_showing = self._showing
         if not browser_id:
             self._showing = 0
         try:
@@ -121,10 +122,12 @@ class EntryWindow(object):
             return
         if not browser_id:
             # The browser is gone and the account is not linked, or the link
-            # would have closed this window. So the player is back in front
-            # of the screen they started on, which is the one place in this
-            # flow that always has a way forward.
-            _logger.info('the link window is back to its first screen')
+            # would have closed this window. So the player is back in front of
+            # the screen they started on, the one place in this flow that
+            # always has a way forward -- unless an ending is already drawn,
+            # and then the browser is going BECAUSE of it.
+            if was_showing:
+                _logger.info('the link window is back to its first screen')
             return
         _logger.info('the link window is drawing browser %r', browser_id)
         self._showing = browser_id
@@ -154,6 +157,10 @@ class EntryWindow(object):
         model = self._model
         if model is None:
             return
+        # Nothing of the browser is on screen from here, so the pointer item
+        # must stop handing it the focus (`_on_item`): the first click on this
+        # screen used to reach the page underneath as well and open two tabs.
+        self._showing = 0
         try:
             model._setString(_DONE, json.dumps({'ok': True, 'name': name or ''}))
             model._setString(_BROWSER, '')
@@ -178,6 +185,7 @@ class EntryWindow(object):
         model = self._model
         if model is None:
             return
+        self._showing = 0
         attempt = getattr(self._link, '_attempt', None)
         if attempt is not None:
             # Ends the attempt rather than leaving it polling for ten minutes
@@ -197,18 +205,14 @@ class EntryWindow(object):
         """Open one of the last screen's two links in the player's browser.
 
         Through `/connect/out` rather than at the destination: the site owns
-        where those go, this only has to say which one was pressed. Same
-        prefix the in-game browser's filter watches for, so the two agree.
+        where those go, this only has to say which one was pressed. The
+        address is built in `outside`, which is also where the in-game
+        browser's filter sends the very same one, so the two agree and a
+        click that reaches both of them counts once.
         """
-        try:
-            import BigWorld
-            from unicum.core import config
-            from unicum.core.game_link.in_game import OUT_PATH
-            BigWorld.wg_openWebBrowser('%s%s?to=%s' % (
-                config.API_BASE.rstrip('/'), OUT_PATH, where))
+        from unicum.core.game_link import outside
+        if outside.open_destination(where):
             _logger.info('the last screen opened %s outside the game', where)
-        except Exception:
-            _logger.exception('the last screen could not open %s', where)
 
     def _on_item(self, args):
         item = args.get('item')

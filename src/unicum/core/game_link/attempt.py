@@ -145,18 +145,35 @@ class Attempt(object):
         # under the player as they start reading would be worse than
         # never showing it.
         #
-        # Which screen depends on who drew the window. Hosted in the mod's
-        # own (`entry_window`), it is the mod's last screen and its "Back to
-        # the garage". On the fallback path the client's modal browser shows
-        # `/connect/done`, and its own close cross is NOT there -- `no_exit`
-        # takes it off -- so that page's own button is the only way out.
+        # Which screen depends on who drew the window, and so does what
+        # happens to the BROWSER. On the fallback path the client's modal
+        # browser shows `/connect/done` and that page IS the ending -- its
+        # close cross is NOT there, `no_exit` takes it off, so the page's own
+        # button is the only way out -- and the browser stays for it. Hosted
+        # in the mod's own window (`entry_window`), the ending is the mod's
+        # last screen, drawn over the browser, which then has nothing left to
+        # show and goes.
+        #
+        # It used to stay on both paths. Invisible behind the last screen,
+        # still holding the navigation filter and still holding the mouse, it
+        # took every click in the garage through to the `/connect/done` page's
+        # own Discord link: 190 tabs in 20 minutes, until the player
+        # uninstalled the mod (Uriel-panik-id's game.log, 2026-12-17).
         #
         # Anything else ends on a page that says what went wrong and
         # nothing more, or on nothing at all when the attempt simply ran
-        # out of time, and those are taken away.
+        # out of time, and those are taken away before the ending is drawn.
+        hosted = self._window is not None and self._window.hosted()
         if name is None:
             self._shut()
         self._link._ended()
         _logger.info('linking: done (%s, Twitch %s)', name, twitch)
-        if self._done:
-            self._done(name, twitch)
+        try:
+            if self._done:
+                self._done(name, twitch)
+        finally:
+            if name is not None and hosted:
+                # The last screen is up, so whatever the browser was showing
+                # is behind it. `finally` because a listener that raises is
+                # not a reason to leave a browser in somebody's garage.
+                self._shut()
