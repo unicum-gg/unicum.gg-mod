@@ -92,6 +92,9 @@ class BattleFlags(Drawing):
             self._session.patch(BattleStatisticsDataController, name, self._wrap_order)
         self._session.repeat(_PUBLISH_SECONDS, self._publish)
         self._settings.on_change(self._settings_moved)
+        # Same invalidation, different cause: a rating drawn before its scale
+        # landed is drawn in no colour, and the signature cannot see that.
+        self._badges.on_scales_change(self._settings_moved)
         _logger.info('installed on VehicleInfoComponent.addVehicleInfo, api=%s',
                      config.API_BASE)
 

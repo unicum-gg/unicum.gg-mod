@@ -72,6 +72,8 @@ class NameMarkers(object):
         self._managers = weakref.WeakSet()
         # vehicle id -> (team, account id), see _about.
         self._vehicles = {}
+        # Set when a setting moves, cleared by the pass that acts on it.
+        self._stale = False
 
     def install(self):
         self._session.patch(MarkersManager, 'createExternalComponent', self._wrap_component)
@@ -80,12 +82,25 @@ class NameMarkers(object):
         self._session.repeat(_SYNC_SECONDS, self._sync)
         if self._flags.alt is not None:
             self._flags.alt.on_change(self._sync)
+        self._flags._settings.on_change(self._settings_moved)
+        self._flags._badges.on_scales_change(self._settings_moved)
         try:
             for manager in _running_managers():
                 self._managers.add(manager)
         except Exception:
             _logger.exception('could not find the running battle markers')
         _logger.info('installed')
+
+    def _settings_moved(self):
+        """Draw every marker again on the next pass.
+
+        What a marker shows is read from the settings -- whether flags are
+        drawn at all, how many, which rating -- and none of that is visible
+        to the comparison in `_sync`, which asks whether the site's answer
+        and the marker's visibility have changed. Turning flags off mid
+        battle left them on screen until something else moved.
+        """
+        self._stale = True
 
     def _wrap_component(self, original):
 
@@ -137,11 +152,16 @@ class NameMarkers(object):
 
     def _sync(self):
         try:
-            for manager in list(self._managers):
-                if manager.canvas is not None:
-                    self._draw(manager)
+            drawn = [self._draw(manager) for manager in list(self._managers)
+                     if manager.canvas is not None]
         except Exception:
             _logger.exception('could not draw by the names above vehicles')
+            return
+        # Only once every manager has actually redrawn. Cleared inside `_draw`
+        # it would be spent by the first of them, and cleared for a manager
+        # that returned early it would be spent on markers nobody redrew.
+        if drawn and all(drawn):
+            self._stale = False
 
     def _draw(self, manager):
         """What each marker should say, sent only where that changed.
@@ -162,7 +182,7 @@ class NameMarkers(object):
         ours = _ids(manager)
         plugin = manager.getPlugin('vehicles')
         if not ours or plugin is None:
-            return
+            return False
         self._reload_view_if_changed(manager, ours)
         from unicum.statistics.battle.drawing import _arena
         arena = _arena()
@@ -184,12 +204,14 @@ class NameMarkers(object):
             # one that replaces it is a different object. An entry has no
             # equality of its own, so `==` would be this same comparison
             # written less plainly.
-            if drawn is not None and drawn[0] is entry and drawn[1] == shown:
+            if (not self._stale and drawn is not None
+                    and drawn[0] is entry and drawn[1] == shown):
                 continue
             data = (self._text(entry), _TEXT_COLOR, self._images(entry))
             if drawn is None or drawn[2] != data:
                 manager.invokeMarker(marker_id, 'setUnicumData', *data)
             sent[marker_id] = (entry, shown, data)
+        return True
 
     def _about(self, arena, vehicle_id):
         """(team, account id) for a vehicle, asked of the arena once.
