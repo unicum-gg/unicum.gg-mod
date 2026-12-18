@@ -608,9 +608,42 @@ package unicum
          return total + (count > 1 ? (count - 1) * BADGE_GAP : 0);
       }
 
+      // Whether this node and every ancestor of it is shown.
+      //
+      // `drawList` knows each row's visibility and hands it to `placeTeam`,
+      // which skips what is hidden. `drawIcons` had nothing of the sort and
+      // passed null, meaning "every one of them shows" -- true of the
+      // loading screen while it is up, and false for the whole battle after
+      // it goes away, which is the part that was never checked.
+      private static function shownThrough(node:DisplayObject) : Boolean
+      {
+         for(var at:DisplayObject = node; at != null; at = at.parent)
+         {
+            if(!at.visible)
+            {
+               return false;
+            }
+         }
+         return true;
+      }
+
       private function drawIcons(icons:Object, ids:Array, ally:Boolean) : void
       {
          var count:int = icons != null ? int(icons.length) : 0;
+         // Nothing is placed into a screen nobody can see. Placing a team
+         // measures every neighbour of every row, thirty of them, and
+         // `RESTING_MS` has it done again four times a second however still
+         // the screen is: measured at 45 long frames every ten seconds in a
+         // battle whose loading screen went away a minute earlier, against 8
+         // for every other surface of this mod put together.
+         //
+         // Walking up to the stage is a handful of property reads, and it is
+         // done twice a frame, where what it skips is sixty measurements.
+         var first:DisplayObject = count > 0 ? icons[0] as DisplayObject : null;
+         if(first == null || first.stage == null || !shownThrough(first))
+         {
+            return;
+         }
          if(icons != null && this.settled(icons, this.readingOf(icons, count) + (ally ? 0.5 : 0)))
          {
             return;

@@ -59,6 +59,16 @@ class Session(object):
         # this one line is what makes the whole of it measurable. The name is
         # the client's own: a report saying `VehicleInfoComponent.addVehicleInfo`
         # points at the method, not at our wrapper around it.
+        #
+        # Which is also how to misread the table. A hook that delegates calls
+        # `original` from INSIDE the timed call, so its row is the client's
+        # work plus ours, not ours. Measured on a battle's first ten seconds:
+        # `MarkersManager.createExternalComponent` at 123 ms and
+        # `createMarker` at 64 ms over 35 calls are the client building its
+        # own markers -- out of our symbol and our SWF, so the cost is ours
+        # to answer for, but there is no Python of ours in those numbers to
+        # make faster. Rows named after one of our own classes have no such
+        # ambiguity; rows named after the client's do.
         # Only a plain callable. A `build` that hands back a staticmethod,
         # a classmethod or any other descriptor needs to stay one: wrapping
         # it in a function would change how the client binds it, which is a

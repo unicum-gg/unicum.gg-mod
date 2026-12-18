@@ -78,6 +78,9 @@ class Lookup(object):
         self._store = store if store is not None else config.RESOLVE_STORE
         self._dirty = False
         self._save_scheduled = False
+        # Bumped per absorbed answer and by nothing else, so a surface that
+        # redraws on a timer can ask whether there is anything new.
+        self.revision = 0
         self._load()
         session.on_close(self._save)
 
@@ -308,6 +311,7 @@ class Lookup(object):
             if isinstance(raw, dict):
                 self._cache[(PLAYERS, int(account_id))] = Entry.from_api(PLAYERS, raw, now)
         self._absorb_vehicles(batch, payload)
+        self.revision += 1
         self._dirty = True
         self._schedule_save()
 

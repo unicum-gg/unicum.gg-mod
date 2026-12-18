@@ -13,8 +13,9 @@ from __future__ import absolute_import
 import logging
 
 from unicum.core import badges, modes, views
-from unicum.statistics.battle.markup import icon_markers, markup_width, padded, row_width
-from unicum.statistics.battle.teams import TeamNames, tank_of
+from unicum.statistics.battle.markup import (ANON, UNKNOWN, WAITING, icon_markers,
+                                             markup_width, padded, row_width)
+from unicum.statistics.battle.teams import TeamNames, default_order, tank_of
 from unicum.core.api.entry import PLAYERS
 
 
@@ -46,39 +47,17 @@ _ORDERED = ('as_setVehiclesDataS', 'as_addVehiclesInfoS', 'as_updateVehiclesInfo
 _UNASKED = object()
 
 
+
 def _arena():
     """The battle's arena data provider, or None outside a battle."""
     from helpers import dependency
     from skeletons.gui.battle_session import IBattleSessionProvider
     return dependency.instance(IBattleSessionProvider).getArenaDP()
 
-def _default_order(arena):
-    """Each team's vehicle ids as the client sorts them for its screens.
-
-    What TeamsSortedIDsComposer sends: sorted by VehicleInfoSortKey, without
-    observers. Stands in until the client sends its own, which a mode may
-    sort its own way.
-    """
-    from gui.battle_control.arena_info import vos_collections
-
-    def ids(collection):
-        return [vehicle_id for vehicle_id in collection(sortKey=vos_collections.VehicleInfoSortKey).ids(arena)
-                if not arena.getVehicleInfo(vehicle_id).vehicleType.isObserver]
-
-    return {'leftItemsIDs': ids(vos_collections.AllyItemsCollection),
-            'rightItemsIDs': ids(vos_collections.EnemyItemsCollection)}
-
-
 class Drawing(TeamNames):
     """Putting ratings and flags on the battle surfaces."""
 
     def _publish(self):
-        # The view may have started drawing with no vehicle announced since,
-        # in which case `_mark` has had no chance to notice. This runs on a
-        # timer, so the rows marked before it was ready are taken back even
-        # when nothing else happens in the battle.
-        if views.html_team_names():
-            self._take_back()
         """Give the battle view the markers and the teams' order, when changed.
 
         Both are read from the arena each time rather than kept from the
@@ -86,6 +65,13 @@ class Drawing(TeamNames):
         order the client last sent is kept, since a mode may sort its own
         way; until one arrives, the client's default order stands in.
         """
+        # The view may have started drawing with no vehicle announced since,
+        # in which case `_mark` has had no chance to notice. This runs on a
+        # timer, so the rows marked before it was ready are taken back even
+        # when nothing else happens in the battle. Before the early return,
+        # and free unless a row is actually waiting.
+        if views.html_team_names():
+            self._take_back()
         view = views.battle_view()
         arena = _arena() if view is not None else None
         if arena is None:
@@ -95,7 +81,13 @@ class Drawing(TeamNames):
             self._published = None
             self._wg_mode = _UNASKED
             self._said_tanks = False
+            self._signed = None
             return
+        held = self.alt is not None and self.alt.down
+        signature = self._signature(view, arena, held)
+        if signature == self._signed:
+            return
+        self._signed = signature
         self._markers = {}
         self._drew_tank = 0
         shows = modes.team_filter(self._settings)
@@ -108,7 +100,7 @@ class Drawing(TeamNames):
             if flags or badge:
                 self._markers[vInfo.vehicleID] = icon_markers(flags, badge)
         if len(self._received) < len(self._order):
-            for key, ids in _default_order(arena).items():
+            for key, ids in default_order(arena).items():
                 if key not in self._received:
                     self._order[key] = ids
         # The client's Scaleform has no JSON to parse with.
@@ -116,7 +108,6 @@ class Drawing(TeamNames):
                            for k, v in sorted(self._markers.items())),
                  ','.join(str(i) for i in self._order['leftItemsIDs']),
                  ','.join(str(i) for i in self._order['rightItemsIDs']))
-        held = self.alt is not None and self.alt.down
         # The players panel, the Tab screen and the loading screen, each hidden
         # (averages included) while it waits for Alt and Alt is up.
         hidden = tuple(self._settings.alt_only(surface) and not held for surface in _ALT_SURFACES)
@@ -159,6 +150,8 @@ class Drawing(TeamNames):
             view.markersText, view.leftIds, view.rightIds = state[:3]
         except Exception:
             _logger.exception('could not give the battle view its markers')
+            # Not drawn, so not signed: the next pass must try again.
+            self._signed = None
             return
         try:
             view.panelHidden, view.tabHidden, view.loadingHidden = hidden
@@ -247,8 +240,11 @@ class Drawing(TeamNames):
         have to fit, and two ratings side by side in it read as one number
         measured twice rather than two tanks' worth of truth.
         """
-        if not account_id or not self._settings.shows('battle'):
+        if not self._settings.shows('battle'):
             return '', ''
+        if not account_id:
+            # Nothing is ever coming for them; say so, rather than nothing.
+            return '', self._badges.absent_markup(ANON, self._widths.get('rating', 0))
         # An old answer is still drawn while a fresh one is fetched.
         if self._lookup.needs_fetch(PLAYERS, account_id):
             self._request(account_id)
@@ -282,9 +278,14 @@ class Drawing(TeamNames):
                     drawn or self._badges.plain(entry, self._settings, 'battle'))
         # Compact: this one dict feeds the players panel, whose column is the
         # narrowest place any of these numbers has to fit.
+        width = self._widths.get('rating', 0)
+        # No answer yet is not an answer with no rating in it; see markup.py.
+        word = (WAITING if entry is None else
+                UNKNOWN if self._settings.rating(entry, 'battle') is None else None)
+        rating = (self._badges.absent_markup(word, width) if word
+                  else self._badges.rating(entry, self._settings, 'battle', width))
         return flags, self._row(
-            self._badges.rating(entry, self._settings, 'battle',
-                                self._widths.get('rating', 0))
+            rating
             + self._badges.extras(entry, self._settings, 'battle',
                                   compact=True, widths=self._widths))
 
@@ -327,6 +328,7 @@ class Drawing(TeamNames):
                 continue
             account_id = getattr(vInfo.player, 'accountDBID', None)
             if not account_id:
+                _widen(widest, 'rating', ANON)
                 continue
             entry = self._lookup.get(PLAYERS, account_id)
             tank_id = tank_of(vInfo)
@@ -346,6 +348,8 @@ class Drawing(TeamNames):
             value = self._settings.rating(entry, 'battle')
             if value is not None:
                 _widen(widest, 'rating', int(round(value)))
+            else:
+                _widen(widest, 'rating', WAITING if entry is None else UNKNOWN)
             if entry is None or not entry.known:
                 continue
             if winrate_window is not None:

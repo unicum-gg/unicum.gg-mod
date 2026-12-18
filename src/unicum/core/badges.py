@@ -65,7 +65,8 @@ _HEIGHT = badge_png.HEIGHT
 # every other word on the screen. The size is left alone so they inherit the
 # field's, whatever interface scale a player has set.
 _FACE = "face='$FieldFont'"
-_DIM = '<font ' + _FACE + ' color="#8a8a8a">%s</font>'
+_ABSENT_COLOR = '#8a8a8a'
+_DIM = '<font ' + _FACE + ' color="' + _ABSENT_COLOR + '">%s</font>'
 
 # One plain space between badges. They are inline images, and Scaleform
 # leaves a visible seam between two that touch.
@@ -97,6 +98,13 @@ class Badges(ChipBadges):
         self._ready = self._files.ready
         _logger.info('rating badges %s, in %s', 'drawn' if self._ready else 'as numbers until the next start',
                      os.path.abspath(self._dir) if self._dir else '<none>')
+
+    def on_scales_change(self, callback):
+        """Call this when the rating scales land, so a colourless badge drawn
+        before them can be drawn again. Returns what forgets it, or None."""
+        if self._scales is None:
+            return None
+        return self._scales.on_change(callback)
 
     def rating(self, entry, settings, surface, width=0):
         """' ' + the surface's rating as its badge, a bare number, or '' without one.
@@ -342,6 +350,27 @@ class Badges(ChipBadges):
         """One badge of arbitrary text on `color`, or '' when it cannot draw."""
         found = self.picture(text, color, width)
         return _IMG % found if found is not None else ''
+
+    def absent(self, text, width=0):
+        """(path, width, height) of a badge standing in for a missing figure.
+
+        Grey so it cannot read as a rating, and at the column's width so the
+        row holds still when a real one replaces it. The words: battle/markup.
+        """
+        if not self._ready or not text:
+            return None
+        drawn = max(int(width or 0), badge_png.width_of(text))
+        name = 'absent.%s.%d.png' % (text.lower(), drawn)
+        if not self._files.ensure(name, lambda: badge_png.png(text, _ABSENT_COLOR, drawn)):
+            return None
+        return '%s/%s' % (self._res_path, name), drawn, _HEIGHT
+
+    def absent_markup(self, text, width=0):
+        """' ' + what `absent` draws, the word in grey if it cannot, or ''."""
+        if not text:
+            return ''
+        found = self.absent(text, width)
+        return ' ' + (_IMG % found if found is not None else _DIM % text) 
 
     def markup(self, metric, value, width=0):
         """htmlText for a rating badge, or None when it cannot draw."""

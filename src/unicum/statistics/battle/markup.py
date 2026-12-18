@@ -16,6 +16,22 @@ _IMG_WIDTH = re.compile(r'<IMG[^>]*\bwidth="(\d+)"', re.IGNORECASE)
 # been measured as three digits of rating.
 _TAG = re.compile(r'<[^>]+>')
 
+# What stands in the rating column when there is no rating. Three cases, and
+# a blank said nothing about which, so each gets its own word:
+#
+#   ANO  the game will not name this player. Their accountDBID arrives as 0 --
+#        measured at 7 rows of 30 in one battle, the same 7 throughout -- so
+#        they are never even asked about and no figure is ever coming.
+#   UNK  the site answered and holds nothing for them: a new account, or none
+#        with a figure in the window this surface reads.
+#   ...  the answer is still on its way. This one does change.
+#
+# All three are measured here like any other markup, since the column has to
+# be wide enough to hold them. Drawn by Badges.absent.
+ANON = 'ANO'
+UNKNOWN = 'UNK'
+WAITING = '...'
+
 # A space in markup; a bare number's digits, when a badge cannot draw.
 _SPACE_WIDTH = 4
 _DIGIT_WIDTH = 7

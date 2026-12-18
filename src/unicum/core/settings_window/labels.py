@@ -136,7 +136,7 @@ _SURFACE_LABELS = {
     'skirmishRoom': 'Skirmish room',
     'stronghold': 'Stronghold',
     'battleResults': 'Battle results',
-    'battle': 'In battle',
+    'battle': 'Show in battle',
 }
 _GARAGE_SURFACES = ('contacts', 'profile', 'skirmishRoom', 'stronghold', 'battleResults')
 
