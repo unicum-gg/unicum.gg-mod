@@ -13,8 +13,8 @@ from __future__ import absolute_import
 import logging
 
 from unicum.core import badges, modes, views
-from unicum.statistics.battle.markup import (ANON, WAITING, icon_markers, markup_width,
-                                             padded, row_width)
+from unicum.statistics.battle.markup import (ANON, UNKNOWN, WAITING, icon_markers,
+                                             markup_width, padded, row_width)
 from unicum.statistics.battle.teams import TeamNames, default_order, tank_of
 from unicum.core.api.entry import PLAYERS
 
@@ -279,8 +279,10 @@ class Drawing(TeamNames):
         # Compact: this one dict feeds the players panel, whose column is the
         # narrowest place any of these numbers has to fit.
         width = self._widths.get('rating', 0)
-        # No answer yet is not the same as an answer with no rating in it.
-        rating = (self._badges.absent_markup(WAITING, width) if entry is None
+        # No answer yet is not an answer with no rating in it; see markup.py.
+        word = (WAITING if entry is None else
+                UNKNOWN if self._settings.rating(entry, 'battle') is None else None)
+        rating = (self._badges.absent_markup(word, width) if word
                   else self._badges.rating(entry, self._settings, 'battle', width))
         return flags, self._row(
             rating
@@ -346,8 +348,8 @@ class Drawing(TeamNames):
             value = self._settings.rating(entry, 'battle')
             if value is not None:
                 _widen(widest, 'rating', int(round(value)))
-            elif entry is None:
-                _widen(widest, 'rating', WAITING)
+            else:
+                _widen(widest, 'rating', WAITING if entry is None else UNKNOWN)
             if entry is None or not entry.known:
                 continue
             if winrate_window is not None:

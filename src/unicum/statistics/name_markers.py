@@ -29,7 +29,7 @@ import gc
 import logging
 import weakref
 
-from unicum.statistics.battle.markup import ANON, WAITING
+from unicum.statistics.battle.markup import ANON, UNKNOWN, WAITING
 
 #: A player the server will not name: their account id arrives as 0 and no
 #: answer is ever coming, which is not the same as one that has not landed.
@@ -284,7 +284,10 @@ class NameMarkers(object):
         """The word standing in for this marker's rating, or None to draw it."""
         if entry is ANONYMOUS:
             return ANON
-        return WAITING if entry is None else None
+        if entry is None:
+            return WAITING
+        return (UNKNOWN if self._flags._settings.rating(entry, 'battle') is None
+                else None)
 
     def _images(self, entry):
         """The badge then the flags, as "path|width|height|space after" joined by ";".

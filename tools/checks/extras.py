@@ -612,6 +612,11 @@ def check_a_tank_is_asked_for_before_alt():
         def shows(self, surface):
             return True
 
+        def rating(self, entry, surface):
+            # A figure of their own, so this check stays about the vehicle
+            # record arriving late rather than about a missing player.
+            return 1234
+
         def shows_flags(self, surface):
             return False
 

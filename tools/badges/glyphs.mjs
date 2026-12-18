@@ -86,7 +86,7 @@ async function main() {
   // are not: forcing them into the same cell would either crop the percent
   // or leave a hole around the stop, so each carries the width its own
   // advance asks for.
-  for (const char of '0123456789.%kANO') {
+  for (const char of '0123456789.%kANOUK') {
     const glyph = font.charToGlyph(char)
     const advance = (glyph.advanceWidth / font.unitsPerEm) * FONT_SIZE
     const cell = '0123456789'.includes(char) ? DIGIT_WIDTH : Math.ceil(advance)
