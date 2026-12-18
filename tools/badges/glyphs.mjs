@@ -1,5 +1,5 @@
 /**
- * The pieces a rating badge is drawn from in the client (src/unicum/badge_png.py):
+ * The pieces a rating badge is drawn from in the client (src/unicum/core/badge_png.py):
  * each digit's coverage in its cell, and the rounded corners' coverage, as
  * alpha masks rendered here once with the same font, sizes and rasteriser the
  * whole set of badges used to be rendered with. A badge is a fixed grid (digits in 6px
@@ -9,7 +9,7 @@
  *
  *   npm install && node glyphs.mjs
  *
- * writes src/unicum/badge_glyphs.json:
+ * writes src/unicum/core/badge_glyphs.json:
  *   { "height": 12, "cell": 6, "margin": 1, "cells": { "0": 6, "%": 9, ... },
  *     "digits": { "0": [[a, ...] x 12 rows] x 8 cols ...},
  *     "left": [[...]], "right": [[...]] }
@@ -26,7 +26,7 @@ import sharp from 'sharp'
 
 const require = createRequire(import.meta.url)
 
-// The badge grid, as src/unicum/badge_png.py lays it out.
+// The badge grid, as src/unicum/core/badge_png.py lays it out.
 const HEIGHT = 12
 const DIGIT_WIDTH = 6
 const RADIUS = 2
@@ -46,7 +46,7 @@ const CAPTION_SIZE = 9
 const CAPTION_BASELINE = 8.0
 const CAPTION_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
 
-const output = path.resolve(import.meta.dirname, '..', '..', 'src', 'unicum', 'badge_glyphs.json')
+const output = path.resolve(import.meta.dirname, '..', '..', 'src', 'unicum', 'core', 'badge_glyphs.json')
 
 async function loadFont() {
   const file = path.join(
@@ -86,7 +86,7 @@ async function main() {
   // are not: forcing them into the same cell would either crop the percent
   // or leave a hole around the stop, so each carries the width its own
   // advance asks for.
-  for (const char of '0123456789.%k') {
+  for (const char of '0123456789.%kANO') {
     const glyph = font.charToGlyph(char)
     const advance = (glyph.advanceWidth / font.unitsPerEm) * FONT_SIZE
     const cell = '0123456789'.includes(char) ? DIGIT_WIDTH : Math.ceil(advance)

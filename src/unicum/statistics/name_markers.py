@@ -29,6 +29,12 @@ import gc
 import logging
 import weakref
 
+from unicum.statistics.battle.markup import ANON, WAITING
+
+#: A player the server will not name: their account id arrives as 0 and no
+#: answer is ever coming, which is not the same as one that has not landed.
+ANONYMOUS = object()
+
 from gui.Scaleform.daapi.view.battle.shared.markers2d.manager import MarkersManager
 
 from unicum.core import config
@@ -262,11 +268,23 @@ class NameMarkers(object):
         manager.invokeMarker(next(iter(ours)), 'reloadUnicumView')
 
     def _entry(self, account_id):
-        """The player's answer when the battle shows anything of theirs, else None."""
+        """The player's answer, ANONYMOUS when there can never be one, else None.
+
+        A marker shows the same three states the players panel does, and for
+        the same reason: a row with nothing on it says nothing about why.
+        """
         from unicum.core.api.entry import PLAYERS
-        if not account_id or not self._flags._settings.shows('battle'):
+        if not self._flags._settings.shows('battle'):
             return None
+        if not account_id:
+            return ANONYMOUS
         return self._flags._lookup.get(PLAYERS, account_id)
+
+    def _absent(self, entry):
+        """The word standing in for this marker's rating, or None to draw it."""
+        if entry is ANONYMOUS:
+            return ANON
+        return WAITING if entry is None else None
 
     def _images(self, entry):
         """The badge then the flags, as "path|width|height|space after" joined by ";".
@@ -276,8 +294,10 @@ class NameMarkers(object):
         badge keeps the text alone.
         """
         settings = self._flags._settings
-        if entry is None:
-            return ''
+        word = self._absent(entry)
+        if word is not None:
+            found = self._flags._badges.absent(word)
+            return '%s|%d|%d|%d' % (found + (_BADGE_SPACE,)) if found else ''
         images = []
         rating = settings.rating(entry, 'battle')
         if rating is not None:
@@ -295,8 +315,9 @@ class NameMarkers(object):
     def _text(self, entry):
         """The rating then the flags' codes, as plain text, or ''."""
         settings = self._flags._settings
-        if entry is None:
-            return ''
+        word = self._absent(entry)
+        if word is not None:
+            return word
         parts = []
         rating = settings.rating(entry, 'battle')
         if rating is not None:

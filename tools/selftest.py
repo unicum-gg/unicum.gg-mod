@@ -156,11 +156,13 @@ def main():
             return target.__dict__['addVehicleInfo'] is not ORIGINAL_ADD_VEHICLE_INFO
 
         def delegates():
-            # Account id 0 yields no marker and starts no lookup, so what
-            # comes back is exactly what the original decided.
+            # Account id 0 is a player the server will not name, and the mod
+            # now puts its own badge on that row, so what this proves is that
+            # the original ran and its value survived underneath -- not that
+            # nothing was added.
             component = target()
             component.addVehicleInfo(FakeVInfo(0), None)
-            return component.get()['region'] == SENTINEL_REGION
+            return component.get()['region'].startswith(SENTINEL_REGION)
 
         stub.init()
         check('load installed the hook', hooked())

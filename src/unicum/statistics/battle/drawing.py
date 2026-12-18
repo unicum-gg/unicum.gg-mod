@@ -13,7 +13,8 @@ from __future__ import absolute_import
 import logging
 
 from unicum.core import badges, modes, views
-from unicum.statistics.battle.markup import icon_markers, markup_width, padded, row_width
+from unicum.statistics.battle.markup import (ANON, WAITING, icon_markers, markup_width,
+                                             padded, row_width)
 from unicum.statistics.battle.teams import TeamNames, default_order, tank_of
 from unicum.core.api.entry import PLAYERS
 
@@ -44,6 +45,7 @@ _ORDERED = ('as_setVehiclesDataS', 'as_addVehiclesInfoS', 'as_updateVehiclesInfo
 # with no per-vehicle record at all, and asking the client again every pass
 # because the honest answer was None would be a read per row per second.
 _UNASKED = object()
+
 
 
 def _arena():
@@ -238,8 +240,11 @@ class Drawing(TeamNames):
         have to fit, and two ratings side by side in it read as one number
         measured twice rather than two tanks' worth of truth.
         """
-        if not account_id or not self._settings.shows('battle'):
+        if not self._settings.shows('battle'):
             return '', ''
+        if not account_id:
+            # Nothing is ever coming for them; say so, rather than nothing.
+            return '', self._badges.absent_markup(ANON, self._widths.get('rating', 0))
         # An old answer is still drawn while a fresh one is fetched.
         if self._lookup.needs_fetch(PLAYERS, account_id):
             self._request(account_id)
@@ -273,9 +278,12 @@ class Drawing(TeamNames):
                     drawn or self._badges.plain(entry, self._settings, 'battle'))
         # Compact: this one dict feeds the players panel, whose column is the
         # narrowest place any of these numbers has to fit.
+        width = self._widths.get('rating', 0)
+        # No answer yet is not the same as an answer with no rating in it.
+        rating = (self._badges.absent_markup(WAITING, width) if entry is None
+                  else self._badges.rating(entry, self._settings, 'battle', width))
         return flags, self._row(
-            self._badges.rating(entry, self._settings, 'battle',
-                                self._widths.get('rating', 0))
+            rating
             + self._badges.extras(entry, self._settings, 'battle',
                                   compact=True, widths=self._widths))
 
@@ -318,6 +326,7 @@ class Drawing(TeamNames):
                 continue
             account_id = getattr(vInfo.player, 'accountDBID', None)
             if not account_id:
+                _widen(widest, 'rating', ANON)
                 continue
             entry = self._lookup.get(PLAYERS, account_id)
             tank_id = tank_of(vInfo)
@@ -337,6 +346,8 @@ class Drawing(TeamNames):
             value = self._settings.rating(entry, 'battle')
             if value is not None:
                 _widen(widest, 'rating', int(round(value)))
+            elif entry is None:
+                _widen(widest, 'rating', WAITING)
             if entry is None or not entry.known:
                 continue
             if winrate_window is not None:

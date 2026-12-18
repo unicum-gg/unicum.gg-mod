@@ -16,6 +16,15 @@ _IMG_WIDTH = re.compile(r'<IMG[^>]*\bwidth="(\d+)"', re.IGNORECASE)
 # been measured as three digits of rating.
 _TAG = re.compile(r'<[^>]+>')
 
+# What stands in the rating column when there is no rating, the two cases
+# being opposite: ANON is a player the server will not name -- their account
+# id arrives as 0, measured at 7 rows of 30 in one battle -- so no figure is
+# ever coming for them. The ellipsis is one whose answer is still on its way.
+# Both are measured here like any other markup, since the column has to be
+# wide enough to hold them. Drawn by Badges.absent.
+ANON = 'ANO'
+WAITING = '...'
+
 # A space in markup; a bare number's digits, when a badge cannot draw.
 _SPACE_WIDTH = 4
 _DIGIT_WIDTH = 7

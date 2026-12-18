@@ -589,12 +589,18 @@ def check_a_tank_is_asked_for_before_alt():
         def __init__(self, down):
             self.down = down
 
+    #: Stands for a player the site has already answered for.
+    _ANSWERED = object()
+
     class Lookup(object):
         def needs_fetch(self, kind, entity_id):
             return False
 
         def get(self, kind, entity_id):
-            return None
+            # A player already answered for. This check is about the
+            # PER-VEHICLE record arriving late, not about the player's own
+            # answer being missing, which now draws its own stand-in.
+            return _ANSWERED
 
         def needs_vehicle(self, account_id, tank_id, mode=None):
             return True
@@ -624,6 +630,9 @@ def check_a_tank_is_asked_for_before_alt():
     class Badges(object):
         def rating(self, entry, settings, surface, width=0):
             return ' career'
+
+        def absent_markup(self, text, width=0):
+            return ' ' + text
 
         def extras(self, entry, settings, surface, compact=False, widths=None):
             return ''
