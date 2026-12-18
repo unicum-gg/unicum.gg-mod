@@ -12,45 +12,12 @@ from __future__ import absolute_import
 
 import logging
 
-from unicum.core.game_link import blank_first, no_exit
+from unicum.core.game_link import blank_first, no_exit, outside
 from unicum.core.game_link.addresses import (  # noqa: F401
     CLOSE, DONE_PATH, OUT_PATH, REFUSALS, _named, _refusal, _without_token)
+from unicum.core.game_link.window_size import SHORT, TALL, WIDTH, size  # noqa: F401
 
 _logger = logging.getLogger('unicum.core.game_link.in_game')
-
-#: Wide enough for Wargaming's sign-in and confirmation pages, and a real size
-#: the client already uses for a web window of its own
-#: (StrongholdsPopupWebWindowSize). The window is not resizable by the player:
-#: whatever is passed here is what they get, so it cannot be tight.
-WIDTH = 1006
-
-#: And tall enough that the button is inside it. Measured in the client on
-#: 2026-12-08: at 650 Wargaming's confirmation page opens on their banner
-#: and leaves CONFIRM just below the fold, with nothing saying so, so a
-#: player who does not think to scroll is stranded on the one page they
-#: were told to confirm. 820 clears it.
-#:
-#: The ceiling is not a preference. The window is not resizable and the
-#: client does not shrink it to fit, so a height a small screen cannot hold
-#: puts the button out of reach again, under the bottom of the screen this
-#: time, where no scrolling brings it back. The game supports 1024 by 768,
-#: which is why this asks the screen rather than assuming.
-SHORT = 650
-TALL = 820
-
-#: Of the screen's height, what the window may take.
-ROOM = 0.78
-
-
-def size():
-    """The window, as large as this screen can hold, within reason."""
-    try:
-        import GUI
-        screen = int(GUI.screenResolution()[1])
-    except Exception:
-        _logger.debug('linking: the screen would not say how tall it is')
-        return (WIDTH, SHORT)
-    return (WIDTH, max(SHORT, min(TALL, int(screen * ROOM))))
 
 #: What the window is called before the page names itself. The client replaces
 #: it with the page's own <title> as soon as there is one.
@@ -90,6 +57,29 @@ def available():
 _HOST = []
 
 
+#: The hosted window that is open, if any: at most one, there being one entry
+#: window and one attempt at a time. A list for the reason `_HOST` is one.
+#:
+#: The safety net under `attempt._finish`, not a second way of doing its job.
+#: A browser nobody draws is invisible, and an invisible browser still holds
+#: the navigation filter and still has the mouse, so it answers clicks meant
+#: for the garage (`outside` tells what that cost). This closes it whenever
+#: the page drawing it stops: a logout, a hot reload, Back to the garage.
+_DRAWN = []
+
+
+def _close_drawn():
+    """Take away a browser our own window was drawing and is not any more."""
+    while _DRAWN:
+        window = _DRAWN.pop()
+        _logger.info('linking: the window that drew the browser is gone, '
+                     'so the browser goes too')
+        try:
+            window.close()
+        except Exception:
+            _logger.exception('linking: the drawn browser would not close')
+
+
 def host(draw, box=None, failed=None):
     """Say who draws the browser from here, or None for the client's window.
 
@@ -107,6 +97,7 @@ def host(draw, box=None, failed=None):
     del _HOST[:]
     if draw is not None:
         _HOST.append((draw, box, failed))
+    _close_drawn()
 
 
 class Window(object):
@@ -131,6 +122,15 @@ class Window(object):
         self._filter = None
         self._drawn_by = drawn_by
         self._failed = failed
+
+    def hosted(self):
+        """Whether our own window draws this browser rather than the client.
+
+        What it decides: hosted, the mod draws the ending itself and the
+        browser under it goes; in the client's own window the browser IS the
+        ending (`/connect/done`), so it stays. See `attempt._finish`.
+        """
+        return self._drawn_by is not None
 
     def _opened(self, browser_id):
         self._id = browser_id
@@ -222,6 +222,8 @@ class Window(object):
 
     def close(self):
         self._closed = True
+        if self in _DRAWN:
+            _DRAWN.remove(self)
         no_exit.unseal()
         self._unwatch()
         self._release_links()
@@ -263,14 +265,9 @@ class Window(object):
     def _catch_links(self):
         """Answer the page's links: open them outside, or close the window.
 
-        The player has just been told where to find the Discord and how to
-        support the project, and neither will open here: the game's browser
-        takes Wargaming's domains, and of ours only the path Cloudflare was
-        asked to let through. Clicking would land them on a refusal inside
-        their own garage, which is a worse ending than no link at all.
-
-        So the click opens their own browser, where they are signed in to
-        Discord already, and the window they are reading stays put.
+        Neither the Discord nor the support page will open here, so the
+        click goes to the player's own browser and the window they are
+        reading stays put. `outside` has the why, and counts them.
 
         The handler sits in a set the client SHARES with its own browsers and
         is handed no browser id, which is why it answers to one address of
@@ -323,8 +320,9 @@ class Window(object):
                         # view gets destroyed mid-callback.
                         BigWorld.callback(0.0, self.close)
                     else:
-                        _logger.info('linking: opening a link outside the game')
-                        BigWorld.wg_openWebBrowser(url)
+                        # Counted: this filter is offered every click that
+                        # reaches the browser, the garage's included.
+                        outside.open_link(url)
                     return BrowserFilterResult(stopNavigation=True)
             except Exception:
                 _logger.exception('linking: the link could not be handed over')
@@ -397,4 +395,6 @@ def open_window(url, title=TITLE, arrived=None, home=None, instead=None):
         no_exit.opening(False)
         _logger.exception('linking: the game would not open its browser')
         return None
+    if drawn_by is not None:
+        _DRAWN.append(window)
     return window

@@ -14,6 +14,9 @@ class FakeBigWorld(object):
         # put on the wire and not only where it went.
         self.sent = []
         self._next = 1
+        # Every address handed to the player's own browser, in order. One
+        # entry is one tab in front of somebody who was in their garage.
+        self.opened = []
         # What `player()` answers. None is the lobby before any battle, which
         # is what every check but the account capture's wants; that one needs
         # an account with a databaseID, the way the garage has one.
@@ -27,6 +30,10 @@ class FakeBigWorld(object):
 
     def cancelCallback(self, handle):
         self.pending.pop(handle, None)
+
+    def wg_openWebBrowser(self, url):
+        """Open the player's own browser, outside the game."""
+        self.opened.append(url)
 
     def player(self):
         """No player entity: the lobby, before any battle."""

@@ -1455,7 +1455,7 @@ def check_link_window_door():
           "CLOSE = OUT_PATH + '?to=close'" in where)
     check('and it is told apart from the links that open outside',
           'if url.startswith(door):' in source
-          and 'BigWorld.wg_openWebBrowser(url)' in source)
+          and 'outside.open_link(url)' in source)
     check('the window is taken away on the next tick, not inside the answer',
           'BigWorld.callback(0.0, self.close)' in source)
     # Twice, and each one is a different reason to stand in the way.
