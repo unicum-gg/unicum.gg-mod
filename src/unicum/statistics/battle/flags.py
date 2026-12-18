@@ -94,7 +94,10 @@ class BattleFlags(Drawing):
         self._settings.on_change(self._settings_moved)
         # Same invalidation, different cause: a rating drawn before its scale
         # landed is drawn in no colour, and the signature cannot see that.
-        self._badges.on_scales_change(self._settings_moved)
+        # Given back on close, the badges being the core's and not ours.
+        forget = self._badges.on_scales_change(self._settings_moved)
+        if forget is not None:
+            self._session.on_close(forget)
         _logger.info('installed on VehicleInfoComponent.addVehicleInfo, api=%s',
                      config.API_BASE)
 

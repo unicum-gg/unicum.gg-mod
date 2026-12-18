@@ -99,10 +99,11 @@ class Badges(ChipBadges):
                      os.path.abspath(self._dir) if self._dir else '<none>')
 
     def on_scales_change(self, callback):
-        """Call this when the rating scales land, so a colourless badge
-        drawn before them can be drawn again."""
-        if self._scales is not None:
-            self._scales.on_change(callback)
+        """Call this when the rating scales land, so a colourless badge drawn
+        before them can be drawn again. Returns what forgets it, or None."""
+        if self._scales is None:
+            return None
+        return self._scales.on_change(callback)
 
     def rating(self, entry, settings, surface, width=0):
         """' ' + the surface's rating as its badge, a bare number, or '' without one.

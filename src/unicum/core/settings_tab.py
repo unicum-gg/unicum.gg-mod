@@ -173,25 +173,40 @@ class SettingsTab(object):
             room_orders=self._room_orders(), room_choices=self._page_choices)
 
     def _tick(self):
+        showing = (('lobby', views.lobby_view()), ('battle', views.battle_view()))
+        # Replies first, and only then the page. A reply names a choice by
+        # its position in the list the page was drawn from, so describing the
+        # page again before reading them would replace that list under a
+        # reply already waiting: a click on the entry the player saw would
+        # then save whatever has since moved into its place.
+        for name, flash in showing:
+            if flash is None:
+                continue
+            try:
+                self._take(flash)
+            except Exception:
+                self._blame(name)
         try:
             page = self._cached_page()
         except Exception:
             _logger.exception('could not describe the settings tab')
             return
-        for name, flash in (('lobby', views.lobby_view()), ('battle', views.battle_view())):
+        for name, flash in showing:
             if flash is None:
                 self._published.pop(name, None)
                 continue
             try:
-                self._take(flash)
                 if self._published.get(name) != page:
                     flash.settingsTab = page
                     self._published[name] = page
             except Exception:
-                # A view of an older build, without the tab's properties.
-                if name not in self._failed:
-                    self._failed.add(name)
-                    _logger.exception('no settings tab in the %s view', name)
+                self._blame(name)
+
+    def _blame(self, name):
+        """A view of an older build, without the tab's properties. Once each."""
+        if name not in self._failed:
+            self._failed.add(name)
+            _logger.exception('no settings tab in the %s view', name)
 
     def _take(self, flash):
         # A call, not a property: the view's proxy reads a property once and

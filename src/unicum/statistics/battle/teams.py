@@ -155,8 +155,11 @@ class TeamNames(object):
         the order   the client re-sorts the teams, and the view is given the
                     order alongside the markers.
         `_wg_mode`  looked up once per battle and read by `_marker`.
-        `waiting`   how much this battle is still worth asking the site
-                    about, players and per-vehicle records alike. `_marker`
+        `waiting`   WHICH players and per-vehicle records are still worth
+                    asking the site about, not how many: one becoming
+                    eligible as another goes in flight leaves a count
+                    unchanged, and the second would then wait out another
+                    retry interval for nothing. `_marker`
                     is what sends those requests and the early return skips
                     it, so without this term a request that failed would
                     never go out again: `needs_fetch` and `needs_vehicle` go
@@ -168,7 +171,7 @@ class TeamNames(object):
         What is deliberately NOT here is anything derived from the markup,
         which is exactly what this exists to avoid computing.
         """
-        roster, waiting = [], 0
+        roster, waiting = [], []
         # None unless this battle has per-vehicle records at all, in which
         # case it is held for the battle and costs nothing to ask for.
         mode = (self._tank_mode()
@@ -181,10 +184,10 @@ class TeamNames(object):
             if not account:
                 continue
             if self._lookup.needs_fetch(PLAYERS, account):
-                waiting += 1
+                waiting.append(account)
             if mode is not None and tank and self._lookup.needs_vehicle(account, tank, mode):
-                waiting += 1
-        return (id(view), self._lookup.revision, held, tuple(roster), waiting,
+                waiting.append((account, tank))
+        return (id(view), self._lookup.revision, held, tuple(roster), tuple(waiting),
                 tuple(self._order.get('leftItemsIDs') or ()),
                 tuple(self._order.get('rightItemsIDs') or ()),
                 len(self._received), self._wg_mode)

@@ -38,8 +38,24 @@ class RatingScales(object):
             self.refresh()
 
     def on_change(self, callback):
-        """Call this when the scales change. Never removed: a session's worth."""
+        """Call this when the scales land; returns what forgets it again.
+
+        The scales belong to the core and outlive the mods that read them,
+        so a listener left behind is a stopped mod's bound method held for
+        the rest of the client's run, called on the next answer and kept
+        alive by this list. Hand the returned callable to the subscriber's
+        own `session.on_close`, per AGENTS.md: every subscription goes
+        through the Session given to install().
+        """
         self._listeners.append(callback)
+
+        def forget():
+            try:
+                self._listeners.remove(callback)
+            except ValueError:
+                pass
+
+        return forget
 
     def _announce(self):
         for callback in list(self._listeners):

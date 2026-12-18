@@ -74,6 +74,10 @@ class NameMarkers(object):
         self._vehicles = {}
         # Set when a setting moves, cleared by the pass that acts on it.
         self._stale = False
+        # The arena `_vehicles` was filled from, weakly: vehicle ids belong to
+        # one battle and nothing says a later one will not hand out the same
+        # ones. See `_draw`.
+        self._arena_seen = None
 
     def install(self):
         self._session.patch(MarkersManager, 'createExternalComponent', self._wrap_component)
@@ -83,7 +87,13 @@ class NameMarkers(object):
         if self._flags.alt is not None:
             self._flags.alt.on_change(self._sync)
         self._flags._settings.on_change(self._settings_moved)
-        self._flags._badges.on_scales_change(self._settings_moved)
+        # Given back when this mod stops: the badges belong to the core and
+        # outlive it, so the listener would be a torn-down object called on
+        # the next answer. AGENTS.md: every subscription goes through the
+        # Session given to install().
+        forget = self._flags._badges.on_scales_change(self._settings_moved)
+        if forget is not None:
+            self._session.on_close(forget)
         try:
             for manager in _running_managers():
                 self._managers.add(manager)
@@ -186,6 +196,16 @@ class NameMarkers(object):
         self._reload_view_if_changed(manager, ours)
         from unicum.statistics.battle.drawing import _arena
         arena = _arena()
+        # A vehicle id means nothing outside the battle that issued it, and
+        # this object lives for the whole client session: the cache has to go
+        # when the battle does, or a later battle finds an id it has seen
+        # before and draws the earlier battle's player on it -- their rating,
+        # and their team deciding whether to draw them at all. Weakly held so
+        # that keeping the comparison does not keep the arena.
+        seen = self._arena_seen() if self._arena_seen is not None else None
+        if seen is not arena:
+            self._vehicles = {}
+            self._arena_seen = weakref.ref(arena) if arena is not None else None
         sent = _sent(manager)
         from unicum.core import modes
         shows = modes.team_filter(self._flags._settings)
