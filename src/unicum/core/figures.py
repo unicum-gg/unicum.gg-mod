@@ -178,13 +178,20 @@ def absent_pill(badges, word, width=0):
     way this page wants it: `absent` is what both ask for, so the grey slot
     a player sees in the panel and the one they see here are one file.
 
-    None when it cannot be drawn, which is the answer this page already
-    gives for a figure it has nothing for: a row with no pill, rather than
-    a pill with nothing in it.
+    In text when it cannot be drawn, the way `rating_pill` hands over a
+    figure whose badge it could not draw. There is one thing `Badges.absent`
+    cannot answer -- the badge folder was not in the client's resource index
+    when the client read it -- and it is not a passing one: it lasts the
+    whole session, and it is the state every client patch starts in until
+    the folder is there before the client looks. Returning None there put
+    the row back where this word was written to rescue it from: a reader
+    with no pill and no way to tell a mod that is working from one that is
+    not. The words are three characters each, which both pages' digit
+    grouping leaves alone.
     """
     found = badges.absent(word, width) if word else None
     if found is None:
-        return None
+        return absent_text(word)
     path, drawn, height = found
     return {'image': 'img://%s' % path, 'width': drawn, 'height': height}
 

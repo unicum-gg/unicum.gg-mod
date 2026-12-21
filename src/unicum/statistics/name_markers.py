@@ -29,11 +29,7 @@ import gc
 import logging
 import weakref
 
-from unicum.statistics.battle.markup import absent_word
-
-#: A player the server will not name: their account id arrives as 0 and no
-#: answer is ever coming, which is not the same as one that has not landed.
-ANONYMOUS = object()
+from unicum.statistics import marker_text
 
 from gui.Scaleform.daapi.view.battle.shared.markers2d.manager import MarkersManager
 
@@ -53,13 +49,6 @@ VIEW_RES_PATH = 'gui/flash/unicum.markers.swf'
 READY_CALLBACK = 'unicum.markers.ready'
 
 _SYNC_SECONDS = 0.1
-
-# The text shown until the images are in, or instead of them.
-_TEXT_COLOR = 0xFFFFFF
-
-# Pixels after the badge, and after each flag: as in the players panel.
-_BADGE_SPACE = 4
-_FLAG_SPACE = 2
 
 # Kept on the manager, so they survive a reload and end with the battle:
 # the ids of the markers made from our classes, what each was last sent,
@@ -223,7 +212,10 @@ class NameMarkers(object):
                 continue
             about = self._about(arena, vehicle_id)
             shown = about is not None and shows(about[0]) and waits_for_nothing
-            entry = self._entry(about[1] if shown else None)
+            # Asked only for a marker that is drawn: a hidden one was asked
+            # about account id None, which `answer` reads as a player the
+            # server will not name, so every marker waiting for Alt said ANO.
+            entry = marker_text.answer(self._flags, about[1]) if shown else None
             drawn = sent.get(marker_id)
             # `is` and not `==`: the lookup hands back the cached answer
             # itself, so the same object means the same answer, and a fresh
@@ -233,7 +225,7 @@ class NameMarkers(object):
             if (not self._stale and drawn is not None
                     and drawn[0] is entry and drawn[1] == shown):
                 continue
-            data = (self._text(entry), _TEXT_COLOR, self._images(entry))
+            data = marker_text.data(self._flags, entry, shown)
             if drawn is None or drawn[2] != data:
                 manager.invokeMarker(marker_id, 'setUnicumData', *data)
             sent[marker_id] = (entry, shown, data)
@@ -266,76 +258,6 @@ class NameMarkers(object):
         _logger.info('%s changed on disk, reloading the markers view', VIEW_RES_PATH)
         # Any of our markers reloads the view for all of them.
         manager.invokeMarker(next(iter(ours)), 'reloadUnicumView')
-
-    def _entry(self, account_id):
-        """The player's answer, ANONYMOUS when there can never be one, else None.
-
-        A marker shows the same three states the players panel does, and for
-        the same reason: a row with nothing on it says nothing about why.
-        """
-        from unicum.core.api.entry import PLAYERS
-        if not self._flags._settings.shows('battle'):
-            return None
-        if not account_id:
-            return ANONYMOUS
-        return self._flags._lookup.get(PLAYERS, account_id)
-
-    def _absent(self, entry):
-        """The word standing in for this marker's rating, or None to draw it.
-
-        `ANONYMOUS` is this module's own sentinel: `_entry` folds "will not
-        be named" into the entry rather than carrying the account id down
-        here. Unfolded for `absent_word`, which asks the question every
-        surface asks and is the only place that answers it.
-        """
-        anonymous = entry is ANONYMOUS
-        if anonymous:
-            entry = None
-        value = (None if entry is None
-                 else self._flags._settings.rating(entry, 'battle'))
-        return absent_word(anonymous, entry, value,
-                           self._flags._settings.metric('battle') is not None)
-
-    def _images(self, entry):
-        """The badge then the flags, as "path|width|height|space after" joined by ";".
-
-        The view draws them in place of the text once they are all loaded.
-        A flag the client cannot resolve is left out; a rating without a
-        badge keeps the text alone.
-        """
-        settings = self._flags._settings
-        word = self._absent(entry)
-        if word is not None:
-            found = self._flags._badges.absent(word)
-            return '%s|%d|%d|%d' % (found + (_BADGE_SPACE,)) if found else ''
-        images = []
-        rating = settings.rating(entry, 'battle')
-        if rating is not None:
-            badge = self._flags._badges.image(settings.metric('battle'), rating)
-            if badge is None:
-                return ''
-            images.append(badge + (_BADGE_SPACE,))
-        if settings.shows_flags('battle'):
-            for code in entry.flags[:settings['maxFlags']]:
-                flag = self._flags._textures.image(code)
-                if flag is not None:
-                    images.append(flag + (_FLAG_SPACE,))
-        return ';'.join('%s|%d|%d|%d' % image for image in images)
-
-    def _text(self, entry):
-        """The rating then the flags' codes, as plain text, or ''."""
-        settings = self._flags._settings
-        word = self._absent(entry)
-        if word is not None:
-            return word
-        parts = []
-        rating = settings.rating(entry, 'battle')
-        if rating is not None:
-            parts.append('%d' % round(rating))
-        if settings.shows_flags('battle'):
-            parts.extend(entry.flags[:settings['maxFlags']])
-        return u'  '.join(parts)
-
 
 def _ready_handler(logger=_logger):
     """What the markers movie calls to say how loading our SWFs went.

@@ -94,10 +94,10 @@ def decorations(players, entry_of, settings, flags, scales, badges=None, vehicle
     the figure is: a reader on the career alone never asks for it, and the
     two callers that only want names and flags pass nothing.
 
-    A player the site knows nothing about is skipped whole, tank included.
-    The two reads are asked for together and the page is redrawn as each
-    lands, so a row that is missing only because its player has not arrived
-    yet appears a moment later rather than never.
+    A player the site knows nothing about keeps their row and is told
+    about in a word, which is what the row is for. The two reads are asked
+    for together and the page is redrawn as each lands, so a row that says
+    it is waiting says a figure a moment later.
     """
     metric = settings.metric(SURFACE)
     limit = settings['maxFlags'] if settings.shows_flags(SURFACE) else 0
