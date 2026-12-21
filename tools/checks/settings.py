@@ -80,10 +80,20 @@ def check_settings(workdir):
     settings.update({'metric': 'wnx'})
 
     changes = []
-    settings.on_change(lambda: changes.append(settings.metric('contacts')))
+    forget = settings.on_change(lambda: changes.append(settings.metric('contacts')))
     settings.update({'metric': 'wn8', 'contacts': {'rating': True}, 'battle': {'rating': False},
                      'window': 'total'})
     check('a change is announced once', changes == ['wn8'])
+    # The settings belong to the core and outlive a mod stopped on its own,
+    # so a subscriber has to be able to stand down: without this its bound
+    # method was held here for the rest of the client's run and called on
+    # every setting the reader touched, with the object behind it gone.
+    check('and a listener can be taken back', callable(forget))
+    forget()
+    settings.update({'metric': 'pr'})
+    check('after which nothing reaches it', changes == ['wn8'])
+    settings.update({'metric': 'wn8'})
+    changes[:] = ['wn8']
     check('every surface shows the one rating, or none',
           settings.label('contacts') == 'WN8' and settings.metric('battle') is None)
     check('a surface change leaves the rest of the surface alone', settings['contacts']['flags'])

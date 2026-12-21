@@ -91,7 +91,7 @@ class BattleFlags(Drawing):
         for name in _ORDERED:
             self._session.patch(BattleStatisticsDataController, name, self._wrap_order)
         self._session.repeat(_PUBLISH_SECONDS, self._publish)
-        self._settings.on_change(self._settings_moved)
+        self._session.on_close(self._settings.on_change(self._settings_moved))
         # Same invalidation, different cause: a rating drawn before its scale
         # landed is drawn in no colour, and the signature cannot see that.
         # Given back on close, the badges being the core's and not ours.

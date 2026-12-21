@@ -81,11 +81,12 @@ class NameMarkers(object):
         self._session.repeat(_SYNC_SECONDS, self._sync)
         if self._flags.alt is not None:
             self._flags.alt.on_change(self._sync)
-        self._flags._settings.on_change(self._settings_moved)
-        # Given back when this mod stops: the badges belong to the core and
-        # outlive it, so the listener would be a torn-down object called on
-        # the next answer. AGENTS.md: every subscription goes through the
-        # Session given to install().
+        self._session.on_close(
+            self._flags._settings.on_change(self._settings_moved))
+        # Both given back when this mod stops: the settings and the badges
+        # belong to the core and outlive it, so a listener left behind is a
+        # torn-down object called on the next answer. AGENTS.md: every
+        # subscription goes through the Session given to install().
         forget = self._flags._badges.on_scales_change(self._settings_moved)
         if forget is not None:
             self._session.on_close(forget)
