@@ -41,6 +41,36 @@ class Comp7VehicleInfoComponent(FakeVehicleInfoComponent):
 ORIGINAL_ADD_VEHICLE_INFO = FakeVehicleInfoComponent.__dict__['addVehicleInfo']
 
 
+class FakeMarkersManager(object):
+    """The client's markers manager, with the signatures the mod wraps.
+
+    Only the two methods it patches and the three it calls. The real one
+    builds a marker from a symbol defined in the markers movie, which no
+    test has, so `createMarker` hands back an id and nothing else: what the
+    mod does around it is the part worth standing in for.
+    """
+
+    def __init__(self):
+        self.canvas = None
+        self.invoked = []
+        self._next = 1
+        self._markers = {}
+
+    def createMarker(self, symbol, matrixProvider=None, active=True, markerType=None):
+        marker_id = self._next
+        self._next += 1
+        return marker_id
+
+    def destroyMarker(self, markerID):
+        self._markers.pop(markerID, None)
+
+    def invokeMarker(self, markerID, *signature):
+        self.invoked.append((markerID,) + signature)
+
+    def getPlugin(self, name):
+        return None
+
+
 class FakeStatisticsController(object):
     """The battle's statistics controller, with one player on each side."""
 

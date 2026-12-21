@@ -34,15 +34,41 @@ from checks.common import check
 SURFACES = (
     'statistics/battle/drawing.py',
     'statistics/tab_screen.py',
-    'statistics/name_markers.py',
+    'statistics/marker_text.py',
     'statistics/battle_results/rows.py',
     'statistics/lobby/flags.py',
     'statistics/lobby/rooms.py',
 )
 
+#: The ones that say a word today, which must say it by asking.
+#:
+#: Not spelling a word out is only half of it: a surface can work the whole
+#: cascade out for itself and never name a word, by asking its own questions
+#: in its own order and handing the answer to `Badges.absent`. So the ones
+#: that draw a word are named here, and have to be seen CALLING the one
+#: function that decides which word it is.
+#:
+#: The other two draw none at all. A hangar marker and a room's list hold a
+#: rating or nothing, and whether they should say more than that is the
+#: owner's question, not a check's. They stay in `SURFACES` so that the day
+#: one of them does answer, this fails until the answer comes from the same
+#: place as everybody else's.
+DECIDES = frozenset((
+    'statistics/battle/drawing.py',
+    'statistics/tab_screen.py',
+    'statistics/marker_text.py',
+    'statistics/battle_results/rows.py',
+))
+
 #: The words themselves, which only their own module may name. A surface
 #: that spells one out is a surface deciding for itself again.
-SPELLINGS = re.compile(r"\b(ANON|UNKNOWN|WAITING)\b|(?<![\w.])'(ANO|UNK)'")
+#:
+#: Both quote styles and all three words. The first spelling of this caught
+#: `'UNK'` and let `"UNK"` and `'...'` straight through, which is the same
+#: hole it was written to close: a guard that only looks like it holds is
+#: worse than none at all, because nobody looks twice at a green check.
+SPELLINGS = re.compile(r'\b(?:ANON|UNKNOWN|WAITING)\b'
+                       r'|(?<![\w.])(["\'])(?:ANO|UNK|\.\.\.)\1')
 
 
 def _source(name):
@@ -73,13 +99,17 @@ def check_one_place_decides_what_a_row_says():
     check('every surface this watches is still where it was: %s'
           % (', '.join(missing) or 'all of them'), not missing)
 
-    spelling = []
+    spelling, deciding = [], []
     for name in SURFACES:
         source = _source(name) or ''
         if SPELLINGS.search(source):
             spelling.append(name)
+        if (name in DECIDES) != ('absent_word' in source):
+            deciding.append(name)
     check('no surface spells a word out for itself: %s'
           % (', '.join(spelling) or 'none does'), not spelling)
+    check('every surface that says a word asks which, and only those: %s'
+          % (', '.join(deciding) or 'all of them'), not deciding)
 
 
 def check_the_absent_words_answer_every_state():
@@ -128,6 +158,19 @@ def check_a_surface_cannot_quietly_stop_saying_them(workdir):
               (figures.absent_pill(badges, word, 32) or {}).get('image'))
         check('%r reaches a Scaleform field as markup' % word,
               '<IMG' in (badges.absent_markup(word, 32) or ''))
+
+    # And the session where the badge folder was not in the client's resource
+    # index when the client read it, which is the state every client patch
+    # starts in and lasts until the next restart. A page that showed nothing
+    # there would be showing nothing for a whole evening, for the readers who
+    # most need to be told that the mod is working.
+    undrawable = Badges(scales=None, directory=os.path.join(workdir, 'unindexed'),
+                        res_path='gui/maps/icons/unicum/badges',
+                        drawable=lambda path: False)
+    for word in (ANON, UNKNOWN, WAITING):
+        check('%r is still said where no badge can be drawn' % word,
+              (figures.absent_pill(undrawable, word, 32) or {}).get('value') == word
+              and (figures.absent_text(word) or {}).get('value') == word)
 
 
 class _Lookup(object):
@@ -238,3 +281,113 @@ def check_the_tab_publishes_every_row(workdir):
     source = _source('statistics/tab_screen.py') or ''
     check('the Tab roster hands over a row with no account id',
           not re.search(r'if not account_id:\s+continue', source))
+
+
+class _Scales(object):
+    """One colour for every figure, so a badge always draws.
+
+    The real bands come from the site and a badge with no colour is not
+    drawn at all, which is a state of its own and not the one under test
+    here: this check is about what a marker SAYS, so the drawing has to be
+    the part that never fails.
+    """
+
+    def color(self, metric, value, unit=None):
+        return '#4b8ec4'
+
+
+class _Textures(object):
+    """Flags the client can always resolve, so only the renderer is tested."""
+
+    def image(self, code):
+        return 'gui/maps/icons/unicum/flags/%s.png' % code, 16, 11
+
+
+class _BattleFlags(object):
+    """What a marker's renderers ask of the surface they belong to."""
+
+    def __init__(self, settings, badges, entries):
+        self._settings = settings
+        self._badges = badges
+        self._textures = _Textures()
+        self._scales = _Scales()
+        self._lookup = _Lookup(entries)
+
+
+def check_a_marker_says_a_word_without_losing_the_flags(workdir):
+    """The markers above the vehicles, over every state and every setting.
+
+    The one surface none of this morning's work touched, and the one that
+    cannot be read off a screenshot: a marker is drawn over a moving
+    vehicle, in a battle, and what it says when the answer has not landed is
+    gone by the time anybody looks. Three things were wrong at once and none
+    of them were visible: a marker nobody asked to see said ANO, a word
+    standing in for a rating took the flags down with it, and asking a
+    player the server will not name for their flags RAISED -- out of the
+    pass that draws every other marker on the screen, ten times a second,
+    for as long as the reader kept the one setting that gets there first.
+
+    So: every state, under every combination of the two things a reader can
+    ask a marker for. What is asserted is what a reader can tell from the
+    screen -- a word where there is no figure, flags wherever the answer
+    holds any, and nothing at all where they asked for nothing.
+    """
+    from unicum.core.api.entry import Entry
+    from unicum.core.badges import Badges
+    from unicum.core.settings.store import Settings
+    from unicum.statistics import marker_text
+    from unicum.statistics.battle.markup import ANON, UNKNOWN, WAITING
+
+    class _NoSession(object):
+        def repeat(self, seconds, call):
+            raise AssertionError('this check installs nothing')
+
+    rated = Entry(known=True, name='rated', countries=['FR', 'PL'],
+                  ratings={'total': {'wnx': 1687.0}, 'recent': {'wnx': 1687.0}})
+    figureless = Entry(known=True, name='figureless', countries=['FR', 'PL'],
+                       ratings={'total': {}, 'recent': {}})
+    states = (('an answered player', rated, None),
+              ('an answer with no figure in it', figureless, UNKNOWN),
+              ('an answer still on its way', None, WAITING),
+              ('a player the server will not name', marker_text.ANONYMOUS, ANON))
+
+    settings = Settings(_NoSession(),
+                        store=os.path.join(workdir, 'marker-settings.json'))
+    badges = Badges(scales=_Scales(),
+                    directory=os.path.join(workdir, 'marker-badges'),
+                    res_path='gui/maps/icons/unicum/badges',
+                    drawable=lambda path: True)
+    surface = _BattleFlags(settings, badges, {11: rated})
+
+    for draws_rating in (True, False):
+        for draws_flags in (True, False):
+            settings.update({'battle': {'rating': draws_rating,
+                                        'flags': draws_flags}})
+            asked = 'rating %s, flags %s' % (draws_rating and 'on' or 'off',
+                                             draws_flags and 'on' or 'off')
+            for label, entry, word in states:
+                # Raising is the failure this cannot afford: an exception out
+                # of either renderer is an exception out of `_sync`, which
+                # draws every marker on the screen, so one player's missing
+                # answer took the whole screen with it.
+                drawn, _, images = marker_text.data(surface, entry, True)
+                answered = entry is not None and entry is not marker_text.ANONYMOUS
+                figure = [word or '1687'] if draws_rating else []
+                codes = ['FR', 'PL'] if draws_flags and answered else []
+                check('%s: %s reads %r' % (asked, label, u'  '.join(figure + codes)),
+                      drawn == u'  '.join(figure + codes))
+                check('%s: %s draws %s' % (asked, label,
+                                           'the word it says'
+                                           if word and draws_rating else 'no word'),
+                      ('absent.' in images) == bool(word and draws_rating))
+                check('%s: %s draws every flag it names' % (asked, label),
+                      all(('/%s.png' % code) in images for code in codes))
+
+    settings.update({'battle': {'rating': True, 'flags': True}})
+    check('a marker nobody asked to see says nothing at all',
+          marker_text.data(surface, rated, False) == ('', marker_text.TEXT_COLOR, ''))
+    # The sentinel answers every question an entry answers, which is what
+    # keeps the next reader of it from being the one that raises.
+    check('a player the server will not name is an answer with nothing in it',
+          marker_text.ANONYMOUS.flags == []
+          and settings.rating(marker_text.ANONYMOUS, 'battle') is None)

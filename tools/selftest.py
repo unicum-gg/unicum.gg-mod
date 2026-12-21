@@ -18,7 +18,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import mods
 
-from checks.absences import (check_a_surface_cannot_quietly_stop_saying_them,
+from checks.absences import (check_a_marker_says_a_word_without_losing_the_flags,
+                             check_a_surface_cannot_quietly_stop_saying_them,
                              check_one_place_decides_what_a_row_says,
                              check_the_absent_words_answer_every_state,
                              check_the_tab_publishes_every_row)
@@ -98,7 +99,8 @@ from checks.replays import (check_a_switch_stops_the_transfer,
                            check_replay_large_results, check_replay_retries,
                            check_replay_stops_mid_upload,
                            check_replay_wrong_copy, check_replays_follow_the_battles)
-from checks.extras import (check_a_tank_is_asked_for_before_alt,
+from checks.extras import (check_a_side_average_keeps_its_columns,
+                           check_a_tank_is_asked_for_before_alt,
                            check_alt_swaps_to_the_tank, check_badge_glyphs,
                            check_battle_count, check_columns_hold_their_place,
                            check_entry_stat, check_extras_badges,
@@ -203,6 +205,7 @@ def main():
         check_the_absent_words_answer_every_state()
         check_a_surface_cannot_quietly_stop_saying_them(workdir)
         check_the_tab_publishes_every_row(workdir)
+        check_a_marker_says_a_word_without_losing_the_flags(workdir)
         check_settings(workdir)
         check_settings_window()
         check_api_page_follows_products()
@@ -301,6 +304,7 @@ def main():
         check_page_figures()
         check_marker_width_ignores_tags()
         check_alt_swaps_to_the_tank()
+        check_a_side_average_keeps_its_columns(workdir)
         check_a_tank_is_asked_for_before_alt()
         check_withdrawal()
         check_loadouts_stop_mid_sweep()
