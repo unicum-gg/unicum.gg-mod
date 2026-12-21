@@ -17,6 +17,7 @@ the window's cross drop it. The buttons act at once: Connect, and the ones
 that only open a page.
 """
 import logging
+import time
 
 from unicum.core import views
 from unicum.core.settings import Settings, validate
@@ -26,6 +27,10 @@ from unicum.core.settings_window import codec, labels, native, window
 _logger = logging.getLogger('unicum.core.settings_tab')
 
 _TICK_SECONDS = 0.5
+
+# How often the page is described again regardless, for the handful of things
+# it reads that nothing hooks: see `_cached_page`.
+_PAGE_SECONDS = 2.0
 
 
 class SettingsTab(object):
@@ -41,10 +46,45 @@ class SettingsTab(object):
         # them. Never saved: `_take` keeps them apart from what it applies.
         self._peek = {}
         self._failed = set()  # views whose properties could not be reached, logged once
+        # The page as last described, and when. See `_cached_page`.
+        self._page_cache = None
+        self._page_at = 0.0
+        # The room choices the cached page was drawn from. A reply names a
+        # choice by its position in that list, so it has to be read against
+        # the same one: see `_take`.
+        self._page_choices = None
 
     def install(self):
         self._session.repeat(_TICK_SECONDS, self._tick)
+        self._settings.on_change(self._page_stale)
         _logger.info('installed')
+
+    def _page_stale(self):
+        """Describe the page again on the next tick."""
+        self._page_cache = None
+
+    def _cached_page(self):
+        """The page, described again only when it can have changed.
+
+        `_tick` runs twice a second for the whole session, battle included,
+        and described the whole tab every time to find out whether anything
+        had changed -- every control of every sub-tab, rebuilt to be compared
+        with the identical text published half a second earlier. Measured at
+        2.2 ms a pass, 4 ms of every second in battle, with the first pass of
+        a battle at 89 ms.
+
+        Two things make a fresh description necessary, and both are watched:
+        a setting moved (`_page_stale`, through `on_change`) and the tab
+        itself sending something back (`_take`). Everything else the page
+        reads -- the Twitch channel, the link's state, what is installed,
+        the rooms -- changes rarely and is not worth a hook, so a pass is
+        made anyway every `_PAGE_SECONDS` to pick those up.
+        """
+        now = time.time()
+        if self._page_cache is None or now - self._page_at >= _PAGE_SECONDS:
+            self._page_cache = self._page()
+            self._page_at = now
+        return self._page_cache
 
     def follow_badges(self, badges, textures):
         """Hand over what the preview draws with. See the API window's own.
@@ -118,6 +158,7 @@ class SettingsTab(object):
             return None
 
     def _page(self):
+        self._page_choices = self._room_choices()
         link = self._link
         linked = bool(link is not None and link.secret)
         channel = self._chat.channel if self._chat is not None else u''
@@ -129,28 +170,43 @@ class SettingsTab(object):
             battles_hidden=link.battles_hidden if linked else None,
             uploads=self._settings.uploads() if linked else None,
             drawing=self._previewing(), installed=self._installed(),
-            room_orders=self._room_orders(), room_choices=self._room_choices())
+            room_orders=self._room_orders(), room_choices=self._page_choices)
 
     def _tick(self):
+        showing = (('lobby', views.lobby_view()), ('battle', views.battle_view()))
+        # Replies first, and only then the page. A reply names a choice by
+        # its position in the list the page was drawn from, so describing the
+        # page again before reading them would replace that list under a
+        # reply already waiting: a click on the entry the player saw would
+        # then save whatever has since moved into its place.
+        for name, flash in showing:
+            if flash is None:
+                continue
+            try:
+                self._take(flash)
+            except Exception:
+                self._blame(name)
         try:
-            page = self._page()
+            page = self._cached_page()
         except Exception:
             _logger.exception('could not describe the settings tab')
             return
-        for name, flash in (('lobby', views.lobby_view()), ('battle', views.battle_view())):
+        for name, flash in showing:
             if flash is None:
                 self._published.pop(name, None)
                 continue
             try:
-                self._take(flash)
                 if self._published.get(name) != page:
                     flash.settingsTab = page
                     self._published[name] = page
             except Exception:
-                # A view of an older build, without the tab's properties.
-                if name not in self._failed:
-                    self._failed.add(name)
-                    _logger.exception('no settings tab in the %s view', name)
+                self._blame(name)
+
+    def _blame(self, name):
+        """A view of an older build, without the tab's properties. Once each."""
+        if name not in self._failed:
+            self._failed.add(name)
+            _logger.exception('no settings tab in the %s view', name)
 
     def _take(self, flash):
         # A call, not a property: the view's proxy reads a property once and
@@ -163,6 +219,8 @@ class SettingsTab(object):
             text = flash.settingsTabOut
         if not text:
             return
+        # The tab said something, so what it shows can have moved.
+        self._page_cache = None
         # A line for the log from the tab's AS3, which cannot write to it.
         for line in text.split(u'\n'):
             if line.startswith(u'log\tl\t'):
@@ -177,7 +235,16 @@ class SettingsTab(object):
             # so too, but the order the two lines arrive in is not worth
             # relying on.
             self._peek = {}
-            codec.apply_window(raw, self._settings, self._link, self._room_choices())
+            # The list the page was drawn from, not today's. A reply names
+            # a choice by its position, and that list can lose an entry with
+            # no setting moving: stopping the statistics mod takes "By score"
+            # out of the detachment order. Read against a shorter list, a
+            # click on the entry the player actually saw saves the one that
+            # moved up into its place.
+            codec.apply_window(raw, self._settings, self._link,
+                               self._page_choices
+                               if self._page_choices is not None
+                               else self._room_choices())
         # Each button once, however many times the message names it.
         for var in dict.fromkeys(buttons):
             window.handle_button(var, self._settings, 'settings-tab')

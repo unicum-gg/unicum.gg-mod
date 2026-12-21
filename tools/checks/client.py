@@ -15,6 +15,7 @@ from checks.fakes import (
     FakeLobbyContext,
     FakeLoginManager,
     FakeLoginView,
+    FakeMarkersManager,
     FakeProfileWindow,
     FakeResMgr,
     FakeSortieCandidatesLegionariesDP,
@@ -74,6 +75,16 @@ def install_fake_client(bigworld):
     stats_ctrl.BattleStatisticsDataController = FakeStatisticsController
     _attach('gui.Scaleform.daapi.view.battle.shared.stats_exchange',
             'gui.Scaleform.daapi.view.battle.shared.stats_exchange.stats_ctrl', stats_ctrl)
+
+    # The markers above the vehicles. Its own package, like the client's:
+    # name_markers.py patches the manager's own methods, so the module has to
+    # be the one the mod imports.
+    _package('gui.Scaleform.daapi.view.battle.shared.markers2d')
+    markers = types.ModuleType(
+        'gui.Scaleform.daapi.view.battle.shared.markers2d.manager')
+    markers.MarkersManager = FakeMarkersManager
+    _attach('gui.Scaleform.daapi.view.battle.shared.markers2d',
+            'gui.Scaleform.daapi.view.battle.shared.markers2d.manager', markers)
 
     for name in ('gui.Scaleform.daapi.view.lobby.profile',
                  'gui.Scaleform.daapi.view.lobby.fortifications',

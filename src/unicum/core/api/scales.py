@@ -29,9 +29,40 @@ class RatingScales(object):
         self._scales = {}      # name -> {'unit': ..., 'bands': [...]}
         self._fetched_at = 0.0
         self._in_flight = False
+        # Called when the bands land, by the surfaces that have already drawn
+        # without them: a rating drawn before its scale arrives is drawn in no
+        # colour at all, and nothing else tells them to draw it again.
+        self._listeners = []
         self._load()
         if time.time() - self._fetched_at > _MAX_AGE:
             self.refresh()
+
+    def on_change(self, callback):
+        """Call this when the scales land; returns what forgets it again.
+
+        The scales belong to the core and outlive the mods that read them,
+        so a listener left behind is a stopped mod's bound method held for
+        the rest of the client's run, called on the next answer and kept
+        alive by this list. Hand the returned callable to the subscriber's
+        own `session.on_close`, per AGENTS.md: every subscription goes
+        through the Session given to install().
+        """
+        self._listeners.append(callback)
+
+        def forget():
+            try:
+                self._listeners.remove(callback)
+            except ValueError:
+                pass
+
+        return forget
+
+    def _announce(self):
+        for callback in list(self._listeners):
+            try:
+                callback()
+            except Exception:
+                _logger.exception('a scales listener failed')
 
     def color(self, scale, value, unit=None):
         """'#RRGGBB' for a value on a scale, or None if it cannot be painted.
@@ -69,6 +100,7 @@ class RatingScales(object):
             if scales:
                 self._scales, self._fetched_at = scales, time.time()
                 self._save(payload)
+                self._announce()
 
         self._session.fetch('%s/api/ratings/scales' % self._api_base, received,
                             timeout=config.API_TIMEOUT)

@@ -50,6 +50,7 @@ from unicum.core import badges, figures, modes, resources
 
 from unicum.core import extended_info
 from unicum.core.api.entry import PLAYERS
+from unicum.statistics.battle.markup import absent_word
 from unicum.core.layouts import layout_id
 from unicum.core.tank_button import FEATURE, LAYOUT, compose
 
@@ -243,9 +244,12 @@ class TabScreen(object):
                 return found
             for info in arena_dp.getVehiclesInfoIterator():
                 player = getattr(info, 'player', None)
-                account_id = getattr(player, 'accountDBID', 0)
-                if not account_id:
-                    continue
+                # Handed over without an id rather than dropped. This is the
+                # step that decided a player the server will not name was not
+                # worth a row, so ANO could never reach this screen however
+                # carefully the rest of it asked: the row has to get here
+                # before anything can say why it has no figure.
+                account_id = getattr(player, 'accountDBID', 0) or 0
                 names = [name for name in (getattr(player, 'name', None),
                                            getattr(player, 'fakeName', None)) if name]
                 if not names:
@@ -294,25 +298,47 @@ class TabScreen(object):
             for names, account_id, tank_id, ally in self._roster():
                 # Asked for before the player is read, so a roster whose
                 # ratings are already cached still fetches the pairs.
-                if (wants_vehicle and tank_id
+                # `account_id` can be 0 since the roster stopped dropping a
+                # player the server will not name, and asking for account 0's
+                # vehicle is asking for something that can never arrive: the
+                # pair stays wanted, `prefetch` puts nothing in the air, and
+                # `waiting.wait` answers by calling back at once -- which is
+                # this method, which asks again. Frames of 1.4s, measured.
+                if (wants_vehicle and tank_id and account_id
                         and self._lookup.needs_vehicle(account_id, tank_id, mode)):
                     pairs.append((account_id, tank_id))
-                if self._lookup.needs_fetch(PLAYERS, account_id):
+                if account_id and self._lookup.needs_fetch(PLAYERS, account_id):
                     wanted.append(account_id)
-                    continue
-                entry = self._lookup.get(PLAYERS, account_id)
-                rows.append((names, ally, entry, self._settings.rating(entry, SURFACE),
+                # Kept, not skipped. This screen dropped the row of anyone it
+                # was still waiting on and of anyone the server will not name,
+                # so a reader counting rows found fewer than there were tanks
+                # and had no way to tell which. The three words the battle
+                # surfaces say are said here now, from the same drawing.
+                entry = self._lookup.get(PLAYERS, account_id) if account_id else None
+                value = self._settings.rating(entry, SURFACE)
+                word = absent_word(not account_id, entry, value,
+                                   metric is not None)
+                rows.append((names, ally, entry, value,
                              self._lookup.vehicle(account_id, tank_id, mode)
-                             if wants_vehicle and tank_id else None))
-            widths = figures.columns([(value, record) for _, _, _, value, record in rows],
-                                     vehicle_metric)
+                             if wants_vehicle and tank_id and account_id else None,
+                             word))
+            widths = figures.columns(
+                [(value, record, word) for _, _, _, value, record, word in rows],
+                vehicle_metric)
             flags = 0
-            for names, ally, entry, value, record in rows:
+            for names, ally, entry, value, record, word in rows:
                 shown = {}
                 if value is not None:
                     shown.update(figures.rating_pill(self._badges, self._scales, metric, value,
                                                      widths.get('rating', 0)))
                     values['allies' if ally else 'enemies'].append(value)
+                elif word:
+                    # Never counted into an average: a word is the absence of
+                    # a figure, and an average of absences is not a figure.
+                    found = figures.absent_pill(self._badges, word,
+                                                widths.get('rating', 0))
+                    if found is not None:
+                        shown.update(found)
                 if record is not None:
                     found = figures.vehicle_figures(self._badges, self._scales, record,
                                                     vehicle_metric, widths)

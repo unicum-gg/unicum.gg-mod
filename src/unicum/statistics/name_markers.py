@@ -29,6 +29,8 @@ import gc
 import logging
 import weakref
 
+from unicum.statistics import marker_text
+
 from gui.Scaleform.daapi.view.battle.shared.markers2d.manager import MarkersManager
 
 from unicum.core import config
@@ -48,13 +50,6 @@ READY_CALLBACK = 'unicum.markers.ready'
 
 _SYNC_SECONDS = 0.1
 
-# The text shown until the images are in, or instead of them.
-_TEXT_COLOR = 0xFFFFFF
-
-# Pixels after the badge, and after each flag: as in the players panel.
-_BADGE_SPACE = 4
-_FLAG_SPACE = 2
-
 # Kept on the manager, so they survive a reload and end with the battle:
 # the ids of the markers made from our classes, what each was last sent,
 # and whether the movie refused our classes.
@@ -70,6 +65,22 @@ class NameMarkers(object):
         self._flags = battle_flags
         self._view_stamp = _view_mtime()
         self._managers = weakref.WeakSet()
+        # vehicle id -> (team, account id), see _about.
+        self._vehicles = {}
+        # Set when a setting moves, cleared by the pass that acts on it.
+        #
+        # True to begin with, because a reload adopts the markers the
+        # previous instance made and the records it sent them: the listener
+        # that watched the settings went with that instance, so a metric or
+        # a flag count changed between the two is a change nobody saw. The
+        # first pass compares what it would send against what was sent and
+        # skips every marker, so without this each one keeps the dead
+        # instance's answer until its player's entry happens to change.
+        self._stale = True
+        # The arena `_vehicles` was filled from, weakly: vehicle ids belong to
+        # one battle and nothing says a later one will not hand out the same
+        # ones. See `_draw`.
+        self._arena_seen = None
 
     def install(self):
         self._session.patch(MarkersManager, 'createExternalComponent', self._wrap_component)
@@ -78,12 +89,32 @@ class NameMarkers(object):
         self._session.repeat(_SYNC_SECONDS, self._sync)
         if self._flags.alt is not None:
             self._flags.alt.on_change(self._sync)
+        self._session.on_close(
+            self._flags._settings.on_change(self._settings_moved))
+        # Both given back when this mod stops: the settings and the badges
+        # belong to the core and outlive it, so a listener left behind is a
+        # torn-down object called on the next answer. AGENTS.md: every
+        # subscription goes through the Session given to install().
+        forget = self._flags._badges.on_scales_change(self._settings_moved)
+        if forget is not None:
+            self._session.on_close(forget)
         try:
             for manager in _running_managers():
                 self._managers.add(manager)
         except Exception:
             _logger.exception('could not find the running battle markers')
         _logger.info('installed')
+
+    def _settings_moved(self):
+        """Draw every marker again on the next pass.
+
+        What a marker shows is read from the settings -- whether flags are
+        drawn at all, how many, which rating -- and none of that is visible
+        to the comparison in `_sync`, which asks whether the site's answer
+        and the marker's visibility have changed. Turning flags off mid
+        battle left them on screen until something else moved.
+        """
+        self._stale = True
 
     def _wrap_component(self, original):
 
@@ -135,20 +166,50 @@ class NameMarkers(object):
 
     def _sync(self):
         try:
-            for manager in list(self._managers):
-                if manager.canvas is not None:
-                    self._draw(manager)
+            drawn = [self._draw(manager) for manager in list(self._managers)
+                     if manager.canvas is not None]
         except Exception:
             _logger.exception('could not draw by the names above vehicles')
+            return
+        # Only once every manager has actually redrawn. Cleared inside `_draw`
+        # it would be spent by the first of them, and cleared for a manager
+        # that returned early it would be spent on markers nobody redrew.
+        if drawn and all(drawn):
+            self._stale = False
 
     def _draw(self, manager):
+        """What each marker should say, sent only where that changed.
+
+        This runs ten times a second for the whole battle, over every vehicle
+        in it, and what it is looking for happens a handful of times: an
+        answer arrives from the site, Alt goes down, a setting changes. So
+        the loop's job is to notice nothing happened as cheaply as it can.
+
+        What a marker is drawn from is the player's entry and whether it is
+        shown at all. Both are compared before the text and the image list
+        are built, rather than after: building them was the cost, and the
+        comparison that followed only ever found them equal. Measured in a
+        battle on 2026-12-17, with the markers shown rather than waiting for
+        Alt: 12.5 ms of the game thread a second, where the same ten ticks
+        now take what the comparison costs.
+        """
         ours = _ids(manager)
         plugin = manager.getPlugin('vehicles')
         if not ours or plugin is None:
-            return
+            return False
         self._reload_view_if_changed(manager, ours)
         from unicum.statistics.battle.drawing import _arena
         arena = _arena()
+        # A vehicle id means nothing outside the battle that issued it, and
+        # this object lives for the whole client session: the cache has to go
+        # when the battle does, or a later battle finds an id it has seen
+        # before and draws the earlier battle's player on it -- their rating,
+        # and their team deciding whether to draw them at all. Weakly held so
+        # that keeping the comparison does not keep the arena.
+        seen = self._arena_seen() if self._arena_seen is not None else None
+        if seen is not arena:
+            self._vehicles = {}
+            self._arena_seen = weakref.ref(arena) if arena is not None else None
         sent = _sent(manager)
         from unicum.core import modes
         shows = modes.team_filter(self._flags._settings)
@@ -158,13 +219,45 @@ class NameMarkers(object):
             marker_id = marker.getMarkerID()
             if marker_id not in ours:
                 continue
-            vInfo = arena.getVehicleInfo(vehicle_id) if arena is not None else None
-            shown = vInfo is not None and shows(vInfo.team) and waits_for_nothing
-            entry = self._entry(vInfo.player.accountDBID if shown else None)
-            data = (self._text(entry), _TEXT_COLOR, self._images(entry))
-            if sent.get(marker_id) != data:
+            about = self._about(arena, vehicle_id)
+            shown = about is not None and shows(about[0]) and waits_for_nothing
+            # Asked only for a marker that is drawn: a hidden one was asked
+            # about account id None, which `answer` reads as a player the
+            # server will not name, so every marker waiting for Alt said ANO.
+            entry = marker_text.answer(self._flags, about[1]) if shown else None
+            drawn = sent.get(marker_id)
+            # `is` and not `==`: the lookup hands back the cached answer
+            # itself, so the same object means the same answer, and a fresh
+            # one that replaces it is a different object. An entry has no
+            # equality of its own, so `==` would be this same comparison
+            # written less plainly.
+            if (not self._stale and drawn is not None
+                    and drawn[0] is entry and drawn[1] == shown):
+                continue
+            data = marker_text.data(self._flags, entry, shown)
+            if drawn is None or drawn[2] != data:
                 manager.invokeMarker(marker_id, 'setUnicumData', *data)
-                sent[marker_id] = data
+            sent[marker_id] = (entry, shown, data)
+        return True
+
+    def _about(self, arena, vehicle_id):
+        """(team, account id) for a vehicle, asked of the arena once.
+
+        Neither can change while the battle runs, and this was read again for
+        every vehicle on every tick. The pair is only kept once the account
+        id is in: the arena answers for a vehicle before it knows who is in
+        it, and caching that would leave the marker blank for the battle.
+        """
+        known = self._vehicles.get(vehicle_id)
+        if known is not None:
+            return known
+        vInfo = arena.getVehicleInfo(vehicle_id) if arena is not None else None
+        if vInfo is None:
+            return None
+        about = (vInfo.team, getattr(vInfo.player, 'accountDBID', None))
+        if about[1]:
+            self._vehicles[vehicle_id] = about
+        return about
 
     def _reload_view_if_changed(self, manager, ours):
         stamp = _view_mtime()
@@ -174,51 +267,6 @@ class NameMarkers(object):
         _logger.info('%s changed on disk, reloading the markers view', VIEW_RES_PATH)
         # Any of our markers reloads the view for all of them.
         manager.invokeMarker(next(iter(ours)), 'reloadUnicumView')
-
-    def _entry(self, account_id):
-        """The player's answer when the battle shows anything of theirs, else None."""
-        from unicum.core.api.entry import PLAYERS
-        if not account_id or not self._flags._settings.shows('battle'):
-            return None
-        return self._flags._lookup.get(PLAYERS, account_id)
-
-    def _images(self, entry):
-        """The badge then the flags, as "path|width|height|space after" joined by ";".
-
-        The view draws them in place of the text once they are all loaded.
-        A flag the client cannot resolve is left out; a rating without a
-        badge keeps the text alone.
-        """
-        settings = self._flags._settings
-        if entry is None:
-            return ''
-        images = []
-        rating = settings.rating(entry, 'battle')
-        if rating is not None:
-            badge = self._flags._badges.image(settings.metric('battle'), rating)
-            if badge is None:
-                return ''
-            images.append(badge + (_BADGE_SPACE,))
-        if settings.shows_flags('battle'):
-            for code in entry.flags[:settings['maxFlags']]:
-                flag = self._flags._textures.image(code)
-                if flag is not None:
-                    images.append(flag + (_FLAG_SPACE,))
-        return ';'.join('%s|%d|%d|%d' % image for image in images)
-
-    def _text(self, entry):
-        """The rating then the flags' codes, as plain text, or ''."""
-        settings = self._flags._settings
-        if entry is None:
-            return ''
-        parts = []
-        rating = settings.rating(entry, 'battle')
-        if rating is not None:
-            parts.append('%d' % round(rating))
-        if settings.shows_flags('battle'):
-            parts.extend(entry.flags[:settings['maxFlags']])
-        return u'  '.join(parts)
-
 
 def _ready_handler(logger=_logger):
     """What the markers movie calls to say how loading our SWFs went.

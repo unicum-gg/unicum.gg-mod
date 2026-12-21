@@ -1,27 +1,21 @@
 """Putting a rating and a flag on each name, on every battle surface.
 
 The measuring is here as much as the drawing. Scaleform gives no way to ask
-what a string will be once its inline images have loaded, so the width is
-computed from the markup, and `markup_width` is the one place that knows how.
-A width guessed wrong is a column that overlaps the next one.
-
-A mixin, for the reason the battles package gives: the entries, the session
-and the settings are read by both halves.
+what a string will be once its inline images have loaded, so a width is
+computed from the markup by `markup.markup_width`, and one guessed wrong is
+a column that overlaps the next. A mixin, for the reason the battles package
+gives: the entries, the session and the settings are read by both halves.
 """
 from __future__ import absolute_import
 
 import logging
 
-from unicum.core import badges, modes, views
-from unicum.statistics.battle.markup import icon_markers, markup_width, padded, row_width
-from unicum.statistics.battle.teams import TeamNames, tank_of
+from unicum.core import modes, views
+from unicum.statistics.battle.markup import absent_word, icon_markers, padded, row_width
+from unicum.statistics.battle import averages, widths as widths_of
+from unicum.statistics.battle.teams import TeamNames, default_order, tank_of
 from unicum.core.api.entry import PLAYERS
 
-
-def _widen(widest, column, value):
-    """Keep the widest a column has had to hold."""
-    from unicum.core import badge_png
-    widest[column] = max(widest.get(column, 0), badge_png.width_of(value))
 
 _logger = logging.getLogger('unicum.statistics.battle.drawing')
 
@@ -52,33 +46,10 @@ def _arena():
     from skeletons.gui.battle_session import IBattleSessionProvider
     return dependency.instance(IBattleSessionProvider).getArenaDP()
 
-def _default_order(arena):
-    """Each team's vehicle ids as the client sorts them for its screens.
-
-    What TeamsSortedIDsComposer sends: sorted by VehicleInfoSortKey, without
-    observers. Stands in until the client sends its own, which a mode may
-    sort its own way.
-    """
-    from gui.battle_control.arena_info import vos_collections
-
-    def ids(collection):
-        return [vehicle_id for vehicle_id in collection(sortKey=vos_collections.VehicleInfoSortKey).ids(arena)
-                if not arena.getVehicleInfo(vehicle_id).vehicleType.isObserver]
-
-    return {'leftItemsIDs': ids(vos_collections.AllyItemsCollection),
-            'rightItemsIDs': ids(vos_collections.EnemyItemsCollection)}
-
-
 class Drawing(TeamNames):
     """Putting ratings and flags on the battle surfaces."""
 
     def _publish(self):
-        # The view may have started drawing with no vehicle announced since,
-        # in which case `_mark` has had no chance to notice. This runs on a
-        # timer, so the rows marked before it was ready are taken back even
-        # when nothing else happens in the battle.
-        if views.html_team_names():
-            self._take_back()
         """Give the battle view the markers and the teams' order, when changed.
 
         Both are read from the arena each time rather than kept from the
@@ -86,6 +57,13 @@ class Drawing(TeamNames):
         order the client last sent is kept, since a mode may sort its own
         way; until one arrives, the client's default order stands in.
         """
+        # The view may have started drawing with no vehicle announced since,
+        # in which case `_mark` has had no chance to notice. This runs on a
+        # timer, so the rows marked before it was ready are taken back even
+        # when nothing else happens in the battle. Before the early return,
+        # and free unless a row is actually waiting.
+        if views.html_team_names():
+            self._take_back()
         view = views.battle_view()
         arena = _arena() if view is not None else None
         if arena is None:
@@ -95,11 +73,17 @@ class Drawing(TeamNames):
             self._published = None
             self._wg_mode = _UNASKED
             self._said_tanks = False
+            self._signed = None
             return
+        held = self.alt is not None and self.alt.down
+        signature = self._signature(view, arena, held)
+        if signature == self._signed:
+            return
+        self._signed = signature
         self._markers = {}
         self._drew_tank = 0
         shows = modes.team_filter(self._settings)
-        self._widths = self._column_widths(arena, shows)
+        self._widths, means = widths_of.measure(self, arena, shows)
         for vInfo in arena.getVehiclesInfoIterator():
             if vInfo.isObserver() or not shows(vInfo.team):
                 continue
@@ -108,7 +92,7 @@ class Drawing(TeamNames):
             if flags or badge:
                 self._markers[vInfo.vehicleID] = icon_markers(flags, badge)
         if len(self._received) < len(self._order):
-            for key, ids in _default_order(arena).items():
+            for key, ids in default_order(arena).items():
                 if key not in self._received:
                     self._order[key] = ids
         # The client's Scaleform has no JSON to parse with.
@@ -116,11 +100,18 @@ class Drawing(TeamNames):
                            for k, v in sorted(self._markers.items())),
                  ','.join(str(i) for i in self._order['leftItemsIDs']),
                  ','.join(str(i) for i in self._order['rightItemsIDs']))
-        held = self.alt is not None and self.alt.down
         # The players panel, the Tab screen and the loading screen, each hidden
         # (averages included) while it waits for Alt and Alt is up.
         hidden = tuple(self._settings.alt_only(surface) and not held for surface in _ALT_SURFACES)
-        state = state + hidden
+        # The captions and the two averages ride with the rest, because
+        # everything a screen is handed has to be in what decides to hand it
+        # over. A screen where every row shows a word draws the same markers
+        # whichever rating is picked, so WNX -> WN8 changed nothing here and
+        # the publish was skipped, leaving the old name over the new column;
+        # the Average switch changes no marker at all, so turning it off left
+        # the average on screen and turning it on left it missing until some
+        # other field happened to move.
+        state = state + (self._column_header(),) + averages.sides(self, means) + hidden
         # By identity: a reloaded view's proxy can reuse the old one's address.
         if self._published is not None and self._published[0] is view and self._published[1] == state:
             return
@@ -137,13 +128,11 @@ class Drawing(TeamNames):
             self._said_tanks = True
             _logger.info('Alt: %d row(s) on the tank they brought', self._drew_tank)
         if first:
-            # One line per battle, saying what actually left Python. Without it
-            # a Tab screen that draws nothing is indistinguishable from a Tab
-            # screen that was never sent anything, and both look like silence
-            # in the log. Cheap: it runs once per view, not per frame.
-            # `ready` is the one that matters: a view whose window never
-            # reaches LOADED never runs configUI, so it never searches the
-            # display tree and never draws anything -- no error, no drawing.
+            # One line per battle, saying what actually left Python: a screen
+            # that draws nothing and a screen that was sent nothing are the
+            # same silence in a log. `ready` is the one that matters, since a
+            # view whose window never reaches LOADED never runs configUI, so
+            # it searches no display tree and draws nothing, quietly.
             _logger.info('battle view: %d marker(s), %d left, %d right, '
                          'hidden panel/tab/loading=%s, ready=%s, status=%s',
                          len(self._markers),
@@ -153,15 +142,20 @@ class Drawing(TeamNames):
                          views.BATTLE.ready(),
                          [getattr(w, 'windowStatus', '?') for w in views.BATTLE.windows()])
         # What Alt was showing a moment ago, to notice it changed.
-        before = self._published[1][3:] if not first else None
+        # From the end, so that a field added to the state above does not
+        # quietly turn this into a slice of something else.
+        before = self._published[1][-len(hidden):] if not first else None
         self._published = (view, state)
         try:
             view.markersText, view.leftIds, view.rightIds = state[:3]
         except Exception:
             _logger.exception('could not give the battle view its markers')
+            # Not drawn, so not signed: the next pass must try again.
+            self._signed = None
             return
         try:
             view.panelHidden, view.tabHidden, view.loadingHidden = hidden
+            view.columnsText, view.leftAverage, view.rightAverage = state[3:6]
         except Exception:
             # A view whose class predates the properties, until the next battle.
             _logger.debug('the battle view has no hidden surfaces yet', exc_info=True)
@@ -247,8 +241,17 @@ class Drawing(TeamNames):
         have to fit, and two ratings side by side in it read as one number
         measured twice rather than two tanks' worth of truth.
         """
-        if not account_id or not self._settings.shows('battle'):
+        if not self._settings.shows('battle'):
             return '', ''
+        if not account_id:
+            # Nothing is ever coming for them; say so, with the empty slots
+            # every other row carries: a lone slot anchors by its own edge,
+            # which put ANO under the battle count.
+            rated = self._settings.metric('battle') is not None
+            return '', (self._badges.absent_markup(absent_word(True, None, None, rated),
+                                                   self._widths.get('rating', 0))
+                        + self._badges.extras(None, self._settings, 'battle',
+                                              compact=True, widths=self._widths))
         # An old answer is still drawn while a fresh one is fetched.
         if self._lookup.needs_fetch(PLAYERS, account_id):
             self._request(account_id)
@@ -259,12 +262,11 @@ class Drawing(TeamNames):
         mode = (self._tank_mode()
                 if tank_id and self._settings.wants_vehicle('battle') else None)
         if mode is not None:
-            # Asked for as the battle loads, beside the roster, and not on the
-            # first press. Waiting for the press was the cheaper of the two and
-            # it put the whole wait where it hurts: a site answering in twenty
-            # or thirty seconds -- measured, and timing out at the client's
-            # thirty more often than not -- turns a key held for a moment into
-            # a key held for nothing.
+            # Asked for as the battle loads and not on the first press.
+            # Waiting for the press was cheaper and put the whole wait where
+            # it hurts: twenty or thirty seconds measured, timing out at the
+            # client's thirty more often than not, which turns a key held for
+            # a moment into a key held for nothing.
             if self._lookup.needs_vehicle(account_id, tank_id, mode):
                 self._request_vehicle(account_id, tank_id, mode)
             if self._on_tank():
@@ -275,16 +277,18 @@ class Drawing(TeamNames):
                     self._drew_tank += 1
                 # Nothing in hand, or nothing stored about this tank: the
                 # career rating in plain grey instead of an empty column. A
-                # blank row answers the question with silence, and silence is
-                # indistinguishable from the mod being broken -- which is
-                # exactly how the first evening of this read.
+                # blank row answers with silence, and silence reads exactly
+                # like the mod being broken, which is how its first evening read.
                 return flags, self._row(
                     drawn or self._badges.plain(entry, self._settings, 'battle'))
-        # Compact: this one dict feeds the players panel, whose column is the
-        # narrowest place any of these numbers has to fit.
+        # Compact: the narrowest place any of these numbers has to fit.
+        width = self._widths.get('rating', 0)
+        word = absent_word(False, entry, self._settings.rating(entry, 'battle'),
+                           self._settings.metric('battle') is not None)
+        rating = (self._badges.absent_markup(word, width) if word
+                  else self._badges.rating(entry, self._settings, 'battle', width))
         return flags, self._row(
-            self._badges.rating(entry, self._settings, 'battle',
-                                self._widths.get('rating', 0))
+            rating
             + self._badges.extras(entry, self._settings, 'battle',
                                   compact=True, widths=self._widths))
 
@@ -297,66 +301,6 @@ class Drawing(TeamNames):
         -- see `padded`.
         """
         return padded(markup, row_width(self._widths), self._badges.spacer)
-
-    def _column_widths(self, arena, shows):
-        """The width each figure's column needs: its widest value on screen.
-
-        A column is one width for every badge in it, and that width is not
-        knowable from one row -- 2 442 and 896 are eight pixels apart, and a
-        list of badges each drawn to its own figure lines up nowhere.
-
-        The widest ON SCREEN, not the widest a figure can ever be. "9 999"
-        is twenty pixels wider than "8", so padding every count to the
-        largest a count can be would carry that on every row of a battle
-        whose counts are all two digits -- in the narrowest column this mod
-        draws.
-
-        This walks the roster the same way `_marker` does, and has to keep
-        doing so: a figure measured here and a figure drawn there that
-        disagree give a column sized for something it does not hold. The
-        check in tools/checks compares the two over a roster.
-        """
-        widest = {}
-        on_tank = self._on_tank()
-        metric = self._settings.vehicle_metric('battle')
-        decimal = self._settings.winrate_decimal()
-        winrate_window = self._settings.extra('winrate', 'battle')
-        battles_window = self._settings.extra('battles', 'battle')
-        for vInfo in arena.getVehiclesInfoIterator():
-            if vInfo.isObserver() or not shows(vInfo.team):
-                continue
-            account_id = getattr(vInfo.player, 'accountDBID', None)
-            if not account_id:
-                continue
-            entry = self._lookup.get(PLAYERS, account_id)
-            tank_id = tank_of(vInfo)
-            mode = (self._tank_mode()
-                    if tank_id and self._settings.wants_vehicle('battle') else None)
-            record = (self._lookup.vehicle(account_id, tank_id, mode)
-                      if on_tank and mode is not None else None)
-            if record is not None and record.known:
-                value = record.rating(metric) if metric else None
-                if value is not None:
-                    _widen(widest, 'rating', int(round(value)))
-                elif record.winrate is not None:
-                    _widen(widest, 'rating', badges.winrate(record.winrate, decimal))
-                if record.battles:
-                    _widen(widest, 'battles', badges.count(record.battles))
-                continue
-            value = self._settings.rating(entry, 'battle')
-            if value is not None:
-                _widen(widest, 'rating', int(round(value)))
-            if entry is None or not entry.known:
-                continue
-            if winrate_window is not None:
-                found = entry.stat('winrate', winrate_window)
-                if found is not None:
-                    _widen(widest, 'winrate', badges.winrate(found, decimal))
-            if battles_window is not None:
-                found = entry.stat('battles', battles_window)
-                if found is not None:
-                    _widen(widest, 'battles', badges.count(found))
-        return widest
 
     def _redraw(self):
         """Resend the arena description, which is what carries a team average.

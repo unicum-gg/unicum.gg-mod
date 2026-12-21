@@ -18,6 +18,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import mods
 
+from checks.absences import (check_a_marker_says_a_word_without_losing_the_flags,
+                             check_a_surface_cannot_quietly_stop_saying_them,
+                             check_one_place_decides_what_a_row_says,
+                             check_the_absent_words_answer_every_state,
+                             check_the_tab_publishes_every_row)
 from checks.accounts import (check_account_capture, check_account_default,
                             check_account_game_center,
                             check_account_login,
@@ -98,7 +103,9 @@ from checks.replays import (check_a_switch_stops_the_transfer,
                            check_replay_large_results, check_replay_retries,
                            check_replay_stops_mid_upload,
                            check_replay_wrong_copy, check_replays_follow_the_battles)
-from checks.extras import (check_a_tank_is_asked_for_before_alt,
+from checks.extras import (check_a_side_average_keeps_its_columns,
+                           check_a_tank_is_asked_for_before_alt,
+                           check_the_columns_hold_the_average_too,
                            check_alt_swaps_to_the_tank, check_badge_glyphs,
                            check_battle_count, check_columns_hold_their_place,
                            check_entry_stat, check_extras_badges,
@@ -160,11 +167,13 @@ def main():
             return target.__dict__['addVehicleInfo'] is not ORIGINAL_ADD_VEHICLE_INFO
 
         def delegates():
-            # Account id 0 yields no marker and starts no lookup, so what
-            # comes back is exactly what the original decided.
+            # Account id 0 is a player the server will not name, and the mod
+            # now puts its own badge on that row, so what this proves is that
+            # the original ran and its value survived underneath -- not that
+            # nothing was added.
             component = target()
             component.addVehicleInfo(FakeVInfo(0), None)
-            return component.get()['region'] == SENTINEL_REGION
+            return component.get()['region'].startswith(SENTINEL_REGION)
 
         stub.init()
         check('load installed the hook', hooked())
@@ -199,6 +208,11 @@ def main():
         check_a_finished_link_leaves_no_browser_behind()
         check_a_link_out_cannot_be_opened_twice_over(bigworld)
         check_link_opens_itself()
+        check_one_place_decides_what_a_row_says()
+        check_the_absent_words_answer_every_state()
+        check_a_surface_cannot_quietly_stop_saying_them(workdir)
+        check_the_tab_publishes_every_row(workdir)
+        check_a_marker_says_a_word_without_losing_the_flags(workdir)
         check_settings(workdir)
         check_settings_window()
         check_api_page_follows_products()
@@ -299,6 +313,8 @@ def main():
         check_page_figures()
         check_marker_width_ignores_tags()
         check_alt_swaps_to_the_tank()
+        check_a_side_average_keeps_its_columns(workdir)
+        check_the_columns_hold_the_average_too()
         check_a_tank_is_asked_for_before_alt()
         check_withdrawal()
         check_loadouts_stop_mid_sweep()

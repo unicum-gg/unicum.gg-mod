@@ -16,9 +16,59 @@ _IMG_WIDTH = re.compile(r'<IMG[^>]*\bwidth="(\d+)"', re.IGNORECASE)
 # been measured as three digits of rating.
 _TAG = re.compile(r'<[^>]+>')
 
+# What stands in the rating column when there is no rating. Three cases, and
+# a blank said nothing about which, so each gets its own word:
+#
+#   ANO  the game will not name this player. Their accountDBID arrives as 0 --
+#        measured at 7 rows of 30 in one battle, the same 7 throughout -- so
+#        they are never even asked about and no figure is ever coming.
+#   UNK  the site answered and holds nothing for them: a new account, or none
+#        with a figure in the window this surface reads.
+#   ...  the answer is still on its way. This one does change.
+#
+# All three are measured here like any other markup, since the column has to
+# be wide enough to hold them. Drawn by Badges.absent.
+ANON = 'ANO'
+UNKNOWN = 'UNK'
+WAITING = '...'
+
 # A space in markup; a bare number's digits, when a badge cannot draw.
 _SPACE_WIDTH = 4
 _DIGIT_WIDTH = 7
+
+
+def absent_word(anonymous, entry, value, rated=True):
+    """Which of the three stands in for a rating here, or None to draw one.
+
+    Here because there are five surfaces and the cascade was written out at
+    each of them. Three spellings of it existed by 2026-12-21: the battle
+    markers, the Tab's own page, and the markers above the vehicles, which
+    folded "will not be named" into the entry as a sentinel. Two of them
+    said all three words, one said none, and nothing compared them -- which
+    is how a screen ends up silent for a month without anybody's build ever
+    going red.
+
+    `anonymous` is "the server will not name this player", which is not the
+    same as an answer that has not come: one is final and the other is a
+    moment. `entry` is what the site sent back, None while that is still on
+    its way. `value` is the figure this surface reads off it.
+
+    The order is the order of certainty: nothing is ever coming, then
+    nothing has come yet, then something came and held no figure.
+
+    `rated` is whether this surface draws a rating at all. A reader who
+    asked for flags alone has no rating column for a word to stand in, and
+    UNK there answers a question they did not ask: every surface offers
+    "flags only" and every one of them would have said it, since a surface
+    with no metric has no figure for anybody.
+    """
+    if not rated:
+        return None
+    if anonymous:
+        return ANON
+    if entry is None:
+        return WAITING
+    return UNKNOWN if value is None else None
 
 
 def markup_width(markup):

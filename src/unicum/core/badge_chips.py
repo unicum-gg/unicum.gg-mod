@@ -62,7 +62,7 @@ class ChipBadges(object):
         width, height = badge_png.tag_size(text, tag)
         return _IMG % ('%s/%s' % (self._res_path, name), width, height)
 
-    def chip_markup(self, tag):
+    def chip_markup(self, tag, width=0):
         """htmlText for a chip on its own: what names a column of figures.
 
         The same chip the mod stamps into a badge's corner, which is the
@@ -70,9 +70,14 @@ class ChipBadges(object):
         and a badge wearing "WR" have to be the one marking, or they read as
         two conventions and the reader has to learn both.
 
+        `width` is the column it names, and it is worth passing: a chip drawn
+        to its own letters is narrower than its column and sits in the middle
+        of a width it does not claim, so the reader has to work out which
+        figures each name belongs to. Drawn to the column, it says so.
+
         '' when it cannot be drawn, like every other badge here.
         """
-        found = self.chip_picture(tag)
+        found = self.chip_picture(tag, width)
         return _IMG % found if found is not None else ''
 
     def chip_picture(self, tag, width=0):

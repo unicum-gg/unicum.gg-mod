@@ -5,6 +5,7 @@ package unicum
    import flash.geom.Point;
    import flash.geom.Rectangle;
    import flash.text.TextField;
+   import flash.text.TextFormat;
    import flash.text.TextFormatAlign;
    import flash.utils.Dictionary;
    import flash.utils.getTimer;
@@ -53,6 +54,17 @@ package unicum
       // A TextField's gutter, before its first image.
       private static const GUTTER:int = 2;
 
+      // What `setField` adds to a field's width past its content and its two
+      // gutters. Named because the right-aligned side has to undo it: a
+      // left-aligned field is placed by where its content STARTS, which the
+      // gutter alone accounts for, and a right-aligned one by where its
+      // content ENDS, which this sits past.
+      private static const SLACK:int = 2;
+
+      // Slack past what a row is measured at, so nothing is clipped by the
+      // field's own edge when the font disagrees with the measure.
+      private static const ROOM:int = 24;
+
       private static const HEIGHT:int = 20;
 
       // A field draws its images this much higher than its middle (measured
@@ -70,6 +82,12 @@ package unicum
 
       private static const WIDTH:RegExp = /width="(\d+)"/i;
 
+      // One slot of a row, however it was drawn: a badge, a figure that
+      // could not be drawn as one and came as coloured text, or the bare
+      // digits left when even that has no colour. Nothing else appears in a
+      // figures group -- the flags travel as their own group, whole.
+      private static const SLOTS:RegExp = /<IMG[^>]*>|<font[^>]*>.*?<\/font>|[^\s<]+/gi;
+
       // The same, every match of it. A team average was one badge when
       // this was written and is two since the win rate joined it, and a
       // field sized from the first `width` alone clips everything after
@@ -85,6 +103,11 @@ package unicum
       private static const CAPTION_FIELD:int = 2;
 
       private static const CAPTION_GAP:int = 1;
+
+      // A header's fields: the side's average, then one per column name.
+      private static const AVERAGE_FIELD:int = 0;
+
+      private static const NAME_FIELD:int = 1;
 
       private static const HEIGHTS:RegExp = /height="(\d+)"/i;
 
@@ -109,8 +132,33 @@ package unicum
       // vehicle icon -> [badge field, flags field]
       private var _fields:Dictionary = new Dictionary(true);
 
+      // The names of the columns and the width each was drawn to, as Python
+      // sends them: "<IMG .../>|32" per column, tab separated. Parsed once
+      // per change rather than per screen per frame.
+      private var _columnsText:String = null;
+
+      private var _columns:Array = null;
+
+      // Each side's figures, as Python works them out from the roster
+      // (statistics/battle/averages.py). Only a screen with no team name of
+      // its own draws these: the other two already have the average on
+      // screen, one in the name and one moved out of it.
+      private var _leftAverage:String = null;
+
+      private var _rightAverage:String = null;
+
+      // The screen a header was drawn into -> its fields. Keyed on the list
+      // or the collection rather than on a team name, because the screens
+      // this is for have no team name to key on.
+      private var _headerFields:Dictionary = new Dictionary(true);
+
       // field -> the markup last set on it
       private var _html:Dictionary = new Dictionary(true);
+
+      // field -> the alignment its text is laid out with. A row hanging off
+      // its right edge is drawn right-aligned, so where its content ends is
+      // the field's edge and not a width anybody had to work out.
+      private var _align:Dictionary = new Dictionary(true);
 
       // team name field -> [the name left in it, the average taken out]
       private var _averages:Dictionary = new Dictionary(true);
@@ -187,8 +235,12 @@ package unicum
       // HTML no longer reads back its average's tag.
       public function update(markers:String, left:String, right:String, names:Dictionary,
                              panelHidden:Boolean = false, tabHidden:Boolean = false,
-                             loadingHidden:Boolean = false) : void
+                             loadingHidden:Boolean = false, columns:String = null,
+                             leftAverage:String = null, rightAverage:String = null) : void
       {
+         this.readColumns(columns);
+         this._leftAverage = leftAverage;
+         this._rightAverage = rightAverage;
          var hiding:String = String(panelHidden) + String(tabHidden) + String(loadingHidden);
          if(hiding != this._hiding)
          {
@@ -216,7 +268,8 @@ package unicum
 
       public function dispose() : void
       {
-         for each(var owned:Dictionary in [this._fields, this._averageFields])
+         for each(var owned:Dictionary in [this._fields, this._averageFields,
+                                           this._headerFields])
          {
             for(var key:Object in owned)
             {
@@ -318,7 +371,11 @@ package unicum
             rowIds.push(ids[i]);
             shown.push(found[i].row.visible && list.visible);
          }
-         this.placeTeam(icons, rowIds, shown, ally, NaN);
+         var column:Array = this.placeTeam(icons, rowIds, shown, ally, NaN);
+         // The rows are sorted down the list, so the first is the top one.
+         // `_left` is the ally team, which is the list drawn with ally true.
+         this.placeHeader(list, icons.length > 0 ? icons[0] as DisplayObject : null,
+                          column, ally, ally ? this._leftAverage : this._rightAverage);
       }
 
       // The list's child whose children are rows: the list also holds the
@@ -510,11 +567,12 @@ package unicum
          var signWidth:Number = fields[1].textWidth;
          var badgeX:Number = rightwards ? local + GAP : local - GAP - badgeWidth;
          var signX:Number = rightwards ? local + GAP + column[1] + SPACE : local - GAP - column[1] - SPACE - signWidth;
-         this.setField(fields[0], figures, badgeWidth, badgeX, y);
+         this.setField(fields[0], rightwards ? figures : VehicleMarkers.mirrored(figures),
+                       badgeWidth, badgeX, y);
          fields[1].width = signWidth + GUTTER * 2 + 2;
          fields[1].x = Math.round(signX - GUTTER);
          fields[1].y = Math.round(bounds.y + (bounds.height - fields[1].height) / 2);
-         this.placeColumnNames(team, pieces, figures, badgeX, y);
+         this.placeColumnNames(team, pieces, figures, badgeX, y, rightwards);
       }
 
       // The chips that name the columns, standing over the team's own
@@ -531,16 +589,41 @@ package unicum
       // worse than no header: it does not look wrong, it looks like an
       // answer.
       private function placeColumnNames(team:TextField, pieces:Array, figures:String,
-                                        badgeX:Number, badgeY:Number) : void
+                                        badgeX:Number, badgeY:Number,
+                                        rightwards:Boolean) : void
       {
          var fields:Array = this._averageFields[team] as Array;
          var names:Array = pieces.slice(1);
+         if(!rightwards)
+         {
+            names.reverse();
+         }
          var widths:Array = [];
          var found:Object = null;
          WIDTHS.lastIndex = 0;
          while((found = WIDTHS.exec(figures)) != null)
          {
             widths.push(Number(found[1]));
+         }
+         // The columns Python named, with the widths the rows were drawn to.
+         // Preferred over the average's own: the average is one row of three
+         // figures drawn beside thirty, and a name centred on it is centred
+         // on something that merely sits near the column it names.
+         if(this._columns != null && this._columns.length == names.length)
+         {
+            widths = [];
+            for each(var told:Object in this._columns)
+            {
+               widths.push(Number(told.width));
+            }
+            if(!rightwards)
+            {
+               widths.reverse();
+            }
+         }
+         else if(!rightwards)
+         {
+            widths.reverse();
          }
          var wanted:int = names.length == widths.length ? names.length : 0;
          var parent:DisplayObjectContainer = team.parent;
@@ -586,6 +669,48 @@ package unicum
          return String(markup).split("\t")[0];
       }
 
+      /**
+       * The same slots in the opposite order, for the side whose columns run
+       * the other way.
+       *
+       * A row is mirrored as a BLOCK by `placeRow`, which is not the same as
+       * being mirrored: inside the block the slots kept their order, so the
+       * rating sat against the vehicle icon on one side and at the far end
+       * on the other, with the battle count against the icon instead. Two
+       * screens of the same battle disagreed about which figure matters
+       * most, and the words that stand in for a rating went wherever their
+       * column had gone.
+       *
+       * By SLOT, not by image. A slot is a badge, or the coloured text a
+       * figure falls back to when no badge can be drawn for it, or the bare
+       * digits left when even that has no colour -- and a row can hold both
+       * at once, since a rating out of the scales' range falls back while
+       * the win rate beside it still draws. Reversing the images alone left
+       * such a row in the ally order underneath mirrored captions: every
+       * figure under the wrong name.
+       *
+       * The FIGURES of a row, never the whole of it. A row's flags are a
+       * group whose order is the site's, not a column's: reversed with
+       * everything else they came out back to front, with a space opened
+       * between two images that are drawn touching. `placeRow` holds the
+       * two groups apart, which is how they arrive.
+       */
+      private static function mirrored(markup:String) : String
+      {
+         if(markup == null || markup.length == 0)
+         {
+            return markup;
+         }
+         SLOTS.lastIndex = 0;
+         var found:Array = String(markup).match(SLOTS);
+         if(found == null || found.length < 2)
+         {
+            return markup;
+         }
+         found.reverse();
+         return found.join(" ");
+      }
+
       private static function markupHeight(markup:String) : Number
       {
          HEIGHTS.lastIndex = 0;
@@ -608,9 +733,42 @@ package unicum
          return total + (count > 1 ? (count - 1) * BADGE_GAP : 0);
       }
 
+      // Whether this node and every ancestor of it is shown.
+      //
+      // `drawList` knows each row's visibility and hands it to `placeTeam`,
+      // which skips what is hidden. `drawIcons` had nothing of the sort and
+      // passed null, meaning "every one of them shows" -- true of the
+      // loading screen while it is up, and false for the whole battle after
+      // it goes away, which is the part that was never checked.
+      private static function shownThrough(node:DisplayObject) : Boolean
+      {
+         for(var at:DisplayObject = node; at != null; at = at.parent)
+         {
+            if(!at.visible)
+            {
+               return false;
+            }
+         }
+         return true;
+      }
+
       private function drawIcons(icons:Object, ids:Array, ally:Boolean) : void
       {
          var count:int = icons != null ? int(icons.length) : 0;
+         // Nothing is placed into a screen nobody can see. Placing a team
+         // measures every neighbour of every row, thirty of them, and
+         // `RESTING_MS` has it done again four times a second however still
+         // the screen is: measured at 45 long frames every ten seconds in a
+         // battle whose loading screen went away a minute earlier, against 8
+         // for every other surface of this mod put together.
+         //
+         // Walking up to the stage is a handful of property reads, and it is
+         // done twice a frame, where what it skips is sixty measurements.
+         var first:DisplayObject = count > 0 ? icons[0] as DisplayObject : null;
+         if(first == null || first.stage == null || !shownThrough(first))
+         {
+            return;
+         }
          if(icons != null && this.settled(icons, this.readingOf(icons, count) + (ally ? 0.5 : 0)))
          {
             return;
@@ -620,7 +778,154 @@ package unicum
          {
             team.push(icons[i]);
          }
-         this.placeTeam(team, ids, null, ally, NaN);
+         var column:Array = this.placeTeam(team, ids, null, ally, NaN);
+         // No average: this screen's is written in the team name the client
+         // set, where it already shows. Drawing it here would show it twice.
+         this.placeHeader(icons, first, column, ally, null);
+      }
+
+      // "<IMG .../>|32" per column, tab separated. All of them or none: the
+      // names are paired with the columns by position, so one that could not
+      // be read would put every name after it over its neighbour.
+      private function readColumns(text:String) : void
+      {
+         if(text == this._columnsText)
+         {
+            return;
+         }
+         this._columnsText = text;
+         this._columns = null;
+         if(text == null || text.length == 0)
+         {
+            return;
+         }
+         var out:Array = [];
+         for each(var piece:String in text.split("\t"))
+         {
+            var cut:int = piece.lastIndexOf("|");
+            if(cut < 0)
+            {
+               return;
+            }
+            var width:Number = Number(piece.substring(cut + 1));
+            if(!(width > 0))
+            {
+               return;
+            }
+            out.push({"html":piece.substring(0, cut), "width":width});
+         }
+         this._columns = out.length > 0 ? out : null;
+      }
+
+      // The names of the columns, standing over the rows they name.
+      //
+      // `placeColumnNames` does this for the Tab, off the team average it
+      // moved into the column. A players panel has no team name to carry an
+      // average and a loading screen leaves its own written in the name, so
+      // those two had columns and no names for them. The names come from
+      // Python here instead, with the widths the rows were drawn to, which
+      // is the only measurement that can put a name over its own column.
+      private function placeHeader(key:Object, top:DisplayObject, column:Array,
+                                   ally:Boolean, average:String) : void
+      {
+         var fields:Array = this._headerFields[key] as Array;
+         var spare:int = 0;
+         if(this._columns == null || column == null || top == null || top.parent == null)
+         {
+            if(fields != null)
+            {
+               for(spare = 0; spare < fields.length; spare++)
+               {
+                  if(fields[spare] is TextField)
+                  {
+                     TextField(fields[spare]).visible = false;
+                  }
+               }
+            }
+            return;
+         }
+         var parent:DisplayObjectContainer = top.parent;
+         var bounds:Rectangle = top.getBounds(parent);
+         var local:Number = parent.globalToLocal(new Point(Number(column[0]), 0)).x;
+         var at:Number = ally ? local + GAP : local - GAP - Number(column[1]);
+         // Lifted by the ROW's height and not the chip's, for the reason
+         // `placeColumnNames` gives: Scaleform rests an inline image on its
+         // field's baseline, so both sit on the same one inside their field.
+         var row:Number = Math.round(bounds.y + (bounds.height - HEIGHT) / 2) + IMAGE_RISE;
+         // The average takes the band directly over the rows and the names
+         // go above it, so the names sit over the figures they name whether
+         // those figures are a side's or a player's.
+         //
+         // The names' own band is as tall as a CHIP and not as a badge. A
+         // chip is 10px where a badge is 12, and two bands measured on the
+         // taller of the two lift the whole header off the list by more than
+         // anything in it needs: this is the HUD's narrowest surface and the
+         // header is already two rows' worth of it.
+         var band:Number = Math.round(row - HEIGHT - CAPTION_GAP);
+         var tall:Number = VehicleMarkers.markupHeight(String(this._columns[0].html));
+         if(!(tall > 0))
+         {
+            tall = HEIGHT;
+         }
+         var line:Number = average ? Math.round(band - tall - CAPTION_GAP) : band;
+         if(fields == null)
+         {
+            fields = [];
+            this._headerFields[key] = fields;
+         }
+         // The average is one field of its own, drawn like a row: the first
+         // slot of `fields` is kept for it so the names keep their places.
+         var figures:TextField = fields[AVERAGE_FIELD] as TextField;
+         if(figures == null)
+         {
+            figures = newField();
+            fields[AVERAGE_FIELD] = figures;
+         }
+         if(figures.parent != parent)
+         {
+            parent.addChild(figures);
+         }
+         figures.visible = Boolean(average);
+         if(average)
+         {
+            var side:String = ally ? average : VehicleMarkers.mirrored(average);
+            this.setField(figures, side, VehicleMarkers.markupWidth(side),
+                          ally ? local + GAP
+                               : local - GAP - VehicleMarkers.markupWidth(side),
+                          band);
+         }
+         // The names run the way their columns run.
+         var order:Array = this._columns.concat();
+         if(!ally)
+         {
+            order.reverse();
+         }
+         for(var i:int = 0; i < order.length; i++)
+         {
+            var tf:TextField = fields[NAME_FIELD + i] as TextField;
+            if(tf == null)
+            {
+               tf = newField();
+               fields[NAME_FIELD + i] = tf;
+            }
+            if(tf.parent != parent)
+            {
+               parent.addChild(tf);
+            }
+            tf.visible = true;
+            var html:String = String(order[i].html);
+            var chip:Number = VehicleMarkers.markupWidth(html);
+            this.setField(tf, html, chip,
+                          at + (Number(order[i].width) - chip) / 2, line);
+            at += Number(order[i].width) + BADGE_GAP;
+         }
+         for(spare = NAME_FIELD + this._columns.length; spare < fields.length; spare++)
+         {
+            if(fields[spare] is TextField)
+            {
+               TextField(fields[spare]).visible = false;
+            }
+         }
       }
 
       // One team's icons, the ids of their rows in the same order, and
@@ -798,54 +1103,84 @@ package unicum
          var y:Number = Math.round(bounds.y + (bounds.height - HEIGHT) / 2) + IMAGE_RISE;
          var badgeWidth:Number = marker[1];
          var flagsWidth:Number = marker[3];
-         // Allies read outwards from the icon, badge then flags; enemies are
-         // mirrored, each column hugging the side nearest the icon.
-         var badgeX:Number = ally ? local + GAP : local - GAP - badgeWidth;
-         var flagsX:Number = ally ? local + GAP + badges + SPACE : local - GAP - badges - SPACE - flagsWidth;
-         this.setField(fields[0], marker[0], badgeWidth, badgeX, y);
-         this.setField(fields[1], marker[2], flagsWidth, flagsX, y + imageDrop(fields[0], fields[1]));
+         // ONE field, badges and flags together.
+         //
+         // They were two, and the price of two was an offset to measure
+         // between them: given the same y their images did not land on the
+         // same line, and `imageDrop` read the difference back off the
+         // result. It read 0 and the flags sat 2px above the badges, on
+         // every row, measured in the client on 2026-12-21. Two goes at
+         // making that measurement right changed nothing, which is two more
+         // than a measurement nobody can explain is worth.
+         //
+         // In one field there is no offset to get right: one line, one
+         // baseline, the images where Flash puts them. The gap between the
+         // groups is the one space the markup already carries between two
+         // images, which is the same SPACE the two fields were held apart
+         // by.
+         //
+         // It rests on every row being padded to the width of the columns
+         // before it arrives, which is `Drawing._row`'s job and is true of
+         // all of them since the row for a player the server will not name
+         // stopped being the exception. A row narrower than its column
+         // would carry its flags in by the difference.
+         // The ally row reads outwards from the icon: figures first, in
+         // column order, then the flags furthest away. The enemy row ends at
+         // the icon, so the same reading outwards is the same string
+         // backwards -- the flags first, then the figures in the opposite
+         // order, with the rating against the icon on both sides. The flag
+         // group travels whole either way, and stays in the site's order,
+         // because text reads one way whichever side of the screen it is on.
+         var figures:String = ally ? String(marker[0])
+                                   : VehicleMarkers.mirrored(String(marker[0]));
+         var whole:String = figures;
+         if(flagsWidth > 0)
+         {
+            whole = ally ? figures + " " + String(marker[2])
+                         : String(marker[2]) + " " + figures;
+         }
+         var wide:Number = badgeWidth + (flagsWidth > 0 ? SPACE + flagsWidth : 0);
+         // Room to spare, and the row anchored by the edge it belongs to.
+         //
+         // `wide` is Python's measure, and Python counts a space as 4px
+         // while the font here counts it as whatever it counts it as. One
+         // field holds three of those spaces -- the badges' own, the one
+         // between the groups, the flags' own -- so the error adds up where
+         // two fields each absorbed their own, and the end of the row was
+         // clipped off at the field's edge.
+         //
+         // A field wider than its content clips nothing, which leaves only
+         // where the content sits inside it. The ally side reads from the
+         // icon outwards and starts at its left edge. The enemy side ends at
+         // the icon, so its text is laid out RIGHT-aligned and ends at the
+         // field's right edge: not a width to predict, and not a width to
+         // measure and then have to match the header to.
+         var room:Number = wide + ROOM;
+         this.setField(fields[0], whole,
+                       room, ally ? local + GAP : local - GAP - room - SLACK, y,
+                       ally ? TextFormatAlign.LEFT : TextFormatAlign.RIGHT);
+         fields[1].visible = false;
       }
 
-      /**
-       * How much lower the flags field has to sit for its images to share the
-       * badges' line, measured rather than assumed.
-       *
-       * The two are read as one row but they are two TextFields: they swap
-       * sides between allies and enemies, so they cannot share one. Given the
-       * same y they do not agree, and nothing in the markup says why -- both
-       * hold 12px images written with the same vspace, both fields are the
-       * same height. What is left is where Flash puts an image inside a field,
-       * which depends on what else the field holds, and the badges field holds
-       * a different number of images and sometimes a text fallback.
-       *
-       * So the offset is read off the result: the first image's own rectangle
-       * in each field, and the difference between their tops. An image loads a
-       * frame or two after its tag is set (see ContactColumns) and until then
-       * there is no rectangle to read, which is why this returns 0 rather than
-       * guessing -- `placeTeam` comes back every RESTING_MS and the answer
-       * lands once the images have.
-       */
-      private static function imageDrop(badge:TextField, flags:TextField) : Number
-      {
-         if(!badge.visible || !flags.visible || badge.length == 0 || flags.length == 0)
-         {
-            return 0;
-         }
-         var first:Rectangle = badge.getCharBoundaries(0);
-         var second:Rectangle = flags.getCharBoundaries(0);
-         if(first == null || second == null)
-         {
-            return 0;
-         }
-         return Math.round(first.y - second.y);
-      }
-
-      private function setField(tf:TextField, html:String, width:Number, x:Number, y:Number) : void
+      private function setField(tf:TextField, html:String, width:Number, x:Number, y:Number,
+                                align:String = null) : void
       {
          if(!html)
          {
             tf.visible = false;
             return;
+         }
+         // Set BEFORE the text, and the text set again when it changes: a
+         // format applied after the fact is applied to what is already laid
+         // out, and this one decides the layout.
+         var wanted:String = align != null ? align : TextFormatAlign.LEFT;
+         if(this._align[tf] != wanted)
+         {
+            var format:TextFormat = tf.defaultTextFormat;
+            format.align = wanted;
+            tf.defaultTextFormat = format;
+            this._align[tf] = wanted;
+            delete this._html[tf];
          }
          if(this._html[tf] != html)
          {
@@ -853,7 +1188,7 @@ package unicum
             // htmlText reads back rewritten, so what was set is kept aside.
             this._html[tf] = html;
          }
-         tf.width = width + GUTTER * 2 + 2;
+         tf.width = width + GUTTER * 2 + SLACK;
          tf.x = Math.round(x - GUTTER);
          tf.y = y;
       }

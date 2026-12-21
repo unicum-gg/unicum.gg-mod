@@ -80,10 +80,15 @@ def check_settings(workdir):
     settings.update({'metric': 'wnx'})
 
     changes = []
-    settings.on_change(lambda: changes.append(settings.metric('contacts')))
+    forget = settings.on_change(lambda: changes.append(settings.metric('contacts')))
     settings.update({'metric': 'wn8', 'contacts': {'rating': True}, 'battle': {'rating': False},
                      'window': 'total'})
     check('a change is announced once', changes == ['wn8'])
+    # The settings belong to the core and outlive a mod stopped on its own,
+    # so a subscriber has to be able to stand down: without this its bound
+    # method was held here for the rest of the client's run and called on
+    # every setting the reader touched, with the object behind it gone.
+    check('and a listener can be taken back', callable(forget))
     check('every surface shows the one rating, or none',
           settings.label('contacts') == 'WN8' and settings.metric('battle') is None)
     check('a surface change leaves the rest of the surface alone', settings['contacts']['flags'])
@@ -92,6 +97,13 @@ def check_settings(workdir):
     check('a change to the same values is not announced', changes == ['wn8'])
     with open(store, 'rb') as handle:
         check('and saved', json.load(handle)['contacts']['rating'] is True)
+    # Last, and that is not tidiness: with the listener already taken back,
+    # nothing can reach `changes` at all, so the assertion above would hold
+    # just as well for a setting that announced itself when it should not.
+    forget()
+    settings.update({'metric': 'pr'})
+    check('and once it is taken back, nothing reaches it', changes == ['wn8'])
+    settings.update({'metric': 'wn8'})
 
     with open(store, 'wb') as handle:
         handle.write('{"metric": "wn8",')

@@ -25,6 +25,13 @@ _logger = logging.getLogger('unicum.core.replays.uploader')
 #: the garage is already the busiest moment in the client.
 _START_DELAY = 40.0
 
+# What the garage waits instead when the last pass was skipped for a battle.
+# The file of battle N-1 keeps its name until battle N ends, so a skipped
+# pass only loses it if the player starts another battle before the garage
+# comes back round -- forty seconds is long enough for somebody clicking
+# straight through, five is not.
+_CATCH_UP_DELAY = 5.0
+
 # How long after the battle is confirmed before its file is looked for.
 #
 # Not `_START_DELAY`. That one is forty seconds because the garage is the
@@ -41,7 +48,24 @@ _START_DELAY = 40.0
 _AFTER_CONFIRMED = 3.0
 
 
+def _in_battle():
+    """Whether a battle is on, so disk work can be left for the garage.
+
+    Reads nothing but the attribute: the player object is the engine's, and
+    this client is unforgiving about Python holding on to what belongs to it.
+    """
+    try:
+        import BigWorld
+        return getattr(BigWorld.player(), 'arena', None) is not None
+    except Exception:
+        return False
+
+
 class Uploader(Sending, Deciding):
+
+    # Whether the last collection pass gave way to a battle; see _on_garage.
+    _skipped = False
+
     """Collects the file of each battle at the garage, and sends it."""
 
     #: Answers that mean this battle will never be wanted. The copy goes.
@@ -235,12 +259,29 @@ class Uploader(Sending, Deciding):
 
     def _on_garage(self, *args):
         try:
-            self._session.callback(_START_DELAY, self._collect)
+            self._session.callback(
+                _CATCH_UP_DELAY if self._skipped else _START_DELAY, self._collect)
         except Exception:
             _logger.exception('could not schedule the replay collection')
 
     def _collect(self):
-        """Find and copy the files of the battles we were told about."""
+        """Find and copy the files of the battles we were told about.
+
+        Never while a battle is on. `candidates` lists the replay folder and
+        stats part of it, and a player who keeps their replays has thousands
+        of them: measured at 57 ms in one call, on the thread that draws the
+        game, which is a frame dropped and then some. `offer` already says
+        the copying waits for the garage; this is what makes it true on the
+        path `install` takes, which fires once wherever the player happens to
+        be -- a battle loading, or a mod reloaded mid-battle in development.
+
+        Nothing is lost by returning: the battles stay in `_wanted` on disk,
+        and `_on_garage` brings us back the moment the garage appears.
+        """
+        if _in_battle():
+            self._skipped = True
+            return
+        self._skipped = False
         if not self._sends():
             self._wanted = {}
             save_wanted(self._wanted)

@@ -54,9 +54,16 @@ def columns(rows, metric):
     def widen(column, value):
         widest[column] = max(widest.get(column, 0), badge_png.width_of(value))
 
-    for value, record in rows:
+    for row in rows:
+        value, record = row[0], row[1]
+        # A row with no figure still stands in the rating's column, with the
+        # word saying why, and a word can be wider than the numbers beside
+        # it: measured here or the column is sized for what it does not hold.
+        word = row[2] if len(row) > 2 else None
         if value is not None:
             widen('rating', int(round(value)))
+        elif word:
+            widen('rating', word)
         if record is None or not record.known or not record.battles:
             continue
         found = record.rating(metric) if metric else None
@@ -162,6 +169,44 @@ def rating_pill(badges, scales, metric, value, width=0):
         return {'image': 'img://%s' % path, 'width': width, 'height': height}
     color = scales.color(metric, value) if (metric and scales is not None) else None
     return {'value': int(round(value)), 'color': color or _PLAIN}
+
+
+def absent_pill(badges, word, width=0):
+    """{image, width, height} for the word standing in for a missing figure.
+
+    The same drawing the Scaleform surfaces put in that column, wrapped the
+    way this page wants it: `absent` is what both ask for, so the grey slot
+    a player sees in the panel and the one they see here are one file.
+
+    In text when it cannot be drawn, the way `rating_pill` hands over a
+    figure whose badge it could not draw. There is one thing `Badges.absent`
+    cannot answer -- the badge folder was not in the client's resource index
+    when the client read it -- and it is not a passing one: it lasts the
+    whole session, and it is the state every client patch starts in until
+    the folder is there before the client looks. Returning None there put
+    the row back where this word was written to rescue it from: a reader
+    with no pill and no way to tell a mod that is working from one that is
+    not. The words are three characters each, which both pages' digit
+    grouping leaves alone.
+    """
+    found = badges.absent(word, width) if word else None
+    if found is None:
+        return absent_text(word)
+    path, drawn, height = found
+    return {'image': 'img://%s' % path, 'width': drawn, 'height': height}
+
+
+def absent_text(word):
+    """{value, color} for the word, on a page that styles the pill itself.
+
+    `absent_pill`'s other half. The results screen builds every pill in CSS,
+    its real ratings included, so a word drawn as an image there would be
+    the one figure on the screen that is not made the way its neighbours
+    are. The colour is the one the drawn badge is painted with, so the two
+    surfaces say the same thing in the same grey.
+    """
+    from unicum.core.badges import ABSENT_COLOR
+    return {'value': word, 'color': ABSENT_COLOR} if word else None
 
 
 def vehicle_figures(badges, scales, record, metric, widths=None):

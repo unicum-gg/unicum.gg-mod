@@ -24,6 +24,11 @@ _logger = logging.getLogger('unicum.core.measuring')
 # can turn it on, play one minute and send six of them.
 _EVERY = 10.0
 
+# How often the frame rate is read for the line above each table. Once a
+# second: the client's own figure is already smoothed over about that, and a
+# faster read would only report the same number twice.
+_SAMPLE = 1.0
+
 
 class Measuring(object):
     """Follows the setting; reports while it is on."""
@@ -32,6 +37,7 @@ class Measuring(object):
         self._session = session
         self._settings = settings
         self._on = False
+        self._frames = []
 
     def install(self):
         self._settings.on_change(self._follow)
@@ -40,6 +46,7 @@ class Measuring(object):
         # stopped with the box: a repeat cannot be cancelled on its own, and
         # a tick that finds the meter off costs nothing.
         self._session.repeat(_EVERY, self._tick)
+        self._session.repeat(_SAMPLE, self._sample)
 
     def _wanted(self):
         try:
@@ -84,14 +91,46 @@ class Measuring(object):
         else:
             # A last table before going quiet, so ticking the box off does not
             # throw away what the player just measured.
-            perf.report()
+            perf.report(note=self._frame_rate())
             perf.stop()
             _logger.info('stopped measuring')
+
+    def _sample(self):
+        """One reading of the client's own frame rate, while measuring is on.
+
+        In the garage and between battles there is no frame rate to speak of,
+        and the call can be missing entirely on a client this mod has not met.
+        Both are a reason to record nothing, never to make noise in the log:
+        the table is still worth having without this line.
+        """
+        if not self._on:
+            return
+        try:
+            import BigWorld
+            frames = BigWorld.getFPS()[1]
+        except Exception:
+            return
+        if frames > 0:
+            self._frames.append(frames)
+
+    def _frame_rate(self):
+        """The line above the table: what the player was actually getting.
+
+        The average and the worst second, because they answer different
+        questions. A steady 45 where 60 is expected is a cost paid every
+        frame; a 60 average with a worst second at 12 is a stutter, and the
+        table's `worst ms` column is then the one to read.
+        """
+        frames, self._frames = self._frames, []
+        if not frames:
+            return None
+        return 'frame rate: %.0f fps on average, %.0f at its worst, over %d second(s)' % (
+            sum(frames) / float(len(frames)), min(frames), len(frames))
 
     def _tick(self):
         if not self._on:
             return
-        perf.report()
+        perf.report(note=self._frame_rate())
         # Each table covers the interval since the last one. A running total
         # would be dominated by whatever happened in the first ten seconds
         # (a garage opening, a battle loading) long after it stopped being
