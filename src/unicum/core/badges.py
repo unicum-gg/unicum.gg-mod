@@ -52,10 +52,10 @@ METRICS = ('wn7', 'wn8', 'wnx', 'pr', 'wtr')
 # Five digits, not four, since Wargaming's two joined the list: the top band
 # of their scales opens at 9,600 (PR) and 9,900 (WTR) and closes at nothing,
 # so a four-digit cap took the badge away from exactly the players whose
-# colour says the most. The cap is here to refuse a figure that cannot be
-# real before it becomes a PNG in someone's game folder, and twenty thousand
-# is above every rating either side of this ever serves.
-MAX_VALUE = 20000
+# colour says the most. The cap refuses a figure that cannot be real before
+# it becomes a PNG in someone's game folder; past it a rating falls back to
+# bare digits with no band and no padding, which reads worse than any badge.
+MAX_VALUE = 50000
 
 _HEIGHT = badge_png.HEIGHT
 

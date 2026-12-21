@@ -64,7 +64,7 @@ EXTRA_SURFACES = (
 
 #: Ratings that test the ends of the badge: four digits, five, the last value
 #: that still draws one, the first that does not, and six.
-LONG = (3323, 12345, 20000, 20001, 123456)
+LONG = (3323, 12345, 50000, 50001, 123456)
 
 
 def player(name, metric_value, winrate=None, battles=None, countries=(),
