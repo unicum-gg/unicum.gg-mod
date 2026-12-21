@@ -55,7 +55,16 @@ EXTRA_SURFACES = (
      'over columns that were padded to another.'),
     ('the settings preview', 'settings_window/preview.py', 'scaleform',
      'the only badges in the mod that wear their own name.'),
+    ('a rating that outgrows its badge', 'core/badges.py', 'scaleform',
+     'the battle row again, for a rating long enough to change what is '
+     'drawn. A badge is 6 px a digit plus 2 px between thousands, so a '
+     'fifth digit widens the column for the whole roster; past MAX_VALUE '
+     'no badge is drawn at all and the row falls back to bare digits.'),
 )
+
+#: Ratings that test the ends of the badge: four digits, five, the last value
+#: that still draws one, the first that does not, and six.
+LONG = (3323, 12345, 20000, 20001, 123456)
 
 
 def player(name, metric_value, winrate=None, battles=None, countries=(),
@@ -328,6 +337,18 @@ def _extra_sections(model):
                                       for _, chip in parts if chip), False))
                 rows.append((label + u' \u2014 figures',
                              u''.join(u'\t' + figure for figure, _ in parts), False))
+        elif 'outgrows' in title:
+            from unicum.core import badge_png
+            from unicum.core.badges import MAX_VALUE
+            for value in LONG:
+                entry = player('x', value)
+                drawn = drawer.image('wnx', value)
+                rows.append((
+                    u'%s — %d digits, badge %s'
+                    % (u''.join(badge_png.layout(value)), len(u'%d' % value),
+                       u'%d px' % badge_png.width_of(value) if drawn
+                       else u'refused, over MAX_VALUE %d' % MAX_VALUE),
+                    battle_row(drawer, found, entry, model['widths']), True))
         else:
             for value in (140, 1040, 2440, 3323):
                 rows.append((u'%d, captioned' % value,
