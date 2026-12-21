@@ -101,6 +101,7 @@ from checks.replays import (check_a_switch_stops_the_transfer,
                            check_replay_wrong_copy, check_replays_follow_the_battles)
 from checks.extras import (check_a_side_average_keeps_its_columns,
                            check_a_tank_is_asked_for_before_alt,
+                           check_the_columns_hold_the_average_too,
                            check_alt_swaps_to_the_tank, check_badge_glyphs,
                            check_battle_count, check_columns_hold_their_place,
                            check_entry_stat, check_extras_badges,
@@ -305,6 +306,7 @@ def main():
         check_marker_width_ignores_tags()
         check_alt_swaps_to_the_tank()
         check_a_side_average_keeps_its_columns(workdir)
+        check_the_columns_hold_the_average_too()
         check_a_tank_is_asked_for_before_alt()
         check_withdrawal()
         check_loadouts_stop_mid_sweep()

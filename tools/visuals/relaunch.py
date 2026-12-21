@@ -31,13 +31,11 @@ def under_python27(script):
     tools = os.path.dirname(os.path.dirname(script))
     if tools not in sys.path:
         sys.path.insert(0, tools)
-    from install_dev import PYTHON27_CANDIDATES
+    from install_dev import find_python27
 
-    found = next((path for path in PYTHON27_CANDIDATES if path.is_file()), None)
-    if found is None:
-        raise SystemExit(
-            'no Python 2.7 found, and %s draws its badges with the mod\'s own\n'
-            'code, which is the client\'s Python. Looked in:\n  %s'
-            % (os.path.basename(script),
-               '\n  '.join(str(path) for path in PYTHON27_CANDIDATES)))
-    raise SystemExit(subprocess.call([str(found), script] + sys.argv[1:]))
+    # The resolver the release build uses, rather than a second reading of
+    # the same candidate paths: it also finds an interpreter registered with
+    # the `py` launcher, and it CHECKS that what it found is really 2.7
+    # before handing it back. A page drawn by the wrong Python is the
+    # failure this whole relaunch exists to avoid.
+    raise SystemExit(subprocess.call(find_python27(None) + [script] + sys.argv[1:]))

@@ -89,11 +89,6 @@ def check_settings(workdir):
     # method was held here for the rest of the client's run and called on
     # every setting the reader touched, with the object behind it gone.
     check('and a listener can be taken back', callable(forget))
-    forget()
-    settings.update({'metric': 'pr'})
-    check('after which nothing reaches it', changes == ['wn8'])
-    settings.update({'metric': 'wn8'})
-    changes[:] = ['wn8']
     check('every surface shows the one rating, or none',
           settings.label('contacts') == 'WN8' and settings.metric('battle') is None)
     check('a surface change leaves the rest of the surface alone', settings['contacts']['flags'])
@@ -102,6 +97,13 @@ def check_settings(workdir):
     check('a change to the same values is not announced', changes == ['wn8'])
     with open(store, 'rb') as handle:
         check('and saved', json.load(handle)['contacts']['rating'] is True)
+    # Last, and that is not tidiness: with the listener already taken back,
+    # nothing can reach `changes` at all, so the assertion above would hold
+    # just as well for a setting that announced itself when it should not.
+    forget()
+    settings.update({'metric': 'pr'})
+    check('and once it is taken back, nothing reaches it', changes == ['wn8'])
+    settings.update({'metric': 'wn8'})
 
     with open(store, 'wb') as handle:
         handle.write('{"metric": "wn8",')

@@ -25,6 +25,7 @@ state in, the right word out, through the function every surface calls.
 """
 from __future__ import absolute_import
 
+import ast
 import os
 import re
 
@@ -80,6 +81,37 @@ def _source(name):
         return handle.read()
 
 
+def _asks(source):
+    """How many times this source CALLS the one function that decides.
+
+    Read off the syntax, not off the text. Every surface that says a word
+    imports `absent_word`, and the first spelling of this looked for the
+    name: a surface could keep the import, write the cascade out again
+    underneath it, and pass. The import is what a dead name looks like, and
+    a call is what asking looks like.
+    """
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return 0
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                if alias.name == 'absent_word':
+                    names.add(alias.asname or alias.name)
+    calls = 0
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if isinstance(func, ast.Name) and func.id in names:
+            calls += 1
+        elif isinstance(func, ast.Attribute) and func.attr == 'absent_word':
+            calls += 1
+    return calls
+
+
 def check_one_place_decides_what_a_row_says():
     """No surface works out the word for itself.
 
@@ -104,7 +136,7 @@ def check_one_place_decides_what_a_row_says():
         source = _source(name) or ''
         if SPELLINGS.search(source):
             spelling.append(name)
-        if (name in DECIDES) != ('absent_word' in source):
+        if (name in DECIDES) != bool(_asks(source)):
             deciding.append(name)
     check('no surface spells a word out for itself: %s'
           % (', '.join(spelling) or 'none does'), not spelling)

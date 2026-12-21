@@ -24,17 +24,19 @@ import logging
 
 from unicum.core import badges, views
 from unicum.core.api.entry import PLAYERS
-from unicum.statistics.battle.teams import tank_of
 
 _logger = logging.getLogger('unicum.statistics.battle.averages')
 
 
-def sides(drawing, arena, shows):
+def sides(drawing, means):
     """(allies' figures, enemies' figures) as markup, each '' when there is none.
 
-    `shows` is the mode's team filter, the same one the rows are drawn
+    `means` is what `widths.measure` worked out on its one walk of the
+    roster, by side, through the same team filter the rows are drawn
     through: a side the player has turned off gets no average either, which
-    is the answer it already got everywhere else.
+    is the answer it already got everywhere else. Handed over rather than
+    worked out again here, because the columns these are drawn into were
+    measured from them.
 
     The Average switch is read here too. The other two screens never had to
     ask: their average rides inside the client's team name and `_mark_teams`
@@ -45,33 +47,23 @@ def sides(drawing, arena, shows):
     """
     if not drawing._settings.shows_average('battle'):
         return u'', u''
-    teams = {True: [], False: []}
-    try:
-        for vInfo in arena.getVehiclesInfoIterator():
-            if vInfo.isObserver() or not shows(vInfo.team):
-                continue
-            teams[bool(arena.isAllyTeam(vInfo.team))].append(
-                (getattr(vInfo.player, 'accountDBID', None), tank_of(vInfo)))
-    except Exception:
-        _logger.exception('could not read the teams for their averages')
-        return u'', u''
-    return _figures(drawing, teams[True]), _figures(drawing, teams[False])
+    return (_figures(drawing, (means or {}).get(True)),
+            _figures(drawing, (means or {}).get(False)))
 
 
-def _figures(drawing, pairs):
+def _figures(drawing, mean):
     """One side's figures, joined as a row joins its own.
 
     A single space between badges, which is what `badges._GAP` puts there
     and what the view measures the gap as: the average is a row like the
     ones under it, drawn from every player on the side instead of one.
     """
-    if not pairs:
+    if not mean or all(value is None for value in mean):
         return u''
     try:
-        average, winrate, count = figures(drawing, pairs)
-        side = parts(drawing, average, winrate, count)
+        side = parts(drawing, *mean)
     except Exception:
-        _logger.exception('could not work out a side average')
+        _logger.exception('could not draw a side average')
         return u''
     return u' '.join(markup for markup, _ in side) if side else u''
 
@@ -142,7 +134,14 @@ def parts(drawing, average, winrate, count):
     # and drew a 50% badge under a column sized for 100%, with the battle
     # count starting in front of its own.
     if on_tank and average is None and winrate is not None:
-        slots = [('rating', winrate_badge('rating'), winrate_name)]
+        # The win rate goes in the rating column, where the rows put it, and
+        # the career win rate's own column is left EMPTY rather than left
+        # out: a row that is still waiting for its tank record draws a career
+        # win rate, which gives that column a width, and the rows that are on
+        # the tank hold its place open. An average that skipped it started
+        # its battle count one column early.
+        slots = [('rating', winrate_badge('rating'), winrate_name),
+                 ('winrate', None, winrate_name)]
     else:
         slots = [('rating', None if average is None else rating_badge(),
                   badges.caption(metric, when or settings['window'], short=True)),

@@ -16,7 +16,10 @@ import panel
 
 #: Every image of a piece of markup, for reading its slots back out, the
 #: way `VehicleMarkers.IMAGES` reads them.
-_IMG_TAG = re.compile(r'<IMG[^>]*>', re.IGNORECASE)
+#: One slot of a row, as `VehicleMarkers.SLOTS` reads it: a badge, the
+#: coloured text a figure falls back to, or the bare digits left when
+#: even that has no colour.
+_SLOT = re.compile(r'<IMG[^>]*>|<font[^>]*>.*?</font>|[^\s<]+', re.IGNORECASE)
 
 STYLE = u'''
 :root { --ink:#dcd9d2; --dim:#8a8a8a; --ground:#0e1013; --panel:#171a1f;
@@ -136,12 +139,14 @@ def _mirrored(markup):
     battle count hugs it on the other, and the words standing in for a
     rating go wherever their column went.
 
-    Markup holding anything but images is left alone, like the real one: a
-    row whose badge could not draw falls back to bare digits.
+    By SLOT and not by image, like the real one: a figure that could not be
+    drawn as a badge comes as coloured text, a row can hold both at once,
+    and reversing the images alone left such a row in the ally order under
+    mirrored captions.
     """
-    if not markup or _IMG_TAG.sub(u'', markup).strip():
+    if not markup:
         return markup
-    found = _IMG_TAG.findall(markup)
+    found = _SLOT.findall(markup)
     return u' '.join(reversed(found)) if len(found) > 1 else markup
 
 

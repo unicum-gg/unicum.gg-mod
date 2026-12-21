@@ -68,7 +68,15 @@ class NameMarkers(object):
         # vehicle id -> (team, account id), see _about.
         self._vehicles = {}
         # Set when a setting moves, cleared by the pass that acts on it.
-        self._stale = False
+        #
+        # True to begin with, because a reload adopts the markers the
+        # previous instance made and the records it sent them: the listener
+        # that watched the settings went with that instance, so a metric or
+        # a flag count changed between the two is a change nobody saw. The
+        # first pass compares what it would send against what was sent and
+        # skips every marker, so without this each one keeps the dead
+        # instance's answer until its player's entry happens to change.
+        self._stale = True
         # The arena `_vehicles` was filled from, weakly: vehicle ids belong to
         # one battle and nothing says a later one will not hand out the same
         # ones. See `_draw`.

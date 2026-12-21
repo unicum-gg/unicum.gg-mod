@@ -82,8 +82,11 @@ package unicum
 
       private static const WIDTH:RegExp = /width="(\d+)"/i;
 
-      // Every image of a piece of markup, for reading its slots back out.
-      private static const IMAGES:RegExp = /<IMG[^>]*>/gi;
+      // One slot of a row, however it was drawn: a badge, a figure that
+      // could not be drawn as one and came as coloured text, or the bare
+      // digits left when even that has no colour. Nothing else appears in a
+      // figures group -- the flags travel as their own group, whole.
+      private static const SLOTS:RegExp = /<IMG[^>]*>|<font[^>]*>.*?<\/font>|[^\s<]+/gi;
 
       // The same, every match of it. A team average was one badge when
       // this was written and is two since the win rate joined it, and a
@@ -678,9 +681,13 @@ package unicum
        * most, and the words that stand in for a rating went wherever their
        * column had gone.
        *
-       * Left alone when the markup holds anything but images. A row whose
-       * badge could not be drawn falls back to bare digits, and reversing
-       * the images around text would move the text relative to them.
+       * By SLOT, not by image. A slot is a badge, or the coloured text a
+       * figure falls back to when no badge can be drawn for it, or the bare
+       * digits left when even that has no colour -- and a row can hold both
+       * at once, since a rating out of the scales' range falls back while
+       * the win rate beside it still draws. Reversing the images alone left
+       * such a row in the ally order underneath mirrored captions: every
+       * figure under the wrong name.
        *
        * The FIGURES of a row, never the whole of it. A row's flags are a
        * group whose order is the site's, not a column's: reversed with
@@ -694,13 +701,8 @@ package unicum
          {
             return markup;
          }
-         IMAGES.lastIndex = 0;
-         if(String(markup).replace(IMAGES, "").search(/\S/) >= 0)
-         {
-            return markup;
-         }
-         IMAGES.lastIndex = 0;
-         var found:Array = String(markup).match(IMAGES);
+         SLOTS.lastIndex = 0;
+         var found:Array = String(markup).match(SLOTS);
          if(found == null || found.length < 2)
          {
             return markup;

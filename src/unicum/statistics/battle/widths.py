@@ -14,10 +14,14 @@ this measures; averages.py averages; markup.py counts pixels.
 """
 from __future__ import absolute_import
 
+import logging
+
 from unicum.core import badges
 from unicum.core.api.entry import PLAYERS
 from unicum.statistics.battle.markup import absent_word
 from unicum.statistics.battle.teams import tank_of
+
+_logger = logging.getLogger('unicum.statistics.battle.widths')
 
 
 def _widen(widest, column, value):
@@ -36,7 +40,17 @@ def _widen(widest, column, value):
 
 
 def measure(drawing, arena, shows):
-    """The width each figure's column needs: its widest value on screen.
+    """(widths, each side's figures): what every column has to hold.
+
+    The two together because they come off one walk of the roster, and
+    because the first needs the second: an average is drawn into the same
+    columns as the rows and can be wider than any of them. Battle counts of
+    900 and 10 000 are 24 and 23 pixels, and their average, 5 450, is 32 --
+    so a column measured from the rows alone was eight pixels too narrow for
+    the line standing over them, and the badge, which is drawn to its own
+    figure when the column is smaller, pushed the next column along.
+
+    The width each figure's column needs is its widest value on screen.
 
     A column is one width for every badge in it, and that width is not
     knowable from one row -- 2 442 and 896 are eight pixels apart, and a
@@ -53,7 +67,13 @@ def measure(drawing, arena, shows):
     disagree give a column sized for something it does not hold. The
     check in tools/checks compares the two over a roster.
     """
+    from unicum.statistics.battle import averages
+
     widest, rates = {}, drawing._settings.metric('battle') is not None
+    # Each side's roster, kept while walking rather than walked again: the
+    # figures below are read off the same answers, and asking for them twice
+    # would queue the same fetch twice.
+    teams = {True: [], False: []}
     on_tank = drawing._on_tank()
     metric = drawing._settings.vehicle_metric('battle')
     decimal = drawing._settings.winrate_decimal()
@@ -63,11 +83,15 @@ def measure(drawing, arena, shows):
         if vInfo.isObserver() or not shows(vInfo.team):
             continue
         account_id = getattr(vInfo.player, 'accountDBID', None)
+        tank_id = tank_of(vInfo)
+        try:
+            teams[bool(arena.isAllyTeam(vInfo.team))].append((account_id, tank_id))
+        except Exception:
+            _logger.exception('could not tell which side a vehicle is on')
         if not account_id:
             _widen(widest, 'rating', absent_word(True, None, None, rates))
             continue
         entry = drawing._lookup.get(PLAYERS, account_id)
-        tank_id = tank_of(vInfo)
         mode = (drawing._tank_mode()
                 if tank_id and drawing._settings.wants_vehicle('battle') else None)
         record = (drawing._lookup.vehicle(account_id, tank_id, mode)
@@ -96,4 +120,18 @@ def measure(drawing, arena, shows):
             found = entry.stat('battles', battles_window)
             if found is not None:
                 _widen(widest, 'battles', badges.count(found))
-    return widest
+
+    means = {}
+    for ally, pairs in teams.items():
+        means[ally] = averages.figures(drawing, pairs) if pairs else (None, None, None)
+    if drawing._settings.shows_average('battle'):
+        # Only when one is drawn. Widened for an average the reader has
+        # turned off, every column would carry room for a figure nobody is
+        # shown.
+        for ally, (rating, winrate, count) in means.items():
+            _widen(widest, 'rating', None if rating is None else int(round(rating)))
+            _widen(widest, 'winrate', None if winrate is None
+                   else badges.winrate(winrate, decimal))
+            _widen(widest, 'battles', None if count is None
+                   else badges.count(int(round(count))))
+    return widest, means

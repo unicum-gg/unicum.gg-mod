@@ -102,8 +102,14 @@ def images(flags, entry):
     word = absent(flags, entry)
     if word is not None:
         found = flags._badges.absent(word)
-        if found:
-            images.append(found + (_BADGE_SPACE,))
+        if not found:
+            # The flags alone would load, and the view hides the whole text
+            # label as soon as any image lands: the player would be left with
+            # their flags and no word, which is the state the words exist to
+            # replace. Nothing drawn, so the text stands -- the same answer
+            # the rating path gives one branch down.
+            return ''
+        images.append(found + (_BADGE_SPACE,))
     else:
         rating = settings.rating(entry, 'battle')
         if rating is not None:

@@ -83,7 +83,7 @@ class Drawing(TeamNames):
         self._markers = {}
         self._drew_tank = 0
         shows = modes.team_filter(self._settings)
-        self._widths = widths_of.measure(self, arena, shows)
+        self._widths, means = widths_of.measure(self, arena, shows)
         for vInfo in arena.getVehiclesInfoIterator():
             if vInfo.isObserver() or not shows(vInfo.team):
                 continue
@@ -103,11 +103,15 @@ class Drawing(TeamNames):
         # The players panel, the Tab screen and the loading screen, each hidden
         # (averages included) while it waits for Alt and Alt is up.
         hidden = tuple(self._settings.alt_only(surface) and not held for surface in _ALT_SURFACES)
-        # The captions ride with the rest: a screen where every row shows a
-        # word instead of a figure draws the same markers whichever rating is
-        # picked, so WNX -> WN8 changed nothing here and the publish was
-        # skipped -- leaving the old name standing over the new column.
-        state = state + (self._column_header(),) + hidden
+        # The captions and the two averages ride with the rest, because
+        # everything a screen is handed has to be in what decides to hand it
+        # over. A screen where every row shows a word draws the same markers
+        # whichever rating is picked, so WNX -> WN8 changed nothing here and
+        # the publish was skipped, leaving the old name over the new column;
+        # the Average switch changes no marker at all, so turning it off left
+        # the average on screen and turning it on left it missing until some
+        # other field happened to move.
+        state = state + (self._column_header(),) + averages.sides(self, means) + hidden
         # By identity: a reloaded view's proxy can reuse the old one's address.
         if self._published is not None and self._published[0] is view and self._published[1] == state:
             return
@@ -138,7 +142,9 @@ class Drawing(TeamNames):
                          views.BATTLE.ready(),
                          [getattr(w, 'windowStatus', '?') for w in views.BATTLE.windows()])
         # What Alt was showing a moment ago, to notice it changed.
-        before = self._published[1][4:] if not first else None
+        # From the end, so that a field added to the state above does not
+        # quietly turn this into a slice of something else.
+        before = self._published[1][-len(hidden):] if not first else None
         self._published = (view, state)
         try:
             view.markersText, view.leftIds, view.rightIds = state[:3]
@@ -149,8 +155,7 @@ class Drawing(TeamNames):
             return
         try:
             view.panelHidden, view.tabHidden, view.loadingHidden = hidden
-            view.columnsText = state[3]
-            view.leftAverage, view.rightAverage = averages.sides(self, arena, shows)
+            view.columnsText, view.leftAverage, view.rightAverage = state[3:6]
         except Exception:
             # A view whose class predates the properties, until the next battle.
             _logger.debug('the battle view has no hidden surfaces yet', exc_info=True)
