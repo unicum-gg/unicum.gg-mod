@@ -2,10 +2,18 @@
 
 from checks.common import check
 
+#: The account every store in here belongs to, and a second one beside it.
+#:
+#: Named rather than implied: the file is keyed by account, and a check that
+#: did not say whose rows it was writing would be the shape the bug had. The
+#: two ids are the ones `_Link` already holds secrets for, so a store and a
+#: sign-in in the same check are the same account.
+ACCOUNT = '7'
+OTHER_ACCOUNT = '9'
+
 
 def check_loadouts():
-    from unicum.core.loadouts.reading import fingerprint
-    from unicum.core.loadouts.store import changed
+    from unicum.core.loadouts.rules import changed, fingerprint
 
     first = {'tankId': 7169, 'crew': [{'role': 'commander', 'skills': ['repair']}]}
     same = {'crew': [{'role': 'commander', 'skills': ['repair']}], 'tankId': 7169}
@@ -37,39 +45,78 @@ def check_loadout_store():
     import json
     import os
     import tempfile
+    from unicum.core.loadouts import rules
     from unicum.core.loadouts import store as loadouts
 
     folder = tempfile.mkdtemp()
     path = os.path.join(folder, 'loadouts.json')
     store, loadouts.STORE = loadouts.STORE, path
     try:
-        check('no file means nothing was ever sent', loadouts.load_sent() == {})
-        # Written by a build that kept fingerprints alone. Reading it must not
-        # throw away the carousel: a vehicle is simply unprotected against a
-        # demount until its next real change.
+        check('no file means nothing was ever sent', loadouts.load_sent(ACCOUNT) == {})
+        # A store from before this was keyed by account. Its rows name
+        # nobody, so they are not attributed to whoever is signed in: the
+        # price is one full upload per account, once, and the alternative is
+        # reading another account's build as this one's.
         with open(path, 'wb') as handle:
             json.dump({'sent': {'7169': 'oldfingerprint'}}, handle)
-        old = loadouts.load_sent()
-        check('a store from before the devices were kept is still read',
-              old == {7169: {'f': 'oldfingerprint', 'd': None, 'c': None}})
-        loadouts.save_sent({7169: {'f': 'abc', 'd': set(['rammer']), 'c': 5}})
+        check("a store written for the install is not read as an account's",
+              loadouts.load_sent(ACCOUNT) == {})
+        # Per account, which a flat file could not say. Two linked accounts
+        # on one client can own the same tank, and `restored` would have put
+        # one account's devices into the other's upload.
+        slots = {'devices': {'at': 0, 'optDevices': ['rammer', None, None],
+                             'boosters': []},
+                 'ammo': {'at': 0, 'consumables': []}}
+        loadouts.save_sent(OTHER_ACCOUNT,
+                           {7169: {'f': 'theirs', 'd': set(['rammer']), 'c': 5,
+                                   'a': slots}})
+        check("one account does not read another account's fleet",
+              loadouts.load_sent(ACCOUNT) == {})
+        check('and the other account reads its own',
+              loadouts.load_sent(OTHER_ACCOUNT).get(7169, {}).get('f') == 'theirs')
+        loadouts.save_sent(ACCOUNT, {7169: {'f': 'abc', 'd': set(['rammer']),
+                                            'c': 5, 'a': slots}})
         check('what a sweep saves comes back as it went in',
-              loadouts.load_sent() == {7169: {'f': 'abc', 'd': set(['rammer']), 'c': 5}})
+              loadouts.load_sent(ACCOUNT) == {7169: {'f': 'abc', 'd': set(['rammer']),
+                                              'c': 5, 'a': slots}})
+        check('without touching the account beside it',
+              loadouts.load_sent(OTHER_ACCOUNT).get(7169, {}).get('f') == 'theirs')
+        # One fact, one answer. Written as [] a missing set came back as an
+        # empty one, which reads as "we know it carried nothing" and stops
+        # `demounted` protecting that vehicle, while `restored` still reads
+        # the same entry as unknown.
+        loadouts.save_sent(ACCOUNT, {7169: {'f': 'abc', 'd': None, 'c': None,
+                                            'a': None}})
+        check('and what is not known stays unknown across a save',
+              loadouts.load_sent(ACCOUNT) == {7169: {'f': 'abc', 'd': None,
+                                                     'c': None, 'a': None}})
+        # A hand edit, a half-written file, a build from the future. The
+        # slots are asked for a group and a setup index, and a string
+        # answers neither; the raise would come out of a sweep running
+        # inside a callback, where it leaves the uploader busy and silent
+        # for the rest of the session. Checked where the file is read,
+        # which is the only place the shape is not ours.
+        with open(path, 'wb') as handle:
+            json.dump({'sent': {ACCOUNT: {'7169': {'f': 'abc', 'a': 'rammer'}}}},
+                      handle)
+        check('a store entry of the wrong shape is read as unknown',
+              loadouts.load_sent(ACCOUNT) == {7169: {'f': 'abc', 'd': None,
+                                                     'c': None, 'a': None}})
         # A network answer outlives the generation that sent it, so a reload
         # can hand the serialiser the shape the PREVIOUS build kept in memory.
         # Raising there runs inside a fetch callback: it loses the whole store
         # and reports an error the player can do nothing about. Seen live.
-        loadouts.save_sent({7169: 'a bare fingerprint from before the reload'})
-        back = loadouts.load_sent()
+        loadouts.save_sent(ACCOUNT, {7169: 'a bare fingerprint from before the reload'})
+        back = loadouts.load_sent(ACCOUNT)
         check('a store handed the shape an older generation held is still written',
               back[7169]['f'] == 'a bare fingerprint from before the reload')
         # What matters is not which empty it round-trips to but what that
         # empty means: nothing is known about the devices, so nothing is
         # protected, and the vehicle is recorded again on its next change.
         check('and the vehicle it names is simply unprotected until it changes',
-              not loadouts.demounted(_with_devices(7169, ['rammer']), back[7169]))
+              not rules.demounted(_with_devices(7169, ['rammer']), back[7169]))
         check('unprotected against a crew that left, too',
-              not loadouts.uncrewed({'tankId': 7169, 'crew': []}, back[7169]))
+              not rules.uncrewed({'tankId': 7169, 'crew': []}, back[7169]))
 
         # A withdrawal has to survive both a failed request and a closed game,
         # so it lives in the same file and must not be written over by the
@@ -79,7 +126,7 @@ def check_loadout_store():
         loadouts.save_withdrawal('7', True)
         check('an unticked box is remembered, under the account that unticked it',
               loadouts.load_withdrawals() == set(['7']))
-        loadouts.save_sent({7169: {'f': 'abc', 'd': set(), 'c': 5}})
+        loadouts.save_sent(ACCOUNT, {7169: {'f': 'abc', 'd': set(), 'c': 5}})
         check('and survives a sweep saving over the same file',
               loadouts.load_withdrawals() == set(['7']))
         loadouts.save_withdrawal('9', True)
@@ -94,27 +141,151 @@ def check_loadout_store():
         check('a withdrawal with no account on it is not written at all',
               loadouts.load_withdrawals() == set())
         check('which leaves the fingerprints alone',
-              loadouts.load_sent() == {7169: {'f': 'abc', 'd': set(), 'c': 5}})
+              loadouts.load_sent(ACCOUNT) == {7169: {'f': 'abc', 'd': set(), 'c': 5,
+                                              'a': None}})
     finally:
         loadouts.STORE = store
 
 
-def _with_devices(tank, names, extra=None):
-    """A record carrying these optional devices in its active setup."""
+def _with_devices(tank, names, extra=None, boosters=(), consumables=()):
+    """A record carrying these slots in its active setups.
+
+    Two setup groups, as the client has them and as the site reads them: the
+    devices and directives of one, the consumables of the other.
+    """
     record = {
         'tankId': tank,
         'setups': {'devices': {'active': 0, 'layouts': [{'optDevices': list(names),
-                                                         'boosters': []}]}},
+                                                         'boosters': list(boosters)}]},
+                   'ammo': {'active': 0, 'layouts': [{'shells': [],
+                                                      'consumables': list(consumables)}]}},
     }
     if extra:
         record.update(extra)
     return record
 
 
+def check_a_stripped_vehicle_keeps_the_build_it_was_played_with():
+    """What a vehicle publishes once its owner takes the equipment off it.
+
+    The owner moves a stabiliser onto the tank they are about to play and the
+    one it came off sits with an empty slot for a week. The server stores
+    what it is told and keeps no history of its own -- `saveTankLoadouts`
+    writes `excluded.opt_devices` over whatever was there -- so the build
+    worth reading about is destroyed by the act of reusing it, and the mod is
+    the only thing that can decide otherwise.
+
+    It used to decide by refusing: the whole record was held back, which kept
+    the build and lost everything else in the same record. Now the record is
+    REPAIRED, which is what the crew half already does. So what this asks is
+    both halves of that: the equipment comes back, and the rest of the record
+    still goes out with it.
+    """
+    from unicum.core.loadouts.rules import (carried, changed, crewed,
+                                            fingerprint, mounted, restored)
+
+    # Every fixture carries the same crew, so that the one rule under test
+    # is the one that answers: a record with no crew in it would be refused
+    # by `uncrewed` before it ever reached the equipment, and every check
+    # below would pass for the wrong reason.
+    def built(devices, boosters=('tungsten',), skills=('repair',),
+              consumables=('medkit', 'repairkit')):
+        return _with_devices(7169, devices, boosters=boosters,
+                             consumables=consumables,
+                             extra={'crew': [{'role': 'commander',
+                                              'skills': list(skills)}]})
+
+    full = built(['rammer', 'vents', 'stabilizer'])
+    sent = {7169: {'f': fingerprint(full), 'd': mounted(full), 'c': crewed(full),
+                   'a': carried(full)}}
+
+    # One device off, and nothing else touched. The repaired record IS the
+    # record we last sent, so there is nothing to send at all.
+    stripped = built(['rammer', 'vents', None])
+    check('a device taken off comes back',
+          mounted(restored(stripped, sent[7169])) == mounted(full))
+    check('and the slot it came off is the slot it goes back into',
+          carried(restored(stripped, sent[7169])) == carried(full))
+    check('so a vehicle stripped of one device costs no upload',
+          changed([stripped], sent, set([7169])) == [])
+    check('a vehicle stripped bare keeps its build too',
+          changed([built([None, None, None])], sent, set([7169])) == [])
+
+    # A directive and a consumable are SPENT rather than moved, and they come
+    # back anyway, which is the whole point of the feature rather than an
+    # oversight in it: a page says what a vehicle was last used with, and a
+    # reader wants to know what a good player brought. Showing nothing is the
+    # one answer that is certainly useless, so a directive nobody has
+    # restocked still shows as the directive that was used.
+    without = built(['rammer', 'vents', 'stabilizer'], boosters=[])
+    check('a directive nobody restocked is still the directive that was used',
+          carried(restored(without, sent[7169]))['devices']['boosters']
+          == ['tungsten'])
+    drunk = built(['rammer', 'vents', 'stabilizer'], consumables=[None, None])
+    check('and so is a consumable, out of the ammunition setup it belongs to',
+          carried(restored(drunk, sent[7169]))['ammo']['consumables']
+          == ['medkit', 'repairkit'])
+    check('so a vehicle that only spent its supplies costs no upload',
+          changed([drunk], sent, set([7169])) == [])
+
+    # A second battle setup is not a stripped first one. The slots the repair
+    # compares belong to one setup, so the one in the store has to be the one
+    # on screen: without the index, choosing a lighter setup looked exactly
+    # like a demount and the first setup's devices were written into the
+    # second -- a build that vehicle has never carried, under a fingerprint
+    # that had changed, so it really was uploaded.
+    two = built(['rammer', 'vents', 'stabilizer'])
+    two['setups']['devices']['layouts'].append({'optDevices': ['rammer', None, None],
+                                                'boosters': []})
+    two['setups']['devices']['active'] = 1
+    check('the slots are remembered against the setup they belong to',
+          carried(full)['devices']['at'] == 0
+          and carried(two)['devices']['at'] == 1)
+    check('and choosing another setup is not a demount',
+          mounted(restored(two, sent[7169])) == set(['rammer']))
+    check('so the setup the player chose is what goes out',
+          [mounted(r) for r in changed([two], sent, set([7169]))]
+          == [set(['rammer'])])
+
+    # A vehicle with no setups at all answers "asked, and there is nothing",
+    # which is not the same as never asked: None there had `_learn` re-learn
+    # the same vehicle every sweep and rewrite the whole file each time.
+    check('a vehicle with no setups answers with no slots rather than with nothing',
+          carried({'tankId': 7169, 'setups': {'devices': {'active': 0,
+                                                          'layouts': []}}}) == {})
+
+    # The half that the refusal lost. A player who strips a vehicle and
+    # retrains its crew in the same minute made one real change and one
+    # reduction, and the real one waited for the next unrelated edit.
+    both = built(['rammer', 'vents', None], skills=('repair', 'sixthSense'))
+    out = changed([both], sent, set([7169]))
+    check('a crew change made in the same minute is still sent',
+          [r['tankId'] for r in out] == [7169]
+          and out[0].get('crew') == both['crew'])
+    check('and it carries the equipment that was taken off',
+          mounted(out[0]) == mounted(full))
+    check('without the record it was read from being touched',
+          mounted(both) == set(['rammer', 'vents']))
+
+    # Swapping is a decision and stands, which is the line the subset test
+    # draws and the reason it is a subset test.
+    swapped = built(['rammer', 'vents', 'optics'])
+    check('swapping one device for another is published as it is',
+          [mounted(r) for r in changed([swapped], sent, set([7169]))]
+          == [set(['rammer', 'vents', 'optics'])])
+
+    # And a store from before this existed holds no slots to put back, so the
+    # older refusal is what protects those until `_learn` fills them in.
+    older = {7169: {'f': 'whatever', 'd': mounted(full), 'c': crewed(full),
+                    'a': None}}
+    check('a store that does not say what was on a vehicle still refuses',
+          changed([stripped], older, set([7169])) == []
+          and restored(stripped, older[7169]) is stripped)
+
+
 def check_demounting():
     """A vehicle stripped to equip another must not lose its build on the page."""
-    from unicum.core.loadouts.reading import fingerprint, mounted
-    from unicum.core.loadouts.store import changed
+    from unicum.core.loadouts.rules import changed, fingerprint, mounted
 
     full = _with_devices(7169, ['rammer', 'vents', 'stabilizer'])
     stripped = _with_devices(7169, ['rammer', 'vents', None])
@@ -214,8 +385,8 @@ def check_crew_from_last_battle():
 
 def check_crew_away():
     """One crew driving several vehicles must not empty the ones it left."""
-    from unicum.core.loadouts.reading import crewed, fingerprint
-    from unicum.core.loadouts.store import changed, uncrewed
+    from unicum.core.loadouts.rules import crewed, fingerprint
+    from unicum.core.loadouts.rules import changed, uncrewed
 
     full = _with_crew(7169, 5)
     gone = _with_crew(7169, 0)
@@ -438,7 +609,7 @@ def check_withdrawal_is_per_account():
         link = _Link('7')
         uploader = Uploader(session, switch, link)
         uploader._sent = {7169: {'f': 'abc', 'd': set(), 'c': 5}}
-        loadouts.save_sent(uploader._sent)
+        loadouts.save_sent(ACCOUNT, uploader._sent)
 
         # Account 7 unticks, and the network refuses: the request is owed.
         session.answer = type('R', (object,), {'responseCode': 502, 'body': ''})()
@@ -458,7 +629,7 @@ def check_withdrawal_is_per_account():
         check('and the request stays owed by the account that made it',
               loadouts.load_withdrawals() == set(['7']))
         check('whose published loadouts are therefore still there to delete',
-              loadouts.load_sent() != {})
+              loadouts.load_sent(ACCOUNT) != {})
 
         # Account 9 unticking is its own request, not the same one. Refused
         # again, so both are owed at once and neither can stand in for the
@@ -615,7 +786,7 @@ def check_withdrawal():
         link = _Link()
         uploader = Uploader(session, switch, link)
         uploader._sent = {7169: {'f': 'abc', 'd': set(), 'c': 5}}
-        loadouts.save_sent(uploader._sent)
+        loadouts.save_sent(ACCOUNT, uploader._sent)
 
         switch.set(True)
         check('a setting that did not change asks for nothing', session.calls == [])
@@ -630,14 +801,14 @@ def check_withdrawal():
         check('a refusal leaves the withdrawal owed',
               loadouts.load_withdrawals() == set(['7']))
         check('and leaves the fingerprints alone, so nothing is silently re-sent',
-              loadouts.load_sent() != {})
+              loadouts.load_sent(ACCOUNT) != {})
 
         # The retry, as a new garage would make it, and this time it lands.
         session.answer = type('R', (object,), {'responseCode': 200, 'body': '{}'})()
         uploader._withdraw()
         check('a confirmed withdrawal is no longer owed',
               loadouts.load_withdrawals() == set())
-        check('and the fingerprints go with it', loadouts.load_sent() == {})
+        check('and the fingerprints go with it', loadouts.load_sent(ACCOUNT) == {})
         check('so that re-ticking the box uploads the carousel afresh',
               uploader._sent == {} and uploader._held is None)
 
@@ -771,4 +942,67 @@ def check_garage_statement():
         check('a sale too',
               loadouts.garage_hash([7169]) != loadouts.load_garage_hash())
     finally:
+        loadouts.STORE = store
+
+
+def check_a_vehicle_going_to_battle_stripped():
+    """The one sender that could still publish a vehicle with nothing on it.
+
+    `_on_battle` exists because a vehicle entering a battle is the moment a
+    loadout is worth sending on its own. It used to send the selected vehicle
+    whatever the rules said, which was the whole of the bypass this change
+    removes -- and removing it is not the same as the repair covering it: the
+    repair is a no-op where the store does not say what was on the vehicle,
+    and that is exactly where the bypass did its damage, because what goes
+    out becomes the new baseline. A player who strips a tank and takes it out
+    anyway lost the build for good, on the one path `_learn` cannot reach.
+    """
+    import os
+    import tempfile
+    from unicum.core.loadouts import rules, uploader as uploading
+    from unicum.core.loadouts import store as loadouts
+    from unicum.core.loadouts.uploader import Uploader
+
+    folder = tempfile.mkdtemp()
+    store, loadouts.STORE = loadouts.STORE, os.path.join(folder, 'loadouts.json')
+    held_loadout = uploading.loadout
+    try:
+        full = _with_devices(7169, ['rammer', 'vents', 'stabilizer'],
+                             extra={'crew': [{'role': 'commander',
+                                              'skills': ['repair']}]})
+        stripped = _with_devices(7169, ['rammer', None, None],
+                                 extra={'crew': [{'role': 'commander',
+                                                  'skills': ['repair']}]})
+        session, switch, link = _Recorder(), _Switch(on=True, account=ACCOUNT), _Link(ACCOUNT)
+        session.answer = type('R', (object,), {'responseCode': 200, 'body': '{}'})()
+        uploader = Uploader(session, switch, link)
+        # The garage and the selected vehicle, which this check is not about:
+        # `_wanted` asks the client whether a player is signed in and the
+        # stand-ins have no answer, so without this the method returns at its
+        # first line and every assertion below passes for that reason.
+        uploader._wanted = lambda: True
+        uploader._selected = lambda: object()
+        uploading.loadout = lambda vehicle, items=None: stripped
+
+        # A store that knows the vehicle but not what was on it, which is
+        # every store written before the slots were kept and the first sweep
+        # after it.
+        uploader._sent = {7169: {'f': 'a fingerprint from an older build',
+                                 'd': rules.mounted(full),
+                                 'c': rules.crewed(full), 'a': None}}
+        uploader._on_battle()
+        check('a stripped vehicle with no build in the store sends nothing',
+              session.calls == [])
+        check('and the build it was played with is still in the store',
+              uploader._sent[7169]['d'] == rules.mounted(full))
+
+        # And with the slots in hand, the same departure sends the build back.
+        uploader._sent[7169]['a'] = rules.carried(full)
+        uploader._on_battle()
+        check('once the store says what was on it, the build goes out instead',
+              [method for _, method in session.calls] == ['POST'])
+        check('and what the store holds is the build, not the bare vehicle',
+              uploader._sent[7169]['d'] == rules.mounted(full))
+    finally:
+        uploading.loadout = held_loadout
         loadouts.STORE = store

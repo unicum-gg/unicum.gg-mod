@@ -7,8 +7,6 @@ whose crew cannot be read still goes up with its modules.
 """
 from __future__ import absolute_import
 
-import hashlib
-import json
 import logging
 
 from unicum.core import build
@@ -288,41 +286,3 @@ def loadout(vehicle, items=None):
     if percent is not None:
         record['markPercent'] = percent
     return record
-
-def fingerprint(record):
-    """What identifies this loadout, so an unchanged one is never sent twice."""
-    return hashlib.md5(json.dumps(record, sort_keys=True)).hexdigest()
-
-def mounted(record):
-    """The optional devices bolted to this vehicle, as a set of names.
-
-    The active setup only, and devices only. Consumables and directives are
-    bought and spent rather than moved between vehicles, so they are not what
-    the demount rule below is about.
-    """
-    devices = (record.get('setups') or {}).get('devices') or {}
-    layouts = devices.get('layouts') or []
-    if not layouts:
-        return set()
-    layout = layouts[devices.get('active', 0)] if devices.get('active', 0) < len(layouts) else layouts[0]
-    return set(name for name in (layout.get('optDevices') or []) if name)
-
-def crewed(record):
-    """How many seats this record has somebody in."""
-    return len(record.get('crew') or ())
-
-def entry_of(value):
-    """One store entry, whatever shape it arrives in.
-
-    Two shapes reach this. A file written by an older build holds a bare
-    fingerprint, with nothing said about what was mounted. And a reload can
-    hand it the OTHER old shape from memory: a network callback outlives the
-    generation that made it, so an answer still in flight calls whatever
-    `save_sent` the module holds NOW with the `_sent` the previous one built.
-    That is the orphan this mod has been bitten by before, and a serialiser is
-    the worst place to meet it: it runs inside a fetch callback, where raising
-    loses the whole store and reports an error the player can do nothing with.
-    """
-    if isinstance(value, dict):
-        return {'f': value.get('f'), 'd': value.get('d'), 'c': value.get('c')}
-    return {'f': value if isinstance(value, basestring) else None, 'd': None, 'c': None}

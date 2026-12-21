@@ -13,16 +13,16 @@ from __future__ import absolute_import
 
 import json
 import logging
-import time
 
-from unicum.core import build, config, game_link
+from unicum.core import build, config
 from unicum.core.api.http import said
 from unicum.core.runtime.lobby import in_the_lobby
-from unicum.core.loadouts.reading import (crewed, fingerprint, fleet_garage,
-                                     mounted)
-from unicum.core.loadouts.store import (_keep_rejected, changed, garage_hash,
+from unicum.core.loadouts.reading import fleet_garage
+from unicum.core.loadouts.rules import (carried, changed, crewed, fingerprint,
+                                   mounted)
+from unicum.core.loadouts.store import (_keep_rejected, garage_hash,
                                    load_garage_hash, load_marks_hash,
-                                   load_sent, marks_hash, save_garage_hash,
+                                   marks_hash, save_garage_hash,
                                    save_marks_hash, save_sent)
 
 _logger = logging.getLogger('unicum.core.loadouts.sending')
@@ -72,11 +72,11 @@ class Sending(object):
     def _learn(self, records):
         """Fill in what vehicles we only hold a fingerprint for were carrying.
 
-        Without this neither the demount rule nor the crew rule would protect
-        a single vehicle a player already owns: a store written by an earlier
-        build says what was sent but not what was on it, and a vehicle would
-        only be protected once it changes, which is exactly the moment the
-        protection was meant to cover.
+        Without this neither the demount rule, the crew rule nor the repair
+        would protect a single vehicle a player already owns: a store written
+        by an earlier build says what was sent but not what was on it, and a
+        vehicle would only be protected once it changes, which is exactly the
+        moment the protection was meant to cover.
 
         Safe because the fingerprint is what decides: if it still matches, the
         vehicle in the carousel IS the one we sent, so what it carries now is
@@ -85,7 +85,7 @@ class Sending(object):
         learned = 0
         for record in records:
             entry = self._sent.get(record['tankId'])
-            if not entry or (entry.get('d') is not None and entry.get('c') is not None):
+            if not entry or all(entry.get(key) is not None for key in ('d', 'c', 'a')):
                 continue
             if entry.get('f') != fingerprint(record):
                 continue
@@ -93,11 +93,13 @@ class Sending(object):
                 entry['d'] = mounted(record)
             if entry.get('c') is None:
                 entry['c'] = crewed(record)
+            if entry.get('a') is None:
+                entry['a'] = carried(record)
             learned += 1
         if learned:
             _logger.info('learned what %d vehicle(s) sent by an earlier build were carrying',
                          learned)
-            save_sent(self._sent)
+            save_sent(self._sent_for, self._sent)
 
     def _post(self, pending, sold, at=0):
         """One batch, then the next. Stops at the first failure.
@@ -120,7 +122,7 @@ class Sending(object):
             _logger.info('loadout sharing was turned off with %d vehicle(s) still to '
                          'send; sending no more of them', max(0, len(pending) - at))
             self._busy = False
-            save_sent(self._sent)
+            save_sent(self._sent_for, self._sent)
             return
         owner = getattr(self, '_sweeping_for', None)
         if owner is not None and self._account() != owner:
@@ -128,7 +130,7 @@ class Sending(object):
                          'still to send; they wait for the next sweep', owner,
                          max(0, len(pending) - at))
             self._busy = False
-            save_sent(self._sent)
+            save_sent(self._sent_for, self._sent)
             return
         if not in_the_lobby():
             # A sweep that began in the garage does not follow the player into
@@ -136,14 +138,14 @@ class Sending(object):
             _logger.info('a battle started with %d vehicle(s) still to send; they wait '
                          'for the next sweep', max(0, len(pending) - at))
             self._busy = False
-            save_sent(self._sent)
+            save_sent(self._sent_for, self._sent)
             return
         batch = pending[at:at + _BATCH]
         if not batch and (at > 0 or (not sold
                                      and not getattr(self, '_marks', None)
                                      and not getattr(self, '_garage', None))):
             self._busy = False
-            save_sent(self._sent)
+            save_sent(self._sent_for, self._sent)
             return
         # The whole fleet's marks ride with the FIRST batch, once.
         #
@@ -180,7 +182,7 @@ class Sending(object):
                 # failure is as likely to hit them. What was accepted is
                 # remembered, so the next sweep carries on where this left.
                 self._busy = False
-                save_sent(self._sent)
+                save_sent(self._sent_for, self._sent)
                 _logger.warning('loadout upload stopped on HTTP %s after %d vehicle(s): %s',
                                 code, at, said(getattr(response, 'body', None)))
                 _keep_rejected(code, batch)
@@ -195,7 +197,8 @@ class Sending(object):
             for record in batch:
                 self._sent[record['tankId']] = {'f': fingerprint(record),
                                                 'd': mounted(record),
-                                                'c': crewed(record)}
+                                                'c': crewed(record),
+                                                'a': carried(record)}
             if at == 0:
                 for tank in sold:
                     self._sent.pop(tank, None)

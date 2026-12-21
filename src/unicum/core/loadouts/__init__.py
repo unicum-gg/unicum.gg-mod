@@ -35,6 +35,34 @@ leaves the whole payload for the first upload alone.
 Measured on a 209-vehicle garage: 0.15 seconds of client time to read the lot,
 1231 bytes a vehicle. The reading is not the cost here, the sending is.
 
+What "the last loadout" means
+-----------------------------
+What is published is the last build a vehicle was SET UP with, not what is
+bolted to it this minute. A player moves a stabiliser onto the tank they are
+about to play and the one it came off sits with an empty slot for a week; the
+server stores what it is told and keeps no history of its own, so publishing
+that empty slot destroys the build worth reading about by the very act of
+reusing it. So a reduction is put back: every device still there was there
+before and there are fewer of them, which is taking away rather than deciding,
+and swapping a rammer for optics is a decision and stands. `rules.restored`
+puts it back where the store says what was on the vehicle and in which battle
+setup; `rules.demounted` refuses the record where it does not, which is a
+store written before this and the first sweep after it. The crew half of the
+same problem is `_returning`, which fills the empty seats of a vehicle from
+the crew that last fought it.
+
+Every slot a page shows: the devices and directives of the equipment setup,
+the consumables of the ammunition one. Directives and consumables are spent
+rather than moved, and they come back anyway, because the question this
+answers is what the vehicle was last USED with and not what is in the
+player's depot this minute. A reader of a good player's page wants to know
+what they brought; showing nothing is the one answer that is certainly
+useless. Shells are not slots -- the site keeps a premium share and a count,
+which move with every resupply -- so they are left as they are.
+
+One consequence, which is the honest reading of "last used" and is already
+true of the crew: one device can show on two vehicles at once.
+
 When it runs
 ------------
 At the garage and nowhere else: never in battle, never while the client is
