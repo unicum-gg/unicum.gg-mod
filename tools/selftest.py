@@ -61,6 +61,8 @@ from checks.surfaces import (
     check_room_sort,
     check_skirmish_room)
 from checks.imports import check_imports
+from checks.linking import (check_a_finished_link_leaves_no_browser_behind,
+                            check_a_link_out_cannot_be_opened_twice_over)
 from checks.probes import check_probes
 from checks.sizes import check_file_sizes
 from checks.settings import (check_announcing_starts_on_only_when_the_mod_is_alone,
@@ -192,6 +194,8 @@ def main():
         check_link_window_fits()
         check_link_window_way_out()
         check_link_window_door()
+        check_a_finished_link_leaves_no_browser_behind()
+        check_a_link_out_cannot_be_opened_twice_over(bigworld)
         check_link_opens_itself()
         check_settings(workdir)
         check_settings_window()

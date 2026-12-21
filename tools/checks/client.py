@@ -1,5 +1,6 @@
 """Registers the fake client modules the mod imports."""
 
+import collections
 import sys
 import types
 
@@ -52,6 +53,7 @@ def install_fake_client(bigworld):
                  'gui.Scaleform.daapi.view.battle',
                  'gui.Scaleform.daapi.view.battle.shared',
                  'gui.Scaleform.daapi.view.battle.shared.stats_exchange',
+                 'gui.game_control',
                  'helpers', 'skeletons', 'skeletons.gui'):
         _package(name)
 
@@ -259,6 +261,17 @@ def install_fake_client(bigworld):
     _attach('gui.Scaleform.daapi.view.lobby', menu_module.__name__, menu_module)
     # The client's own set of "call me when the window is resized" callbacks.
     sys.modules['gui'].g_guiResetters = set()
+
+    # What a navigation filter answers with. The real one is a namedtuple
+    # with both fields defaulting to False, and the shape matters: the mod
+    # returns `BrowserFilterResult()` to let a navigation through and
+    # `BrowserFilterResult(stopNavigation=True)` to stand in front of it, and
+    # a double taking anything would hide the difference.
+    filters_module = types.ModuleType('gui.game_control.browser_filters')
+    filters_module.BrowserFilterResult = collections.namedtuple(
+        'BrowserFilterResult', 'stopNavigation closeBrowser')
+    filters_module.BrowserFilterResult.__new__.__defaults__ = (False, False)
+    _attach('gui.game_control', 'gui.game_control.browser_filters', filters_module)
 
     skeleton = types.ModuleType('skeletons.gui.lobby_context')
     skeleton.ILobbyContext = type('ILobbyContext', (object,), {})
