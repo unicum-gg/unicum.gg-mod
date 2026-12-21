@@ -14,7 +14,8 @@ import panel
 
 STYLE = u'''
 :root { --ink:#dcd9d2; --dim:#8a8a8a; --ground:#0e1013; --panel:#171a1f;
-        --edge:#262b32; --icon:#2f3540; --ally:#8fbf5f; --enemy:#d4756b; }
+        --edge:#262b32; --icon:#2f3540; --ally:#8fbf5f; --enemy:#d4756b;
+        --warn:#d7b600; }
 * { box-sizing:border-box; }
 body { margin:0; background:var(--ground); color:var(--ink);
        font:13px/1.5 "Segoe UI",system-ui,sans-serif; }
@@ -24,6 +25,11 @@ h2.screen { font-size:16px; margin:0 0 4px; color:var(--ink);
             display:block; text-transform:none; letter-spacing:0; }
 h2.screen code { font-family:ui-monospace,Consolas,monospace; font-size:11px;
                  color:var(--dim); font-weight:400; }
+h2.screen em { font-style:normal; font-size:11px; color:var(--warn);
+               font-weight:400; margin-left:10px; }
+.sentence { position:absolute; left:6px; bottom:4px; white-space:nowrap;
+            font-size:11px; }
+.points-left .sentence { left:auto; right:6px; }
 h1 { font-size:21px; margin:0 0 4px; }
 .lede { color:var(--dim); max-width:74ch; margin:0 0 22px; }
 .teams { display:flex; gap:40px; justify-content:space-between;
@@ -128,8 +134,18 @@ def _average(side, roots):
     beside them.
     """
     sign, parts = side['average']
-    if not sign or not parts:
+    if not sign or not parts or side.get('header') == 'none':
         return u''
+    if side.get('header') == 'in-name':
+        # Written in the team name the client set, where Python put it, and
+        # left there. Nothing is moved into a column, so nothing stands over
+        # one: this line is a sentence, not a header.
+        figures = u' '.join(board_page.inline(part['markup'], roots)
+                            for part in parts)
+        return (u'<div class="row average in-name"><span class="name">%s</span>'
+                u'<span class="tank"></span><span class="icon ghost"></span>'
+                u'<span class="markers"><span class="sentence">%s %s</span>'
+                u'</span></div>' % (side['title'], sign, figures))
     ally = side['ally']
     group = sum(part['width'] for part in parts) + panel.BADGE_GAP * (len(parts) - 1)
     where = (u'left' if ally else u'right')
@@ -168,16 +184,26 @@ def _side(side, roots):
                side['title'], where, _average(side, roots), rows))
 
 
-def _screen(title, where, what, sides, roots):
-    return (u'<section><h2 class="screen">%s <code>%s</code></h2>'
+#: What each screen's team line is, said plainly over the reproduction.
+HEADERS = {
+    'none': u'no team line, so no column names',
+    'column': u'the average moved into the badge column, with the names over it',
+    'in-name': u'the average left inside the team name, no column names',
+}
+
+
+def _screen(title, where, what, header, sides, roots):
+    return (u'<section><h2 class="screen">%s <code>%s</code>'
+            u'<em>%s</em></h2>'
             u'<p class="lede">%s</p><div class="teams">%s%s</div></section>'
-            % (title, where, what, _side(sides[0], roots), _side(sides[1], roots)))
+            % (title, where, HEADERS.get(header, u''), what,
+               _side(sides[0], roots), _side(sides[1], roots)))
 
 
 def page(model, screens):
     roots = model['roots']
-    body = u''.join(_screen(title, where, what, sides, roots)
-                    for title, where, what, sides in screens)
+    body = u''.join(_screen(title, where, what, header, sides, roots)
+                    for title, where, what, header, sides in screens)
     widths = model['widths']
     legend = u'''<div class="legend">
 <p><b>The side a team's columns go to is not the team's, it is the screen's.</b>

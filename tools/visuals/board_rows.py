@@ -205,7 +205,8 @@ def marker_images(drawer, found, entry, cache=None):
     return images, u'  '.join(text)
 
 
-def team_average(drawer, found, rating, winrate, battles, on_tank=False):
+def team_average(drawer, found, rating, winrate, battles, on_tank=False,
+                 widths=None):
     """A team's average line, as `TeamNames._team_parts` composes it.
 
     Pairs of (figure, the chip that names it), which the view lays out tab
@@ -215,18 +216,22 @@ def team_average(drawer, found, rating, winrate, battles, on_tank=False):
     position, so dropping one moves every name along.
     """
     when = badge_names.ON_TANK if on_tank else None
+    widths = widths or {}
     parts = []
     if rating is not None:
         metric = found.metric('battle')
-        parts.append((drawer.markup(metric, rating) or u'%d' % round(rating),
+        parts.append((drawer.markup(metric, rating, widths.get('rating', 0))
+                      or u'%d' % round(rating),
                       badge_names.caption(metric, when or found['window'], short=True)))
     if winrate is not None:
-        parts.append((drawer.winrate_markup(winrate, found.winrate_decimal()),
+        parts.append((drawer.winrate_markup(winrate, found.winrate_decimal(),
+                                            widths.get('winrate', 0)),
                       badge_names.caption(badge_names.WIN_RATE,
                                           when or found.extra('winrate', 'battle'),
                                           short=True)))
     if battles is not None:
-        parts.append((drawer.count_markup(int(round(battles))),
+        parts.append((drawer.count_markup(int(round(battles)),
+                                          widths.get('battles', 0)),
                       badge_names.caption(badge_names.BATTLES,
                                           when or found.extra('battles', 'battle'),
                                           short=True)))
@@ -332,12 +337,14 @@ def _extra_sections(model):
                              text or u'', False))
         elif 'averages' in title:
             for label, parts in ((u'a side with every figure',
-                                  team_average(drawer, found, 1680, 53.4, 42000)),
+                                  team_average(drawer, found, 1680, 53.4, 42000,
+                                               widths=model['widths'])),
                                  (u'on the tank they brought',
                                   team_average(drawer, found, 1680, 53.4, 310,
                                                           on_tank=True)),
                                  (u'a side with no rating',
-                                  team_average(drawer, found, None, 53.4, 42000))):
+                                  team_average(drawer, found, None, 53.4, 42000,
+                                               widths=model['widths']))):
                 rows.append((label + u' \u2014 chips',
                              u''.join(u'\t' + drawer.chip_markup(chip)
                                       for _, chip in parts if chip), False))

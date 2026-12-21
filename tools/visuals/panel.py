@@ -163,7 +163,8 @@ def team_line(model, entries):
         drawer, found,
         sum(ratings) / float(len(ratings)),
         sum(winrates) / float(len(winrates)) if winrates else None,
-        sum(battles) / float(len(battles)) if battles else None)
+        sum(battles) / float(len(battles)) if battles else None,
+        widths=model['widths'])
     return AVERAGE_SIGN, _placed(drawer, parts)
 
 
@@ -264,25 +265,42 @@ def rows(model, players, ally):
 #:
 #: Which is how the same ally ends up with their badge right of the icon on
 #: one screen and left of it on the next.
+#: `header` is what that screen's team line carries, and only one of the
+#: three carries a header at all: `placeAverages` is called from `drawTable`
+#: and from nowhere else. A players panel has no team name field to hang one
+#: on; a loading screen has one, and the average stays written in the name
+#: the client set rather than being moved into a column, so there is nothing
+#: for a chip to stand over.
 SURFACES = (
-    ('The players panel', 'drawList', (True, False),
+    ('The players panel', 'drawList', (True, False), 'none',
      'Two lists, each row set at the row height times its place in the '
      'team order. The columns sit beside the vehicle icon, which is the '
-     'edge nearest the middle of the screen.'),
-    ('The Tab screen', 'drawTable', (False, True),
+     'edge nearest the middle of the screen. No team line at all: no '
+     'average, and so no names over the columns.'),
+    ('The Tab screen', 'drawTable', (False, True), 'column',
      'One collection of icons for both teams, split by which side of the '
      "screen's middle each sits on. A row packs edge to edge, so the "
-     "columns go outside the table, and each team's average is moved out "
-     'of its name into its badge column with the sign where the flags go.'),
-    ('The loading screen', 'drawIcons', (True, False),
+     "columns go outside the table. The only screen that calls "
+     "`placeAverages`: each team's average is moved out of its name into "
+     'its badge column, the sign goes where the flags go, and the chips '
+     'that name the columns stand over it.'),
+    ('The loading screen', 'drawIcons', (True, False), 'in-name',
      'Two collections of icons, allies and enemies, placed the same way as '
-     'the players panel. Its team names carry the average in the name '
-     'itself, which the view takes back out.'),
+     'the players panel. Its team names carry the average inside the name '
+     'the client set, written there by Python, and the view only takes it '
+     'back out while the screen is waiting for Alt. Nothing is moved into '
+     'a column, so there are no names over the columns here either.'),
 )
 
 
-def surface(model, players, allies_ally, enemies_ally, averages=True):
-    """Both sides of one screen, each placed by the flag that screen uses."""
+def surface(model, players, allies_ally, enemies_ally, header='none'):
+    """Both sides of one screen, each placed by the flag that screen uses.
+
+    `header` is what the team line carries: 'column' for the Tab, which is
+    the only screen that moves the average into the badge column and names
+    it; 'in-name' for the loading screen, which leaves it written in the
+    team name; 'none' for the players panel, which has no team line.
+    """
     allies, ally_column, ally_flags = rows(model, players[:TEAM], allies_ally)
     enemies, enemy_column, enemy_flags = rows(model, players[TEAM:], enemies_ally)
     out = []
@@ -290,11 +308,12 @@ def surface(model, players, allies_ally, enemies_ally, averages=True):
             ('Allies', players[:TEAM], allies, ally_column, ally_flags, allies_ally),
             ('Enemies', players[TEAM:], enemies, enemy_column, enemy_flags, enemies_ally)):
         sign, parts = (team_line(model, [e for _, _, e in team])
-                       if averages else (u'', []))
+                       if header != 'none' else (u'', []))
         out.append({'title': title, 'ally': ally, 'rows': built,
-                    'column': column, 'flags': flags,
+                    'column': column, 'flags': flags, 'header': header,
                     'average': (sign, parts),
-                    'drift': header_drift(model, parts, ally) if parts else []})
+                    'drift': header_drift(model, parts, ally)
+                             if parts and header == 'column' else []})
     return tuple(out)
 
 
@@ -309,16 +328,16 @@ def main(argv=None):
     try:
         model = board.model(options.game, scratch)
         players = roster(11)
-        screens = [(title, where, what,
-                    surface(model, players, sides[0], sides[1]))
-                   for title, where, sides, what in SURFACES]
+        screens = [(title, where, what, header,
+                    surface(model, players, sides[0], sides[1], header))
+                   for title, where, sides, header, what in SURFACES]
         html = panel_page.page(model, screens)
         directory = os.path.dirname(options.out)
         if directory and not os.path.isdir(directory):
             os.makedirs(directory)
         with open(options.out, 'wb') as handle:
             handle.write(html.encode('utf-8'))
-        for title, _, _, sides in screens:
+        for title, _, _, _, sides in screens:
             print('%-22s allies %s, enemies %s, columns %d and %d px'
                   % (title,
                      'right of the icon' if sides[0]['ally'] else 'left of it',
