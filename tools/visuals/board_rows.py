@@ -18,7 +18,8 @@ import board_env  # noqa: F401  (registers the client stand-ins)
 
 from unicum.core import badges as badge_names
 from unicum.core.api.entry import Entry
-from unicum.statistics.battle.markup import ANON, UNKNOWN, WAITING
+from unicum.statistics.battle.markup import (ANON, UNKNOWN, WAITING, padded,
+                                             row_width)
 
 #: The surfaces a player configures, the module that draws each, and what it
 #: hands over. The same tuple as `settings/defaults.py`, paired with its
@@ -125,13 +126,18 @@ def battle_row(drawer, found, entry, widths):
     column's width. Flags are NOT here: the battle surfaces carry them as a
     column of their own, which is one of the differences this page is for.
     """
+    width = widths.get('rating', 0)
     if entry == 'anonymous':
-        return drawer.absent_markup(ANON, widths.get('rating', 0))
+        # The one row `_marker` does not pass through `_row`, so it is the
+        # only one on its side not made up to the width of the columns.
+        return drawer.absent_markup(ANON, width)
     word = (WAITING if entry is None else
             UNKNOWN if found.rating(entry, 'battle') is None else None)
-    rating = (drawer.absent_markup(word, widths.get('rating', 0)) if word
-              else drawer.rating(entry, found, 'battle', widths.get('rating', 0)))
-    return rating + drawer.extras(entry, found, 'battle', compact=True, widths=widths)
+    rating = (drawer.absent_markup(word, width) if word
+              else drawer.rating(entry, found, 'battle', width))
+    return padded(rating + drawer.extras(entry, found, 'battle', compact=True,
+                                         widths=widths),
+                  row_width(widths), drawer.spacer)
 
 
 def hangar_marker(drawer, found, entry, surface='contacts', textures=u''):
