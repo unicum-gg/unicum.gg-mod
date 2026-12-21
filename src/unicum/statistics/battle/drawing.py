@@ -1,20 +1,18 @@
 """Putting a rating and a flag on each name, on every battle surface.
 
 The measuring is here as much as the drawing. Scaleform gives no way to ask
-what a string will be once its inline images have loaded, so the width is
-computed from the markup, and `markup_width` is the one place that knows how.
-A width guessed wrong is a column that overlaps the next one.
-
-A mixin, for the reason the battles package gives: the entries, the session
-and the settings are read by both halves.
+what a string will be once its inline images have loaded, so a width is
+computed from the markup by `markup.markup_width`, and one guessed wrong is
+a column that overlaps the next. A mixin, for the reason the battles package
+gives: the entries, the session and the settings are read by both halves.
 """
 from __future__ import absolute_import
 
 import logging
 
 from unicum.core import badges, modes, views
-from unicum.statistics.battle.markup import (ANON, UNKNOWN, WAITING, icon_markers,
-                                             markup_width, padded, row_width)
+from unicum.statistics.battle.markup import ANON, UNKNOWN, WAITING, icon_markers, padded, row_width
+from unicum.statistics.battle import averages
 from unicum.statistics.battle.teams import TeamNames, default_order, tank_of
 from unicum.core.api.entry import PLAYERS
 
@@ -155,6 +153,7 @@ class Drawing(TeamNames):
         try:
             view.panelHidden, view.tabHidden, view.loadingHidden = hidden
             view.columnsText = self._column_header()
+            view.leftAverage, view.rightAverage = averages.sides(self, arena, shows)
         except Exception:
             # A view whose class predates the properties, until the next battle.
             _logger.debug('the battle view has no hidden surfaces yet', exc_info=True)

@@ -86,6 +86,11 @@ package unicum
 
       private static const CAPTION_GAP:int = 1;
 
+      // A header's fields: the side's average, then one per column name.
+      private static const AVERAGE_FIELD:int = 0;
+
+      private static const NAME_FIELD:int = 1;
+
       private static const HEIGHTS:RegExp = /height="(\d+)"/i;
 
       // Backgrounds and hit areas, which lie under the icon and its neighbours.
@@ -115,6 +120,14 @@ package unicum
       private var _columnsText:String = null;
 
       private var _columns:Array = null;
+
+      // Each side's figures, as Python works them out from the roster
+      // (statistics/battle/averages.py). Only a screen with no team name of
+      // its own draws these: the other two already have the average on
+      // screen, one in the name and one moved out of it.
+      private var _leftAverage:String = null;
+
+      private var _rightAverage:String = null;
 
       // The screen a header was drawn into -> its fields. Keyed on the list
       // or the collection rather than on a team name, because the screens
@@ -199,9 +212,12 @@ package unicum
       // HTML no longer reads back its average's tag.
       public function update(markers:String, left:String, right:String, names:Dictionary,
                              panelHidden:Boolean = false, tabHidden:Boolean = false,
-                             loadingHidden:Boolean = false, columns:String = null) : void
+                             loadingHidden:Boolean = false, columns:String = null,
+                             leftAverage:String = null, rightAverage:String = null) : void
       {
          this.readColumns(columns);
+         this._leftAverage = leftAverage;
+         this._rightAverage = rightAverage;
          var hiding:String = String(panelHidden) + String(tabHidden) + String(loadingHidden);
          if(hiding != this._hiding)
          {
@@ -334,8 +350,9 @@ package unicum
          }
          var column:Array = this.placeTeam(icons, rowIds, shown, ally, NaN);
          // The rows are sorted down the list, so the first is the top one.
+         // `_left` is the ally team, which is the list drawn with ally true.
          this.placeHeader(list, icons.length > 0 ? icons[0] as DisplayObject : null,
-                          column, ally);
+                          column, ally, ally ? this._leftAverage : this._rightAverage);
       }
 
       // The list's child whose children are rows: the list also holds the
@@ -683,7 +700,9 @@ package unicum
             team.push(icons[i]);
          }
          var column:Array = this.placeTeam(team, ids, null, ally, NaN);
-         this.placeHeader(icons, first, column, ally);
+         // No average: this screen's is written in the team name the client
+         // set, where it already shows. Drawing it here would show it twice.
+         this.placeHeader(icons, first, column, ally, null);
       }
 
       // "<IMG .../>|32" per column, tab separated. All of them or none: the
@@ -728,7 +747,7 @@ package unicum
       // Python here instead, with the widths the rows were drawn to, which
       // is the only measurement that can put a name over its own column.
       private function placeHeader(key:Object, top:DisplayObject, column:Array,
-                                   ally:Boolean) : void
+                                   ally:Boolean, average:String) : void
       {
          var fields:Array = this._headerFields[key] as Array;
          var spare:int = 0;
@@ -754,19 +773,43 @@ package unicum
          // `placeColumnNames` gives: Scaleform rests an inline image on its
          // field's baseline, so both sit on the same one inside their field.
          var row:Number = Math.round(bounds.y + (bounds.height - HEIGHT) / 2) + IMAGE_RISE;
-         var line:Number = Math.round(row - HEIGHT - CAPTION_GAP);
+         // The average takes the band directly over the rows and the names
+         // go above it, so the names sit over the figures they name whether
+         // those figures are a side's or a player's.
+         var band:Number = Math.round(row - HEIGHT - CAPTION_GAP);
+         var line:Number = average ? Math.round(band - HEIGHT - CAPTION_GAP) : band;
          if(fields == null)
          {
             fields = [];
             this._headerFields[key] = fields;
          }
+         // The average is one field of its own, drawn like a row: the first
+         // slot of `fields` is kept for it so the names keep their places.
+         var figures:TextField = fields[AVERAGE_FIELD] as TextField;
+         if(figures == null)
+         {
+            figures = newField();
+            fields[AVERAGE_FIELD] = figures;
+         }
+         if(figures.parent != parent)
+         {
+            parent.addChild(figures);
+         }
+         figures.visible = Boolean(average);
+         if(average)
+         {
+            this.setField(figures, average, VehicleMarkers.markupWidth(average),
+                          ally ? local + GAP
+                               : local - GAP - VehicleMarkers.markupWidth(average),
+                          band);
+         }
          for(var i:int = 0; i < this._columns.length; i++)
          {
-            var tf:TextField = fields[i] as TextField;
+            var tf:TextField = fields[NAME_FIELD + i] as TextField;
             if(tf == null)
             {
                tf = newField();
-               fields[i] = tf;
+               fields[NAME_FIELD + i] = tf;
             }
             if(tf.parent != parent)
             {
@@ -779,7 +822,7 @@ package unicum
                           at + (Number(this._columns[i].width) - chip) / 2, line);
             at += Number(this._columns[i].width) + BADGE_GAP;
          }
-         for(spare = this._columns.length; spare < fields.length; spare++)
+         for(spare = NAME_FIELD + this._columns.length; spare < fields.length; spare++)
          {
             if(fields[spare] is TextField)
             {

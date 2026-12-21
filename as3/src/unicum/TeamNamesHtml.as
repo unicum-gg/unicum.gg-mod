@@ -77,6 +77,12 @@ package unicum
       // nobody had named.
       public var columnsText:String = null;
 
+      // Each side's average figures, for a screen that has no team name of
+      // its own to carry one (statistics/battle/averages.py).
+      public var leftAverage:String = null;
+
+      public var rightAverage:String = null;
+
       // Each team's vehicle ids, top row first, comma separated.
       public var leftIds:String = null;
 
@@ -274,7 +280,9 @@ package unicum
       {
          this.rescan();
          this._markers.update(this.markersText, this.leftIds, this.rightIds, this._names, this.panelHidden,
-                              this.tabHidden, this.loadingHidden, this.columnsText);
+                              this.tabHidden, this.loadingHidden, this.columnsText,
+                              this.panelHidden ? null : this.leftAverage,
+                              this.panelHidden ? null : this.rightAverage);
          for(var key:Object in this._fields)
          {
             var field:TextField = key as TextField;
