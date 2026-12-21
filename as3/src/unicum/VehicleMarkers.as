@@ -53,6 +53,10 @@ package unicum
       // A TextField's gutter, before its first image.
       private static const GUTTER:int = 2;
 
+      // Slack past what a row is measured at, so nothing is clipped by the
+      // field's own edge when the font disagrees with the measure.
+      private static const ROOM:int = 24;
+
       private static const HEIGHT:int = 20;
 
       // A field draws its images this much higher than its middle (measured
@@ -1105,8 +1109,27 @@ package unicum
             whole += " " + String(marker[2]);
          }
          var wide:Number = badgeWidth + (flagsWidth > 0 ? SPACE + flagsWidth : 0);
+         // Room to spare, then placed by what Flash actually drew.
+         //
+         // `wide` is Python's measure, and Python counts a space as 4px
+         // while the font here says whatever it says. One field holds three
+         // of those spaces -- the badges' own, the one between the groups
+         // and the flags' own -- so the error adds up instead of being
+         // absorbed by two fields with their own slack, and the end of the
+         // row was clipped off at the field's edge.
+         //
+         // A field wider than its content clips nothing. The ally side
+         // starts at its left edge and needs no more than that; the enemy
+         // side hangs off its RIGHT edge, so where it starts depends on how
+         // wide the row came out, and that is asked for rather than
+         // predicted.
          this.setField(fields[0], ally ? whole : VehicleMarkers.mirrored(whole),
-                       wide, ally ? local + GAP : local - GAP - wide, y);
+                       wide + ROOM, ally ? local + GAP : local - GAP - wide, y);
+         if(!ally)
+         {
+            var drawn:Number = fields[0].textWidth;
+            fields[0].x = Math.round(local - GAP - (drawn > 0 ? drawn : wide) - GUTTER);
+         }
          fields[1].visible = false;
       }
 
