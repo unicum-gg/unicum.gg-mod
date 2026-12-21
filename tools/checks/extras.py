@@ -456,16 +456,18 @@ def check_alt_swaps_to_the_tank():
         def extra(self, name, surface):
             return 'total'
 
+    from unicum.statistics.battle import averages
+
     pairs = [(1, 100), (2, 200), (3, 300)]
     records = {(1, 100): _Record(80, wnx=2000, winrate=60.0),
                (2, 200): _Record(20, wnx=1000, winrate=40.0)}
     entries = {1: _Entry(4000, 70.0, 9000), 2: _Entry(2000, 50.0, 1000)}
     lookup = _Lookup(records, entries)
 
-    on_tank = _Side(True, lookup, _Reading())._team_figures(pairs)
+    on_tank = averages.figures(_Side(True, lookup, _Reading()), pairs)
     check('on the tank, the average is of the tanks the side brought',
           on_tank == (1500.0, None, 50.0))
-    career = _Side(False, lookup, _Reading())._team_figures(pairs)
+    career = averages.figures(_Side(False, lookup, _Reading()), pairs)
     check('and on the career it is of careers, as it always was',
           career == (3000.0, 60.0, 5000.0))
     check('so the two are not the same number, which is the whole point',
@@ -481,7 +483,7 @@ def check_alt_swaps_to_the_tank():
     # when the rating came back empty, taking the win rate and the count with
     # it; now the figures it does have are drawn.
     bare = {(1, 100): _Record(80, winrate=60.0), (2, 200): _Record(20, winrate=40.0)}
-    rating, winrate, count = _Side(True, _Lookup(bare), _Reading())._team_figures(pairs)
+    rating, winrate, count = averages.figures(_Side(True, _Lookup(bare), _Reading()), pairs)
     check('with no rating for the mode, the win rate and the count still stand',
           rating is None and winrate == 50.0 and count == 50.0)
 
@@ -491,7 +493,7 @@ def check_alt_swaps_to_the_tank():
     # questions, which is the thing this was meant to stop.
     empty = _Side(True, _Lookup({}, entries), _Reading())
     check('with nothing known on the tank, the average falls back to careers',
-          empty._team_figures(pairs) == (3000.0, 60.0, 5000.0))
+          averages.figures(empty, pairs) == (3000.0, 60.0, 5000.0))
 
     # Read from the other end: a row set to rest on the tank shows the tank
     # with nothing held, and Alt is the glance at the career instead. Holding
@@ -918,3 +920,108 @@ def check_extras_setting():
     settings.update({'enabled': False})
     check('the mod off draws nothing anywhere',
           settings.extra('winrate', 'contacts') is None)
+
+
+def check_a_side_average_keeps_its_columns(workdir):
+    """A side's average stands under the names of the columns it is drawn to.
+
+    The line over a team is drawn to the widths the ROWS were measured to,
+    and both sides share one set of widths. So a side with nothing for a
+    column -- a 30-day win rate belongs to whoever played in those 30 days,
+    and one side can be all newcomers -- cannot simply leave it out: the
+    figures after it move up a column, and the reader is shown a battle
+    count under WIN RATE while the other side, which had one, shows the
+    same figure one column along. One row, read two ways, on one screen,
+    and nothing on either side of it looks wrong on its own.
+
+    Also what the rows do on the tank: a mode with no per-vehicle rating
+    puts the tank's win rate in the RATING column, so the average goes to
+    the same slot and the same width. Sent to the career win rate's own
+    column it was handed a width of zero -- the rows never put anything
+    there -- and drew a narrow badge under a column measured for a wide
+    one, with the battle count starting in front of its own.
+    """
+    import os
+
+    from unicum.core import views
+    from unicum.core.badges import Badges
+    from unicum.core.settings.store import Settings
+    from unicum.statistics.battle import averages
+    from unicum.statistics.battle.markup import markup_width
+    from unicum.statistics.battle.teams import TeamNames
+
+    class _NoSession(object):
+        def repeat(self, seconds, call):
+            raise AssertionError('this check installs nothing')
+
+    class _Scales(object):
+        def color(self, metric, value, unit=None):
+            return '#4b8ec4'
+
+    class _Side(TeamNames):
+        """A surface resting where it was told, in the mode it was given.
+
+        The two are not the same question and reading one for the other is
+        what put TANK over a column of career figures: `_on_tank` is what
+        the reader chose, `_tank_mode` is whether this battle has anything
+        per vehicle to choose.
+        """
+
+        def __init__(self, badges, settings, widths, on_tank, mode='random'):
+            self._badges, self._settings, self._widths = badges, settings, widths
+            self._tank, self._mode = on_tank, mode
+
+        def _on_tank(self):
+            return self._tank
+
+        def _tank_mode(self):
+            return self._mode
+
+    widths = {'rating': 32, 'winrate': 25, 'battles': 32}
+    settings = Settings(_NoSession(),
+                        store=os.path.join(workdir, 'average-settings.json'))
+    badges = Badges(scales=_Scales(),
+                    directory=os.path.join(workdir, 'average-badges'),
+                    res_path='gui/maps/icons/unicum/badges',
+                    drawable=lambda path: True)
+    # The battle view is what re-sets these fields as HTML; without it the
+    # mod writes plain digits and there are no columns to line up with.
+    was = views.html_team_names
+    views.html_team_names = lambda: True
+    try:
+        career = _Side(badges, settings, widths, False)
+        whole = averages.parts(career, 1687.0, 54.0, 3300.0)
+        check('a side with all three figures draws all three columns',
+              len(whole) == 3)
+        short = averages.parts(career, 1687.0, None, 3300.0)
+        check('and a side missing one still draws three, so the names hold',
+              len(short) == 3)
+        check('with the missing one as wide as the column it holds open',
+              markup_width(short[1][0]) == widths['winrate'])
+        check('and the ones it does have unchanged beside it',
+              [piece for piece, _ in short][::2] == [piece for piece, _ in whole][::2])
+        check('every column keeps the name it had',
+              [name for _, name in short] == [name for _, name in whole])
+        check('and a side with nothing at all draws no line',
+              averages.parts(career, None, None, None) == [])
+
+        # On the tank, in a mode the site holds no per-vehicle rating for:
+        # the rows put the tank's win rate in the rating column, so this
+        # has to be there too.
+        tank = averages.parts(_Side(badges, settings, widths, True),
+                              None, 54.0, 3300.0)
+        check('on the tank a win rate standing in for a rating takes two slots',
+              len(tank) == 2)
+        check('and is drawn to the rating column, where the rows draw it',
+              markup_width(tank[0][0]) == widths['rating'])
+
+        # And the mode where Wargaming publishes nothing per vehicle at all.
+        # The rows cannot rest on a tank there however the reader set them:
+        # `_marker` falls through to the career group, so these figures are
+        # careers and the names over them have to say so.
+        onslaught = _Side(badges, settings, widths, True, mode=None)
+        check('a mode with no per-vehicle record names its columns as careers',
+              [name for _, name in averages.parts(onslaught, 1687.0, 54.0, 3300.0)]
+              == [name for _, name in whole])
+    finally:
+        views.html_team_names = was

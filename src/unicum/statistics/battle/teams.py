@@ -56,9 +56,6 @@ def default_order(arena):
             'rightItemsIDs': ids(vos_collections.EnemyItemsCollection)}
 
 
-def _mean(values):
-    return sum(values) / float(len(values)) if values else None
-
 
 class TeamNames(object):
     """Writing a side's average into the client's team name field."""
@@ -98,8 +95,14 @@ class TeamNames(object):
                 continue
             key = 'allyTeamName' if arena.isAllyTeam(vInfo.team) else 'enemyTeamName'
             teams[key].append((vInfo.player.accountDBID, tank_of(vInfo)))
+        # Imported here and not at the top: a side's average is worked out
+        # and composed in averages.py, which reads a vehicle's tank id out of
+        # `tank_of` up there. Whichever of the two is imported first has to
+        # finish, so the one that only needs the other while it RUNS is the
+        # one that waits.
+        from unicum.statistics.battle import averages
         for key, pairs in teams.items():
-            average, winrate, count = self._team_figures(pairs)
+            average, winrate, count = averages.figures(self, pairs)
             name = data.get(key)
             if not getattr(self, '_probed_each', False):
                 _logger.info('team names: %s -> %d player(s), on_tank=%s, '
@@ -112,7 +115,7 @@ class TeamNames(object):
                 # A localised team name arrives as UTF-8 bytes.
                 name = name.decode('utf-8', 'replace')
             self._probed_each = True
-            parts = self._team_parts(average, winrate, count)
+            parts = averages.parts(self, average, winrate, count)
             if not parts:
                 continue
             # A literal average sign rather than an entity: the field shows
@@ -200,6 +203,21 @@ class TeamNames(object):
         self._signed = None
         self._redraw()
 
+    def _draws_on_tank(self):
+        """Whether a row will actually rest on the tank, not just be asked to.
+
+        `_on_tank` is what the reader chose; this is what the battle can
+        answer. Where Wargaming publishes nothing per vehicle there is no
+        tank question to ask, `_marker` falls through to the career group,
+        and anything that named the column off the choice alone headed a
+        column of career figures TANK.
+
+        Here, next to the header that asks it, and answered with the two
+        the subclass holds -- the same way `_column_header` has always
+        asked `_on_tank`.
+        """
+        return self._on_tank() and self._tank_mode() is not None
+
     def _column_header(self):
         """`chip|width` per column of a ROW, tab separated, or ''.
 
@@ -216,7 +234,9 @@ class TeamNames(object):
         All of them or none, for `_column_names`' reason.
         """
         widths = getattr(self, '_widths', None) or {}
-        on_tank = self._on_tank()
+        # What the rows will DRAW, not what was asked for: `_marker` reads
+        # the same pair of answers.
+        on_tank = self._draws_on_tank()
         when = badges.ON_TANK if on_tank else None
         metric = (self._settings.vehicle_metric('battle') if on_tank
                   else self._settings.metric('battle'))
@@ -256,145 +276,3 @@ class TeamNames(object):
                 return u''
             chips.append(chip)
         return u''.join(u'\t%s' % chip for chip in chips)
-
-    def _team_parts(self, average, winrate, count):
-        """[(markup, column name)] for the side, in the order a row carries.
-
-        The same three a row carries, drawn by the same builders, so the
-        line over a team reads as the lines under it. A missing one is left
-        out rather than drawn as a zero, and all three missing is no line at
-        all: on the tank, in a mode the site holds nothing about, that is
-        the honest answer.
-
-        Each figure carries the name of its own column, named short: a
-        header over a row names what each figure IS, and all of them share
-        one scope there, so writing that scope over each of them says
-        nothing further and does not fit besides. They are built
-        together because they have to stay in step: the header is drawn by
-        pairing them off by position, and anything that drops one without
-        the other puts every name over the wrong figure.
-        """
-        html = views.html_team_names()
-        on_tank = self._on_tank()
-        # On the tank, which battles a figure counts is the mode being
-        # played rather than anything chosen, so the chips say so instead of
-        # naming a period the reader never picked.
-        when = badges.ON_TANK if on_tank else None
-        parts = []
-        # Drawn to the columns the rows below were drawn to, not to their own
-        # size. The battle view stands each column's name over the average,
-        # centred on the badge it names, so an average at its own width puts
-        # every name beside the column it is meant to be over: the group
-        # measured 88 px where a row measured 101. The widths are the ones
-        # `_column_widths` took over the roster, and they are not in hand on
-        # the first pass, where 0 is what every badge already means by "your
-        # own size".
-        widths = getattr(self, '_widths', None) or {}
-        if average is not None:
-            metric = (self._settings.vehicle_metric('battle') if on_tank
-                      else self._settings.metric('battle'))
-            badge = (self._badges.markup(metric, average, widths.get('rating', 0))
-                     if html else None)
-            parts.append((badge or u'%d' % round(average),
-                          badges.caption(metric, when or self._settings['window'], short=True)))
-        if winrate is not None:
-            parts.append((self._badges.winrate_markup(
-                winrate, self._settings.winrate_decimal(), widths.get('winrate', 0))
-                if html else badges.winrate(winrate),
-                badges.caption(badges.WIN_RATE,
-                               when or self._settings.extra('winrate', 'battle'),
-                               short=True)))
-        if count is not None:
-            whole = int(round(count))
-            parts.append((self._badges.count_markup(whole, widths.get('battles', 0))
-                          if html else badges.count(whole),
-                          badges.caption(badges.BATTLES,
-                                         when or self._settings.extra('battles', 'battle'),
-                                         short=True)))
-        return parts
-
-    def _team_figures(self, pairs):
-        """(mean rating, mean win rate, mean battles) over the side.
-
-        Each None when nothing of it is known. Measured on the same basis
-        as the rows under it, which is the whole point: with the rows on
-        the tank each player brought, an average of careers answers a
-        different question from the one on screen, and two answers to two
-        questions in one column read as one answer that does not add up.
-        `_on_tank` decides, so the key that swaps the rows swaps this too.
-
-        One pass for the three: they are read off the same records, and
-        asking three times would mean three passes over the roster and
-        three chances to queue the same fetch.
-
-        A player the site does not know is in no mean rather than in one as
-        a zero, and the three can cover different players: a 30-day win
-        rate exists only for somebody who played in those 30 days, and a
-        tank record only for somebody whose tank the site has seen.
-        """
-        if self._on_tank():
-            figures = self._tank_figures(pairs)
-            if any(value is not None for value in figures):
-                return figures
-            # Nothing came back, so there is nothing to average on the tank
-            # and the careers are what the rows are showing too. A mode the
-            # WN scales do not cover has no per-vehicle question to ask at
-            # all -- `_marker` falls through to the career group there, and
-            # an average that stayed empty while every row under it showed a
-            # career figure was the same column answering two questions that
-            # this was supposed to stop.
-        ratings, winrates, counts = [], [], []
-        winrate_window = self._settings.extra('winrate', 'battle')
-        battles_window = self._settings.extra('battles', 'battle')
-        for account_id, _ in pairs:
-            if not account_id:
-                continue
-            if self._lookup.needs_fetch(PLAYERS, account_id):
-                self._request(account_id)
-            entry = self._lookup.get(PLAYERS, account_id)
-            value = self._settings.rating(entry, 'battle')
-            if value is not None:
-                ratings.append(value)
-            if entry is None:
-                continue
-            if winrate_window is not None:
-                found = entry.stat('winrate', winrate_window)
-                if found is not None:
-                    winrates.append(found)
-            if battles_window is not None:
-                found = entry.stat('battles', battles_window)
-                if found is not None:
-                    counts.append(found)
-        return _mean(ratings), _mean(winrates), _mean(counts)
-
-    def _tank_figures(self, pairs):
-        """The same three, over the tanks the side brought.
-
-        Nothing is fetched from here. The rows ask for every one of these
-        records as they draw, and asking again would double a read that is
-        the heaviest the site serves; the average fills in as those answers
-        land, exactly as the rows do.
-
-        The battle count is always counted, never gated on the Battles
-        dropdown, because on a tank it is not an extra: four battles and
-        four hundred on the same tank are not the same claim, and that is
-        true of a side's average as much as of one row.
-        """
-        mode = self._tank_mode()
-        metric = self._settings.vehicle_metric('battle')
-        ratings, winrates, counts = [], [], []
-        for account_id, tank_id in pairs:
-            if not account_id or not tank_id:
-                continue
-            record = self._lookup.vehicle(account_id, tank_id, mode)
-            if record is None or not record.known or not record.battles:
-                continue
-            value = record.rating(metric) if metric else None
-            if value is not None:
-                ratings.append(value)
-            elif record.winrate is not None:
-                # No WN rating for this mode and there never will be: those
-                # scales are built on random battles alone.
-                winrates.append(record.winrate)
-            counts.append(record.battles)
-        return _mean(ratings), _mean(winrates), _mean(counts)
