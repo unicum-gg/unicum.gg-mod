@@ -16,13 +16,15 @@ import logging
 import time
 
 from unicum.core import config
-from unicum.core.loadouts.reading import entry_of, fingerprint, inventory, loadout
+from unicum.core.loadouts.reading import inventory, loadout
 from unicum.core.loadouts.sending import Sending
 from unicum.core.loadouts.withdrawal import Withdrawing
-from unicum.core.loadouts.store import (changed, demounted, load_marks_hash,
+from unicum.core.loadouts.store import (changed, demounted, entry_of,
+                                   fingerprint, load_marks_hash,
                                    drop_legacy_withdraw, load_legacy_withdraw,
                                    load_sent, load_withdrawals, marks_hash,
-                                   save_sent, save_withdrawal, uncrewed)
+                                   restored, save_sent, save_withdrawal,
+                                   uncrewed)
 
 _logger = logging.getLogger('unicum.core.loadouts.uploader')
 
@@ -148,14 +150,18 @@ class Uploader(Sending, Withdrawing):
     def _on_battle(self, *args):
         """Record the vehicle going to battle, whatever the garage says.
 
-        This is what "the last loadout used" means, and it is the only moment
-        the game guarantees it: a vehicle cannot enter a battle half stripped,
-        so what it carries here is what its owner means to play it with. It
-        therefore overrides the demount rule, which exists precisely to keep a
-        half-stripped garage state off the page until this happens.
+        A vehicle cannot enter a battle half built in the way the garage can
+        sit half built, so this is the moment a loadout is worth sending on
+        its own: one vehicle, briefly, and the player is about to leave.
 
-        Sent on its own rather than through a sweep: it is one vehicle, the
-        moment is brief, and the player is about to leave the garage.
+        It is no longer an override. It used to bypass the demount rule, on
+        the reasoning that a vehicle going to war is equipped the way its
+        owner means to play it -- which is true of what it HAS and says
+        nothing about what it had: a player who moves a stabiliser onto the
+        tank they are about to play, and then takes the stripped one out
+        anyway, published it bare and lost the build the site was keeping.
+        So the same repair runs here as in a sweep, and a vehicle shows the
+        last equipment it was built with until its owner builds it again.
         """
         if self._busy or not self._wanted():
             return
@@ -168,6 +174,7 @@ class Uploader(Sending, Withdrawing):
             _logger.exception('could not read the loadout of the vehicle going to battle')
             return
         previous = self._sent.get(record['tankId'])
+        record = restored(record, previous)
         if previous and previous.get('f') == fingerprint(record):
             return
         _logger.info('sending the loadout of the vehicle going to battle')

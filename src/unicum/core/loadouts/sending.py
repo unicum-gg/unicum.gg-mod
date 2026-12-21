@@ -18,12 +18,13 @@ import time
 from unicum.core import build, config, game_link
 from unicum.core.api.http import said
 from unicum.core.runtime.lobby import in_the_lobby
-from unicum.core.loadouts.reading import (crewed, fingerprint, fleet_garage,
-                                     mounted)
-from unicum.core.loadouts.store import (_keep_rejected, changed, garage_hash,
+from unicum.core.loadouts.reading import fleet_garage
+from unicum.core.loadouts.store import (_keep_rejected, carried, changed,
+                                   crewed, fingerprint, garage_hash,
                                    load_garage_hash, load_marks_hash,
-                                   load_sent, marks_hash, save_garage_hash,
-                                   save_marks_hash, save_sent)
+                                   load_sent, marks_hash, mounted,
+                                   save_garage_hash, save_marks_hash,
+                                   save_sent)
 
 _logger = logging.getLogger('unicum.core.loadouts.sending')
 
@@ -72,11 +73,11 @@ class Sending(object):
     def _learn(self, records):
         """Fill in what vehicles we only hold a fingerprint for were carrying.
 
-        Without this neither the demount rule nor the crew rule would protect
-        a single vehicle a player already owns: a store written by an earlier
-        build says what was sent but not what was on it, and a vehicle would
-        only be protected once it changes, which is exactly the moment the
-        protection was meant to cover.
+        Without this neither the demount rule, the crew rule nor the repair
+        would protect a single vehicle a player already owns: a store written
+        by an earlier build says what was sent but not what was on it, and a
+        vehicle would only be protected once it changes, which is exactly the
+        moment the protection was meant to cover.
 
         Safe because the fingerprint is what decides: if it still matches, the
         vehicle in the carousel IS the one we sent, so what it carries now is
@@ -85,7 +86,7 @@ class Sending(object):
         learned = 0
         for record in records:
             entry = self._sent.get(record['tankId'])
-            if not entry or (entry.get('d') is not None and entry.get('c') is not None):
+            if not entry or all(entry.get(key) is not None for key in ('d', 'c', 'a')):
                 continue
             if entry.get('f') != fingerprint(record):
                 continue
@@ -93,6 +94,8 @@ class Sending(object):
                 entry['d'] = mounted(record)
             if entry.get('c') is None:
                 entry['c'] = crewed(record)
+            if entry.get('a') is None:
+                entry['a'] = carried(record)
             learned += 1
         if learned:
             _logger.info('learned what %d vehicle(s) sent by an earlier build were carrying',
@@ -195,7 +198,8 @@ class Sending(object):
             for record in batch:
                 self._sent[record['tankId']] = {'f': fingerprint(record),
                                                 'd': mounted(record),
-                                                'c': crewed(record)}
+                                                'c': crewed(record),
+                                                'a': carried(record)}
             if at == 0:
                 for tank in sold:
                     self._sent.pop(tank, None)

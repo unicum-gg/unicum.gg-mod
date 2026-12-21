@@ -4,7 +4,7 @@ from checks.common import check
 
 
 def check_loadouts():
-    from unicum.core.loadouts.reading import fingerprint
+    from unicum.core.loadouts.store import fingerprint
     from unicum.core.loadouts.store import changed
 
     first = {'tankId': 7169, 'crew': [{'role': 'commander', 'skills': ['repair']}]}
@@ -51,10 +51,14 @@ def check_loadout_store():
             json.dump({'sent': {'7169': 'oldfingerprint'}}, handle)
         old = loadouts.load_sent()
         check('a store from before the devices were kept is still read',
-              old == {7169: {'f': 'oldfingerprint', 'd': None, 'c': None}})
-        loadouts.save_sent({7169: {'f': 'abc', 'd': set(['rammer']), 'c': 5}})
+              old == {7169: {'f': 'oldfingerprint', 'd': None, 'c': None,
+                             'a': None}})
+        slots = {'optDevices': ['rammer', None, None], 'boosters': []}
+        loadouts.save_sent({7169: {'f': 'abc', 'd': set(['rammer']), 'c': 5,
+                                   'a': slots}})
         check('what a sweep saves comes back as it went in',
-              loadouts.load_sent() == {7169: {'f': 'abc', 'd': set(['rammer']), 'c': 5}})
+              loadouts.load_sent() == {7169: {'f': 'abc', 'd': set(['rammer']),
+                                              'c': 5, 'a': slots}})
         # A network answer outlives the generation that sent it, so a reload
         # can hand the serialiser the shape the PREVIOUS build kept in memory.
         # Raising there runs inside a fetch callback: it loses the whole store
@@ -94,27 +98,107 @@ def check_loadout_store():
         check('a withdrawal with no account on it is not written at all',
               loadouts.load_withdrawals() == set())
         check('which leaves the fingerprints alone',
-              loadouts.load_sent() == {7169: {'f': 'abc', 'd': set(), 'c': 5}})
+              loadouts.load_sent() == {7169: {'f': 'abc', 'd': set(), 'c': 5,
+                                              'a': None}})
     finally:
         loadouts.STORE = store
 
 
-def _with_devices(tank, names, extra=None):
+def _with_devices(tank, names, extra=None, boosters=()):
     """A record carrying these optional devices in its active setup."""
     record = {
         'tankId': tank,
         'setups': {'devices': {'active': 0, 'layouts': [{'optDevices': list(names),
-                                                         'boosters': []}]}},
+                                                         'boosters': list(boosters)}]}},
     }
     if extra:
         record.update(extra)
     return record
 
 
+def check_a_stripped_vehicle_keeps_the_build_it_was_played_with():
+    """What a vehicle publishes once its owner takes the equipment off it.
+
+    The owner moves a stabiliser onto the tank they are about to play and the
+    one it came off sits with an empty slot for a week. The server stores
+    what it is told and keeps no history of its own -- `saveTankLoadouts`
+    writes `excluded.opt_devices` over whatever was there -- so the build
+    worth reading about is destroyed by the act of reusing it, and the mod is
+    the only thing that can decide otherwise.
+
+    It used to decide by refusing: the whole record was held back, which kept
+    the build and lost everything else in the same record. Now the record is
+    REPAIRED, which is what the crew half already does. So what this asks is
+    both halves of that: the equipment comes back, and the rest of the record
+    still goes out with it.
+    """
+    from unicum.core.loadouts.store import (carried, changed, crewed,
+                                            fingerprint, mounted, restored)
+
+    # Every fixture carries the same crew, so that the one rule under test
+    # is the one that answers: a record with no crew in it would be refused
+    # by `uncrewed` before it ever reached the equipment, and every check
+    # below would pass for the wrong reason.
+    def built(devices, boosters=('tungsten',), skills=('repair',)):
+        return _with_devices(7169, devices, boosters=boosters,
+                             extra={'crew': [{'role': 'commander',
+                                              'skills': list(skills)}]})
+
+    full = built(['rammer', 'vents', 'stabilizer'])
+    sent = {7169: {'f': fingerprint(full), 'd': mounted(full), 'c': crewed(full),
+                   'a': carried(full)}}
+
+    # One device off, and nothing else touched. The repaired record IS the
+    # record we last sent, so there is nothing to send at all.
+    stripped = built(['rammer', 'vents', None])
+    check('a device taken off comes back',
+          mounted(restored(stripped, sent[7169])) == mounted(full))
+    check('and the slot it came off is the slot it goes back into',
+          carried(restored(stripped, sent[7169])) == carried(full))
+    check('so a vehicle stripped of one device costs no upload',
+          changed([stripped], sent, set([7169])) == [])
+    check('a vehicle stripped bare keeps its build too',
+          changed([built([None, None, None])], sent, set([7169])) == [])
+
+    # Directives move between vehicles for free, exactly like devices, and
+    # were not covered at all: taking one off published the vehicle without
+    # it on the next sweep.
+    without = built(['rammer', 'vents', 'stabilizer'], boosters=[])
+    check('a directive taken off comes back as well',
+          carried(restored(without, sent[7169]))['boosters'] == ['tungsten'])
+
+    # The half that the refusal lost. A player who strips a vehicle and
+    # retrains its crew in the same minute made one real change and one
+    # reduction, and the real one waited for the next unrelated edit.
+    both = built(['rammer', 'vents', None], skills=('repair', 'sixthSense'))
+    out = changed([both], sent, set([7169]))
+    check('a crew change made in the same minute is still sent',
+          [r['tankId'] for r in out] == [7169]
+          and out[0].get('crew') == both['crew'])
+    check('and it carries the equipment that was taken off',
+          mounted(out[0]) == mounted(full))
+    check('without the record it was read from being touched',
+          mounted(both) == set(['rammer', 'vents']))
+
+    # Swapping is a decision and stands, which is the line the subset test
+    # draws and the reason it is a subset test.
+    swapped = built(['rammer', 'vents', 'optics'])
+    check('swapping one device for another is published as it is',
+          [mounted(r) for r in changed([swapped], sent, set([7169]))]
+          == [set(['rammer', 'vents', 'optics'])])
+
+    # And a store from before this existed holds no slots to put back, so the
+    # older refusal is what protects those until `_learn` fills them in.
+    older = {7169: {'f': 'whatever', 'd': mounted(full), 'c': crewed(full),
+                    'a': None}}
+    check('a store that does not say what was on a vehicle still refuses',
+          changed([stripped], older, set([7169])) == []
+          and restored(stripped, older[7169]) is stripped)
+
+
 def check_demounting():
     """A vehicle stripped to equip another must not lose its build on the page."""
-    from unicum.core.loadouts.reading import fingerprint, mounted
-    from unicum.core.loadouts.store import changed
+    from unicum.core.loadouts.store import changed, fingerprint, mounted
 
     full = _with_devices(7169, ['rammer', 'vents', 'stabilizer'])
     stripped = _with_devices(7169, ['rammer', 'vents', None])
@@ -214,7 +298,7 @@ def check_crew_from_last_battle():
 
 def check_crew_away():
     """One crew driving several vehicles must not empty the ones it left."""
-    from unicum.core.loadouts.reading import crewed, fingerprint
+    from unicum.core.loadouts.store import crewed, fingerprint
     from unicum.core.loadouts.store import changed, uncrewed
 
     full = _with_crew(7169, 5)

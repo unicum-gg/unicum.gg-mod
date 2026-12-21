@@ -7,12 +7,12 @@ checks drive the reconciliation with no client in sight.
 """
 from __future__ import absolute_import
 
+import copy
 import hashlib
 import json
 import logging
 import os
 
-from unicum.core.loadouts.reading import crewed, entry_of, fingerprint, mounted
 
 _logger = logging.getLogger('unicum.core.loadouts.store')
 
@@ -49,11 +49,13 @@ def _write_store(document):
         return False
 
 def load_sent():
-    """{tank id: {'f': fingerprint, 'd': set(devices), 'c': crew size}} the server took.
+    """{tank id: {'f', 'd': set(devices), 'c': crew size, 'a': slots}} the server took.
 
     The devices and the crew size ride along with the fingerprint because a
-    fingerprint only says THAT a vehicle changed, and the two rules below have
-    to know HOW.
+    fingerprint only says THAT a vehicle changed, and the rules below have to
+    know HOW. `a` is the whole of the active setup's slots, in their order,
+    which is what `restored` puts back: the set says a device went away, the
+    slots say which slot it went away from.
     """
     sent = _read_store().get('sent')
     if not isinstance(sent, dict):
@@ -67,14 +69,16 @@ def load_sent():
         # crew size the file does not carry.
         out[int(key)] = {'f': entry['f'],
                          'd': set(entry['d']) if entry['d'] is not None else None,
-                         'c': entry['c']}
+                         'c': entry['c'],
+                         'a': entry['a']}
     return out
 
 def save_sent(sent):
     on_disk = {}
     for key, value in sent.items():
         entry = entry_of(value)
-        on_disk[key] = {'f': entry['f'], 'd': sorted(entry['d'] or ()), 'c': entry['c']}
+        on_disk[key] = {'f': entry['f'], 'd': sorted(entry['d'] or ()),
+                        'c': entry['c'], 'a': entry['a']}
     document = _read_store()
     document['sent'] = on_disk
     _write_store(document)
@@ -200,6 +204,132 @@ def _keep_rejected(code, batch):
     except (IOError, OSError):
         _logger.debug('could not write the refused batch down', exc_info=True)
 
+def fingerprint(record):
+    """What identifies this loadout, so an unchanged one is never sent twice."""
+    return hashlib.md5(json.dumps(record, sort_keys=True)).hexdigest()
+
+#: The slot groups a vehicle is stripped of and re-equipped with.
+#:
+#: Consumables are left out: they are bought and spent rather than moved, so
+#: an empty medkit slot is a player who has not restocked, not a player who
+#: took the medkit off to put it on something else.
+_CARRIED = ('optDevices', 'boosters')
+
+
+def active_layout(record):
+    """The setup this vehicle is drawn from, which is the one the site reads.
+
+    One answer for the three readers below, because `saveTankLoadouts` reads
+    exactly this one on the way in: a build on a page is the ACTIVE layout,
+    whatever the other battle setups hold.
+    """
+    devices = (record.get('setups') or {}).get('devices') or {}
+    layouts = devices.get('layouts') or []
+    if not layouts:
+        return None
+    index = devices.get('active', 0)
+    return layouts[index] if 0 <= index < len(layouts) else layouts[0]
+
+
+def mounted(record):
+    """The optional devices bolted to this vehicle, as a set of names.
+
+    The active setup only, and devices only: this is the signature the
+    demount rule reads, and `carried` is the whole of what it restores.
+    """
+    layout = active_layout(record)
+    if layout is None:
+        return set()
+    return set(name for name in (layout.get('optDevices') or []) if name)
+
+
+def carried(record):
+    """{group: [names, with None for an empty slot]} of the active setup.
+
+    Kept in the store beside the fingerprint so that what was taken OFF a
+    vehicle can be put back on the next upload. The slots are kept in their
+    order, not as a set: a build is read back in to be sent again, and a
+    device is bolted to a particular slot.
+    """
+    layout = active_layout(record)
+    if layout is None:
+        return None
+    return dict((group, list(layout.get(group) or ())) for group in _CARRIED)
+
+
+def restored(record, previous):
+    """`record` with the equipment that was taken off put back, or as it is.
+
+    The last build this vehicle was published with is the last one its owner
+    MEANT it to have, and that is what a page is for. A player moves a
+    stabiliser onto the tank they are about to play and the one it came off
+    sits there with an empty slot for a week; the site held that empty slot,
+    because the server stores what it is told and keeps no history of its
+    own, so the build worth reading about was destroyed by the act of
+    reusing it.
+
+    A strict subset is the signature, the same one `demounted` reads: every
+    device still there was there before, and there are fewer of them. Taking
+    away is put back; swapping a rammer for optics is a decision and stands.
+
+    This replaces a refusal. The rule used to drop the whole record, which
+    protected the build and lost everything else in it: a crew retrained in
+    the same minute, a field modification just picked, waited for the
+    vehicle to change again in some way that was not a reduction. Repairing
+    one group of slots and sending the rest is what the crew half already
+    does, where `_returning` fills empty seats from the crew that last
+    fought and the record goes out whole.
+
+    Both groups it covers can be moved between vehicles for free. The result
+    is that one device can show on two vehicles at once, which is true of
+    the crew already and is the honest reading of "last used".
+    """
+    last = (previous or {}).get('a')
+    layout = active_layout(record)
+    if not last or layout is None:
+        # An older store says what was sent but not what was on it. Nothing
+        # to put back, so `demounted` still refuses the record instead, and
+        # `_learn` fills this in on the first sweep that agrees.
+        return record
+    changes = {}
+    for group in _CARRIED:
+        before = set(name for name in (last.get(group) or ()) if name)
+        now = set(name for name in (layout.get(group) or ()) if name)
+        if before and now < before:
+            changes[group] = list(last.get(group) or ())
+    if not changes:
+        return record
+    out = copy.deepcopy(record)
+    devices = out['setups']['devices']
+    index = devices.get('active', 0)
+    if not 0 <= index < len(devices['layouts']):
+        index = 0
+    devices['layouts'][index].update(changes)
+    return out
+
+def crewed(record):
+    """How many seats this record has somebody in."""
+    return len(record.get('crew') or ())
+
+def entry_of(value):
+    """One store entry, whatever shape it arrives in.
+
+    Two shapes reach this. A file written by an older build holds a bare
+    fingerprint, with nothing said about what was mounted. And a reload can
+    hand it the OTHER old shape from memory: a network callback outlives the
+    generation that made it, so an answer still in flight calls whatever
+    `save_sent` the module holds NOW with the `_sent` the previous one built.
+    That is the orphan this mod has been bitten by before, and a serialiser is
+    the worst place to meet it: it runs inside a fetch callback, where raising
+    loses the whole store and reports an error the player can do nothing with.
+    """
+    if isinstance(value, dict):
+        return {'f': value.get('f'), 'd': value.get('d'), 'c': value.get('c'),
+                'a': value.get('a')}
+    return {'f': value if isinstance(value, basestring) else None, 'd': None,
+            'c': None, 'a': None}
+
+
 def demounted(record, previous):
     """Whether this is a vehicle being stripped rather than rebuilt.
 
@@ -257,6 +387,10 @@ def changed(records, sent, held):
     for record in records:
         tank = record['tankId']
         previous = sent.get(tank)
+        # First, because everything below is about the record that will be
+        # SENT: a vehicle whose equipment was put back is a vehicle that has
+        # not changed, so it costs no upload at all.
+        record = restored(record, previous)
         known = previous.get('f') if previous else None
         if known == fingerprint(record) and (held is None or tank in held):
             continue
