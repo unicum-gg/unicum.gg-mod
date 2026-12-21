@@ -209,10 +209,9 @@ class TeamNames(object):
         written in the name, so two of the three screens drew columns
         nobody had named.
 
-        Named from the columns themselves here, at the widths
-        `_column_widths` measured over the roster, which is what every row
-        was drawn to: a chip centred on one of those is centred on the
-        column it names rather than on something that sits near it.
+        Named from the columns themselves here, and DRAWN to their widths:
+        a chip at its own letters is narrower than the column and sits in
+        the middle of a width it does not claim.
 
         All of them or none, for `_column_names`' reason.
         """
@@ -231,7 +230,8 @@ class TeamNames(object):
             width = int(widths.get(column) or 0)
             if not width or not name:
                 continue
-            chip = self._badges.chip_markup(badges.caption(name, window, short=True))
+            chip = self._badges.chip_markup(badges.caption(name, window, short=True),
+                                            width)
             if not chip:
                 return u''
             out.append(u'%s|%d' % (chip, width))

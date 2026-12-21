@@ -318,11 +318,12 @@ def rows(model, players, ally):
 #: the client set rather than being moved into a column, so there is nothing
 #: for a chip to stand over.
 SURFACES = (
-    ('The players panel', 'drawList', (True, False), 'names-only',
+    ('The players panel', 'drawList', (True, False), 'column',
      'Two lists, each row set at the row height times its place in the '
      'team order. The columns sit beside the vehicle icon, which is the '
-     'edge nearest the middle of the screen. No team line, so no average; '
-     'the names of the columns come from Python and stand over them.'),
+     'edge nearest the middle of the screen. It has no team name field, so '
+     "its average is worked out from the roster instead and drawn in the "
+     'band over the rows, with the names of the columns above it.'),
     ('The Tab screen', 'drawTable', (False, True), 'column',
      'One collection of icons for both teams, split by which side of the '
      "screen's middle each sits on. A row packs edge to edge, so the "
@@ -354,8 +355,7 @@ def surface(model, players, allies_ally, enemies_ally, header='none'):
     for title, team, built, column, flags, ally in (
             ('Allies', players[:TEAM], allies, ally_column, ally_flags, allies_ally),
             ('Enemies', players[TEAM:], enemies, enemy_column, enemy_flags, enemies_ally)):
-        sign, parts = (team_line(model, [e for _, _, e in team])
-                       if header != 'names-only' else (u'', []))
+        sign, parts = team_line(model, [e for _, _, e in team])
         names = column_names(model)
         out.append({'title': title, 'ally': ally, 'rows': built,
                     'column': column, 'flags': flags, 'header': header,

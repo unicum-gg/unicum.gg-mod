@@ -776,8 +776,19 @@ package unicum
          // The average takes the band directly over the rows and the names
          // go above it, so the names sit over the figures they name whether
          // those figures are a side's or a player's.
+         //
+         // The names' own band is as tall as a CHIP and not as a badge. A
+         // chip is 10px where a badge is 12, and two bands measured on the
+         // taller of the two lift the whole header off the list by more than
+         // anything in it needs: this is the HUD's narrowest surface and the
+         // header is already two rows' worth of it.
          var band:Number = Math.round(row - HEIGHT - CAPTION_GAP);
-         var line:Number = average ? Math.round(band - HEIGHT - CAPTION_GAP) : band;
+         var tall:Number = VehicleMarkers.markupHeight(String(this._columns[0].html));
+         if(!(tall > 0))
+         {
+            tall = HEIGHT;
+         }
+         var line:Number = average ? Math.round(band - tall - CAPTION_GAP) : band;
          if(fields == null)
          {
             fields = [];
