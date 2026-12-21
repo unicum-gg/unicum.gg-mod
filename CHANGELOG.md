@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.16.0
+
+### Added
+
+- What every battle screen says, and the frame rate back
+
+### Fixed
+
+- Stop opening the Discord on every click after linking
+- Keep the build a vehicle was last used with when its slots empty
+
 ## 0.15.3
 
 ### Improved
