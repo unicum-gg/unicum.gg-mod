@@ -18,7 +18,7 @@ import board_env  # noqa: F401  (registers the client stand-ins)
 
 from unicum.core import badges as badge_names
 from unicum.core.api.entry import Entry
-from unicum.statistics.battle.markup import (ANON, UNKNOWN, WAITING, padded,
+from unicum.statistics.battle.markup import (absent_word, ANON, UNKNOWN, WAITING, padded,
                                              row_width)
 
 #: The surfaces a player configures, the module that draws each, and what it
@@ -132,8 +132,9 @@ def battle_row(drawer, found, entry, widths):
         # 2026-12-21: a lone slot anchored by its own edge landed wrong.
         return (drawer.absent_markup(ANON, width)
                 + drawer.extras(None, found, 'battle', compact=True, widths=widths))
-    word = (WAITING if entry is None else
-            UNKNOWN if found.rating(entry, 'battle') is None else None)
+    word = absent_word(False, entry,
+                       found.rating(entry, 'battle') if entry is not None else None,
+                       found.metric('battle') is not None)
     rating = (drawer.absent_markup(word, width) if word
               else drawer.rating(entry, found, 'battle', width))
     return padded(rating + drawer.extras(entry, found, 'battle', compact=True,
@@ -206,37 +207,37 @@ def marker_images(drawer, found, entry, cache=None):
     return images, u'  '.join(text)
 
 
+class _Side(object):
+    """What `averages.parts` asks of the surface whose average it composes."""
+
+    def __init__(self, drawer, found, widths, on_tank):
+        self._badges, self._settings, self._widths = drawer, found, widths
+        self._tank = on_tank
+
+    def _on_tank(self):
+        return self._tank
+
+    def _draws_on_tank(self):
+        return self._tank
+
+    def _tank_mode(self):
+        return 'regular' if self._tank else None
+
+
 def team_average(drawer, found, rating, winrate, battles, on_tank=False,
                  widths=None):
-    """A team's average line, as `TeamNames._team_parts` composes it.
+    """A team's average line: pairs of (figure, the chip that names it).
 
-    Pairs of (figure, the chip that names it), which the view lays out tab
-    separated with the chips on their own row above. No widths: the line
-    stands over the columns rather than in them. A missing figure is left
-    out, not held open, and the chips are paired with what survived by
-    position, so dropping one moves every name along.
+    ASKED for, like every other row on these pages. This composed its own
+    for a while and the two then disagreed about the thing the page exists
+    to show: a column this side has no figure for holds its place now, and
+    a tank's win rate goes in the rating column because that is where the
+    rows put it, and a page saying otherwise would have been the reason
+    somebody believed otherwise.
     """
-    when = badge_names.ON_TANK if on_tank else None
-    widths = widths or {}
-    parts = []
-    if rating is not None:
-        metric = found.metric('battle')
-        parts.append((drawer.markup(metric, rating, widths.get('rating', 0))
-                      or u'%d' % round(rating),
-                      badge_names.caption(metric, when or found['window'], short=True)))
-    if winrate is not None:
-        parts.append((drawer.winrate_markup(winrate, found.winrate_decimal(),
-                                            widths.get('winrate', 0)),
-                      badge_names.caption(badge_names.WIN_RATE,
-                                          when or found.extra('winrate', 'battle'),
-                                          short=True)))
-    if battles is not None:
-        parts.append((drawer.count_markup(int(round(battles)),
-                                          widths.get('battles', 0)),
-                      badge_names.caption(badge_names.BATTLES,
-                                          when or found.extra('battles', 'battle'),
-                                          short=True)))
-    return parts
+    from unicum.statistics.battle.averages import parts
+    return parts(_Side(drawer, found, widths or {}, on_tank),
+                 rating, winrate, battles)
 
 
 def preview_badge(drawer, found, value, metric='wnx'):
@@ -266,23 +267,43 @@ def absences(drawer, widths):
     return rows
 
 
-def _gameface_row(drawer, found, entry, scale_set):
+class _NoFlags(object):
+    """A flag cache for a checkout with no client to read flags out of."""
+
+    def source(self, code):
+        return None
+
+
+def _gameface_row(model, entry, scale_set):
     """What `battle_results/rows.py` hands its page, written out.
 
-    Not markup: a dict the page styles itself. Mirrors `decorations`, down to
-    the one line that matters most here -- a player the site knows nothing
-    about is skipped whole, so this surface has no equivalent of the three
-    words at all.
+    Not markup: a dict the page styles itself, so what this shows is the
+    dict. ASKED for, by calling `decorations` over one made-up player in
+    each state, rather than written out here a second time -- the second
+    writing said this surface skipped a player it was waiting on and a
+    player the server will not name, and showed no score for an answer with
+    no figure in it. All three were true when it was written and none of
+    them had been true since the morning: a page describing a surface from
+    memory is a page that states, with authority, whatever the mod used to
+    do.
     """
-    if entry in ('anonymous', None):
-        return u'the row is skipped: no entry'
-    value = found.rating(entry, 'battleResults')
-    if value is None:
-        return u"{'score': None, 'flags': [...]}  (no figure, so no score)"
-    color = scale_set.color(found.metric('battleResults'), value)
-    if not color:
-        return u"{'score': None}  (a figure, but no band to paint it)"
-    return u"{'score': {'value': %d, 'color': '%s'}}" % (int(round(value)), color)
+    from unicum.statistics.battle_results.rows import decorations
+    known = None if entry in ('anonymous', None) else entry
+    # Account id 0 is how the server says it will not name somebody, which
+    # is the state ANO stands for; any other id with no entry behind it is a
+    # player whose answer has not landed.
+    account_id = 0 if entry == 'anonymous' else 518080300
+    shown = decorations([(account_id, ['Shown'], None, None)],
+                        lambda _: known, model['found'],
+                        model.get('cache') or _NoFlags(), scale_set)
+    row = shown.get('Shown')
+    if row is None:
+        return u'the row is not published at all'
+    score = row.get('score')
+    text = (u'score=None' if score is None
+            else u'score={%s}' % u', '.join(u'%s: %r' % pair
+                                            for pair in sorted(score.items())))
+    return u'%s, flags=%d' % (text, len(row.get('flags') or ()))
 
 
 def _flags(model, entry, surface):
@@ -307,7 +328,7 @@ def sections(model):
         rows = []
         for state, entry in STATES:
             if kind == 'gameface':
-                markup, right = _gameface_row(drawer, found, entry, scale_set), False
+                markup, right = _gameface_row(model, entry, scale_set), False
             elif name in ('contacts', 'profile'):
                 markup, right = hangar_marker(
                     drawer, found, entry, name, _flags(model, entry, name)), False
@@ -396,5 +417,5 @@ def alignment(model):
                       for image in images)
     out.append((u'the marker above their tank', marker, markup_width(marker)))
     out.append((u'the results screen, styled by the page',
-                _gameface_row(drawer, found, whole, model['scale_set']), 0))
+                _gameface_row(model, whole, model['scale_set']), 0))
     return out

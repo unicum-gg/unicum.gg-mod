@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 """Every badge the mod draws, and every surface that draws one, on one page.
 
-    python2.7 tools/visuals/board.py --game "C:/Games/World_of_Tanks_EU"
+    python tools/visuals/board.py --game "C:/Games/World_of_Tanks_EU"
 
-Python 2.7, because this imports the mod's own drawing code instead of
-imitating it. The badges on the page are the PNG bytes `badge_png` writes into
+Run under either interpreter: the page is drawn by the mod's own code
+rather than by an imitation of it, so the work happens in the client's Python
+2.7 and relaunch.py hands it over when the command came from Python 3. The badges on the page are the PNG bytes `badge_png` writes into
 a player's game folder, the widths are what `markup_width` measures, and each
 row is composed by calling the same methods, in the same order, with the same
 column widths as the surface it stands for. A page that imitated all that
@@ -21,6 +22,15 @@ the first thing you see.
 The rows are composed by board_rows.py and drawn by board_page.py.
 """
 from __future__ import absolute_import
+
+import sys
+
+if sys.version_info[0] >= 3:
+    # Drawn by the mod's own code, which is the client's Python 2.7. See
+    # relaunch.py: this hands the whole command over and never returns.
+    from relaunch import under_python27
+
+    under_python27(__file__)
 
 import json
 import optparse
@@ -235,7 +245,18 @@ def lexicon(drawer, scale_set):
         for band in info.get('bands') or ():
             low, high = band.get('from'), band.get('to')
             if name == 'winrate':
-                value = _mid(low, high, 0.0, 100.0)
+                # Sampled in the unit the scale declares its own bands in,
+                # then handed over in percent, which is what the drawing
+                # asks for. The site has written this scale both ways --
+                # `RatingScales.color` still converts between them -- and a
+                # sample taken in the wrong one lands in a different band
+                # from the one it is standing for, so the page would be
+                # showing the wrong colour for a band while claiming to show
+                # the scale.
+                ratio = (info.get('unit') or 'percent') == 'ratio'
+                value = _mid(low, high, 0.0, 1.0 if ratio else 100.0)
+                if ratio:
+                    value *= 100.0
                 text, markup = (badge_names.winrate(value),
                                 drawer.winrate_markup(value))
                 painted = drawer.band('winrate', value, 'percent')
@@ -295,6 +316,9 @@ def main(argv=None):
         found = model(options.game, scratch)
         html = board_page.page(found, board_rows.absences(found['drawer'], found['widths']),
                                board_rows.sections(found), board_rows.alignment(found))
+        directory = os.path.dirname(options.out)
+        if directory and not os.path.isdir(directory):
+            os.makedirs(directory)
         with open(options.out, 'wb') as handle:
             handle.write(html.encode('utf-8'))
         print('%s: %d badges, columns %s'

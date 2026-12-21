@@ -81,6 +81,7 @@ h1 { font-size:21px; margin:0 0 4px; }
 .row.average.names { height:16px; }
 .row.average.names .group.chips { bottom:2px; }
 .group .slot { position:absolute; top:0; transform:none; }
+.gap { display:inline-block; vertical-align:top; }
 .sign { font-size:12px; bottom:4px; top:auto; transform:none; }
 .chips img.badge { opacity:.92; }
 .legend { margin-top:26px; border-top:1px solid var(--edge); padding-top:14px;
@@ -115,6 +116,11 @@ document.querySelectorAll('.zoom button').forEach(b =>
 '''
 
 
+#: The one markup space between a row's two groups, which is the gap the
+#: client's single field carries between them.
+_GROUP_GAP = u'<span class="gap" style="width:%dpx"></span>' % panel.SPACE
+
+
 def _slot(markup, roots, offset, ally):
     """One column of a row, placed by the side it is on."""
     where = u'left:%dpx' % offset if ally else u'right:%dpx' % offset
@@ -140,11 +146,32 @@ def _mirrored(markup):
 
 
 def _row(row, roots, column, ally):
-    gap, space = panel.GAP, panel.SPACE
-    slots = u''.join((
-        _slot(row['badge'] if ally else _mirrored(row['badge']), roots, gap, ally),
-        _slot(row['flags'], roots, gap + column + space, ally),
-    ))
+    """One row's markers, in ONE group, which is how the client draws them.
+
+    They were two fields with a measured offset between them until
+    2026-12-21, and the flags landed 2px above the badges on every row;
+    they are one field now, where the gap between the two groups is the
+    single markup space the row already carries and the baseline is shared
+    by construction. Two absolutely placed slots here could reproduce
+    neither, and placing the flags one column along kept them against the
+    vehicle icon on the enemy side, where the client has them furthest from
+    it.
+
+    `column` is kept: a caller still knows the row's column width, and the
+    group no longer needs to be told it.
+    """
+    figures = row['badge'] if ally else _mirrored(row['badge'])
+    pieces = [figures]
+    if row['flags']:
+        # Outwards from the icon on both sides: figures first on the ally
+        # side, which reads away from it, and last on the enemy side, which
+        # reads towards it. The flag group travels whole and in the site's
+        # order either way.
+        pieces = [figures, row['flags']] if ally else [row['flags'], figures]
+    inner = _GROUP_GAP.join(board_page.inline(piece, roots)
+                            for piece in pieces if piece)
+    where = u'left:%dpx' % panel.GAP if ally else u'right:%dpx' % panel.GAP
+    slots = u'<span class="slot" style="%s">%s</span>' % (where, inner)
     return (u'<div class="row"><span class="name">%s</span>'
             u'<span class="tank">%s</span><span class="icon"></span>'
             u'<span class="markers">%s</span></div>'

@@ -29,3 +29,13 @@ if 'BigWorld' not in sys.modules:
     from checks.engine import FakeBigWorld
 
     install_fake_client(FakeBigWorld())
+
+    # The battle view is present, as far as these pages are concerned. The
+    # mod asks `html_team_names` whether its own view will draw the badges
+    # and writes plain digits into the client's fields when it will not, so
+    # a page drawn without this would be a picture of a client where our
+    # SWF never loaded -- which is a real state, and not the one anybody
+    # opens these pages to look at.
+    from unicum.core import views
+
+    views.html_team_names = lambda: True

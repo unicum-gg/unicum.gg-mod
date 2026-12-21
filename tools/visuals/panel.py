@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """The battle players panel, both teams, as the mod actually places it.
 
-    python2.7 tools/visuals/panel.py --game "C:/Games/World_of_Tanks_EU"
+    python tools/visuals/panel.py --game "C:/Games/World_of_Tanks_EU"
 
 The board (board.py) shows one row at a time. This shows fifteen a side,
 which is the only way the thing that matters shows up: a column of badges is
@@ -31,6 +31,15 @@ exact here is everything of ours.
 """
 from __future__ import absolute_import
 
+import sys
+
+if sys.version_info[0] >= 3:
+    # Drawn by the mod's own code, which is the client's Python 2.7. See
+    # relaunch.py: this hands the whole command over and never returns.
+    from relaunch import under_python27
+
+    under_python27(__file__)
+
 import optparse
 import os
 import random
@@ -44,7 +53,7 @@ import board_page
 import board_rows
 
 from unicum.core import badges as badge_names
-from unicum.statistics.battle.markup import (ANON, UNKNOWN, WAITING, markup_width,
+from unicum.statistics.battle.markup import (absent_word, ANON, markup_width,
                                              padded, row_width)
 
 #: VehicleMarkers.as, named there and named here. Between the icon's edge and
@@ -134,8 +143,9 @@ def marker(model, entry):
     flags = u''
     if entry is not None and found.shows_flags('battle') and model.get('cache'):
         flags = model['cache'].markup(entry, found['maxFlags'])
-    word = (WAITING if entry is None else
-            UNKNOWN if found.rating(entry, 'battle') is None else None)
+    word = absent_word(False, entry,
+                       found.rating(entry, 'battle') if entry is not None else None,
+                       found.metric('battle') is not None)
     rating = (drawer.absent_markup(word, width) if word
               else drawer.rating(entry, found, 'battle', width))
     badge = rating + drawer.extras(entry, found, 'battle', compact=True,
@@ -150,18 +160,25 @@ def team_line(model, entries):
     the sign is not decoration: it is the boundary the view splits on.
     """
     drawer, found = model['drawer'], model['found']
-    known = [e for e in entries if e not in ('anonymous', None)
-             and found.rating(e, 'battle') is not None]
+    # Each figure over whoever has one, which is what `averages.figures`
+    # does: the three can cover different players, and a player with no
+    # rating still has a win rate and a battle count. Filtered on the rating
+    # alone, this page left the one answered row with no rating out of all
+    # three averages and showed a line nobody's rows added up to.
+    known = [e for e in entries if e not in ('anonymous', None)]
     if not known:
         return u'', []
     ratings = [found.rating(e, 'battle') for e in known]
+    ratings = [r for r in ratings if r is not None]
     winrates = [e.stat('winrate', found.extra('winrate', 'battle')) for e in known]
     winrates = [w for w in winrates if w is not None]
     battles = [e.stat('battles', found.extra('battles', 'battle')) for e in known]
     battles = [b for b in battles if b is not None]
+    if not (ratings or winrates or battles):
+        return u'', []
     parts = board_rows.team_average(
         drawer, found,
-        sum(ratings) / float(len(ratings)),
+        sum(ratings) / float(len(ratings)) if ratings else None,
         sum(winrates) / float(len(winrates)) if winrates else None,
         sum(battles) / float(len(battles)) if battles else None,
         widths=model['widths'])
