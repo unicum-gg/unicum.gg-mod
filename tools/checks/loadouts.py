@@ -64,7 +64,9 @@ def check_loadout_store():
         # Per account, which a flat file could not say. Two linked accounts
         # on one client can own the same tank, and `restored` would have put
         # one account's devices into the other's upload.
-        slots = {'at': 0, 'optDevices': ['rammer', None, None]}
+        slots = {'devices': {'at': 0, 'optDevices': ['rammer', None, None],
+                             'boosters': []},
+                 'ammo': {'at': 0, 'consumables': []}}
         loadouts.save_sent(OTHER_ACCOUNT,
                            {7169: {'f': 'theirs', 'd': set(['rammer']), 'c': 5,
                                    'a': slots}})
@@ -145,12 +147,18 @@ def check_loadout_store():
         loadouts.STORE = store
 
 
-def _with_devices(tank, names, extra=None, boosters=()):
-    """A record carrying these optional devices in its active setup."""
+def _with_devices(tank, names, extra=None, boosters=(), consumables=()):
+    """A record carrying these slots in its active setups.
+
+    Two setup groups, as the client has them and as the site reads them: the
+    devices and directives of one, the consumables of the other.
+    """
     record = {
         'tankId': tank,
         'setups': {'devices': {'active': 0, 'layouts': [{'optDevices': list(names),
-                                                         'boosters': list(boosters)}]}},
+                                                         'boosters': list(boosters)}]},
+                   'ammo': {'active': 0, 'layouts': [{'shells': [],
+                                                      'consumables': list(consumables)}]}},
     }
     if extra:
         record.update(extra)
@@ -180,8 +188,10 @@ def check_a_stripped_vehicle_keeps_the_build_it_was_played_with():
     # is the one that answers: a record with no crew in it would be refused
     # by `uncrewed` before it ever reached the equipment, and every check
     # below would pass for the wrong reason.
-    def built(devices, boosters=('tungsten',), skills=('repair',)):
+    def built(devices, boosters=('tungsten',), skills=('repair',),
+              consumables=('medkit', 'repairkit')):
         return _with_devices(7169, devices, boosters=boosters,
+                             consumables=consumables,
                              extra={'crew': [{'role': 'commander',
                                               'skills': list(skills)}]})
 
@@ -201,15 +211,22 @@ def check_a_stripped_vehicle_keeps_the_build_it_was_played_with():
     check('a vehicle stripped bare keeps its build too',
           changed([built([None, None, None])], sent, set([7169])) == [])
 
-    # A directive is SPENT, not moved: the client charges it in every battle
-    # result and keeps a resupply flag for it beside the one for shells. So
-    # an empty directive slot is a player who has not restocked, and putting
-    # one back would publish equipment they do not own, for as long as they
-    # leave it empty. It was in the repair for a few hours on 2026-12-21.
+    # A directive and a consumable are SPENT rather than moved, and they come
+    # back anyway, which is the whole point of the feature rather than an
+    # oversight in it: a page says what a vehicle was last used with, and a
+    # reader wants to know what a good player brought. Showing nothing is the
+    # one answer that is certainly useless, so a directive nobody has
+    # restocked still shows as the directive that was used.
     without = built(['rammer', 'vents', 'stabilizer'], boosters=[])
-    check('a directive spent in battle is not put back',
-          changed([without], sent, set([7169]))[0]['setups']['devices']
-          ['layouts'][0]['boosters'] == [])
+    check('a directive nobody restocked is still the directive that was used',
+          carried(restored(without, sent[7169]))['devices']['boosters']
+          == ['tungsten'])
+    drunk = built(['rammer', 'vents', 'stabilizer'], consumables=[None, None])
+    check('and so is a consumable, out of the ammunition setup it belongs to',
+          carried(restored(drunk, sent[7169]))['ammo']['consumables']
+          == ['medkit', 'repairkit'])
+    check('so a vehicle that only spent its supplies costs no upload',
+          changed([drunk], sent, set([7169])) == [])
 
     # A second battle setup is not a stripped first one. The slots the repair
     # compares belong to one setup, so the one in the store has to be the one
@@ -222,7 +239,8 @@ def check_a_stripped_vehicle_keeps_the_build_it_was_played_with():
                                                 'boosters': []})
     two['setups']['devices']['active'] = 1
     check('the slots are remembered against the setup they belong to',
-          carried(full)['at'] == 0 and carried(two)['at'] == 1)
+          carried(full)['devices']['at'] == 0
+          and carried(two)['devices']['at'] == 1)
     check('and choosing another setup is not a demount',
           mounted(restored(two, sent[7169])) == set(['rammer']))
     check('so the setup the player chose is what goes out',

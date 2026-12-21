@@ -51,9 +51,14 @@ store written before this and the first sweep after it. The crew half of the
 same problem is `_returning`, which fills the empty seats of a vehicle from
 the crew that last fought it.
 
-Devices and nothing else. A consumable and a directive are SPENT rather than
-moved, so an empty slot there is a player who has not restocked, and putting
-one back would publish equipment they do not own.
+Every slot a page shows: the devices and directives of the equipment setup,
+the consumables of the ammunition one. Directives and consumables are spent
+rather than moved, and they come back anyway, because the question this
+answers is what the vehicle was last USED with and not what is in the
+player's depot this minute. A reader of a good player's page wants to know
+what they brought; showing nothing is the one answer that is certainly
+useless. Shells are not slots -- the site keeps a premium share and a count,
+which move with every resupply -- so they are left as they are.
 
 One consequence, which is the honest reading of "last used" and is already
 true of the crew: one device can show on two vehicles at once.

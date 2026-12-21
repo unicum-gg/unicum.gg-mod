@@ -20,48 +20,56 @@ def fingerprint(record):
     """What identifies this loadout, so an unchanged one is never sent twice."""
     return hashlib.md5(json.dumps(record, sort_keys=True)).hexdigest()
 
-#: The one slot group a vehicle is stripped of and re-equipped with.
+#: Every slot a page shows, by the setup group it is drawn from.
 #:
-#: Optional devices and nothing else. The other two groups in a setup are
-#: SPENT rather than moved: a consumable is bought and used, and so is a
-#: directive -- the client charges `autoEquipBoostersCost` in every battle
-#: result and keeps a per-vehicle resupply flag for them next to the one for
-#: shells. So an empty directive slot after a battle is a player who has not
-#: restocked, and putting one back would publish a directive they do not own,
-#: for as long as they leave the slot empty. Directives were in here for a
-#: few hours on 2026-12-21, on the reasoning that they move between vehicles
-#: like devices do, which is true of mounting them and not of what empties
-#: the slot.
-_CARRIED = ('optDevices',)
+#: All three that `saveTankLoadouts` publishes: the devices and directives
+#: of the devices setup, the consumables of the ammunition setup. Shells are
+#: not slots -- the site keeps a premium share and a count of them, which
+#: move with every resupply -- so they are not restored.
+#:
+#: Directives and consumables are SPENT rather than moved, and they are in
+#: here anyway. That is the owner's call and the point of the whole feature:
+#: a page says what a vehicle was last used with, and a reader of it wants
+#: to know what a good player brought, not what is in their depot this
+#: minute. Showing nothing is the one answer that is certainly useless, so a
+#: directive nobody has restocked still shows as the directive that was
+#: used. Removed on 2026-12-21 on the reasoning that spending is not moving,
+#: which is true and is not the question the page answers.
+_CARRIED = (('devices', ('optDevices', 'boosters')),
+            ('ammo', ('consumables',)))
 
 
-def active_index(record):
-    """Which of a vehicle's battle setups it is set up with right now.
+def active_index(record, group='devices'):
+    """Which of a vehicle's setups of this group it is set up with right now.
 
     The index, not the layout, because two readers need it: one to read the
     slots and one to write them back. They each worked it out for
     themselves, which is two copies of the same fallback and a repair that
     could compare one setup and patch another.
+
+    A vehicle has two setup groups and they are chosen separately: the
+    ammunition it loads and the equipment it carries each have their own
+    active index, and the site reads one layout from each.
     """
-    devices = (record.get('setups') or {}).get('devices') or {}
-    layouts = devices.get('layouts') or []
+    setup = (record.get('setups') or {}).get(group) or {}
+    layouts = setup.get('layouts') or []
     if not layouts:
         return None
-    index = devices.get('active', 0)
+    index = setup.get('active', 0)
     return index if 0 <= index < len(layouts) else 0
 
 
-def active_layout(record):
+def active_layout(record, group='devices'):
     """The setup this vehicle is drawn from, which is the one the site reads.
 
     One answer for the readers below, because `saveTankLoadouts` reads
     exactly this one on the way in: a build on a page is the ACTIVE layout,
     whatever the other battle setups hold.
     """
-    index = active_index(record)
+    index = active_index(record, group)
     if index is None:
         return None
-    return record['setups']['devices']['layouts'][index]
+    return record['setups'][group]['layouts'][index]
 
 
 def mounted(record):
@@ -84,11 +92,11 @@ def carried(record):
     order, not as a set: a build is read back in to be sent again, and a
     device is bolted to a particular slot.
 
-    `at` is which battle setup those slots belong to, and it is the whole
-    reason the repair can be trusted. Without it, a player who switches to a
-    lighter second setup looks exactly like a player who stripped the first
-    one, and the repair wrote the first setup's devices into the second --
-    publishing a build that vehicle has never carried in that setup, under a
+    `at` is which setup those slots belong to, and it is the whole reason the
+    repair can be trusted. Without it, a player who switches to a lighter
+    second setup looks exactly like a player who stripped the first one, and
+    the repair wrote the first setup's devices into the second -- publishing
+    a build that vehicle has never carried in that setup, under a
     fingerprint that had changed, so it really was uploaded.
 
     `{}` and not None for a vehicle with no setups at all, so that `_learn`
@@ -96,13 +104,15 @@ def carried(record):
     made it re-learn the same vehicle on every sweep and rewrite the whole
     store each time.
     """
-    index = active_index(record)
-    if index is None:
-        return {}
-    layout = record['setups']['devices']['layouts'][index]
-    out = {'at': index}
-    for group in _CARRIED:
-        out[group] = list(layout.get(group) or ())
+    out = {}
+    for group, slots in _CARRIED:
+        index = active_index(record, group)
+        if index is None:
+            continue
+        layout = record['setups'][group]['layouts'][index]
+        out[group] = {'at': index}
+        for name in slots:
+            out[group][name] = list(layout.get(name) or ())
     return out
 
 
@@ -138,25 +148,29 @@ def restored(record, previous):
     nothing off anything, and treating that as a reduction wrote the first
     setup's devices into the second.
     """
-    last = (previous or {}).get('a')
-    index = active_index(record)
-    if not last or index is None or last.get('at') != index:
-        # Nothing to put back. An older store says what was sent but not
-        # what was on it, so `demounted` refuses the record instead and
-        # `_learn` fills this in on the first sweep that agrees; a setup
-        # that is not the stored one is not this rule's business at all.
-        return record
-    layout = record['setups']['devices']['layouts'][index]
+    last = (previous or {}).get('a') or {}
     changes = {}
-    for group in _CARRIED:
-        before = set(name for name in (last.get(group) or ()) if name)
-        now = set(name for name in (layout.get(group) or ()) if name)
-        if before and now < before:
-            changes[group] = list(last.get(group) or ())
+    for group, slots in _CARRIED:
+        held = last.get(group)
+        index = active_index(record, group)
+        if not held or index is None or held.get('at') != index:
+            # Nothing to put back in this group. An older store says what was
+            # sent but not what was on it, so `demounted` refuses the record
+            # instead and `_learn` fills this in on the first sweep that
+            # agrees; a setup that is not the stored one is not this rule's
+            # business at all.
+            continue
+        layout = record['setups'][group]['layouts'][index]
+        for name in slots:
+            before = set(one for one in (held.get(name) or ()) if one)
+            now = set(one for one in (layout.get(name) or ()) if one)
+            if before and now < before:
+                changes.setdefault(group, (index, {}))[1][name] = list(held[name])
     if not changes:
         return record
     out = copy.deepcopy(record)
-    out['setups']['devices']['layouts'][index].update(changes)
+    for group, (index, slots) in changes.items():
+        out['setups'][group]['layouts'][index].update(slots)
     return out
 
 def crewed(record):
@@ -177,6 +191,11 @@ def entry_of(value):
     """
     if isinstance(value, dict):
         slots = value.get('a')
+        if not (isinstance(slots, dict) and isinstance(slots.get('devices'), dict)):
+            # Including the shape this field held for an hour on 2026-12-21,
+            # when it was one setup group's slots rather than each group's:
+            # unrecognised is unknown, which `_learn` fills in again.
+            slots = None
         return {'f': value.get('f'), 'd': value.get('d'), 'c': value.get('c'),
                 # Checked, not trusted. `restored` asks it for a group and a
                 # setup index, and a string answers neither: the raise would
@@ -184,7 +203,7 @@ def entry_of(value):
                 # leaves the uploader busy and silent for the session. This
                 # docstring already says a serialiser is the worst place to
                 # meet an unexpected shape.
-                'a': slots if isinstance(slots, dict) else None}
+                'a': slots}
     return {'f': value if isinstance(value, basestring) else None, 'd': None,
             'c': None, 'a': None}
 
@@ -215,7 +234,7 @@ def demounted(record, previous):
         # Nothing known about what was mounted (a store written before this
         # rule existed), so there is nothing to protect.
         return False
-    last = previous.get('a')
+    last = (previous.get('a') or {}).get('devices')
     if last and last.get('at') != active_index(record):
         # The devices in the store belong to another battle setup, so the
         # one on screen was not stripped of anything: a player who chooses a
