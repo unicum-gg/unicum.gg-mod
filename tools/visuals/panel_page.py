@@ -19,28 +19,36 @@ STYLE = u'''
 body { margin:0; background:var(--ground); color:var(--ink);
        font:13px/1.5 "Segoe UI",system-ui,sans-serif; }
 main { max-width:1280px; margin:0 auto; padding:28px 18px 80px; }
+section { margin:0 0 42px; }
+h2.screen { font-size:16px; margin:0 0 4px; color:var(--ink);
+            display:block; text-transform:none; letter-spacing:0; }
+h2.screen code { font-family:ui-monospace,Consolas,monospace; font-size:11px;
+                 color:var(--dim); font-weight:400; }
 h1 { font-size:21px; margin:0 0 4px; }
 .lede { color:var(--dim); max-width:74ch; margin:0 0 22px; }
 .teams { display:flex; gap:40px; justify-content:space-between;
          flex-wrap:wrap; }
 .side { flex:1 1 440px; min-width:0; }
 .side h2 { font-size:12px; text-transform:uppercase; letter-spacing:.09em;
-           color:var(--dim); margin:0 0 8px; font-weight:600; }
-.side.allies h2 { color:var(--ally); }
-.side.enemies h2 { color:var(--enemy); }
+           color:var(--dim); margin:0 0 8px; font-weight:600;
+           display:flex; gap:8px; align-items:baseline; }
+.side.team-allies h2 { color:var(--ally); }
+.side.team-enemies h2 { color:var(--enemy); }
+.side h2 span { color:var(--dim); font-weight:400; text-transform:none;
+                letter-spacing:0; font-size:10px; }
 .list { background:var(--panel); border:1px solid var(--edge);
         border-radius:3px; padding:4px 0; }
 .row { position:relative; height:20px; display:flex; align-items:center;
        padding:0 8px; }
 .row:nth-child(odd) { background:rgba(255,255,255,.015); }
-.enemies .row { flex-direction:row-reverse; }
+.points-left .row { flex-direction:row-reverse; }
 .name { font-size:11px; white-space:nowrap; overflow:hidden;
         text-overflow:ellipsis; width:124px; flex:none; }
-.allies .name { text-align:right; }
+.points-right .name { text-align:right; }
 .tank { font-size:10px; color:var(--dim); white-space:nowrap; width:118px;
         flex:none; overflow:hidden; text-overflow:ellipsis; }
-.allies .tank { text-align:right; padding-right:6px; }
-.enemies .tank { padding-left:6px; }
+.points-right .tank { text-align:right; padding-right:6px; }
+.points-left .tank { padding-left:6px; }
 .icon { width:%(icon)dpx; height:16px; flex:none; border-radius:2px;
         background:var(--icon); }
 .markers { position:relative; flex:1 1 auto; height:20px; min-width:0; }
@@ -53,7 +61,7 @@ h1 { font-size:21px; margin:0 0 4px; }
 .average { display:flex; align-items:center; gap:6px; height:20px;
            padding:0 8px; margin-bottom:4px; font-size:11px;
            color:var(--dim); }
-.enemies .average { flex-direction:row-reverse; }
+.points-left .average { flex-direction:row-reverse; }
 .sign { font-size:13px; }
 .legend { margin-top:26px; border-top:1px solid var(--edge); padding-top:14px;
           color:var(--dim); font-size:12px; }
@@ -119,54 +127,72 @@ def _average(side, roots):
 def _side(side, roots):
     rows = u''.join(_row(row, roots, side['column'], side['ally'])
                     for row in side['rows'])
-    return (u'<div class="side %s"><h2>%s</h2>%s<div class="list">%s</div></div>'
-            % ('allies' if side['ally'] else 'enemies',
-               side['title'], _average(side, roots), rows))
+    where = u'right of the icon' if side['ally'] else u'left of the icon'
+    return (u'<div class="side team-%s %s"><h2>%s<span>%s</span></h2>%s'
+            u'<div class="list">%s</div></div>'
+            % ('allies' if side['title'] == 'Allies' else 'enemies',
+               'points-right' if side['ally'] else 'points-left',
+               side['title'], where, _average(side, roots), rows))
 
 
-def page(model, sides):
+def _screen(title, where, what, sides, roots):
+    return (u'<section><h2 class="screen">%s <code>%s</code></h2>'
+            u'<p class="lede">%s</p><div class="teams">%s%s</div></section>'
+            % (title, where, what, _side(sides[0], roots), _side(sides[1], roots)))
+
+
+def page(model, screens):
     roots = model['roots']
+    body = u''.join(_screen(title, where, what, sides, roots)
+                    for title, where, what, sides in screens)
+    widths = model['widths']
     legend = u'''<div class="legend">
-<p><b>The two columns are mirrored.</b> Allies carry them to the right of the
-vehicle icon, enemies to the left, each hugging the side nearest the icon,
-because the icon is the edge nearest the middle of the screen. In
-<code>VehicleMarkers.as</code> that is one line:
-<code>badgeX = ally ? local + GAP : local - GAP - badgeWidth</code>. On the
-ally side a badge narrower than its column therefore sits flush left in it,
-and on the enemy side flush right.</p>
-<p>Python has usually padded every badge to one width before they arrive, so
-the two agree and nothing moves. Where it has not, the row slips, and which
-way it slips depends on which team the player is on.</p>
+<p><b>The side a team's columns go to is not the team's, it is the screen's.</b>
+<code>VehicleMarkers.as</code> places every column with one line,
+<code>badgeX = ally ? local + GAP : local - GAP - badgeWidth</code>, and each
+screen decides what it passes for <code>ally</code>. The players panel and the
+loading screen give the ally team True, so its columns point at the middle of
+the screen where the icon is. The Tab gives its LEFT half False and its RIGHT
+half True, because a Tab row packs edge to edge and the columns have to go
+outside the table.</p>
+<p>So the same ally carries their badge to the right of their vehicle icon in
+the players panel and to the left of it on the Tab. Each screen is consistent
+with itself; the three are not consistent with each other, and a player moving
+between them is the one who has to notice.</p>
+<p>Within a column it holds: Python pads every badge to one width before they
+arrive, so a narrower figure does not slide inside its slot. The exception is
+the row for a player the server will not name, which is the one row that is
+never made up to the full width of the columns.</p>
 <div class="rule">
 <div><b>gap</b>%d px, icon to badges</div>
 <div><b>space</b>%d px, badges to flags</div>
 <div><b>row</b>%d px</div>
-<div><b>ally badge column</b>%d px</div>
-<div><b>enemy badge column</b>%d px</div>
 <div><b>columns measured</b>rating %d, win rate %d, battles %d</div>
+<div><b>row width</b>%d px</div>
 </div>
 <p style="margin-top:14px">The vehicle icon is a stand-in %d px wide. The real
 one is measured at runtime, and whatever else sits on that side of the row,
-health bars, pings, spotted marks, pushes the columns further out.</p>
-</div>''' % (panel.GAP, panel.SPACE, panel.HEIGHT, sides[0]['column'],
-             sides[1]['column'], model['widths'].get('rating', 0),
-             model['widths'].get('winrate', 0), model['widths'].get('battles', 0),
-             panel.ICON_WIDTH)
+health bars, pings, spotted marks, pushes the columns further out. The random
+battle's Tab is Gameface and has none of these objects, so none of this
+reaches it.</p>
+</div>''' % (panel.GAP, panel.SPACE, panel.HEIGHT, widths.get('rating', 0),
+             widths.get('winrate', 0), widths.get('battles', 0),
+             sum(4 + int(w or 0) for w in widths.values()), panel.ICON_WIDTH)
     return u'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Players Panel</title>
+<title>Battle Screens</title>
 <style>%s</style></head><body><main>
-<h1>The players panel, both teams</h1>
-<p class="lede">Fifteen a side, composed by the mod's own code and placed at
-the offsets <code>VehicleMarkers.as</code> uses. A column of badges is either
-a column or it is not, and one row never says which.</p>
+<h1>The three battle screens, both teams</h1>
+<p class="lede">Fifteen a side on each, composed by the mod's own code and
+placed at the offsets <code>VehicleMarkers.as</code> uses. Same roster, same
+badges, three screens, and they do not agree on which side of a vehicle a
+team's figures belong.</p>
 <div class="zoom"><span class="dim">zoom</span>
 <button data-factor="1" aria-pressed="true">x1, actual size</button>
 <button data-factor="2">x2</button>
 <button data-factor="4">x4</button></div>
-<div class="teams">%s%s</div>
+%s
 %s
 </main><script>%s</script></body></html>''' % (
-        STYLE % {'icon': panel.ICON_WIDTH},
-        _side(sides[0], roots), _side(sides[1], roots), legend, SCRIPT)
+        STYLE % {'icon': panel.ICON_WIDTH}, body, legend, SCRIPT)

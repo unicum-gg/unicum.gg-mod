@@ -185,6 +185,52 @@ def rows(model, players, ally):
     return built, column, flag_column
 
 
+#: The three Scaleform screens VehicleMarkers draws into, and which way each
+#: sends a team's two columns. `ally` is the flag that file passes to
+#: `placeTeam`, and it decides the side: True puts the columns right of the
+#: vehicle icon, False left of it.
+#:
+#: Read straight off `drawList`, `drawIcons` and `drawTable`. The players
+#: panel and the loading screen hand the ally team True, so their columns
+#: point at the middle of the screen, where the icon is. The Tab hands the
+#: LEFT half False and the RIGHT half True, because a Tab row packs edge to
+#: edge and the columns have to go outside the table instead.
+#:
+#: Which is how the same ally ends up with their badge right of the icon on
+#: one screen and left of it on the next.
+SURFACES = (
+    ('The players panel', 'drawList', (True, False),
+     'Two lists, each row set at the row height times its place in the '
+     'team order. The columns sit beside the vehicle icon, which is the '
+     'edge nearest the middle of the screen.'),
+    ('The Tab screen', 'drawTable', (False, True),
+     'One collection of icons for both teams, split by which side of the '
+     "screen's middle each sits on. A row packs edge to edge, so the "
+     "columns go outside the table, and each team's average is moved out "
+     'of its name into its badge column with the sign where the flags go.'),
+    ('The loading screen', 'drawIcons', (True, False),
+     'Two collections of icons, allies and enemies, placed the same way as '
+     'the players panel. Its team names carry the average in the name '
+     'itself, which the view takes back out.'),
+)
+
+
+def surface(model, players, allies_ally, enemies_ally, averages=True):
+    """Both sides of one screen, each placed by the flag that screen uses."""
+    allies, ally_column, ally_flags = rows(model, players[:TEAM], allies_ally)
+    enemies, enemy_column, enemy_flags = rows(model, players[TEAM:], enemies_ally)
+    return (
+        {'title': 'Allies', 'ally': allies_ally, 'rows': allies,
+         'column': ally_column, 'flags': ally_flags,
+         'average': team_line(model, [e for _, _, e in players[:TEAM]])
+                    if averages else (u'', [])},
+        {'title': 'Enemies', 'ally': enemies_ally, 'rows': enemies,
+         'column': enemy_column, 'flags': enemy_flags,
+         'average': team_line(model, [e for _, _, e in players[TEAM:]])
+                    if averages else (u'', [])},
+    )
+
+
 def main(argv=None):
     import panel_page
     parser = optparse.OptionParser(usage='%prog --game DIR [--out FILE]')
@@ -196,24 +242,22 @@ def main(argv=None):
     try:
         model = board.model(options.game, scratch)
         players = roster(11)
-        allies, ally_column, ally_flags = rows(model, players[:TEAM], True)
-        enemies, enemy_column, enemy_flags = rows(model, players[TEAM:], False)
-        sides = (
-            {'title': 'Allies', 'ally': True, 'rows': allies,
-             'column': ally_column, 'flags': ally_flags,
-             'average': team_line(model, [e for _, _, e in players[:TEAM]])},
-            {'title': 'Enemies', 'ally': False, 'rows': enemies,
-             'column': enemy_column, 'flags': enemy_flags,
-             'average': team_line(model, [e for _, _, e in players[TEAM:]])},
-        )
-        html = panel_page.page(model, sides)
+        screens = [(title, where, what,
+                    surface(model, players, sides[0], sides[1]))
+                   for title, where, sides, what in SURFACES]
+        html = panel_page.page(model, screens)
         directory = os.path.dirname(options.out)
         if directory and not os.path.isdir(directory):
             os.makedirs(directory)
         with open(options.out, 'wb') as handle:
             handle.write(html.encode('utf-8'))
-        print('%s: ally column %d px, enemy column %d px'
-              % (options.out, ally_column, enemy_column))
+        for title, _, _, sides in screens:
+            print('%-22s allies %s, enemies %s, columns %d and %d px'
+                  % (title,
+                     'right of the icon' if sides[0]['ally'] else 'left of it',
+                     'right of the icon' if sides[1]['ally'] else 'left of it',
+                     sides[0]['column'], sides[1]['column']))
+        print(options.out)
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
     return 0
