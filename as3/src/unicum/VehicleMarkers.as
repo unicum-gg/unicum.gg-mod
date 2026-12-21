@@ -681,6 +681,12 @@ package unicum
        * Left alone when the markup holds anything but images. A row whose
        * badge could not be drawn falls back to bare digits, and reversing
        * the images around text would move the text relative to them.
+       *
+       * The FIGURES of a row, never the whole of it. A row's flags are a
+       * group whose order is the site's, not a column's: reversed with
+       * everything else they came out back to front, with a space opened
+       * between two images that are drawn touching. `placeRow` holds the
+       * two groups apart, which is how they arrive.
        */
       private static function mirrored(markup:String) : String
       {
@@ -1116,10 +1122,20 @@ package unicum
          // all of them since the row for a player the server will not name
          // stopped being the exception. A row narrower than its column
          // would carry its flags in by the difference.
-         var whole:String = String(marker[0]);
+         // The ally row reads outwards from the icon: figures first, in
+         // column order, then the flags furthest away. The enemy row ends at
+         // the icon, so the same reading outwards is the same string
+         // backwards -- the flags first, then the figures in the opposite
+         // order, with the rating against the icon on both sides. The flag
+         // group travels whole either way, and stays in the site's order,
+         // because text reads one way whichever side of the screen it is on.
+         var figures:String = ally ? String(marker[0])
+                                   : VehicleMarkers.mirrored(String(marker[0]));
+         var whole:String = figures;
          if(flagsWidth > 0)
          {
-            whole += " " + String(marker[2]);
+            whole = ally ? figures + " " + String(marker[2])
+                         : String(marker[2]) + " " + figures;
          }
          var wide:Number = badgeWidth + (flagsWidth > 0 ? SPACE + flagsWidth : 0);
          // Room to spare, and the row anchored by the edge it belongs to.
@@ -1138,7 +1154,7 @@ package unicum
          // field's right edge: not a width to predict, and not a width to
          // measure and then have to match the header to.
          var room:Number = wide + ROOM;
-         this.setField(fields[0], ally ? whole : VehicleMarkers.mirrored(whole),
+         this.setField(fields[0], whole,
                        room, ally ? local + GAP : local - GAP - room - SLACK, y,
                        ally ? TextFormatAlign.LEFT : TextFormatAlign.RIGHT);
          fields[1].visible = false;
