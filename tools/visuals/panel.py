@@ -194,6 +194,52 @@ def _placed(drawer, parts):
     return placed
 
 
+def column_names(model):
+    """The header the battle view is handed, parsed the way the view parses it.
+
+    Asked of the mod rather than rebuilt here: `_column_header` is what
+    Python sends on `columnsText`, and reading the real string back is the
+    only way this page can be wrong in the same direction as the client.
+    """
+    from unicum.statistics.battle.teams import TeamNames
+
+    class _Named(TeamNames):
+        def __init__(self, drawer, found, widths):
+            self._badges, self._settings, self._widths = drawer, found, widths
+
+        def _on_tank(self):
+            return False
+
+    header = _Named(model['drawer'], model['found'], model['widths'])._column_header()
+    placed, at = [], 0
+    for piece in header.split(u'	') if header else ():
+        markup, width = piece.rsplit(u'|', 1)
+        width, chip = int(width), markup_width(markup)
+        placed.append({'chip': markup, 'chip_width': chip, 'width': width,
+                       'x': at, 'chip_x': at + (width - chip) / 2.0})
+        at += width + BADGE_GAP
+    return placed
+
+
+def names_drift(model, names):
+    """How far each chip sits from the middle of the column it names.
+
+    Zero is the answer now, and it is worth still counting: the header is
+    built from the widths the rows were drawn to, so the only way it can
+    drift again is if the two stop being the same measurement.
+    """
+    widths = model['widths']
+    order = [widths.get(name, 0) for name in ('rating', 'winrate', 'battles')]
+    at, row_mid = 0, []
+    for width in order:
+        at += 4                           # markup._SPACE_WIDTH
+        row_mid.append(at + width / 2.0)
+        at += width
+    first = row_mid[0] - (names[0]['x'] + names[0]['width'] / 2.0) if names else 0
+    return [round((part['x'] + part['width'] / 2.0) + first - mid, 1)
+            for part, mid in zip(names, row_mid)]
+
+
 def header_drift(model, parts, ally):
     """How far each chip sits from the middle of the column it names.
 
@@ -272,11 +318,11 @@ def rows(model, players, ally):
 #: the client set rather than being moved into a column, so there is nothing
 #: for a chip to stand over.
 SURFACES = (
-    ('The players panel', 'drawList', (True, False), 'none',
+    ('The players panel', 'drawList', (True, False), 'names-only',
      'Two lists, each row set at the row height times its place in the '
      'team order. The columns sit beside the vehicle icon, which is the '
-     'edge nearest the middle of the screen. No team line at all: no '
-     'average, and so no names over the columns.'),
+     'edge nearest the middle of the screen. No team line, so no average; '
+     'the names of the columns come from Python and stand over them.'),
     ('The Tab screen', 'drawTable', (False, True), 'column',
      'One collection of icons for both teams, split by which side of the '
      "screen's middle each sits on. A row packs edge to edge, so the "
@@ -288,8 +334,9 @@ SURFACES = (
      'Two collections of icons, allies and enemies, placed the same way as '
      'the players panel. Its team names carry the average inside the name '
      'the client set, written there by Python, and the view only takes it '
-     'back out while the screen is waiting for Alt. Nothing is moved into '
-     'a column, so there are no names over the columns here either.'),
+     'back out while the screen waits for Alt. Nothing is moved into a '
+     'column, so the average reads as a sentence while the columns beside '
+     'it are named like columns.'),
 )
 
 
@@ -308,12 +355,12 @@ def surface(model, players, allies_ally, enemies_ally, header='none'):
             ('Allies', players[:TEAM], allies, ally_column, ally_flags, allies_ally),
             ('Enemies', players[TEAM:], enemies, enemy_column, enemy_flags, enemies_ally)):
         sign, parts = (team_line(model, [e for _, _, e in team])
-                       if header != 'none' else (u'', []))
+                       if header != 'names-only' else (u'', []))
+        names = column_names(model)
         out.append({'title': title, 'ally': ally, 'rows': built,
                     'column': column, 'flags': flags, 'header': header,
-                    'average': (sign, parts),
-                    'drift': header_drift(model, parts, ally)
-                             if parts and header == 'column' else []})
+                    'average': (sign, parts), 'names': names,
+                    'drift': names_drift(model, names)})
     return tuple(out)
 
 

@@ -27,8 +27,10 @@ h2.screen code { font-family:ui-monospace,Consolas,monospace; font-size:11px;
                  color:var(--dim); font-weight:400; }
 h2.screen em { font-style:normal; font-size:11px; color:var(--warn);
                font-weight:400; margin-left:10px; }
-.sentence { position:absolute; left:6px; bottom:4px; white-space:nowrap;
+.sentence { position:absolute; left:6px; bottom:2px; white-space:nowrap;
             font-size:11px; }
+.row.average.in-name { height:38px; }
+.row.average.in-name .group.chips { bottom:21px; }
 .points-left .sentence { left:auto; right:6px; }
 h1 { font-size:21px; margin:0 0 4px; }
 .lede { color:var(--dim); max-width:74ch; margin:0 0 22px; }
@@ -70,6 +72,8 @@ h1 { font-size:21px; margin:0 0 4px; }
 .icon.ghost { background:transparent; }
 .group { position:absolute; bottom:4px; height:12px; }
 .group.chips { bottom:17px; height:10px; }
+.row.average.names { height:16px; }
+.row.average.names .group.chips { bottom:2px; }
 .group .slot { position:absolute; top:0; transform:none; }
 .sign { font-size:12px; bottom:4px; top:auto; transform:none; }
 .chips img.badge { opacity:.92; }
@@ -124,6 +128,27 @@ def _row(row, roots, column, ally):
             % (row['name'], row['tank'], slots))
 
 
+def _names(side, roots):
+    """The names of the columns, over the columns, on every screen now.
+
+    Built from the widths the rows were drawn to and placed by the same rule
+    the rows are: left of the icon or right of it, whichever way that screen
+    sends that team's columns.
+    """
+    names = side.get('names') or []
+    if not names:
+        return u''
+    ally = side['ally']
+    where = u'left' if ally else u'right'
+    group = sum(part['width'] for part in names) + panel.BADGE_GAP * (len(names) - 1)
+    chips = u''.join(
+        u'<span class="slot" style="left:%gpx">%s</span>'
+        % (part['chip_x'], board_page.inline(part['chip'], roots))
+        for part in names)
+    return (u'<span class="group chips" style="%s:%dpx;width:%gpx">%s</span>'
+            % (where, panel.GAP, group, chips))
+
+
 def _average(side, roots):
     """The team's line: its name, the sign, its averages, and the chips.
 
@@ -134,7 +159,7 @@ def _average(side, roots):
     beside them.
     """
     sign, parts = side['average']
-    if not sign or not parts or side.get('header') == 'none':
+    if not sign or not parts:
         return u''
     if side.get('header') == 'in-name':
         # Written in the team name the client set, where Python put it, and
@@ -144,8 +169,9 @@ def _average(side, roots):
                             for part in parts)
         return (u'<div class="row average in-name"><span class="name">%s</span>'
                 u'<span class="tank"></span><span class="icon ghost"></span>'
-                u'<span class="markers"><span class="sentence">%s %s</span>'
-                u'</span></div>' % (side['title'], sign, figures))
+                u'<span class="markers">%s<span class="sentence">%s %s</span>'
+                u'</span></div>'
+                % (side['title'], _names(side, roots), sign, figures))
     ally = side['ally']
     group = sum(part['width'] for part in parts) + panel.BADGE_GAP * (len(parts) - 1)
     where = (u'left' if ally else u'right')
@@ -153,25 +179,25 @@ def _average(side, roots):
         u'<span class="slot" style="left:%gpx">%s</span>'
         % (part['x'], board_page.inline(part['markup'], roots))
         for part in parts)
-    chips = u''.join(
-        u'<span class="slot" style="left:%gpx">%s</span>'
-        % (part['chip_x'], board_page.inline(part['chip'], roots))
-        for part in parts if part['chip'])
     sign_at = panel.GAP + side['column'] + panel.SPACE
     return (u'<div class="row average"><span class="name">%s</span>'
             u'<span class="tank"></span><span class="icon ghost"></span>'
-            u'<span class="markers">'
-            u'<span class="group chips" style="%s:%dpx;width:%gpx">%s</span>'
+            u'<span class="markers">%s'
             u'<span class="group figs" style="%s:%dpx;width:%gpx">%s</span>'
             u'<span class="slot sign" style="%s:%gpx">%s</span>'
             u'</span></div>'
-            % (side['title'], where, panel.GAP, group, chips,
+            % (side['title'], _names(side, roots),
                where, panel.GAP, group, figures, where, sign_at, sign))
 
 
 def _side(side, roots):
     rows = u''.join(_row(row, roots, side['column'], side['ally'])
                     for row in side['rows'])
+    line = _average(side, roots)
+    if not line:
+        line = (u'<div class="row average names"><span class="name"></span>'
+                u'<span class="tank"></span><span class="icon ghost"></span>'
+                u'<span class="markers">%s</span></div>' % _names(side, roots))
     where = u'right of the icon' if side['ally'] else u'left of the icon'
     drift = side.get('drift') or []
     if drift:
@@ -181,14 +207,14 @@ def _side(side, roots):
             u'<div class="list">%s</div></div>'
             % ('allies' if side['title'] == 'Allies' else 'enemies',
                'points-right' if side['ally'] else 'points-left',
-               side['title'], where, _average(side, roots), rows))
+               side['title'], where, line, rows))
 
 
 #: What each screen's team line is, said plainly over the reproduction.
 HEADERS = {
-    'none': u'no team line, so no column names',
-    'column': u'the average moved into the badge column, with the names over it',
-    'in-name': u'the average left inside the team name, no column names',
+    'names-only': u'no team line: the column names, and no average',
+    'column': u'the average moved into the badge column, the names over it',
+    'in-name': u'the names over the columns, the average left in the team name',
 }
 
 
