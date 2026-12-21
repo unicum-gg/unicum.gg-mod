@@ -240,10 +240,11 @@ class Drawing(TeamNames):
         if not self._settings.shows('battle'):
             return '', ''
         if not account_id:
-            # Nothing is ever coming for them; say so, rather than nothing,
-            # and with the empty slots every other row carries: a lone slot
-            # anchors by its own edge, which put ANO under the battle count.
-            return '', (self._badges.absent_markup(absent_word(True, None, None),
+            # Nothing is ever coming for them; say so, with the empty slots
+            # every other row carries: a lone slot anchors by its own edge,
+            # which put ANO under the battle count.
+            rated = self._settings.metric('battle') is not None
+            return '', (self._badges.absent_markup(absent_word(True, None, None, rated),
                                                    self._widths.get('rating', 0))
                         + self._badges.extras(None, self._settings, 'battle',
                                               compact=True, widths=self._widths))
@@ -272,15 +273,14 @@ class Drawing(TeamNames):
                     self._drew_tank += 1
                 # Nothing in hand, or nothing stored about this tank: the
                 # career rating in plain grey instead of an empty column. A
-                # blank row answers the question with silence, and silence is
-                # indistinguishable from the mod being broken -- which is
-                # exactly how the first evening of this read.
+                # blank row answers with silence, and silence reads exactly
+                # like the mod being broken, which is how its first evening read.
                 return flags, self._row(
                     drawn or self._badges.plain(entry, self._settings, 'battle'))
-        # Compact: this one dict feeds the players panel, whose column is the
-        # narrowest place any of these numbers has to fit.
+        # Compact: the narrowest place any of these numbers has to fit.
         width = self._widths.get('rating', 0)
-        word = absent_word(False, entry, self._settings.rating(entry, 'battle'))
+        word = absent_word(False, entry, self._settings.rating(entry, 'battle'),
+                           self._settings.metric('battle') is not None)
         rating = (self._badges.absent_markup(word, width) if word
                   else self._badges.rating(entry, self._settings, 'battle', width))
         return flags, self._row(
@@ -316,7 +316,7 @@ class Drawing(TeamNames):
         disagree give a column sized for something it does not hold. The
         check in tools/checks compares the two over a roster.
         """
-        widest = {}
+        widest, rates = {}, self._settings.metric('battle') is not None
         on_tank = self._on_tank()
         metric = self._settings.vehicle_metric('battle')
         decimal = self._settings.winrate_decimal()
@@ -327,7 +327,7 @@ class Drawing(TeamNames):
                 continue
             account_id = getattr(vInfo.player, 'accountDBID', None)
             if not account_id:
-                _widen(widest, 'rating', absent_word(True, None, None))
+                _widen(widest, 'rating', absent_word(True, None, None, rates))
                 continue
             entry = self._lookup.get(PLAYERS, account_id)
             tank_id = tank_of(vInfo)
@@ -348,7 +348,7 @@ class Drawing(TeamNames):
             if value is not None:
                 _widen(widest, 'rating', int(round(value)))
             else:
-                _widen(widest, 'rating', absent_word(False, entry, None))
+                _widen(widest, 'rating', absent_word(False, entry, None, rates))
             if entry is None or not entry.known:
                 continue
             if winrate_window is not None:

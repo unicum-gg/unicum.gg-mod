@@ -307,7 +307,8 @@ class TabScreen(object):
                 # surfaces say are said here now, from the same drawing.
                 entry = self._lookup.get(PLAYERS, account_id) if account_id else None
                 value = self._settings.rating(entry, SURFACE)
-                word = absent_word(not account_id, entry, value)
+                word = absent_word(not account_id, entry, value,
+                                   metric is not None)
                 rows.append((names, ally, entry, value,
                              self._lookup.vehicle(account_id, tank_id, mode)
                              if wants_vehicle and tank_id and account_id else None,

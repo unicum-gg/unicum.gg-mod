@@ -498,12 +498,25 @@ def check_battle_results():
     shown = decorations(players, entries.get, Settings(), Flags(), Scales())
     check('the results show a player\'s rating and the flags that draw, up to the limit',
           shown['Kretek_PL'] == {'score': {'value': 1934, 'color': '#4A92B7'}, 'flags': ['img://flags/PL.png']})
-    check('an anonymized player is listed under the real and the made-up name, one with nothing is left out',
-          shown['Real_Name']['score']['value'] == 2500 and shown['Made_Up'] == shown['Real_Name']
-          and 'Nothing' not in shown and 'Unknown' not in shown)
+    check('an anonymized player is listed under the real and the made-up name',
+          shown['Real_Name']['score']['value'] == 2500
+          and shown['Made_Up'] == shown['Real_Name'])
+    # Kept since 2026-12-21 rather than dropped. A reader counting rows and
+    # finding fewer than there were tanks cannot tell which went, or whether
+    # the mod is working at all: the row says why instead.
+    check('a player answered with no figure says UNK rather than going missing',
+          (shown.get('Nothing') or {}).get('score', {}).get('value') == 'UNK')
+    check('and one whose answer has not landed says the waiting dots',
+          (shown.get('Unknown') or {}).get('score', {}).get('value') == '...')
     check('without a rating shown, the flags alone stay',
           decorations(players[:1], entries.get, Settings(rating=False), Flags(), Scales())
           == {'Kretek_PL': {'score': None, 'flags': ['img://flags/PL.png']}})
+    # And the words do not creep in behind them. A reader who asked for
+    # flags only has no rating column for one to stand in, and every one of
+    # these rows has no figure by construction once the metric is gone.
+    bare = decorations(players, entries.get, Settings(rating=False), Flags(), Scales())
+    check('nor does a word stand in for a rating nobody asked for',
+          all((row.get('score') is None) for row in bare.values()))
     check('on the career alone, no tank is drawn and none is asked for',
           'vehicle' not in shown['Kretek_PL']
           and decorations(players[:1], entries.get, Settings(), Flags(), Scales(),
@@ -529,8 +542,12 @@ def check_battle_results():
     check('with no rating for that mode, the win rate on the tank stands in',
           'rating' not in on_tank['Real_Name']['vehicle']
           and 'winrate' in on_tank['Real_Name']['vehicle'])
-    check('a tank the site holds nothing about adds nothing, and the row stays out',
-          'Nothing' not in on_tank and 'Unknown' not in on_tank)
+    check('a tank the site holds nothing about adds nothing',
+          'vehicle' not in (on_tank.get('Nothing') or {})
+          and 'vehicle' not in (on_tank.get('Unknown') or {}))
+    check('and the row stays all the same, saying why it has no figure',
+          (on_tank.get('Nothing') or {}).get('score', {}).get('value') == 'UNK'
+          and (on_tank.get('Unknown') or {}).get('score', {}).get('value') == '...')
     check('and the rating beside it is still the career one, unchanged',
           on_tank['Kretek_PL']['score'] == shown['Kretek_PL']['score'])
 

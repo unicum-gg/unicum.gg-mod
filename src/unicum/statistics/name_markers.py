@@ -293,7 +293,8 @@ class NameMarkers(object):
             entry = None
         value = (None if entry is None
                  else self._flags._settings.rating(entry, 'battle'))
-        return absent_word(anonymous, entry, value)
+        return absent_word(anonymous, entry, value,
+                           self._flags._settings.metric('battle') is not None)
 
     def _images(self, entry):
         """The badge then the flags, as "path|width|height|space after" joined by ";".

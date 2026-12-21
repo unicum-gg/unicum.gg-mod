@@ -189,6 +189,19 @@ def absent_pill(badges, word, width=0):
     return {'image': 'img://%s' % path, 'width': drawn, 'height': height}
 
 
+def absent_text(word):
+    """{value, color} for the word, on a page that styles the pill itself.
+
+    `absent_pill`'s other half. The results screen builds every pill in CSS,
+    its real ratings included, so a word drawn as an image there would be
+    the one figure on the screen that is not made the way its neighbours
+    are. The colour is the one the drawn badge is painted with, so the two
+    surfaces say the same thing in the same grey.
+    """
+    from unicum.core.badges import ABSENT_COLOR
+    return {'value': word, 'color': ABSENT_COLOR} if word else None
+
+
 def vehicle_figures(badges, scales, record, metric, widths=None):
     """What a player does on one vehicle, as a page draws it, or None.
 

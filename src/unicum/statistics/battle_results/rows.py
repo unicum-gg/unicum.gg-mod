@@ -16,6 +16,7 @@ from __future__ import absolute_import
 import logging
 
 from unicum.core import figures, modes
+from unicum.statistics.battle.markup import absent_word
 
 _logger = logging.getLogger('unicum.statistics.battle_results.rows')
 
@@ -106,14 +107,21 @@ def decorations(players, entry_of, settings, flags, scales, badges=None, vehicle
     out = {}
     for account_id, names, _, tank_id in players:
         entry = entry_of(account_id)
-        if entry is None:
-            continue
-        value = settings.rating(entry, SURFACE)
+        # Kept, not skipped. This screen dropped the row of anyone it was
+        # still waiting on and of anyone the server will not name, which is
+        # a reader counting rows and finding fewer than there were tanks,
+        # with no way to tell which ones went or why.
+        value = settings.rating(entry, SURFACE) if entry is not None else None
+        word = absent_word(not account_id, entry, value, metric is not None)
         color = scales.color(metric, value) if value is not None else None
-        sources = [flags.source(code) for code in entry.flags[:limit]] if limit else []
-        shown = {'score': {'value': int(round(value)), 'color': color} if color else None,
+        sources = ([flags.source(code) for code in entry.flags[:limit]]
+                   if limit and entry is not None else [])
+        score = (figures.absent_text(word) if word
+                 else {'value': int(round(value)), 'color': color} if color
+                 else None)
+        shown = {'score': score,
                  'flags': [source for source in sources if source]}
-        if wants_vehicle and tank_id:
+        if wants_vehicle and tank_id and entry is not None:
             found = figures.vehicle_figures(badges, scales,
                                             vehicle_of(account_id, tank_id), vehicle_metric)
             if found is not None:

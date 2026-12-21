@@ -37,7 +37,7 @@ _SPACE_WIDTH = 4
 _DIGIT_WIDTH = 7
 
 
-def absent_word(anonymous, entry, value):
+def absent_word(anonymous, entry, value, rated=True):
     """Which of the three stands in for a rating here, or None to draw one.
 
     Here because there are five surfaces and the cascade was written out at
@@ -55,7 +55,15 @@ def absent_word(anonymous, entry, value):
 
     The order is the order of certainty: nothing is ever coming, then
     nothing has come yet, then something came and held no figure.
+
+    `rated` is whether this surface draws a rating at all. A reader who
+    asked for flags alone has no rating column for a word to stand in, and
+    UNK there answers a question they did not ask: every surface offers
+    "flags only" and every one of them would have said it, since a surface
+    with no metric has no figure for anybody.
     """
+    if not rated:
+        return None
     if anonymous:
         return ANON
     if entry is None:

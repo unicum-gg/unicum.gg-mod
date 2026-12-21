@@ -65,8 +65,8 @@ _HEIGHT = badge_png.HEIGHT
 # every other word on the screen. The size is left alone so they inherit the
 # field's, whatever interface scale a player has set.
 _FACE = "face='$FieldFont'"
-_ABSENT_COLOR = '#8a8a8a'
-_DIM = '<font ' + _FACE + ' color="' + _ABSENT_COLOR + '">%s</font>'
+ABSENT_COLOR = '#8a8a8a'
+_DIM = '<font ' + _FACE + ' color="' + ABSENT_COLOR + '">%s</font>'
 
 # One plain space between badges. They are inline images, and Scaleform
 # leaves a visible seam between two that touch.
@@ -361,7 +361,7 @@ class Badges(ChipBadges):
             return None
         drawn = max(int(width or 0), badge_png.width_of(text))
         name = 'absent.%s.%d.png' % (text.lower(), drawn)
-        if not self._files.ensure(name, lambda: badge_png.png(text, _ABSENT_COLOR, drawn)):
+        if not self._files.ensure(name, lambda: badge_png.png(text, ABSENT_COLOR, drawn)):
             return None
         return '%s/%s' % (self._res_path, name), drawn, _HEIGHT
 

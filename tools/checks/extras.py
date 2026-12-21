@@ -617,6 +617,11 @@ def check_a_tank_is_asked_for_before_alt():
             # record arriving late rather than about a missing player.
             return 1234
 
+        def metric(self, surface):
+            # A surface that draws a rating at all, which is what decides
+            # whether a row with no figure says a word or stays bare.
+            return 'wnx'
+
         def shows_flags(self, surface):
             return False
 
