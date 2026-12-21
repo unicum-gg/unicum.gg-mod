@@ -1078,78 +1078,36 @@ package unicum
          var y:Number = Math.round(bounds.y + (bounds.height - HEIGHT) / 2) + IMAGE_RISE;
          var badgeWidth:Number = marker[1];
          var flagsWidth:Number = marker[3];
-         // Allies read outwards from the icon, badge then flags; enemies are
-         // mirrored, each column hugging the side nearest the icon.
-         var badgeX:Number = ally ? local + GAP : local - GAP - badgeWidth;
-         var flagsX:Number = ally ? local + GAP + badges + SPACE : local - GAP - badges - SPACE - flagsWidth;
-         this.setField(fields[0], ally ? String(marker[0])
-                                      : VehicleMarkers.mirrored(String(marker[0])),
-                       badgeWidth, badgeX, y);
-         this.setField(fields[1], marker[2], flagsWidth, flagsX, y + imageDrop(fields[0], fields[1]));
-      }
-
-      /**
-       * How much lower the flags field has to sit for its images to share the
-       * badges' line, measured rather than assumed.
-       *
-       * The two are read as one row but they are two TextFields: they swap
-       * sides between allies and enemies, so they cannot share one. Given the
-       * same y they do not agree, and nothing in the markup says why -- both
-       * hold 12px images written with the same vspace, both fields are the
-       * same height. What is left is where Flash puts an image inside a field,
-       * which depends on what else the field holds, and the badges field holds
-       * a different number of images and sometimes a text fallback.
-       *
-       * So the offset is read off the result: the first image's own rectangle
-       * in each field, and the difference between their tops. An image loads a
-       * frame or two after its tag is set (see ContactColumns) and until then
-       * there is no rectangle to read, which is why this returns 0 rather than
-       * guessing -- `placeTeam` comes back every RESTING_MS and the answer
-       * lands once the images have.
-       */
-      private static function imageDrop(badge:TextField, flags:TextField) : Number
-      {
-         if(!badge.visible || !flags.visible || badge.length == 0 || flags.length == 0)
+         // ONE field, badges and flags together.
+         //
+         // They were two, and the price of two was an offset to measure
+         // between them: given the same y their images did not land on the
+         // same line, and `imageDrop` read the difference back off the
+         // result. It read 0 and the flags sat 2px above the badges, on
+         // every row, measured in the client on 2026-12-21. Two goes at
+         // making that measurement right changed nothing, which is two more
+         // than a measurement nobody can explain is worth.
+         //
+         // In one field there is no offset to get right: one line, one
+         // baseline, the images where Flash puts them. The gap between the
+         // groups is the one space the markup already carries between two
+         // images, which is the same SPACE the two fields were held apart
+         // by.
+         //
+         // It rests on every row being padded to the width of the columns
+         // before it arrives, which is `Drawing._row`'s job and is true of
+         // all of them since the row for a player the server will not name
+         // stopped being the exception. A row narrower than its column
+         // would carry its flags in by the difference.
+         var whole:String = String(marker[0]);
+         if(flagsWidth > 0)
          {
-            return 0;
+            whole += " " + String(marker[2]);
          }
-         var first:Rectangle = firstImageBox(badge);
-         var second:Rectangle = firstImageBox(flags);
-         if(first == null || second == null)
-         {
-            return 0;
-         }
-         return Math.round(first.y - second.y);
-      }
-
-      // The narrowest thing this draws is a chip of 14px; the widest space
-      // in this font is a handful. Anything at least this wide is an image.
-      private static const IMAGE_MIN_WIDTH:int = 8;
-
-      /**
-       * The first IMAGE's rectangle in a field, not the first character's.
-       *
-       * Both markups lead with a space -- `Badges.rating` and
-       * `FlagCache.markup` each return one, so two inline images never touch
-       * and show a seam. A space's rectangle is the line's, not the image's,
-       * so reading character 0 compared two line boxes, found them equal and
-       * returned no correction at all, while the images themselves sat 2px
-       * apart. Measured in the client on 2026-12-21: badges at y=99, flags
-       * at y=97, every row, never converging however long the screen stood
-       * still.
-       */
-      private static function firstImageBox(tf:TextField) : Rectangle
-      {
-         var count:int = tf.length;
-         for(var i:int = 0; i < count; i++)
-         {
-            var box:Rectangle = tf.getCharBoundaries(i);
-            if(box != null && box.width >= IMAGE_MIN_WIDTH)
-            {
-               return box;
-            }
-         }
-         return null;
+         var wide:Number = badgeWidth + (flagsWidth > 0 ? SPACE + flagsWidth : 0);
+         this.setField(fields[0], ally ? whole : VehicleMarkers.mirrored(whole),
+                       wide, ally ? local + GAP : local - GAP - wide, y);
+         fields[1].visible = false;
       }
 
       private function setField(tf:TextField, html:String, width:Number, x:Number, y:Number) : void

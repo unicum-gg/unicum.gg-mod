@@ -298,7 +298,13 @@ class TabScreen(object):
             for names, account_id, tank_id, ally in self._roster():
                 # Asked for before the player is read, so a roster whose
                 # ratings are already cached still fetches the pairs.
-                if (wants_vehicle and tank_id
+                # `account_id` can be 0 since the roster stopped dropping a
+                # player the server will not name, and asking for account 0's
+                # vehicle is asking for something that can never arrive: the
+                # pair stays wanted, `prefetch` puts nothing in the air, and
+                # `waiting.wait` answers by calling back at once -- which is
+                # this method, which asks again. Frames of 1.4s, measured.
+                if (wants_vehicle and tank_id and account_id
                         and self._lookup.needs_vehicle(account_id, tank_id, mode)):
                     pairs.append((account_id, tank_id))
                 if account_id and self._lookup.needs_fetch(PLAYERS, account_id):
