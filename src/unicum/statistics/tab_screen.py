@@ -244,9 +244,12 @@ class TabScreen(object):
                 return found
             for info in arena_dp.getVehiclesInfoIterator():
                 player = getattr(info, 'player', None)
-                account_id = getattr(player, 'accountDBID', 0)
-                if not account_id:
-                    continue
+                # Handed over without an id rather than dropped. This is the
+                # step that decided a player the server will not name was not
+                # worth a row, so ANO could never reach this screen however
+                # carefully the rest of it asked: the row has to get here
+                # before anything can say why it has no figure.
+                account_id = getattr(player, 'accountDBID', 0) or 0
                 names = [name for name in (getattr(player, 'name', None),
                                            getattr(player, 'fakeName', None)) if name]
                 if not names:

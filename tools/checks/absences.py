@@ -227,3 +227,14 @@ def check_the_tab_publishes_every_row(workdir):
                or (players.get('Rated') or {}).get('value') is not None))
     check('the one it is still waiting on was asked for',
           any(33 in (call.get('players') or []) for call in screen._lookup.asked))
+
+    # And the step above it, which is where this went wrong. `_publish`
+    # handling a row with no account id proves nothing if the roster never
+    # hands one over, and for weeks it did not: ANO could not reach this
+    # screen however carefully the rest of it asked. The roster reads the
+    # arena through the client, so what is checked is the one line that
+    # decided it -- the same source check `boundaries.py` keeps, for the
+    # same reason: nothing observable from running one piece.
+    source = _source('statistics/tab_screen.py') or ''
+    check('the Tab roster hands over a row with no account id',
+          not re.search(r'if not account_id:\s+continue', source))

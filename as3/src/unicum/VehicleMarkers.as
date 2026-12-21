@@ -1113,13 +1113,43 @@ package unicum
          {
             return 0;
          }
-         var first:Rectangle = badge.getCharBoundaries(0);
-         var second:Rectangle = flags.getCharBoundaries(0);
+         var first:Rectangle = firstImageBox(badge);
+         var second:Rectangle = firstImageBox(flags);
          if(first == null || second == null)
          {
             return 0;
          }
          return Math.round(first.y - second.y);
+      }
+
+      // The narrowest thing this draws is a chip of 14px; the widest space
+      // in this font is a handful. Anything at least this wide is an image.
+      private static const IMAGE_MIN_WIDTH:int = 8;
+
+      /**
+       * The first IMAGE's rectangle in a field, not the first character's.
+       *
+       * Both markups lead with a space -- `Badges.rating` and
+       * `FlagCache.markup` each return one, so two inline images never touch
+       * and show a seam. A space's rectangle is the line's, not the image's,
+       * so reading character 0 compared two line boxes, found them equal and
+       * returned no correction at all, while the images themselves sat 2px
+       * apart. Measured in the client on 2026-12-21: badges at y=99, flags
+       * at y=97, every row, never converging however long the screen stood
+       * still.
+       */
+      private static function firstImageBox(tf:TextField) : Rectangle
+      {
+         var count:int = tf.length;
+         for(var i:int = 0; i < count; i++)
+         {
+            var box:Rectangle = tf.getCharBoundaries(i);
+            if(box != null && box.width >= IMAGE_MIN_WIDTH)
+            {
+               return box;
+            }
+         }
+         return null;
       }
 
       private function setField(tf:TextField, html:String, width:Number, x:Number, y:Number) : void
