@@ -70,6 +70,9 @@ package unicum
 
       private static const WIDTH:RegExp = /width="(\d+)"/i;
 
+      // Every image of a piece of markup, for reading its slots back out.
+      private static const IMAGES:RegExp = /<IMG[^>]*>/gi;
+
       // The same, every match of it. A team average was one badge when
       // this was written and is two since the win rate joined it, and a
       // field sized from the first `width` alone clips everything after
@@ -544,11 +547,12 @@ package unicum
          var signWidth:Number = fields[1].textWidth;
          var badgeX:Number = rightwards ? local + GAP : local - GAP - badgeWidth;
          var signX:Number = rightwards ? local + GAP + column[1] + SPACE : local - GAP - column[1] - SPACE - signWidth;
-         this.setField(fields[0], figures, badgeWidth, badgeX, y);
+         this.setField(fields[0], rightwards ? figures : VehicleMarkers.mirrored(figures),
+                       badgeWidth, badgeX, y);
          fields[1].width = signWidth + GUTTER * 2 + 2;
          fields[1].x = Math.round(signX - GUTTER);
          fields[1].y = Math.round(bounds.y + (bounds.height - fields[1].height) / 2);
-         this.placeColumnNames(team, pieces, figures, badgeX, y);
+         this.placeColumnNames(team, pieces, figures, badgeX, y, rightwards);
       }
 
       // The chips that name the columns, standing over the team's own
@@ -565,10 +569,15 @@ package unicum
       // worse than no header: it does not look wrong, it looks like an
       // answer.
       private function placeColumnNames(team:TextField, pieces:Array, figures:String,
-                                        badgeX:Number, badgeY:Number) : void
+                                        badgeX:Number, badgeY:Number,
+                                        rightwards:Boolean) : void
       {
          var fields:Array = this._averageFields[team] as Array;
          var names:Array = pieces.slice(1);
+         if(!rightwards)
+         {
+            names.reverse();
+         }
          var widths:Array = [];
          var found:Object = null;
          WIDTHS.lastIndex = 0;
@@ -587,6 +596,14 @@ package unicum
             {
                widths.push(Number(told.width));
             }
+            if(!rightwards)
+            {
+               widths.reverse();
+            }
+         }
+         else if(!rightwards)
+         {
+            widths.reverse();
          }
          var wanted:int = names.length == widths.length ? names.length : 0;
          var parent:DisplayObjectContainer = team.parent;
@@ -630,6 +647,43 @@ package unicum
       public static function onlyFigures(markup:String) : String
       {
          return String(markup).split("\t")[0];
+      }
+
+      /**
+       * The same slots in the opposite order, for the side whose columns run
+       * the other way.
+       *
+       * A row is mirrored as a BLOCK by `placeRow`, which is not the same as
+       * being mirrored: inside the block the slots kept their order, so the
+       * rating sat against the vehicle icon on one side and at the far end
+       * on the other, with the battle count against the icon instead. Two
+       * screens of the same battle disagreed about which figure matters
+       * most, and the words that stand in for a rating went wherever their
+       * column had gone.
+       *
+       * Left alone when the markup holds anything but images. A row whose
+       * badge could not be drawn falls back to bare digits, and reversing
+       * the images around text would move the text relative to them.
+       */
+      private static function mirrored(markup:String) : String
+      {
+         if(markup == null || markup.length == 0)
+         {
+            return markup;
+         }
+         IMAGES.lastIndex = 0;
+         if(String(markup).replace(IMAGES, "").search(/\S/) >= 0)
+         {
+            return markup;
+         }
+         IMAGES.lastIndex = 0;
+         var found:Array = String(markup).match(IMAGES);
+         if(found == null || found.length < 2)
+         {
+            return markup;
+         }
+         found.reverse();
+         return found.join(" ");
       }
 
       private static function markupHeight(markup:String) : Number
@@ -809,12 +863,19 @@ package unicum
          figures.visible = Boolean(average);
          if(average)
          {
-            this.setField(figures, average, VehicleMarkers.markupWidth(average),
+            var side:String = ally ? average : VehicleMarkers.mirrored(average);
+            this.setField(figures, side, VehicleMarkers.markupWidth(side),
                           ally ? local + GAP
-                               : local - GAP - VehicleMarkers.markupWidth(average),
+                               : local - GAP - VehicleMarkers.markupWidth(side),
                           band);
          }
-         for(var i:int = 0; i < this._columns.length; i++)
+         // The names run the way their columns run.
+         var order:Array = this._columns.concat();
+         if(!ally)
+         {
+            order.reverse();
+         }
+         for(var i:int = 0; i < order.length; i++)
          {
             var tf:TextField = fields[NAME_FIELD + i] as TextField;
             if(tf == null)
@@ -827,11 +888,11 @@ package unicum
                parent.addChild(tf);
             }
             tf.visible = true;
-            var html:String = String(this._columns[i].html);
+            var html:String = String(order[i].html);
             var chip:Number = VehicleMarkers.markupWidth(html);
             this.setField(tf, html, chip,
-                          at + (Number(this._columns[i].width) - chip) / 2, line);
-            at += Number(this._columns[i].width) + BADGE_GAP;
+                          at + (Number(order[i].width) - chip) / 2, line);
+            at += Number(order[i].width) + BADGE_GAP;
          }
          for(spare = NAME_FIELD + this._columns.length; spare < fields.length; spare++)
          {
@@ -1021,7 +1082,9 @@ package unicum
          // mirrored, each column hugging the side nearest the icon.
          var badgeX:Number = ally ? local + GAP : local - GAP - badgeWidth;
          var flagsX:Number = ally ? local + GAP + badges + SPACE : local - GAP - badges - SPACE - flagsWidth;
-         this.setField(fields[0], marker[0], badgeWidth, badgeX, y);
+         this.setField(fields[0], ally ? String(marker[0])
+                                      : VehicleMarkers.mirrored(String(marker[0])),
+                       badgeWidth, badgeX, y);
          this.setField(fields[1], marker[2], flagsWidth, flagsX, y + imageDrop(fields[0], fields[1]));
       }
 

@@ -9,8 +9,14 @@ vehicle icon.
 """
 from __future__ import absolute_import
 
+import re
+
 import board_page
 import panel
+
+#: Every image of a piece of markup, for reading its slots back out, the
+#: way `VehicleMarkers.IMAGES` reads them.
+_IMG_TAG = re.compile(r'<IMG[^>]*>', re.IGNORECASE)
 
 STYLE = u'''
 :root { --ink:#dcd9d2; --dim:#8a8a8a; --ground:#0e1013; --panel:#171a1f;
@@ -116,10 +122,27 @@ def _slot(markup, roots, offset, ally):
         where, board_page.inline(markup, roots) if markup else u'')
 
 
+def _mirrored(markup):
+    """The same slots the other way round, as `VehicleMarkers.mirrored` does.
+
+    A row is mirrored as a block by its placing; its slots are mirrored
+    here. Without it the rating hugs the vehicle icon on one side and the
+    battle count hugs it on the other, and the words standing in for a
+    rating go wherever their column went.
+
+    Markup holding anything but images is left alone, like the real one: a
+    row whose badge could not draw falls back to bare digits.
+    """
+    if not markup or _IMG_TAG.sub(u'', markup).strip():
+        return markup
+    found = _IMG_TAG.findall(markup)
+    return u' '.join(reversed(found)) if len(found) > 1 else markup
+
+
 def _row(row, roots, column, ally):
     gap, space = panel.GAP, panel.SPACE
     slots = u''.join((
-        _slot(row['badge'], roots, gap, ally),
+        _slot(row['badge'] if ally else _mirrored(row['badge']), roots, gap, ally),
         _slot(row['flags'], roots, gap + column + space, ally),
     ))
     return (u'<div class="row"><span class="name">%s</span>'
@@ -141,10 +164,14 @@ def _names(side, roots):
     ally = side['ally']
     where = u'left' if ally else u'right'
     group = sum(part['width'] for part in names) + panel.BADGE_GAP * (len(names) - 1)
+    at, placed = 0, []
+    for part in (names if ally else list(reversed(names))):
+        placed.append((at + (part['width'] - part['chip_width']) / 2.0, part['chip']))
+        at += part['width'] + panel.BADGE_GAP
     chips = u''.join(
         u'<span class="slot" style="left:%gpx">%s</span>'
-        % (part['chip_x'], board_page.inline(part['chip'], roots))
-        for part in names)
+        % (where_at, board_page.inline(chip, roots))
+        for where_at, chip in placed)
     return (u'<span class="group chips" style="%s:%dpx;width:%gpx">%s</span>'
             % (where, panel.GAP, group, chips))
 
@@ -175,10 +202,14 @@ def _average(side, roots):
     ally = side['ally']
     group = sum(part['width'] for part in parts) + panel.BADGE_GAP * (len(parts) - 1)
     where = (u'left' if ally else u'right')
+    at, laid = 0, []
+    for part in (parts if ally else list(reversed(parts))):
+        laid.append((at, part['markup']))
+        at += part['width'] + panel.BADGE_GAP
     figures = u''.join(
         u'<span class="slot" style="left:%gpx">%s</span>'
-        % (part['x'], board_page.inline(part['markup'], roots))
-        for part in parts)
+        % (where_at, board_page.inline(markup, roots))
+        for where_at, markup in laid)
     sign_at = panel.GAP + side['column'] + panel.SPACE
     return (u'<div class="row average"><span class="name">%s</span>'
             u'<span class="tank"></span><span class="icon ghost"></span>'
@@ -244,19 +275,23 @@ outside the table.</p>
 the players panel and to the left of it on the Tab. Each screen is consistent
 with itself; the three are not consistent with each other, and a player moving
 between them is the one who has to notice.</p>
+<p><b>And the order inside a row mirrors too.</b> The block was mirrored from
+the start and its slots were not, so the rating sat against the vehicle icon
+on one side and at the far end on the other, with the battle count against the
+icon instead. Two screens of the same battle disagreed about which figure
+matters most, and the words that stand in for a rating went wherever their
+column had gone: ANO under the battles on one side while UNK sat under the
+rating on the other. The slots run the way their columns run now, so the
+rating touches the icon on both sides and the header follows it.</p>
 <p>Within a column it holds: Python pads every badge to one width before they
-arrive, so a narrower figure does not slide inside its slot. The exception is
-the row for a player the server will not name, which is the one row that is
-never made up to the full width of the columns.</p>
-<p><b>The header does not hold.</b> <code>placeColumnNames</code> centres each
-chip on the AVERAGE badge it names, and <code>teams.py</code> draws those at
-their own width, while every row underneath is padded to the columns
-<code>_column_widths</code> measured over the roster. Two widths, one header.
-Measured off the markup's own geometry, no chip lands on the middle of the
-column it names: 4, 4 and 8.5 px out where the group hangs off its left edge,
-9, 9 and 4.5 px where it hangs off its right. The file's own comment is the
-best statement of why that matters: a header one column out does not look
-wrong, it looks like an answer.</p>
+arrive, so a narrower figure does not slide inside its slot. The row for a
+player the server will not name carries the empty slots too, which is what
+keeps it in the rating's column rather than wherever its own edge fell.</p>
+<p>The names hold as well. They are drawn at the widths the rows were drawn
+to, and AS WIDE as their columns rather than as wide as their letters: a chip
+at its own size sits in the middle of a width it does not claim. The file's
+own comment is the best statement of why that matters: a header one column
+out does not look wrong, it looks like an answer.</p>
 <div class="rule">
 <div><b>gap</b>%d px, icon to badges</div>
 <div><b>space</b>%d px, badges to flags</div>
