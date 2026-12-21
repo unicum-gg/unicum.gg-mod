@@ -73,6 +73,7 @@ from checks.settings import (check_announcing_starts_on_only_when_the_mod_is_alo
 from checks.loadouts import (check_withdrawal_survives_a_switch_mid_delay,
                              check_withdrawal_is_cancelled_by_ticking_back,
                              check_a_stripped_vehicle_keeps_the_build_it_was_played_with,
+                             check_a_vehicle_going_to_battle_stripped,
                              check_crew_away, check_crew_from_last_battle, check_demounting,
                              check_garage_statement,
                              check_loadout_setting, check_loadout_store, check_loadouts,
@@ -237,6 +238,7 @@ def main():
         check_loadouts()
         check_demounting()
         check_a_stripped_vehicle_keeps_the_build_it_was_played_with()
+        check_a_vehicle_going_to_battle_stripped()
         check_crew_away()
         check_crew_from_last_battle()
         check_loadout_store()

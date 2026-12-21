@@ -7,7 +7,6 @@ whose crew cannot be read still goes up with its modules.
 """
 from __future__ import absolute_import
 
-import json
 import logging
 
 from unicum.core import build

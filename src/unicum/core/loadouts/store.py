@@ -1,17 +1,24 @@
-"""What was sent last time, and what has moved since.
+"""The file this install remembers its uploads in.
 
-The fingerprints of every vehicle already accepted, the hash of the marks, the
-vehicles the player asked to withdraw, and the pure functions that say which
-of them the server has not been told about yet. Values in, values out, so the
-checks drive the reconciliation with no client in sight.
+`mods/configs/unicum/loadouts.json`: what each linked account has had
+accepted for each vehicle, the hash of its marks and of its garage, and the
+withdrawals it has asked for and not yet had confirmed. Reading and writing,
+and nothing else -- which of those records is worth sending is `rules.py`,
+split out of here on 2026-12-21 when this file reached the line the repo
+holds a module to.
+
+Everything about a vehicle is keyed by the account that owns it, for the
+reason `load_withdrawals` gives: one client can hold several linked accounts
+and a row with no name on it gets attributed to whoever is signed in.
 """
 from __future__ import absolute_import
 
-import copy
 import hashlib
 import json
 import logging
 import os
+
+from unicum.core.loadouts.rules import entry_of
 
 
 _logger = logging.getLogger('unicum.core.loadouts.store')
@@ -48,16 +55,29 @@ def _write_store(document):
         _logger.warning('could not write %s; the next sweep sends again', STORE, exc_info=True)
         return False
 
-def load_sent():
-    """{tank id: {'f', 'd': set(devices), 'c': crew size, 'a': slots}} the server took.
+def load_sent(account):
+    """{tank id: {'f', 'd': set(devices), 'c': crew size, 'a': slots}} for one account.
 
     The devices and the crew size ride along with the fingerprint because a
-    fingerprint only says THAT a vehicle changed, and the rules below have to
-    know HOW. `a` is the whole of the active setup's slots, in their order,
-    which is what `restored` puts back: the set says a device went away, the
-    slots say which slot it went away from.
+    fingerprint only says THAT a vehicle changed, and the rules have to know
+    HOW. `a` is the active setup's slots in their order, and which setup they
+    are, which is what `restored` puts back.
+
+    PER ACCOUNT, and for the reason `load_withdrawals` is: a client can hold
+    several linked accounts and two of them can own the same tank. Flat, this
+    said "tank 7169 was sent carrying a rammer" with nobody's name on it, so
+    the second account's sweep read the first account's build as its own.
+    That cost one refused sweep while the rule only refused; with `restored`
+    it would PUBLISH one account's equipment under the other's name, which
+    is the thing Wargaming's review refused a release over.
+
+    The flat shape left by an earlier build is deliberately not read, exactly
+    as the legacy withdrawal flag is not: it names no account, so it cannot
+    be attributed to the one signed in. The price is one full upload per
+    account, once, which is a handful of requests and a quota of twenty.
     """
-    sent = _read_store().get('sent')
+    held = _read_store().get('sent')
+    sent = held.get(str(account)) if isinstance(held, dict) else None
     if not isinstance(sent, dict):
         return {}
     out = {}
@@ -73,14 +93,28 @@ def load_sent():
                          'a': entry['a']}
     return out
 
-def save_sent(sent):
+def save_sent(account, sent):
     on_disk = {}
     for key, value in sent.items():
         entry = entry_of(value)
-        on_disk[key] = {'f': entry['f'], 'd': sorted(entry['d'] or ()),
+        on_disk[key] = {'f': entry['f'],
+                        # `None` stays None. Written as [] it came back as an
+                        # empty set, which reads as "we know it carried
+                        # nothing" and silently stops `demounted` protecting
+                        # that vehicle, while `restored` still reads the same
+                        # entry as unknown. One fact, two answers.
+                        'd': sorted(entry['d']) if entry['d'] is not None else None,
                         'c': entry['c'], 'a': entry['a']}
     document = _read_store()
-    document['sent'] = on_disk
+    held = document.get('sent')
+    if not isinstance(held, dict) or any(not isinstance(value, dict)
+                                         or 'f' in value
+                                         for value in held.values()):
+        # The flat shape, or nothing. Replaced rather than merged into: its
+        # entries name no account (see `load_sent`).
+        held = {}
+    held[str(account)] = on_disk
+    document['sent'] = held
     _write_store(document)
 
 def load_marks_hash():
@@ -203,198 +237,3 @@ def _keep_rejected(code, batch):
             json.dump(batch, handle)
     except (IOError, OSError):
         _logger.debug('could not write the refused batch down', exc_info=True)
-
-def fingerprint(record):
-    """What identifies this loadout, so an unchanged one is never sent twice."""
-    return hashlib.md5(json.dumps(record, sort_keys=True)).hexdigest()
-
-#: The slot groups a vehicle is stripped of and re-equipped with.
-#:
-#: Consumables are left out: they are bought and spent rather than moved, so
-#: an empty medkit slot is a player who has not restocked, not a player who
-#: took the medkit off to put it on something else.
-_CARRIED = ('optDevices', 'boosters')
-
-
-def active_layout(record):
-    """The setup this vehicle is drawn from, which is the one the site reads.
-
-    One answer for the three readers below, because `saveTankLoadouts` reads
-    exactly this one on the way in: a build on a page is the ACTIVE layout,
-    whatever the other battle setups hold.
-    """
-    devices = (record.get('setups') or {}).get('devices') or {}
-    layouts = devices.get('layouts') or []
-    if not layouts:
-        return None
-    index = devices.get('active', 0)
-    return layouts[index] if 0 <= index < len(layouts) else layouts[0]
-
-
-def mounted(record):
-    """The optional devices bolted to this vehicle, as a set of names.
-
-    The active setup only, and devices only: this is the signature the
-    demount rule reads, and `carried` is the whole of what it restores.
-    """
-    layout = active_layout(record)
-    if layout is None:
-        return set()
-    return set(name for name in (layout.get('optDevices') or []) if name)
-
-
-def carried(record):
-    """{group: [names, with None for an empty slot]} of the active setup.
-
-    Kept in the store beside the fingerprint so that what was taken OFF a
-    vehicle can be put back on the next upload. The slots are kept in their
-    order, not as a set: a build is read back in to be sent again, and a
-    device is bolted to a particular slot.
-    """
-    layout = active_layout(record)
-    if layout is None:
-        return None
-    return dict((group, list(layout.get(group) or ())) for group in _CARRIED)
-
-
-def restored(record, previous):
-    """`record` with the equipment that was taken off put back, or as it is.
-
-    The last build this vehicle was published with is the last one its owner
-    MEANT it to have, and that is what a page is for. A player moves a
-    stabiliser onto the tank they are about to play and the one it came off
-    sits there with an empty slot for a week; the site held that empty slot,
-    because the server stores what it is told and keeps no history of its
-    own, so the build worth reading about was destroyed by the act of
-    reusing it.
-
-    A strict subset is the signature, the same one `demounted` reads: every
-    device still there was there before, and there are fewer of them. Taking
-    away is put back; swapping a rammer for optics is a decision and stands.
-
-    This replaces a refusal. The rule used to drop the whole record, which
-    protected the build and lost everything else in it: a crew retrained in
-    the same minute, a field modification just picked, waited for the
-    vehicle to change again in some way that was not a reduction. Repairing
-    one group of slots and sending the rest is what the crew half already
-    does, where `_returning` fills empty seats from the crew that last
-    fought and the record goes out whole.
-
-    Both groups it covers can be moved between vehicles for free. The result
-    is that one device can show on two vehicles at once, which is true of
-    the crew already and is the honest reading of "last used".
-    """
-    last = (previous or {}).get('a')
-    layout = active_layout(record)
-    if not last or layout is None:
-        # An older store says what was sent but not what was on it. Nothing
-        # to put back, so `demounted` still refuses the record instead, and
-        # `_learn` fills this in on the first sweep that agrees.
-        return record
-    changes = {}
-    for group in _CARRIED:
-        before = set(name for name in (last.get(group) or ()) if name)
-        now = set(name for name in (layout.get(group) or ()) if name)
-        if before and now < before:
-            changes[group] = list(last.get(group) or ())
-    if not changes:
-        return record
-    out = copy.deepcopy(record)
-    devices = out['setups']['devices']
-    index = devices.get('active', 0)
-    if not 0 <= index < len(devices['layouts']):
-        index = 0
-    devices['layouts'][index].update(changes)
-    return out
-
-def crewed(record):
-    """How many seats this record has somebody in."""
-    return len(record.get('crew') or ())
-
-def entry_of(value):
-    """One store entry, whatever shape it arrives in.
-
-    Two shapes reach this. A file written by an older build holds a bare
-    fingerprint, with nothing said about what was mounted. And a reload can
-    hand it the OTHER old shape from memory: a network callback outlives the
-    generation that made it, so an answer still in flight calls whatever
-    `save_sent` the module holds NOW with the `_sent` the previous one built.
-    That is the orphan this mod has been bitten by before, and a serialiser is
-    the worst place to meet it: it runs inside a fetch callback, where raising
-    loses the whole store and reports an error the player can do nothing with.
-    """
-    if isinstance(value, dict):
-        return {'f': value.get('f'), 'd': value.get('d'), 'c': value.get('c'),
-                'a': value.get('a')}
-    return {'f': value if isinstance(value, basestring) else None, 'd': None,
-            'c': None, 'a': None}
-
-
-def demounted(record, previous):
-    """Whether this is a vehicle being stripped rather than rebuilt.
-
-    A player moves equipment between vehicles constantly: the stabiliser comes
-    off the IS-7 to go on the Leopard, and for a while the IS-7 sits there with
-    an empty slot. That empty slot is not how the IS-7 is played, and recording
-    it puts a build on the player's page that they have never used. Worse, the
-    vehicle most worth reading about is often the one just stripped to equip
-    the next.
-
-    So a strict SUBSET is the signature: every device still mounted was already
-    mounted before, and there are fewer of them. Swapping a rammer for vents is
-    not a subset and is recorded, because that is a real decision. Only the
-    taking away is refused, and a battle undoes the refusal (see `_on_battle`),
-    since a vehicle that goes to war is equipped the way its owner means to
-    play it.
-    """
-    before = previous.get('d') if previous else None
-    if not before:
-        # Nothing known about what was mounted (a store written before this
-        # rule existed), so there is nothing to protect.
-        return False
-    now = mounted(record)
-    return now < before
-
-def uncrewed(record, previous):
-    """Whether this is a vehicle whose crew is away rather than disbanded.
-
-    The crew half of `demounted`, and the residue of it: `_crew` already
-    fills the empty seats of a vehicle that has fought from its last crew, so
-    what still reaches here is a vehicle the client keeps no last crew for,
-    one that has never been to battle since it was built.
-
-    A count is the whole signature. A vehicle never loses a seat, so fewer
-    members than we recorded can only mean the crew went to drive something
-    else. Retraining or resetting a perk keeps the members, so it is recorded
-    rather than refused, which is right: that one is a decision.
-    """
-    before = previous.get('c') if previous else None
-    if not before:
-        # Nothing known about the crew (a store written before this rule
-        # existed), so there is nothing to protect.
-        return False
-    return crewed(record) < before
-
-def changed(records, sent, held):
-    """The records worth sending: new, altered, or absent from the server.
-
-    `held` is what the server says it already has. A fingerprint alone is not
-    enough to decide: this file survives a reinstall of the site's database,
-    and a vehicle we believe we sent but that the server does not hold would
-    otherwise never be sent again.
-    """
-    out = []
-    for record in records:
-        tank = record['tankId']
-        previous = sent.get(tank)
-        # First, because everything below is about the record that will be
-        # SENT: a vehicle whose equipment was put back is a vehicle that has
-        # not changed, so it costs no upload at all.
-        record = restored(record, previous)
-        known = previous.get('f') if previous else None
-        if known == fingerprint(record) and (held is None or tank in held):
-            continue
-        if demounted(record, previous) or uncrewed(record, previous):
-            continue
-        out.append(record)
-    return out

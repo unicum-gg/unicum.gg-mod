@@ -13,18 +13,17 @@ from __future__ import absolute_import
 
 import json
 import logging
-import time
 
-from unicum.core import build, config, game_link
+from unicum.core import build, config
 from unicum.core.api.http import said
 from unicum.core.runtime.lobby import in_the_lobby
 from unicum.core.loadouts.reading import fleet_garage
-from unicum.core.loadouts.store import (_keep_rejected, carried, changed,
-                                   crewed, fingerprint, garage_hash,
+from unicum.core.loadouts.rules import (carried, changed, crewed, fingerprint,
+                                   mounted)
+from unicum.core.loadouts.store import (_keep_rejected, garage_hash,
                                    load_garage_hash, load_marks_hash,
-                                   load_sent, marks_hash, mounted,
-                                   save_garage_hash, save_marks_hash,
-                                   save_sent)
+                                   marks_hash, save_garage_hash,
+                                   save_marks_hash, save_sent)
 
 _logger = logging.getLogger('unicum.core.loadouts.sending')
 
@@ -100,7 +99,7 @@ class Sending(object):
         if learned:
             _logger.info('learned what %d vehicle(s) sent by an earlier build were carrying',
                          learned)
-            save_sent(self._sent)
+            save_sent(self._sent_for, self._sent)
 
     def _post(self, pending, sold, at=0):
         """One batch, then the next. Stops at the first failure.
@@ -123,7 +122,7 @@ class Sending(object):
             _logger.info('loadout sharing was turned off with %d vehicle(s) still to '
                          'send; sending no more of them', max(0, len(pending) - at))
             self._busy = False
-            save_sent(self._sent)
+            save_sent(self._sent_for, self._sent)
             return
         owner = getattr(self, '_sweeping_for', None)
         if owner is not None and self._account() != owner:
@@ -131,7 +130,7 @@ class Sending(object):
                          'still to send; they wait for the next sweep', owner,
                          max(0, len(pending) - at))
             self._busy = False
-            save_sent(self._sent)
+            save_sent(self._sent_for, self._sent)
             return
         if not in_the_lobby():
             # A sweep that began in the garage does not follow the player into
@@ -139,14 +138,14 @@ class Sending(object):
             _logger.info('a battle started with %d vehicle(s) still to send; they wait '
                          'for the next sweep', max(0, len(pending) - at))
             self._busy = False
-            save_sent(self._sent)
+            save_sent(self._sent_for, self._sent)
             return
         batch = pending[at:at + _BATCH]
         if not batch and (at > 0 or (not sold
                                      and not getattr(self, '_marks', None)
                                      and not getattr(self, '_garage', None))):
             self._busy = False
-            save_sent(self._sent)
+            save_sent(self._sent_for, self._sent)
             return
         # The whole fleet's marks ride with the FIRST batch, once.
         #
@@ -183,7 +182,7 @@ class Sending(object):
                 # failure is as likely to hit them. What was accepted is
                 # remembered, so the next sweep carries on where this left.
                 self._busy = False
-                save_sent(self._sent)
+                save_sent(self._sent_for, self._sent)
                 _logger.warning('loadout upload stopped on HTTP %s after %d vehicle(s): %s',
                                 code, at, said(getattr(response, 'body', None)))
                 _keep_rejected(code, batch)

@@ -44,9 +44,16 @@ server stores what it is told and keeps no history of its own, so publishing
 that empty slot destroys the build worth reading about by the very act of
 reusing it. So a reduction is put back: every device still there was there
 before and there are fewer of them, which is taking away rather than deciding,
-and swapping a rammer for optics is a decision and stands. `store.restored`
-is the whole of it, and the crew half of the same problem is `_returning`,
-which fills the empty seats of a vehicle from the crew that last fought it.
+and swapping a rammer for optics is a decision and stands. `rules.restored`
+puts it back where the store says what was on the vehicle and in which battle
+setup; `rules.demounted` refuses the record where it does not, which is a
+store written before this and the first sweep after it. The crew half of the
+same problem is `_returning`, which fills the empty seats of a vehicle from
+the crew that last fought it.
+
+Devices and nothing else. A consumable and a directive are SPENT rather than
+moved, so an empty slot there is a player who has not restocked, and putting
+one back would publish equipment they do not own.
 
 One consequence, which is the honest reading of "last used" and is already
 true of the crew: one device can show on two vehicles at once.

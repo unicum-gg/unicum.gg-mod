@@ -186,9 +186,14 @@ class Withdrawing(object):
                 return
             # Both halves, or a re-tick would upload nothing: the fingerprints
             # say the server already holds a carousel it has just dropped.
+            #
+            # This account's half. The fingerprints are keyed by account, and
+            # emptying the file would drop the rows of every other account
+            # linked on this client -- which is what this whole method exists
+            # not to do.
             self._sent = {}
             self._held = None
-            save_sent({})
+            save_sent(account, {})
             # That account's request, and nobody else's: another account on
             # this client may be owed one too, and it is not this reply.
             save_withdrawal(account, False)

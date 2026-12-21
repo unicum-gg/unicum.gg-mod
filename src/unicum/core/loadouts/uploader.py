@@ -15,16 +15,11 @@ from __future__ import absolute_import
 import logging
 import time
 
-from unicum.core import config
 from unicum.core.loadouts.reading import inventory, loadout
 from unicum.core.loadouts.sending import Sending
 from unicum.core.loadouts.withdrawal import Withdrawing
-from unicum.core.loadouts.store import (changed, demounted, entry_of,
-                                   fingerprint, load_marks_hash,
-                                   drop_legacy_withdraw, load_legacy_withdraw,
-                                   load_sent, load_withdrawals, marks_hash,
-                                   restored, save_sent, save_withdrawal,
-                                   uncrewed)
+from unicum.core.loadouts.rules import demounted, fingerprint, restored, uncrewed
+from unicum.core.loadouts.store import load_sent
 
 _logger = logging.getLogger('unicum.core.loadouts.uploader')
 
@@ -64,7 +59,10 @@ class Uploader(Sending, Withdrawing):
         self._session = session
         self._settings = settings
         self._link = link
-        self._sent = load_sent()
+        # One account's, and re-read when another signs in: `load_sent` says
+        # why the file is keyed by account at all.
+        self._sent_for = self._account()
+        self._sent = load_sent(self._sent_for) if self._sent_for else {}
         # What the server says it holds, read once a session before the first
         # upload. None until then, which `changed` reads as "do not second
         # guess the fingerprints".
@@ -177,6 +175,19 @@ class Uploader(Sending, Withdrawing):
         record = restored(record, previous)
         if previous and previous.get('f') == fingerprint(record):
             return
+        # Where there was nothing to put back, this is the only sender that
+        # could still publish a stripped vehicle: the repair is a no-op for a
+        # store that does not say what was on it, and what the sweep does
+        # then is refuse. Without this the bare state became the new
+        # baseline -- `answered` writes `d` and `a` from what went out -- and
+        # the build was unrecoverable, on the one path `_learn` cannot help:
+        # a vehicle stripped before its first upload of the session has a
+        # fingerprint that no longer agrees, so nothing is ever learned for
+        # it.
+        if demounted(record, previous) or uncrewed(record, previous):
+            _logger.info('the vehicle going to battle is stripped and we hold no '
+                         'build for it; sending nothing rather than nothing on it')
+            return
         _logger.info('sending the loadout of the vehicle going to battle')
         self._busy = True
         self._post([record], [])
@@ -194,7 +205,25 @@ class Uploader(Sending, Withdrawing):
 
 
 
+    def _reload_sent(self):
+        """Re-read the store if the account holding this client has changed.
+
+        Read once in `__init__` it was whoever was signed in when the mod
+        started, and a switch left the previous account's fingerprints in
+        memory under the new one's name. The sweep below is the moment to
+        notice: an account change goes through a garage.
+        """
+        account = self._account()
+        if account == self._sent_for:
+            return
+        _logger.info('loadouts: the client is now account %s, reading its own store',
+                     account)
+        self._sent_for = account
+        self._sent = load_sent(account) if account else {}
+
     def _on_garage(self, *args):
+        # Whose client this is, before anything is read or owed.
+        self._reload_sent()
         # A withdrawal the player asked for in a previous session, or one the
         # network refused. It comes first: it is the only thing here that is
         # owed to somebody. Only the signed-in account's, which is the whole
