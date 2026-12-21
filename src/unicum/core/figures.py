@@ -54,9 +54,16 @@ def columns(rows, metric):
     def widen(column, value):
         widest[column] = max(widest.get(column, 0), badge_png.width_of(value))
 
-    for value, record in rows:
+    for row in rows:
+        value, record = row[0], row[1]
+        # A row with no figure still stands in the rating's column, with the
+        # word saying why, and a word can be wider than the numbers beside
+        # it: measured here or the column is sized for what it does not hold.
+        word = row[2] if len(row) > 2 else None
         if value is not None:
             widen('rating', int(round(value)))
+        elif word:
+            widen('rating', word)
         if record is None or not record.known or not record.battles:
             continue
         found = record.rating(metric) if metric else None
@@ -162,6 +169,24 @@ def rating_pill(badges, scales, metric, value, width=0):
         return {'image': 'img://%s' % path, 'width': width, 'height': height}
     color = scales.color(metric, value) if (metric and scales is not None) else None
     return {'value': int(round(value)), 'color': color or _PLAIN}
+
+
+def absent_pill(badges, word, width=0):
+    """{image, width, height} for the word standing in for a missing figure.
+
+    The same drawing the Scaleform surfaces put in that column, wrapped the
+    way this page wants it: `absent` is what both ask for, so the grey slot
+    a player sees in the panel and the one they see here are one file.
+
+    None when it cannot be drawn, which is the answer this page already
+    gives for a figure it has nothing for: a row with no pill, rather than
+    a pill with nothing in it.
+    """
+    found = badges.absent(word, width) if word else None
+    if found is None:
+        return None
+    path, drawn, height = found
+    return {'image': 'img://%s' % path, 'width': drawn, 'height': height}
 
 
 def vehicle_figures(badges, scales, record, metric, widths=None):

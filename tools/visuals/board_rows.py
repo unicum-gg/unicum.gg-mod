@@ -29,31 +29,31 @@ SURFACES = (
     ('contacts', 'lobby/flags.py', 'scaleform',
      'flags, then rating, then extras. No columns: each badge its own width, '
      'and a figure the player has not got is left out.'),
-    ('profile', 'lobby/flags.py', 'scaleform',
-     'the same marker as contacts, on a profile.'),
+    ('profile', 'lobby/flags.py', 'scaleform', 'the contacts marker, on a profile.'),
     ('skirmishRoom', 'lobby/rooms.py', 'scaleform',
-     'the rating badge alone, at its own width, with the flags lifted out '
-     'into a column of their own. Falls back to the bare number as text.'),
+     'the rating badge alone, flags lifted into a column of their own, and '
+     'the bare number as text when no badge can draw.'),
     ('stronghold', 'lobby/rooms.py', 'scaleform',
      'the same list as a skirmish room.'),
-    ('battle', 'battle/drawing.py', 'scaleform',
-     'rating and extras, every one padded into a column measured over the '
-     'whole roster, with flags carried as a second column.'),
+    ('battle', 'battle/drawing.py + tab_screen.py', 'scaleform',
+     'rating and extras padded into columns measured over the roster, flags '
+     "a second column. Two renderers read this one setting: the Scaleform "
+     "surfaces below, and the random battle's Tab, a Gameface page that "
+     'draws the same three words from the same files since 2026-12-21.'),
     ('battleResults', 'battle_results/rows.py', 'gameface',
-     'no badge at all: the page is handed {value, color} and styles the '
-     'figure itself, so none of the drawing above reaches it.'),
+     'handed {value, color} and styling the figure itself, and the only '
+     'surface left that drops an unanswered row whole.'),
 )
 
 #: The compositions with no dropdown of their own: they follow whatever the
 #: surface they sit on says, and compose it their own way regardless.
 EXTRA_SURFACES = (
     ('markers above vehicles', 'name_markers.py', 'scaleform',
-     'a semicolon-joined list of "path|width|height|space", badge then flags, '
-     'built beside a plain-text form of the same row by a second method that '
+     'a semicolon-joined list of "path|width|height|space", badge then '
+     'flags, built beside a plain-text form by a second method that '
      'nothing checks against it.'),
     ('team averages', 'battle/teams.py', 'scaleform',
-     'badge and chip pairs, tab separated, each at its own width, standing '
-     'over columns that were padded to another.'),
+     'badge and chip pairs, tab separated, at the columns the rows use.'),
     ('the settings preview', 'settings_window/preview.py', 'scaleform',
      'the only badges in the mod that wear their own name.'),
     ('a rating that outgrows its badge', 'core/badges.py', 'scaleform',
@@ -128,9 +128,10 @@ def battle_row(drawer, found, entry, widths):
     """
     width = widths.get('rating', 0)
     if entry == 'anonymous':
-        # The one row `_marker` does not pass through `_row`, so it is the
-        # only one on its side not made up to the width of the columns.
-        return drawer.absent_markup(ANON, width)
+        # Its own branch in `_marker`, the same shape as the rest since
+        # 2026-12-21: a lone slot anchored by its own edge landed wrong.
+        return (drawer.absent_markup(ANON, width)
+                + drawer.extras(None, found, 'battle', compact=True, widths=widths))
     word = (WAITING if entry is None else
             UNKNOWN if found.rating(entry, 'battle') is None else None)
     rating = (drawer.absent_markup(word, width) if word

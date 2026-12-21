@@ -125,13 +125,11 @@ class Drawing(TeamNames):
             self._said_tanks = True
             _logger.info('Alt: %d row(s) on the tank they brought', self._drew_tank)
         if first:
-            # One line per battle, saying what actually left Python. Without it
-            # a Tab screen that draws nothing is indistinguishable from a Tab
-            # screen that was never sent anything, and both look like silence
-            # in the log. Cheap: it runs once per view, not per frame.
-            # `ready` is the one that matters: a view whose window never
-            # reaches LOADED never runs configUI, so it never searches the
-            # display tree and never draws anything -- no error, no drawing.
+            # One line per battle, saying what actually left Python: a screen
+            # that draws nothing and a screen that was sent nothing are the
+            # same silence in a log. `ready` is the one that matters, since a
+            # view whose window never reaches LOADED never runs configUI, so
+            # it searches no display tree and draws nothing, quietly.
             _logger.info('battle view: %d marker(s), %d left, %d right, '
                          'hidden panel/tab/loading=%s, ready=%s, status=%s',
                          len(self._markers),
@@ -242,8 +240,12 @@ class Drawing(TeamNames):
         if not self._settings.shows('battle'):
             return '', ''
         if not account_id:
-            # Nothing is ever coming for them; say so, rather than nothing.
-            return '', self._badges.absent_markup(ANON, self._widths.get('rating', 0))
+            # Nothing is ever coming for them; say so, rather than nothing,
+            # and with the empty slots every other row carries: a lone slot
+            # anchors by its own edge, which put ANO under the battle count.
+            return '', (self._badges.absent_markup(ANON, self._widths.get('rating', 0))
+                        + self._badges.extras(None, self._settings, 'battle',
+                                              compact=True, widths=self._widths))
         # An old answer is still drawn while a fresh one is fetched.
         if self._lookup.needs_fetch(PLAYERS, account_id):
             self._request(account_id)
@@ -254,12 +256,11 @@ class Drawing(TeamNames):
         mode = (self._tank_mode()
                 if tank_id and self._settings.wants_vehicle('battle') else None)
         if mode is not None:
-            # Asked for as the battle loads, beside the roster, and not on the
-            # first press. Waiting for the press was the cheaper of the two and
-            # it put the whole wait where it hurts: a site answering in twenty
-            # or thirty seconds -- measured, and timing out at the client's
-            # thirty more often than not -- turns a key held for a moment into
-            # a key held for nothing.
+            # Asked for as the battle loads and not on the first press.
+            # Waiting for the press was cheaper and put the whole wait where
+            # it hurts: twenty or thirty seconds measured, timing out at the
+            # client's thirty more often than not, which turns a key held for
+            # a moment into a key held for nothing.
             if self._lookup.needs_vehicle(account_id, tank_id, mode):
                 self._request_vehicle(account_id, tank_id, mode)
             if self._on_tank():

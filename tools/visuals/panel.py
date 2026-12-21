@@ -121,16 +121,16 @@ def marker(model, entry):
     rating and the extras together, which is why a 'badge' here is wider
     than one badge.
 
-    Note the one row that does not go through `_row`: a player the server
-    will not name returns its ANO slot and nothing else, so it is the only
-    row on the side that is not made up to the full width of the columns.
-    Every other row is, the one still waiting for an answer included, whose
-    two empty slots are drawn at their columns' widths.
+    The row for a player the server will not name has its own branch and,
+    since 2026-12-21, the same shape as the rest: a lone slot anchors by
+    its own edge, and landed under the battle count on one of the sides.
     """
     drawer, found, widths = model['drawer'], model['found'], model['widths']
     width = widths.get('rating', 0)
     if entry == 'anonymous':
-        return u'', drawer.absent_markup(ANON, width)
+        return u'', (drawer.absent_markup(ANON, width)
+                     + drawer.extras(None, found, 'battle', compact=True,
+                                     widths=widths))
     flags = u''
     if entry is not None and found.shows_flags('battle') and model.get('cache'):
         flags = model['cache'].markup(entry, found['maxFlags'])
