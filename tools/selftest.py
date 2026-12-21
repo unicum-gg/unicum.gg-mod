@@ -20,7 +20,8 @@ import mods
 
 from checks.absences import (check_a_surface_cannot_quietly_stop_saying_them,
                              check_one_place_decides_what_a_row_says,
-                             check_the_absent_words_answer_every_state)
+                             check_the_absent_words_answer_every_state,
+                             check_the_tab_publishes_every_row)
 from checks.accounts import (check_account_capture, check_account_default,
                             check_account_game_center,
                             check_account_login,
@@ -201,6 +202,7 @@ def main():
         check_one_place_decides_what_a_row_says()
         check_the_absent_words_answer_every_state()
         check_a_surface_cannot_quietly_stop_saying_them(workdir)
+        check_the_tab_publishes_every_row(workdir)
         check_settings(workdir)
         check_settings_window()
         check_api_page_follows_products()
