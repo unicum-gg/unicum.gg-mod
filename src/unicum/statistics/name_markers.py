@@ -29,7 +29,7 @@ import gc
 import logging
 import weakref
 
-from unicum.statistics.battle.markup import ANON, UNKNOWN, WAITING
+from unicum.statistics.battle.markup import absent_word
 
 #: A player the server will not name: their account id arrives as 0 and no
 #: answer is ever coming, which is not the same as one that has not landed.
@@ -281,13 +281,19 @@ class NameMarkers(object):
         return self._flags._lookup.get(PLAYERS, account_id)
 
     def _absent(self, entry):
-        """The word standing in for this marker's rating, or None to draw it."""
-        if entry is ANONYMOUS:
-            return ANON
-        if entry is None:
-            return WAITING
-        return (UNKNOWN if self._flags._settings.rating(entry, 'battle') is None
-                else None)
+        """The word standing in for this marker's rating, or None to draw it.
+
+        `ANONYMOUS` is this module's own sentinel: `_entry` folds "will not
+        be named" into the entry rather than carrying the account id down
+        here. Unfolded for `absent_word`, which asks the question every
+        surface asks and is the only place that answers it.
+        """
+        anonymous = entry is ANONYMOUS
+        if anonymous:
+            entry = None
+        value = (None if entry is None
+                 else self._flags._settings.rating(entry, 'battle'))
+        return absent_word(anonymous, entry, value)
 
     def _images(self, entry):
         """The badge then the flags, as "path|width|height|space after" joined by ";".

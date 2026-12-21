@@ -37,6 +37,32 @@ _SPACE_WIDTH = 4
 _DIGIT_WIDTH = 7
 
 
+def absent_word(anonymous, entry, value):
+    """Which of the three stands in for a rating here, or None to draw one.
+
+    Here because there are five surfaces and the cascade was written out at
+    each of them. Three spellings of it existed by 2026-12-21: the battle
+    markers, the Tab's own page, and the markers above the vehicles, which
+    folded "will not be named" into the entry as a sentinel. Two of them
+    said all three words, one said none, and nothing compared them -- which
+    is how a screen ends up silent for a month without anybody's build ever
+    going red.
+
+    `anonymous` is "the server will not name this player", which is not the
+    same as an answer that has not come: one is final and the other is a
+    moment. `entry` is what the site sent back, None while that is still on
+    its way. `value` is the figure this surface reads off it.
+
+    The order is the order of certainty: nothing is ever coming, then
+    nothing has come yet, then something came and held no figure.
+    """
+    if anonymous:
+        return ANON
+    if entry is None:
+        return WAITING
+    return UNKNOWN if value is None else None
+
+
 def markup_width(markup):
     """Pixels the markup takes: its images' widths, and text by the character."""
     images = sum(int(width) for width in _IMG_WIDTH.findall(markup))

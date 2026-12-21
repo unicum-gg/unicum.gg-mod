@@ -11,7 +11,7 @@ from __future__ import absolute_import
 import logging
 
 from unicum.core import badges, modes, views
-from unicum.statistics.battle.markup import ANON, UNKNOWN, WAITING, icon_markers, padded, row_width
+from unicum.statistics.battle.markup import absent_word, icon_markers, padded, row_width
 from unicum.statistics.battle import averages
 from unicum.statistics.battle.teams import TeamNames, default_order, tank_of
 from unicum.core.api.entry import PLAYERS
@@ -243,7 +243,8 @@ class Drawing(TeamNames):
             # Nothing is ever coming for them; say so, rather than nothing,
             # and with the empty slots every other row carries: a lone slot
             # anchors by its own edge, which put ANO under the battle count.
-            return '', (self._badges.absent_markup(ANON, self._widths.get('rating', 0))
+            return '', (self._badges.absent_markup(absent_word(True, None, None),
+                                                   self._widths.get('rating', 0))
                         + self._badges.extras(None, self._settings, 'battle',
                                               compact=True, widths=self._widths))
         # An old answer is still drawn while a fresh one is fetched.
@@ -279,9 +280,7 @@ class Drawing(TeamNames):
         # Compact: this one dict feeds the players panel, whose column is the
         # narrowest place any of these numbers has to fit.
         width = self._widths.get('rating', 0)
-        # No answer yet is not an answer with no rating in it; see markup.py.
-        word = (WAITING if entry is None else
-                UNKNOWN if self._settings.rating(entry, 'battle') is None else None)
+        word = absent_word(False, entry, self._settings.rating(entry, 'battle'))
         rating = (self._badges.absent_markup(word, width) if word
                   else self._badges.rating(entry, self._settings, 'battle', width))
         return flags, self._row(
@@ -328,7 +327,7 @@ class Drawing(TeamNames):
                 continue
             account_id = getattr(vInfo.player, 'accountDBID', None)
             if not account_id:
-                _widen(widest, 'rating', ANON)
+                _widen(widest, 'rating', absent_word(True, None, None))
                 continue
             entry = self._lookup.get(PLAYERS, account_id)
             tank_id = tank_of(vInfo)
@@ -349,7 +348,7 @@ class Drawing(TeamNames):
             if value is not None:
                 _widen(widest, 'rating', int(round(value)))
             else:
-                _widen(widest, 'rating', WAITING if entry is None else UNKNOWN)
+                _widen(widest, 'rating', absent_word(False, entry, None))
             if entry is None or not entry.known:
                 continue
             if winrate_window is not None:

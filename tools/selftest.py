@@ -18,6 +18,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import mods
 
+from checks.absences import (check_a_surface_cannot_quietly_stop_saying_them,
+                             check_one_place_decides_what_a_row_says,
+                             check_the_absent_words_answer_every_state)
 from checks.accounts import (check_account_capture, check_account_default,
                             check_account_game_center,
                             check_account_login,
@@ -195,6 +198,9 @@ def main():
         check_link_window_way_out()
         check_link_window_door()
         check_link_opens_itself()
+        check_one_place_decides_what_a_row_says()
+        check_the_absent_words_answer_every_state()
+        check_a_surface_cannot_quietly_stop_saying_them(workdir)
         check_settings(workdir)
         check_settings_window()
         check_api_page_follows_products()

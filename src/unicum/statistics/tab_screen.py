@@ -50,7 +50,7 @@ from unicum.core import badges, figures, modes, resources
 
 from unicum.core import extended_info
 from unicum.core.api.entry import PLAYERS
-from unicum.statistics.battle.markup import ANON, UNKNOWN, WAITING
+from unicum.statistics.battle.markup import absent_word
 from unicum.core.layouts import layout_id
 from unicum.core.tank_button import FEATURE, LAYOUT, compose
 
@@ -307,9 +307,7 @@ class TabScreen(object):
                 # surfaces say are said here now, from the same drawing.
                 entry = self._lookup.get(PLAYERS, account_id) if account_id else None
                 value = self._settings.rating(entry, SURFACE)
-                word = (ANON if not account_id else
-                        WAITING if entry is None else
-                        UNKNOWN if value is None else None)
+                word = absent_word(not account_id, entry, value)
                 rows.append((names, ally, entry, value,
                              self._lookup.vehicle(account_id, tank_id, mode)
                              if wants_vehicle and tank_id and account_id else None,
