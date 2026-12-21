@@ -142,7 +142,11 @@ the crop to blur them.
 ## In battle
 
 - [ ] **B2. The players panel, both sides**, badges and flags, with the vehicle
-      icons. The core shot of the whole mod.
+      icons, the chips naming the columns above them and each side's average
+      under the names. The core shot of the whole mod. Since 0.16.0 both sides
+      mirror the whole column order, so the rating hugs the vehicle icon on
+      the left panel and on the right one: a shot that shows both is a shot
+      that shows that.
 - [ ] **B3. The same panel with Alt held**, if you have a screen set to show on
       Alt, so the difference is visible.
 - [ ] **B4. Names above vehicles**, several tanks in view, badge and flags
