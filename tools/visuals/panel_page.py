@@ -58,11 +58,15 @@ h1 { font-size:21px; margin:0 0 4px; }
 .dim { color:var(--dim); font-family:ui-monospace,Consolas,monospace;
        font-size:11px; }
 .empty { display:none; }
-.average { display:flex; align-items:center; gap:6px; height:20px;
-           padding:0 8px; margin-bottom:4px; font-size:11px;
-           color:var(--dim); }
-.points-left .average { flex-direction:row-reverse; }
-.sign { font-size:13px; }
+.row.average { height:34px; align-items:flex-end; padding-bottom:1px;
+               margin-bottom:2px; color:var(--dim); }
+.row.average .name { font-size:11px; font-weight:600; color:var(--ink); }
+.icon.ghost { background:transparent; }
+.group { position:absolute; bottom:4px; height:12px; }
+.group.chips { bottom:17px; height:10px; }
+.group .slot { position:absolute; top:0; transform:none; }
+.sign { font-size:12px; bottom:4px; top:auto; transform:none; }
+.chips img.badge { opacity:.92; }
 .legend { margin-top:26px; border-top:1px solid var(--edge); padding-top:14px;
           color:var(--dim); font-size:12px; }
 .legend b { color:var(--ink); }
@@ -115,19 +119,48 @@ def _row(row, roots, column, ally):
 
 
 def _average(side, roots):
+    """The team's line: its name, the sign, its averages, and the chips.
+
+    Laid out as `placeAverage` and `placeColumnNames` lay it out. The group
+    of averages is placed as a whole at GAP from the icon's edge, each chip
+    is centred on the badge it names, and the sign goes to the offset of the
+    FLAGS column, which is why it sits clear of the figures rather than
+    beside them.
+    """
     sign, parts = side['average']
-    if not sign:
+    if not sign or not parts:
         return u''
-    figures = u' '.join(board_page.inline(markup, roots) for markup, _ in parts)
-    return (u'<div class="average"><span>%s</span><span class="sign">%s</span>'
-            u'<span>%s</span></div>'
-            % (side['title'], sign, figures))
+    ally = side['ally']
+    group = sum(part['width'] for part in parts) + panel.BADGE_GAP * (len(parts) - 1)
+    where = (u'left' if ally else u'right')
+    figures = u''.join(
+        u'<span class="slot" style="left:%gpx">%s</span>'
+        % (part['x'], board_page.inline(part['markup'], roots))
+        for part in parts)
+    chips = u''.join(
+        u'<span class="slot" style="left:%gpx">%s</span>'
+        % (part['chip_x'], board_page.inline(part['chip'], roots))
+        for part in parts if part['chip'])
+    sign_at = panel.GAP + side['column'] + panel.SPACE
+    return (u'<div class="row average"><span class="name">%s</span>'
+            u'<span class="tank"></span><span class="icon ghost"></span>'
+            u'<span class="markers">'
+            u'<span class="group chips" style="%s:%dpx;width:%gpx">%s</span>'
+            u'<span class="group figs" style="%s:%dpx;width:%gpx">%s</span>'
+            u'<span class="slot sign" style="%s:%gpx">%s</span>'
+            u'</span></div>'
+            % (side['title'], where, panel.GAP, group, chips,
+               where, panel.GAP, group, figures, where, sign_at, sign))
 
 
 def _side(side, roots):
     rows = u''.join(_row(row, roots, side['column'], side['ally'])
                     for row in side['rows'])
     where = u'right of the icon' if side['ally'] else u'left of the icon'
+    drift = side.get('drift') or []
+    if drift:
+        where += (u' &middot; header off its columns by %s px'
+                  % u', '.join(u'%g' % abs(value) for value in drift))
     return (u'<div class="side team-%s %s"><h2>%s<span>%s</span></h2>%s'
             u'<div class="list">%s</div></div>'
             % ('allies' if side['title'] == 'Allies' else 'enemies',
@@ -163,6 +196,15 @@ between them is the one who has to notice.</p>
 arrive, so a narrower figure does not slide inside its slot. The exception is
 the row for a player the server will not name, which is the one row that is
 never made up to the full width of the columns.</p>
+<p><b>The header does not hold.</b> <code>placeColumnNames</code> centres each
+chip on the AVERAGE badge it names, and <code>teams.py</code> draws those at
+their own width, while every row underneath is padded to the columns
+<code>_column_widths</code> measured over the roster. Two widths, one header.
+Measured off the markup's own geometry, no chip lands on the middle of the
+column it names: 4, 4 and 8.5 px out where the group hangs off its left edge,
+9, 9 and 4.5 px where it hangs off its right. The file's own comment is the
+best statement of why that matters: a header one column out does not look
+wrong, it looks like an answer.</p>
 <div class="rule">
 <div><b>gap</b>%d px, icon to badges</div>
 <div><b>space</b>%d px, badges to flags</div>

@@ -55,6 +55,11 @@ SPACE = 4
 GUTTER = 2
 HEIGHT = 20
 
+#: Between two badges of the average, and between a chip and the badge it
+#: names. VehicleMarkers.as again.
+BADGE_GAP = 4
+CAPTION_GAP = 1
+
 #: What the client puts on the team name's line in front of its average.
 AVERAGE_SIGN = u'\u00d8'
 
@@ -154,11 +159,72 @@ def team_line(model, entries):
     winrates = [w for w in winrates if w is not None]
     battles = [e.stat('battles', found.extra('battles', 'battle')) for e in known]
     battles = [b for b in battles if b is not None]
-    return AVERAGE_SIGN, board_rows.team_average(
+    parts = board_rows.team_average(
         drawer, found,
         sum(ratings) / float(len(ratings)),
         sum(winrates) / float(len(winrates)) if winrates else None,
         sum(battles) / float(len(battles)) if battles else None)
+    return AVERAGE_SIGN, _placed(drawer, parts)
+
+
+def _placed(drawer, parts):
+    """Each average figure with its chip, placed as `placeColumnNames` does.
+
+    The chip is CENTRED on the badge it names, and the badges' widths are
+    read back out of the markup rather than assumed: a rating is four digits
+    wide, a win rate four or five, a battle count one to four, and a header
+    laid out on anything but the real widths slides off its columns.
+
+    All of them or none, which is what `teams._chips` decides: pairing a
+    chip with its figure by position is the whole of what a header means
+    here, and one column out does not look wrong, it looks like an answer.
+    """
+    chips = [drawer.chip_markup(chip) if chip else u'' for _, chip in parts]
+    if not all(chips):
+        chips = [u''] * len(parts)
+    placed, at = [], 0
+    for (markup, _), chip in zip(parts, chips):
+        width = markup_width(markup)
+        chip_width = markup_width(chip)
+        placed.append({'markup': markup, 'width': width, 'chip': chip,
+                       'chip_width': chip_width, 'x': at,
+                       'chip_x': at + (width - chip_width) / 2.0})
+        at += width + BADGE_GAP
+    return placed
+
+
+def header_drift(model, parts, ally):
+    """How far each chip sits from the middle of the column it names.
+
+    The chips are centred on the AVERAGE badges, which `teams.py` draws at
+    their own width, while the rows underneath are padded to the columns
+    `_column_widths` measured over the roster. Two different widths, one
+    header, so the names drift off the columns they are meant to name.
+
+    Counted from the markup's own geometry rather than off a screen: a row
+    is `markup.row_width`, one space then one slot per column, and the
+    average is its badges with BADGE_GAP between them.
+
+    The sign of the drift follows the side, because the two groups are
+    anchored at opposite ends: left of the icon for one team, right for the
+    other, so the same mismatch pushes the names the other way.
+    """
+    widths = model['widths']
+    order = [widths.get(name, 0) for name in ('rating', 'winrate', 'battles')]
+    row_at, row_mid = 0, []
+    for width in order:
+        row_at += 4                       # markup._SPACE_WIDTH
+        row_mid.append(row_at + width / 2.0)
+        row_at += width
+    avg_mid = [part['x'] + part['width'] / 2.0 for part in parts]
+    if not ally:
+        # Both groups hang off the same right edge, so measure from it.
+        avg_total = (sum(part['width'] for part in parts)
+                     + BADGE_GAP * (len(parts) - 1))
+        row_mid = [row_at - mid for mid in row_mid]
+        avg_mid = [avg_total - mid for mid in avg_mid]
+    return [round(avg - row, 1)
+            for avg, row in zip(avg_mid, row_mid[:len(avg_mid)])]
 
 
 def rows(model, players, ally):
@@ -219,16 +285,17 @@ def surface(model, players, allies_ally, enemies_ally, averages=True):
     """Both sides of one screen, each placed by the flag that screen uses."""
     allies, ally_column, ally_flags = rows(model, players[:TEAM], allies_ally)
     enemies, enemy_column, enemy_flags = rows(model, players[TEAM:], enemies_ally)
-    return (
-        {'title': 'Allies', 'ally': allies_ally, 'rows': allies,
-         'column': ally_column, 'flags': ally_flags,
-         'average': team_line(model, [e for _, _, e in players[:TEAM]])
-                    if averages else (u'', [])},
-        {'title': 'Enemies', 'ally': enemies_ally, 'rows': enemies,
-         'column': enemy_column, 'flags': enemy_flags,
-         'average': team_line(model, [e for _, _, e in players[TEAM:]])
-                    if averages else (u'', [])},
-    )
+    out = []
+    for title, team, built, column, flags, ally in (
+            ('Allies', players[:TEAM], allies, ally_column, ally_flags, allies_ally),
+            ('Enemies', players[TEAM:], enemies, enemy_column, enemy_flags, enemies_ally)):
+        sign, parts = (team_line(model, [e for _, _, e in team])
+                       if averages else (u'', []))
+        out.append({'title': title, 'ally': ally, 'rows': built,
+                    'column': column, 'flags': flags,
+                    'average': (sign, parts),
+                    'drift': header_drift(model, parts, ally) if parts else []})
+    return tuple(out)
 
 
 def main(argv=None):
