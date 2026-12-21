@@ -200,6 +200,43 @@ class TeamNames(object):
         self._signed = None
         self._redraw()
 
+    def _column_header(self):
+        """`chip|width` per column of a ROW, tab separated, or ''.
+
+        The other way a column gets its name. `_column_names` reads the
+        chips off a team's average, which only the Tab has: a players panel
+        has no team name to carry one and a loading screen leaves its own
+        written in the name, so two of the three screens drew columns
+        nobody had named.
+
+        Named from the columns themselves here, at the widths
+        `_column_widths` measured over the roster, which is what every row
+        was drawn to: a chip centred on one of those is centred on the
+        column it names rather than on something that sits near it.
+
+        All of them or none, for `_column_names`' reason.
+        """
+        widths = getattr(self, '_widths', None) or {}
+        on_tank = self._on_tank()
+        when = badges.ON_TANK if on_tank else None
+        metric = (self._settings.vehicle_metric('battle') if on_tank
+                  else self._settings.metric('battle'))
+        wanted = (('rating', metric, when or self._settings['window']),
+                  ('winrate', badges.WIN_RATE,
+                   when or self._settings.extra('winrate', 'battle')),
+                  ('battles', badges.BATTLES,
+                   when or self._settings.extra('battles', 'battle')))
+        out = []
+        for column, name, window in wanted:
+            width = int(widths.get(column) or 0)
+            if not width or not name:
+                continue
+            chip = self._badges.chip_markup(badges.caption(name, window, short=True))
+            if not chip:
+                return u''
+            out.append(u'%s|%d' % (chip, width))
+        return u'\t'.join(out)
+
     def _column_names(self, parts):
         """Tab, then a chip per column, in the figures' own order, or ''.
 

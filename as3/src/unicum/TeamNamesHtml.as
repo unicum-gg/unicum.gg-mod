@@ -70,6 +70,13 @@ package unicum
       // One vehicle a line: "id TAB badge TAB its width TAB flags TAB their width".
       public var markersText:String = null;
 
+      // The names of the columns and the width each was drawn to, tab
+      // separated (src/unicum/statistics/battle/teams.py). Its own property
+      // rather than a rider on a team name: two of the three screens have no
+      // team name to ride on, and those are the two that were drawing columns
+      // nobody had named.
+      public var columnsText:String = null;
+
       // Each team's vehicle ids, top row first, comma separated.
       public var leftIds:String = null;
 
@@ -267,7 +274,7 @@ package unicum
       {
          this.rescan();
          this._markers.update(this.markersText, this.leftIds, this.rightIds, this._names, this.panelHidden,
-                              this.tabHidden, this.loadingHidden);
+                              this.tabHidden, this.loadingHidden, this.columnsText);
          for(var key:Object in this._fields)
          {
             var field:TextField = key as TextField;

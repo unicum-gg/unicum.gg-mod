@@ -47,7 +47,6 @@ _ORDERED = ('as_setVehiclesDataS', 'as_addVehiclesInfoS', 'as_updateVehiclesInfo
 _UNASKED = object()
 
 
-
 def _arena():
     """The battle's arena data provider, or None outside a battle."""
     from helpers import dependency
@@ -155,6 +154,7 @@ class Drawing(TeamNames):
             return
         try:
             view.panelHidden, view.tabHidden, view.loadingHidden = hidden
+            view.columnsText = self._column_header()
         except Exception:
             # A view whose class predates the properties, until the next battle.
             _logger.debug('the battle view has no hidden surfaces yet', exc_info=True)

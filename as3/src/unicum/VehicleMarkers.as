@@ -109,6 +109,18 @@ package unicum
       // vehicle icon -> [badge field, flags field]
       private var _fields:Dictionary = new Dictionary(true);
 
+      // The names of the columns and the width each was drawn to, as Python
+      // sends them: "<IMG .../>|32" per column, tab separated. Parsed once
+      // per change rather than per screen per frame.
+      private var _columnsText:String = null;
+
+      private var _columns:Array = null;
+
+      // The screen a header was drawn into -> its fields. Keyed on the list
+      // or the collection rather than on a team name, because the screens
+      // this is for have no team name to key on.
+      private var _headerFields:Dictionary = new Dictionary(true);
+
       // field -> the markup last set on it
       private var _html:Dictionary = new Dictionary(true);
 
@@ -187,8 +199,9 @@ package unicum
       // HTML no longer reads back its average's tag.
       public function update(markers:String, left:String, right:String, names:Dictionary,
                              panelHidden:Boolean = false, tabHidden:Boolean = false,
-                             loadingHidden:Boolean = false) : void
+                             loadingHidden:Boolean = false, columns:String = null) : void
       {
+         this.readColumns(columns);
          var hiding:String = String(panelHidden) + String(tabHidden) + String(loadingHidden);
          if(hiding != this._hiding)
          {
@@ -216,7 +229,8 @@ package unicum
 
       public function dispose() : void
       {
-         for each(var owned:Dictionary in [this._fields, this._averageFields])
+         for each(var owned:Dictionary in [this._fields, this._averageFields,
+                                           this._headerFields])
          {
             for(var key:Object in owned)
             {
@@ -318,7 +332,10 @@ package unicum
             rowIds.push(ids[i]);
             shown.push(found[i].row.visible && list.visible);
          }
-         this.placeTeam(icons, rowIds, shown, ally, NaN);
+         var column:Array = this.placeTeam(icons, rowIds, shown, ally, NaN);
+         // The rows are sorted down the list, so the first is the top one.
+         this.placeHeader(list, icons.length > 0 ? icons[0] as DisplayObject : null,
+                          column, ally);
       }
 
       // The list's child whose children are rows: the list also holds the
@@ -542,6 +559,18 @@ package unicum
          {
             widths.push(Number(found[1]));
          }
+         // The columns Python named, with the widths the rows were drawn to.
+         // Preferred over the average's own: the average is one row of three
+         // figures drawn beside thirty, and a name centred on it is centred
+         // on something that merely sits near the column it names.
+         if(this._columns != null && this._columns.length == names.length)
+         {
+            widths = [];
+            for each(var told:Object in this._columns)
+            {
+               widths.push(Number(told.width));
+            }
+         }
          var wanted:int = names.length == widths.length ? names.length : 0;
          var parent:DisplayObjectContainer = team.parent;
          // Scaleform lines an inline image up by its BOTTOM edge, so where a
@@ -653,7 +682,110 @@ package unicum
          {
             team.push(icons[i]);
          }
-         this.placeTeam(team, ids, null, ally, NaN);
+         var column:Array = this.placeTeam(team, ids, null, ally, NaN);
+         this.placeHeader(icons, first, column, ally);
+      }
+
+      // "<IMG .../>|32" per column, tab separated. All of them or none: the
+      // names are paired with the columns by position, so one that could not
+      // be read would put every name after it over its neighbour.
+      private function readColumns(text:String) : void
+      {
+         if(text == this._columnsText)
+         {
+            return;
+         }
+         this._columnsText = text;
+         this._columns = null;
+         if(text == null || text.length == 0)
+         {
+            return;
+         }
+         var out:Array = [];
+         for each(var piece:String in text.split("\t"))
+         {
+            var cut:int = piece.lastIndexOf("|");
+            if(cut < 0)
+            {
+               return;
+            }
+            var width:Number = Number(piece.substring(cut + 1));
+            if(!(width > 0))
+            {
+               return;
+            }
+            out.push({"html":piece.substring(0, cut), "width":width});
+         }
+         this._columns = out.length > 0 ? out : null;
+      }
+
+      // The names of the columns, standing over the rows they name.
+      //
+      // `placeColumnNames` does this for the Tab, off the team average it
+      // moved into the column. A players panel has no team name to carry an
+      // average and a loading screen leaves its own written in the name, so
+      // those two had columns and no names for them. The names come from
+      // Python here instead, with the widths the rows were drawn to, which
+      // is the only measurement that can put a name over its own column.
+      private function placeHeader(key:Object, top:DisplayObject, column:Array,
+                                   ally:Boolean) : void
+      {
+         var fields:Array = this._headerFields[key] as Array;
+         var spare:int = 0;
+         if(this._columns == null || column == null || top == null || top.parent == null)
+         {
+            if(fields != null)
+            {
+               for(spare = 0; spare < fields.length; spare++)
+               {
+                  if(fields[spare] is TextField)
+                  {
+                     TextField(fields[spare]).visible = false;
+                  }
+               }
+            }
+            return;
+         }
+         var parent:DisplayObjectContainer = top.parent;
+         var bounds:Rectangle = top.getBounds(parent);
+         var local:Number = parent.globalToLocal(new Point(Number(column[0]), 0)).x;
+         var at:Number = ally ? local + GAP : local - GAP - Number(column[1]);
+         // Lifted by the ROW's height and not the chip's, for the reason
+         // `placeColumnNames` gives: Scaleform rests an inline image on its
+         // field's baseline, so both sit on the same one inside their field.
+         var row:Number = Math.round(bounds.y + (bounds.height - HEIGHT) / 2) + IMAGE_RISE;
+         var line:Number = Math.round(row - HEIGHT - CAPTION_GAP);
+         if(fields == null)
+         {
+            fields = [];
+            this._headerFields[key] = fields;
+         }
+         for(var i:int = 0; i < this._columns.length; i++)
+         {
+            var tf:TextField = fields[i] as TextField;
+            if(tf == null)
+            {
+               tf = newField();
+               fields[i] = tf;
+            }
+            if(tf.parent != parent)
+            {
+               parent.addChild(tf);
+            }
+            tf.visible = true;
+            var html:String = String(this._columns[i].html);
+            var chip:Number = VehicleMarkers.markupWidth(html);
+            this.setField(tf, html, chip,
+                          at + (Number(this._columns[i].width) - chip) / 2, line);
+            at += Number(this._columns[i].width) + BADGE_GAP;
+         }
+         for(spare = this._columns.length; spare < fields.length; spare++)
+         {
+            if(fields[spare] is TextField)
+            {
+               TextField(fields[spare]).visible = false;
+            }
+         }
       }
 
       // One team's icons, the ids of their rows in the same order, and
