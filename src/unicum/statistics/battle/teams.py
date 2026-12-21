@@ -244,23 +244,33 @@ class TeamNames(object):
         # naming a period the reader never picked.
         when = badges.ON_TANK if on_tank else None
         parts = []
+        # Drawn to the columns the rows below were drawn to, not to their own
+        # size. The battle view stands each column's name over the average,
+        # centred on the badge it names, so an average at its own width puts
+        # every name beside the column it is meant to be over: the group
+        # measured 88 px where a row measured 101. The widths are the ones
+        # `_column_widths` took over the roster, and they are not in hand on
+        # the first pass, where 0 is what every badge already means by "your
+        # own size".
+        widths = getattr(self, '_widths', None) or {}
         if average is not None:
             metric = (self._settings.vehicle_metric('battle') if on_tank
                       else self._settings.metric('battle'))
-            badge = self._badges.markup(metric, average) if html else None
+            badge = (self._badges.markup(metric, average, widths.get('rating', 0))
+                     if html else None)
             parts.append((badge or u'%d' % round(average),
                           badges.caption(metric, when or self._settings['window'], short=True)))
         if winrate is not None:
             parts.append((self._badges.winrate_markup(
-                winrate, self._settings.winrate_decimal())
+                winrate, self._settings.winrate_decimal(), widths.get('winrate', 0))
                 if html else badges.winrate(winrate),
                 badges.caption(badges.WIN_RATE,
                                when or self._settings.extra('winrate', 'battle'),
                                short=True)))
         if count is not None:
             whole = int(round(count))
-            parts.append((self._badges.count_markup(whole) if html
-                          else badges.count(whole),
+            parts.append((self._badges.count_markup(whole, widths.get('battles', 0))
+                          if html else badges.count(whole),
                           badges.caption(badges.BATTLES,
                                          when or self._settings.extra('battles', 'battle'),
                                          short=True)))
