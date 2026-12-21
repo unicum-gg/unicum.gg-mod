@@ -5,6 +5,7 @@ package unicum
    import flash.geom.Point;
    import flash.geom.Rectangle;
    import flash.text.TextField;
+   import flash.text.TextFormat;
    import flash.text.TextFormatAlign;
    import flash.utils.Dictionary;
    import flash.utils.getTimer;
@@ -52,6 +53,13 @@ package unicum
 
       // A TextField's gutter, before its first image.
       private static const GUTTER:int = 2;
+
+      // What `setField` adds to a field's width past its content and its two
+      // gutters. Named because the right-aligned side has to undo it: a
+      // left-aligned field is placed by where its content STARTS, which the
+      // gutter alone accounts for, and a right-aligned one by where its
+      // content ENDS, which this sits past.
+      private static const SLACK:int = 2;
 
       // Slack past what a row is measured at, so nothing is clipped by the
       // field's own edge when the font disagrees with the measure.
@@ -143,6 +151,11 @@ package unicum
 
       // field -> the markup last set on it
       private var _html:Dictionary = new Dictionary(true);
+
+      // field -> the alignment its text is laid out with. A row hanging off
+      // its right edge is drawn right-aligned, so where its content ends is
+      // the field's edge and not a width anybody had to work out.
+      private var _align:Dictionary = new Dictionary(true);
 
       // team name field -> [the name left in it, the average taken out]
       private var _averages:Dictionary = new Dictionary(true);
@@ -1109,36 +1122,47 @@ package unicum
             whole += " " + String(marker[2]);
          }
          var wide:Number = badgeWidth + (flagsWidth > 0 ? SPACE + flagsWidth : 0);
-         // Room to spare, then placed by what Flash actually drew.
+         // Room to spare, and the row anchored by the edge it belongs to.
          //
          // `wide` is Python's measure, and Python counts a space as 4px
-         // while the font here says whatever it says. One field holds three
-         // of those spaces -- the badges' own, the one between the groups
-         // and the flags' own -- so the error adds up instead of being
-         // absorbed by two fields with their own slack, and the end of the
-         // row was clipped off at the field's edge.
+         // while the font here counts it as whatever it counts it as. One
+         // field holds three of those spaces -- the badges' own, the one
+         // between the groups, the flags' own -- so the error adds up where
+         // two fields each absorbed their own, and the end of the row was
+         // clipped off at the field's edge.
          //
-         // A field wider than its content clips nothing. The ally side
-         // starts at its left edge and needs no more than that; the enemy
-         // side hangs off its RIGHT edge, so where it starts depends on how
-         // wide the row came out, and that is asked for rather than
-         // predicted.
+         // A field wider than its content clips nothing, which leaves only
+         // where the content sits inside it. The ally side reads from the
+         // icon outwards and starts at its left edge. The enemy side ends at
+         // the icon, so its text is laid out RIGHT-aligned and ends at the
+         // field's right edge: not a width to predict, and not a width to
+         // measure and then have to match the header to.
+         var room:Number = wide + ROOM;
          this.setField(fields[0], ally ? whole : VehicleMarkers.mirrored(whole),
-                       wide + ROOM, ally ? local + GAP : local - GAP - wide, y);
-         if(!ally)
-         {
-            var drawn:Number = fields[0].textWidth;
-            fields[0].x = Math.round(local - GAP - (drawn > 0 ? drawn : wide) - GUTTER);
-         }
+                       room, ally ? local + GAP : local - GAP - room - SLACK, y,
+                       ally ? TextFormatAlign.LEFT : TextFormatAlign.RIGHT);
          fields[1].visible = false;
       }
 
-      private function setField(tf:TextField, html:String, width:Number, x:Number, y:Number) : void
+      private function setField(tf:TextField, html:String, width:Number, x:Number, y:Number,
+                                align:String = null) : void
       {
          if(!html)
          {
             tf.visible = false;
             return;
+         }
+         // Set BEFORE the text, and the text set again when it changes: a
+         // format applied after the fact is applied to what is already laid
+         // out, and this one decides the layout.
+         var wanted:String = align != null ? align : TextFormatAlign.LEFT;
+         if(this._align[tf] != wanted)
+         {
+            var format:TextFormat = tf.defaultTextFormat;
+            format.align = wanted;
+            tf.defaultTextFormat = format;
+            this._align[tf] = wanted;
+            delete this._html[tf];
          }
          if(this._html[tf] != html)
          {
@@ -1146,7 +1170,7 @@ package unicum
             // htmlText reads back rewritten, so what was set is kept aside.
             this._html[tf] = html;
          }
-         tf.width = width + GUTTER * 2 + 2;
+         tf.width = width + GUTTER * 2 + SLACK;
          tf.x = Math.round(x - GUTTER);
          tf.y = y;
       }
