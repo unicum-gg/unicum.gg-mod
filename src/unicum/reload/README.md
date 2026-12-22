@@ -18,7 +18,7 @@ Tells your team you are reloading, by itself, with the game's own message. After
 
 One dropdown, "Announce reloading", with three choices: **Never**, **Every gun**, **Autoloaders only**.
 
-It is set to **Never** when you install it. Nothing is ever written in your team's chat until you choose otherwise.
+Installed on its own, from this page, it starts on **Every gun**: the announcer is what you came for, so it announces every reload from your first battle. Set it to **Never** to silence it, or to **Autoloaders only** for magazine guns alone. (Installed as part of the unicum.gg pack it starts on **Never** instead, since there it is one surface among several and nobody asked for their team chat to be written in.)
 
 **Honest limits**
 
@@ -32,7 +32,7 @@ It is set to **Never** when you install it. Nothing is ever written in your team
 
 **What it sends**
 
-- Over the network, exactly one thing, and only when you have switched it on: the game's own "Reloading!" chat command, through the game's own chat, to your own team.
+- Over the network, exactly one thing, and only while announcing is on: the game's own "Reloading!" chat command, through the game's own chat, to your own team. On its own it is on from the start (see Settings); in the pack it waits until you turn it on.
 - Nothing to unicum.gg. No account, no lookup, no upload, no telemetry. This is one of the few parts of the mod that asks the site for nothing at all.
 - The unicum.gg core ships inside this archive and is not optional. The core does send the battles this client plays, your vehicle setups and the replay file the client already wrote, which is what puts them on your unicum.gg page. When: a battle's result and its replay file once the battle is over and you are back in the garage, your tank setups while you are in the garage, and nothing at all while you are in a battle.
 - None of that happens until you link an account, which the mod offers once per sign-in and which you can close: everything this archive installs works without it. Once linked, all three start at once, and each has its own box in the mod's settings, under What this mod sends, kept per account and not per computer. Unticking one stops everything of that kind that has not left yet, the rest of a replay already going out included, but it cannot recall what the site already has.
@@ -59,6 +59,6 @@ Links
 
 1. Unzip the archive into your World of Tanks folder. Everything it holds goes into mods/{client}/.
 2. Start the game.
-3. Open the unicum.gg settings, Reload, and set "Announce reloading". It is off until you do.
+3. On its own it announces every reload from the start. To change that, open the unicum.gg settings, Reload, and set "Announce reloading" to **Never** or **Autoloaders only**.
 
 Settings: the unicum.gg tab in the game's own settings window, under Reload.
