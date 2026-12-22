@@ -131,6 +131,11 @@ class GameLink(object):
         self._listeners.append(callback)
 
     def install(self):
+        # First, and whatever else happens: the token must never reach
+        # game.log, and the filter that guarantees it is cheap and standing
+        # from the moment the mod is up, not only while a link is open.
+        from unicum.core.game_link import redact
+        redact.install(self._session)
         self._follow_account()
         self._session.repeat(_ACCOUNT_SECONDS, self._follow_account)
         self._session.repeat(_REFRESH_SECONDS, self.refresh)
