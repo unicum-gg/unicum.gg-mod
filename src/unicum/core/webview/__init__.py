@@ -77,6 +77,15 @@ class View(object):
         if main is None:
             _logger.info('no main window yet; the web view does not open')
             return
+        from unicum.core.layouts import layout_id
+        layout = layout_id(client.LAYOUT)
+        if layout is None:
+            # The client has no entry for this view: declared in gen_resources
+            # but read in C++ at startup, so an install under a running client
+            # has none until the next start (unicum/core/layouts.py).
+            _logger.info('no %s layout in this client; the web view waits for a '
+                         'restart', client.LAYOUT)
+            return
         from frameworks.wulf import ViewFlags, ViewSettings, WindowLayer
         from gui.impl.pub import ViewImpl
         width, height = self._box
@@ -84,7 +93,7 @@ class View(object):
         model = client.model_class()((width, height, screen_w, screen_h, u''))
         model.onEvent += self._on_event
         self._model = model
-        view = ViewImpl(ViewSettings(layoutID=client.LAYOUT, flags=ViewFlags.VIEW,
+        view = ViewImpl(ViewSettings(layoutID=layout, flags=ViewFlags.VIEW,
                                      model=model))
         self._window = client.window_class()(view, main, WindowLayer.WINDOW)
         self._window.load()
@@ -112,7 +121,7 @@ class View(object):
         _logger.info('web view drawing browser %r at %dx%d',
                      browser_id, self._box[0], self._box[1])
         try:
-            self._model._setString('browser', str(browser_id))
+            self._model._setString(client.BROWSER, str(browser_id))
         except Exception:
             _logger.exception('the browser id would not reach the web view page')
         host.focus(browser_id)

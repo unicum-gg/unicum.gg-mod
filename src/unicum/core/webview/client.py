@@ -17,6 +17,16 @@ _logger = logging.getLogger('unicum.core.webview.client')
 #: the client reads in C++ as it starts, so a new entry needs a client restart.
 LAYOUT = 'R.mods.unicum.WebView.views.UnicumWebView'
 
+#: The model's properties, by the index they are added in: `_setString` and
+#: `_setNumber` take the index, not the name (the name is a TypeError the
+#: client raises at runtime, not before). Named here, beside the order they
+#: describe, so a property inserted in the middle moves the rest down.
+WIDTH = 0
+HEIGHT = 1
+SCREEN_W = 2
+SCREEN_H = 3
+BROWSER = 4
+
 #: The model's one command, carrying {item, text} the way every other view of
 #: ours does: the page's only way back to Python. `item` is 'focus' when the
 #: pointer is over the view, 'close' when the player asked to leave, 'log' for
