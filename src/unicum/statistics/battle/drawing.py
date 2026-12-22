@@ -186,11 +186,22 @@ class Drawing(TeamNames):
             self._inline.discard(vehicle_id)
             self._take_back()
             return
-        # Left untouched without a marker, so a None stays None.
-        if (flags or badge) and isinstance(data, dict):
-            data['region'] = (data.get('region') or '') + flags + badge
-            if vehicle_id:
-                self._inline.add(vehicle_id)
+        # Before the view is ready, NOTHING is written into the row. The
+        # fallback used to append the flags and the rating badge to
+        # data['region'], but the client composes `region` into the player
+        # name's htmlText (formatPlayerName), and sizes each row's `hit`
+        # sprite from that field's textWidth (BasePlayersPanelListItem:
+        # getPlayerNameFullWidth -> setPlayerNameFullWidth -> updatePositions
+        # -> hit.x = -x, hit.width = WIDTH - x). A Scaleform inline <IMG>
+        # loads a frame late (the 'inline images load late' trap), so the
+        # first rows added are measured too narrow, their `hit` is built too
+        # small, and the left of the row -- name, flags, frags -- falls
+        # outside it: those rows then take no hover and no right-click, and
+        # updatePositions is re-run only on a full vehicles batch, never on
+        # death or frags, so they never heal. Measured: the top ~7-8 live
+        # rows went dead to the menu. The flags and the badge are the view's
+        # to draw (drawList), beside the icon, where no image is ever
+        # measured into the name.
 
     def _tank_mode(self):
         """The mode a tank's record is read over in this battle, or None.
