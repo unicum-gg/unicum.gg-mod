@@ -16,31 +16,33 @@ Wargaming's review found the paths it does not cover:
 
 Both are Python `logging`, on `getLogger('WebBrowser')`, not native: the
 whitelist is C++ and cannot be touched from a mod, but this can. A filter on
-that logger rewrites every record before any handler writes it, so the token
-cannot reach game.log on any path -- the error WARNING, the DEBUG, or one a
-later client adds -- for as long as the record passes through this logger.
+that logger rewrites every record before any handler writes it.
 
-This is a GUARANTEE on top of `blank_first`, not a replacement: the window
-still opens blank so the controller's own lines carry about:blank, and this
-catches the two the browser logs itself.
+TWO FILTERS, BECAUSE A TOKEN COULD COME FROM A LOGGER WE DO NOT FORESEE
+
+The browser logger is where Wargaming's review saw it. But a token could
+reach the journal from another logger of ours -- a stray exception carrying a
+URL, a line added later -- so the same scrubber is also put on the root
+logger's HANDLERS, which every record passes through on its way out whatever
+logger made it. The browser-logger filter stays as the named, tested
+guarantee for the exact line the review flagged; the handler filter is the
+net under everything else. Both redact and neither drops a line: a scrubbed
+log is still a log.
+
+This is a guarantee on top of `blank_first`, not a replacement: the window
+still opens blank so the controller's own lines carry about:blank.
 """
 from __future__ import absolute_import
 
 import logging
-import re
+
+from unicum.core.runtime import logsafe
 
 _logger = logging.getLogger('unicum.core.game_link.redact')
 
 #: The client's browser logger -- the one that writes the navigated URL. Its
 #: name is the module's `__name__`, which is `WebBrowser`.
 _BROWSER_LOGGER = 'WebBrowser'
-
-#: `token=<value>`, the value up to the next separator, in any message. It
-#: catches `access_token=` as well, since `token=` is its tail. The value is
-#: the secret; the account id and the rest of the URL are not, and are left
-#: readable so a failure is still diagnosable.
-_TOKEN = re.compile(r'(token=)[^&\s"\']+', re.IGNORECASE)
-_REDACTED = r'\1<redacted>'
 
 
 class _Scrub(logging.Filter):
@@ -54,27 +56,41 @@ class _Scrub(logging.Filter):
             # A record whose own formatting raises is not ours to judge, and
             # raising here would lose the line and report nothing useful.
             return True
-        if 'token=' in message.lower() and _TOKEN.search(message):
+        scrubbed = logsafe.scrub_text(message)
+        if scrubbed != message:
             # The whole message, already formatted, with the token gone and
             # the arguments spent so nothing re-expands them.
-            record.msg = _TOKEN.sub(_REDACTED, message)
+            record.msg = scrubbed
             record.args = ()
         return True
 
 
 def install(session):
-    """Put the scrubber on the browser logger; take it off when the mod stops.
+    """Scrub the token from the browser logger and from every root handler.
 
-    Removed on close so a reload does not stack a second filter on a logger
-    that outlives the mod (it is the client's, global, and kept across a
-    reload of ours).
+    Taken off on close so a reload does not stack a second filter on loggers
+    and handlers that outlive the mod (they are the client's, global, and
+    kept across a reload of ours).
     """
-    logger = logging.getLogger(_BROWSER_LOGGER)
     scrub = _Scrub()
-    logger.addFilter(scrub)
-    _logger.info('the sign-in token is kept out of %s log records', _BROWSER_LOGGER)
+    targets = [logging.getLogger(_BROWSER_LOGGER)]
+    # Every handler the root logger writes through: a record from any logger
+    # of ours reaches one of these on its way to game.log.
+    targets.extend(logging.getLogger().handlers)
+    for target in targets:
+        target.addFilter(scrub)
+    _logger.info('the sign-in token is kept out of the browser logger and '
+                 '%d root handler(s)', len(targets) - 1)
+
+    def forget():
+        for target in targets:
+            try:
+                target.removeFilter(scrub)
+            except Exception:
+                pass
+
     try:
-        session.on_close(lambda: logger.removeFilter(scrub))
+        session.on_close(forget)
     except Exception:
         _logger.debug('the token filter will not be taken off on stop', exc_info=True)
     return scrub

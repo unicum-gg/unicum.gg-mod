@@ -13,7 +13,7 @@ import types
 
 import BigWorld
 
-from unicum.core.runtime import agent, perf
+from unicum.core.runtime import agent, logsafe, perf
 
 _logger = logging.getLogger('unicum.core.runtime')
 
@@ -184,7 +184,9 @@ class Session(object):
             try:
                 timed(response)
             except Exception:
-                _logger.exception('fetch callback failed for %s', url)
+                # Scrubbed: our sign-in request carries the link secret's
+                # hash in the URL, and a failed callback must not write it.
+                _logger.exception('fetch callback failed for %s', logsafe.scrub_url(url))
 
         BigWorld.fetchURL(url, guarded, headers, timeout, method, post_data if method != 'GET' else None)
 

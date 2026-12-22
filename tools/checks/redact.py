@@ -1,17 +1,17 @@
 # -*- coding: utf-8 -*-
-"""The sign-in token never reaches a browser log line, on any path.
+"""No credential of a player's reaches game.log, from any logger of ours.
 
-Wargaming's review held the link because the token can be written to
+Wargaming's review held the link because the sign-in token can be written to
 game.log: the client's browser logs the navigated URL on a load error
-(WARNING, always written) and on `navigate` (DEBUG, if the player turned it
-on). `core/game_link/redact` filters the client's `WebBrowser` logger so the
-token is gone before any handler writes it.
+(WARNING, always written) and on `navigate` (DEBUG). `logsafe` is the pure
+scrubbing, `game_link/redact` files it onto the client's browser logger and
+onto the root handlers every record of ours passes through, and
+`runtime/session.fetch` runs the one URL of ours it logs through it too.
 
-Driven here against that very logger: a token URL is logged both ways, and
-what a handler downstream of the filter would write is read back. The line
-still appears -- a scrubbed log is still a log -- with the token replaced,
-and a line that never held a token is untouched. Then the mod stops and the
-guarantee goes with it, because the logger is the client's and outlives ours.
+Three things pinned here: the scrubbing itself, on text and on a URL (where
+the link secret's hash goes as well); the filter rewriting a real record
+rather than dropping it; and the wiring putting the filter on the browser
+logger and the root handlers, and taking it off again.
 """
 from __future__ import absolute_import
 
@@ -30,72 +30,79 @@ class _Session(object):
         self.closers.append(func)
 
 
-class _Capture(logging.Handler):
-    """What a handler downstream of the filter would be handed to write."""
-
-    def __init__(self):
-        logging.Handler.__init__(self)
-        self.lines = []
-
-    def emit(self, record):
-        self.lines.append(record.getMessage())
-
-
-def check_link_token_never_logged():
-    from unicum.core.game_link import redact
+def check_logsafe_scrubs_every_credential():
+    from unicum.core.runtime import logsafe
 
     token = 'abcDEF0123456789sixthsense'
     url = ('https://eu.wargaming.net/id/signin/token/'
            '?account_id=1&token=%s&next=x' % token)
+    # The sign-in token, in free text and in a URL.
+    check('a token in text is redacted',
+          logsafe.scrub_text('navigate ' + url)
+          == 'navigate https://eu.wargaming.net/id/signin/token/'
+             '?account_id=1&token=<redacted>&next=x')
+    check('an access_token is redacted too',
+          'secret' not in logsafe.scrub_text('access_token=secret&x=1')
+          and logsafe.scrub_text('access_token=secret&x=1') == 'access_token=<redacted>&x=1')
+    # The forms a bare `token=value` match would miss: quoted, and serialised
+    # as JSON (a secret that rode in a body rather than a query).
+    check('a quoted token value is redacted, quotes kept',
+          logsafe.scrub_text('token="%s"' % token) == 'token="<redacted>"'
+          and logsafe.scrub_text("token='%s'" % token) == "token='<redacted>'")
+    check('a token serialised as JSON is redacted',
+          token not in logsafe.scrub_text('{"access_token": "%s", "x": 1}' % token)
+          and token not in logsafe.scrub_text('{"token":"%s"}' % token))
+    check('a line with no token is left exactly as it was',
+          logsafe.scrub_text('CTRL: Creating a browser: 4 - about:blank')
+          == 'CTRL: Creating a browser: 4 - about:blank')
+    # The hash of the link secret, which only a URL we log carries.
+    ourl = 'https://unicum.gg/api/game/sign-in?region=eu&hash=deadbeefcafe&account=1'
+    check('the link secret hash is redacted from a URL',
+          logsafe.scrub_url(ourl)
+          == 'https://unicum.gg/api/game/sign-in?region=eu&hash=<redacted>&account=1')
+    check('but a plain "hash" in free text is left alone (it is as often a file digest)',
+          logsafe.scrub_text('map hash=deadbeefcafe loaded') == 'map hash=deadbeefcafe loaded')
 
-    logger = logging.getLogger('WebBrowser')
-    # Isolated from any filter already standing: the suite starts the whole
-    # mod before this runs, so the core's own `redact.install` has put a
-    # filter here that stays for the run (as it stays for a client session).
-    # Set aside so the negative at the end -- the token DOES appear with no
-    # filter -- is tested against an empty logger, not that one.
-    held = logger.filters[:]
-    del logger.filters[:]
-    handler = _Capture()
-    logger.addHandler(handler)
-    level = logger.level
-    logger.setLevel(logging.DEBUG)
+
+def check_the_filter_rewrites_a_record():
+    from unicum.core.game_link import redact
+
+    token = 'PROBETOKEN0123456789deadbeef'
+    scrub = redact._Scrub()
+    # A record shaped like `onResourceLoadError`: the url rides in the args.
+    record = logging.LogRecord('WebBrowser', logging.WARNING, 'f.py', 1,
+                               'failed %s %s (status %d)', ('GET',
+                               'https://eu.wargaming.net/id/signin/token/?token=%s' % token, 500),
+                               None)
+    kept = scrub.filter(record)
+    check('the filter keeps the line', kept is True)
+    check('and the token is gone from what it would write',
+          token not in record.getMessage() and 'token=<redacted>' in record.getMessage())
+    # A line with no credential is untouched, args and all.
+    plain = logging.LogRecord('WebBrowser', logging.INFO, 'f.py', 1,
+                              'CTRL: Creating a browser: %d - %s', (4, 'about:blank'), None)
+    scrub.filter(plain)
+    check('a line with no token keeps its message',
+          plain.getMessage() == 'CTRL: Creating a browser: 4 - about:blank')
+
+
+def check_the_filter_is_wired_and_removed():
+    from unicum.core.game_link import redact
+
+    browser = logging.getLogger('WebBrowser')
+    root = logging.getLogger()
+    # A handler of our own on the root, so there is one to wire even if the
+    # suite configured none, and so this check leaves the real ones alone.
+    handler = logging.NullHandler()
+    root.addHandler(handler)
     session = _Session()
     try:
         scrub = redact.install(session)
-        check('the filter is on the browser logger', scrub in logger.filters)
-
-        # The two lines the client writes, verbatim in shape (the error one
-        # is `onResourceLoadError`, the DEBUG one is `navigate`).
-        logger.warning('failed %s %s (status %d (%s)\terror %d)',
-                       'GET', url, 500, 'err', -3)
-        logger.debug('navigate %s', url)
-        logger.info('CTRL: Creating a browser: 4 - about:blank')
-
-        check('the token is in none of the browser log lines',
-              all(token not in line for line in handler.lines))
-        # Each line on its own: a filter that DROPPED the always-written
-        # WARNING would still pass an `any(...)` over both, since the DEBUG
-        # line carries the same redaction. The point is that neither line is
-        # lost -- a scrubbed log is still a log -- so both are required.
-        check('the WARNING error line is still written, with the token redacted',
-              any(line.startswith('failed GET ') and 'token=<redacted>' in line
-                  and token not in line for line in handler.lines))
-        check('the DEBUG navigate line is still written, with the token redacted',
-              any(line.startswith('navigate ') and 'token=<redacted>' in line
-                  and token not in line for line in handler.lines))
-        check('a line that never held a token is left word for word',
-              'CTRL: Creating a browser: 4 - about:blank' in handler.lines)
-
+        check('the scrubber is on the browser logger', scrub in browser.filters)
+        check('and on the root handlers, ours included', scrub in handler.filters)
         for close in session.closers:
             close()
-        check('the filter comes off when the mod stops', scrub not in logger.filters)
-        handler.lines = []
-        logger.warning('failed GET %s', url)
-        check('and without it the client would write the token, which is why '
-              'the filter has to be there', any(token in line for line in handler.lines))
+        check('both come off when the mod stops',
+              scrub not in browser.filters and scrub not in handler.filters)
     finally:
-        logger.removeHandler(handler)
-        logger.setLevel(level)
-        del logger.filters[:]
-        logger.filters.extend(held)
+        root.removeHandler(handler)

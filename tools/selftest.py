@@ -23,7 +23,9 @@ from checks.absences import (check_a_marker_says_a_word_without_losing_the_flags
                              check_one_place_decides_what_a_row_says,
                              check_the_absent_words_answer_every_state,
                              check_the_tab_publishes_every_row)
-from checks.redact import check_link_token_never_logged
+from checks.redact import (check_logsafe_scrubs_every_credential,
+                           check_the_filter_rewrites_a_record,
+                           check_the_filter_is_wired_and_removed)
 from checks.accounts import (check_account_capture, check_account_default,
                             check_account_game_center,
                             check_account_login,
@@ -193,7 +195,9 @@ def main():
         check_room_sort(workdir)
         check_account_store(workdir)
         check_accounts_without_crypt(workdir)
-        check_link_token_never_logged()
+        check_logsafe_scrubs_every_credential()
+        check_the_filter_rewrites_a_record()
+        check_the_filter_is_wired_and_removed()
         check_account_capture(workdir, bigworld)
         check_account_login(workdir)
         check_account_default(workdir)
