@@ -111,10 +111,16 @@ class Sending(object):
             with open(entry['file'], 'rb') as handle:
                 data = handle.read()
         except (IOError, OSError):
-            # Our own copy is gone. Nothing to send and nothing to keep.
+            # Our own copy is gone. Drop ONLY this entry -- the one we tried
+            # to read -- not the front of the queue: `_next` picks the first
+            # ready copy of THIS account, which need not be the head, and
+            # popping the head would lose a replay we never touched, one
+            # another account queued included. Wargaming's review flagged
+            # exactly that on 2026-12-22.
             _logger.warning('the copy for battle %s is unreadable; dropping it',
                             entry.get('arenaUniqueId'))
-            self._queue.pop(0)
+            forget(entry)
+            self._queue = [row for row in self._queue if row is not entry]
             save_queue(self._queue)
             self._done()
             return
