@@ -29,6 +29,9 @@
 
 const { model, report } = api;
 const windowed = Boolean(api.windowed);
+// EU/NA/ASIA only: off a supported realm there is nothing to connect to,
+// so the panel says so instead of offering a Connect that cannot work.
+let panelLinkable = true;
 // Replaced by Python with data URIs of web/hangar/panel_icons/*.png.
 const PANEL_ICONS = __PANEL_ICONS__;
 
@@ -493,6 +496,9 @@ function place(position) {
 
 function onConnectClick(event) {
     event.stopPropagation();
+    if (!panelLinkable) {
+        return;
+    }
     send("twitchConnect");
 }
 
@@ -655,6 +661,19 @@ function renderFrame(data) {
     toggle.style.backgroundImage = `url(${data.collapsed ? PANEL_ICONS.expand : PANEL_ICONS.collapse})`;
     input.style.display = data.linked ? "" : "none";
     connect.style.display = data.linked ? "none" : "";
+    panelLinkable = data.linkable !== false;
+    if (panelLinkable) {
+        connect.textContent = "Connect to write in your chat";
+        cardConnect.textContent = "Connect";
+        connect.style.cursor = "";
+        cardConnect.style.cursor = "";
+    } else {
+        const where = data.region ? `the ${data.region} region` : "your region";
+        connect.textContent = `unicum.gg is not available in ${where}`;
+        cardConnect.textContent = `Not available in ${where}`;
+        connect.style.cursor = "default";
+        cardConnect.style.cursor = "default";
+    }
 }
 
 function render(data) {

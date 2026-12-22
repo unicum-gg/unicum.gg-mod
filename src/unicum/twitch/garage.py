@@ -33,6 +33,7 @@ _panel = None
 
 def state(settings, chat, link, icon=None):
     """The panel's JSON-ready state."""
+    from unicum.core import config
     channel = chat.channel
     messages = []
     for message in chat.history:
@@ -59,6 +60,10 @@ def state(settings, chat, link, icon=None):
         # Told apart in the panel's empty chat: joining, or joined and quiet.
         'joined': chat.joined,
         'linked': bool(link.secret),
+        # EU/NA/ASIA only: off a supported realm the panel says so rather
+        # than offer a Connect that cannot work (config.LINKABLE).
+        'linkable': config.LINKABLE,
+        'region': config.REALM or '',
         'icon': icon,
         'messages': messages,
     }
