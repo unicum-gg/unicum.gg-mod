@@ -1,0 +1,52 @@
+<!doctype html>
+<html>
+    <head>
+        <meta charset="UTF-8" />
+        <title>unicum.gg web view</title>
+        <style>
+            /* The page is the whole screen. WebView.js puts the screen's
+               real pixels on the body (viewEnv.resizeViewPx), so one CSS
+               pixel here is one pixel of the texture the browser is drawn
+               to, and the client maps a click to the right place in it. No
+               transform anywhere, at any zoom: a transform, even an identity
+               one, gives the element its own coordinate space and the press
+               reaches the page but never the browser (measured on the link,
+               2026-12-09). */
+            html, body {
+                width: 100%;
+                height: 100%;
+                margin: 0;
+                padding: 0;
+                overflow: hidden;
+            }
+
+            /* The backdrop behind the viewport. Dimmed, so a bare view with
+               no frame yet still reads as a thing ON the screen. Clicking it,
+               outside the viewport, closes the view. */
+            .backdrop {
+                position: absolute;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background-color: rgba(8, 8, 8, 0.88);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+
+            /* Where the client's browser is painted: its id goes on this
+               div (data-browser-id) and its texture is set as the
+               background. Its size is the box Python asked the client to
+               render, in screen pixels, so the texture fits it exactly. */
+            .view {
+                background-color: #000000;
+                background-size: 100% 100%;
+                background-repeat: no-repeat;
+            }
+        </style>
+    </head>
+    <body>
+        <script type="module" src="WebView.js"></script>
+    </body>
+</html>

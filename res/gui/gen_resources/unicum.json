@@ -25,5 +25,14 @@
             "impl": "gameface"
         },
         "id": "R.mods.unicum.LinkWindow.views.UnicumLinkWindow"
+    },
+    {
+        "type": "Layout",
+        "path": "coui://gui/gameface/mods/unicum/WebView/WebView.html",
+        "parameters": {
+            "entrance": "UnicumWebView",
+            "impl": "gameface"
+        },
+        "id": "R.mods.unicum.WebView.views.UnicumWebView"
     }
 ]

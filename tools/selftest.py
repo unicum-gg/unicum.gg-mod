@@ -69,6 +69,7 @@ from checks.imports import check_imports
 from checks.linking import (check_a_finished_link_leaves_no_browser_behind,
                             check_a_link_out_cannot_be_opened_twice_over)
 from checks.probes import check_probes
+from checks.webview import check_webview_host
 from checks.sizes import check_file_sizes
 from checks.settings import (check_announcing_starts_on_only_when_the_mod_is_alone,
                              check_api_page_follows_products, check_live_settings,
@@ -272,6 +273,7 @@ def main():
         check_announced_battles()
         check_file_sizes()
         check_probes()
+        check_webview_host()
         check_imports()
         check_products()
         check_package_assets()

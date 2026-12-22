@@ -239,7 +239,8 @@ BENCH = ('dev/screenshots.md', 'assets/screenshots', 'assets/hub', 'assets/icon.
 #: client for a clan-gateway token and writes it to a scratchpad path from
 #: another session. It draws nothing and sends nothing, and it is imported by
 #: `__init__.py` under a TEMPORAIRE comment.
-UNSHIPPED = ('unicum/maneuvers_probe.py', 'unicum/local_settings.py')
+UNSHIPPED = ('unicum/maneuvers_probe.py', 'unicum/webview_probe.py',
+             'unicum/local_settings.py')
 
 #: Crossings that are DELIBERATE and must not be "fixed" away.
 #:
@@ -325,6 +326,10 @@ SHIPS = {
         # window of the game's own UI because the client's browser
         # takes nothing of ours (core/game_link/entry_window.py).
         'res/gui/gameface/mods/unicum/LinkWindow',
+        # The in-game web view: the client's browser drawn in a window of
+        # ours (core/webview). In the core because core features use it; a
+        # later `browser` mod only opens it from around the game.
+        'res/gui/gameface/mods/unicum/WebView',
         'build/icon/unicum.png',
         'build/icon/tankButton',
     ),

@@ -218,7 +218,7 @@ def _start_core(generation):
 #: 2026-11-16, and it was the one file in the repository written in French.
 #: A probe outlives its question quietly, so the question to ask of one
 #: found here is what it is still answering.
-_PROBES = ()
+_PROBES = ('webview_probe',)
 
 
 def _install_probe(session):
