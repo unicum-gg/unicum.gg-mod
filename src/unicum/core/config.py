@@ -19,6 +19,25 @@ except ImportError:
 
 REGION = region_of(_REALM)
 
+#: The client's own realm string, kept apart from REGION for the one
+#: decision that must tell a supported realm from an unknown one rather
+#: than fold them together.
+REALM = _REALM
+
+#: Whether the in-game account link may run on this realm at all.
+#:
+#: Linking asks Wargaming for a sign-in on the player's own realm, and
+#: only EU, NA and ASIA have an official endpoint the site is registered
+#: for: the site's own /api/game/sign-in answers for exactly those three,
+#: the realms it holds a Wargaming application for. `region_of` reads an
+#: UNKNOWN realm as EU on purpose, which is harmless for a READ (the worst
+#: of it is the wrong server's public ratings) but wrong for LINKING, where
+#: it would send the player's game token to EU's sign-in. So linking keys
+#: off the realm itself, not off REGION: on the Chinese realm, a test
+#: server, or anything outside the three, the link is never offered and no
+#: token is ever requested. Wargaming's review required this on 2026-12-22.
+LINKABLE = _REALM in _REALM_REGIONS
+
 _DEFAULT_API_BASE = 'https://unicum.gg'
 
 # Overridden two ways, neither of which puts a LAN address in the repository.
