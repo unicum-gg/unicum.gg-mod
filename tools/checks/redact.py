@@ -74,9 +74,16 @@ def check_link_token_never_logged():
 
         check('the token is in none of the browser log lines',
               all(token not in line for line in handler.lines))
-        check('the error line is still written, with the token redacted',
-              any('signin/token' in line and 'token=<redacted>' in line
-                  for line in handler.lines))
+        # Each line on its own: a filter that DROPPED the always-written
+        # WARNING would still pass an `any(...)` over both, since the DEBUG
+        # line carries the same redaction. The point is that neither line is
+        # lost -- a scrubbed log is still a log -- so both are required.
+        check('the WARNING error line is still written, with the token redacted',
+              any(line.startswith('failed GET ') and 'token=<redacted>' in line
+                  and token not in line for line in handler.lines))
+        check('the DEBUG navigate line is still written, with the token redacted',
+              any(line.startswith('navigate ') and 'token=<redacted>' in line
+                  and token not in line for line in handler.lines))
         check('a line that never held a token is left word for word',
               'CTRL: Creating a browser: 4 - about:blank' in handler.lines)
 
