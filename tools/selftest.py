@@ -36,7 +36,8 @@ from checks.accounts import (check_account_capture, check_account_default,
                             check_no_wargaming_credential_in_our_addresses,
                             check_link_window_door,
                             check_link_window_fits,
-                            check_link_window_way_out)
+                            check_link_window_way_out,
+                            check_the_link_is_off_on_an_unsupported_realm)
 from checks.agent import check_user_agent
 from checks.api import (check_browser_scope, check_entries, check_lookup, check_request_pacing,
                         check_scales)
@@ -214,6 +215,7 @@ def main():
         check_a_finished_link_leaves_no_browser_behind()
         check_a_link_out_cannot_be_opened_twice_over(bigworld)
         check_link_opens_itself()
+        check_the_link_is_off_on_an_unsupported_realm()
         check_one_place_decides_what_a_row_says()
         check_the_absent_words_answer_every_state()
         check_a_surface_cannot_quietly_stop_saying_them(workdir)

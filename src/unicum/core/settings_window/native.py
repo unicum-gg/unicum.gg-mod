@@ -10,6 +10,7 @@ The AS3 side reads this without a JSON parser, a line an item, its fields
 apart by tabs. `page.py` holds everything both renderers share: the encoding
 of the values, the keys, the previews and the labels.
 """
+from unicum.core import config
 from unicum.core.settings_window.labels import (BATTLE_CHAT_LABEL, PANEL_LABEL, PANEL_LABELS,
                                                 BATTLE_TEXT_LABEL, CARD_LABEL, CARD_VAR,
                                                 CONNECT_VAR, FIGURES_LABEL,
@@ -147,7 +148,7 @@ def native_page(values, channel=u'', linked=False, card_shown=True,
     if has('twitch'):
         tab(u'Twitch')
         group(0, u'Twitch')
-        if linked:
+        if linked or not config.LINKABLE:
             lines.append(u'text	' + channel_label(channel, linked))
         else:
             lines.append(u'button	%s	%s	Connect' % (CONNECT_VAR, channel_label(channel, linked)))

@@ -9,6 +9,7 @@ from __future__ import absolute_import
 
 import logging
 
+from unicum.core import config
 from unicum.core.settings import EXTRAS, MAX_FLAGS, METRICS, MODES, UPLOAD_KINDS, WINDOWS
 from unicum.core.settings_window.labels import (_ALT_SCREENS, _CHOICE_WIDTH,
                                            _CONNECT_TOOLTIP, _EXTRA_LABELS,
@@ -307,7 +308,7 @@ def template(values, channel=u'', linked=False, card_shown=True,
                            "fewer lines at once: drag the panel's corner for more room.{/BODY}"),
             # Connect only while it has something to do: once the chat can be
             # written to, the line only says which channel it is.
-            (templates.createLabel(channel_label(channel, linked), tooltip=_CONNECT_TOOLTIP) if linked else
+            (templates.createLabel(channel_label(channel, linked), tooltip=_CONNECT_TOOLTIP) if (linked or not config.LINKABLE) else
              _button_line(templates, channel_label(channel, linked), CONNECT_VAR, 'Connect', _CONNECT_TOOLTIP)),
             templates.createEmpty(_SPACER),
         ])

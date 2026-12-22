@@ -293,9 +293,9 @@ class GameLink(object):
         ends once the chat can be written to; without, once the account is linked.
         """
         from helpers import isPlayerAccount
-        if config.PREVIEW_SIGNED_OUT:
-            # A link made now would replace the real one, which the preview keeps.
-            _logger.warning('linking is off while previewing signed out')
+        if config.PREVIEW_SIGNED_OUT or not config.LINKABLE:
+            # Off while previewing, or on a realm with no supported sign-in.
+            _logger.warning('linking is off: preview or unsupported realm')
             return
         if not isPlayerAccount() or not self._account:
             _logger.warning('linking needs the garage')

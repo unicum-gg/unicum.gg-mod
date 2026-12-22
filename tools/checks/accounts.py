@@ -1599,3 +1599,108 @@ def check_link_opens_itself():
             sys.modules.pop('helpers', None)
         else:
             sys.modules['helpers'] = held['helpers']
+
+
+def check_the_link_is_off_on_an_unsupported_realm():
+    """On a realm the site cannot sign a player in on, nothing offers the link.
+
+    unicum.gg signs a player in only on EU, NA and ASIA: the three realms it
+    holds a Wargaming application for, which its own /api/game/sign-in answers
+    for and no other. `config.region_of` reads an unknown realm as EU so a
+    READ still has a server to ask, but LINKING must not: sending the player's
+    game token to EU's sign-in from, say, the Chinese realm is what Wargaming's
+    review refused on 2026-12-22.
+
+    So linking keys off `config.LINKABLE`, the realm itself and not the read
+    region. Off a supported realm: the garage card is not drawn, nothing opens
+    itself to offer the link, and connect() asks Wargaming for no token even if
+    something reaches it.
+    """
+    import sys
+    import tempfile
+    import types
+
+    from unicum.core import account_card, config
+    from unicum.core.game_link import insist
+    from unicum.core.game_link.link import GameLink
+
+    check('EU, NA and ASIA are the realms the link may run on',
+          all(realm in config._REALM_REGIONS for realm in ('EU', 'NA', 'ASIA')))
+    check('an unknown realm is not one of them, and reads as EU only for a read',
+          'CN' not in config._REALM_REGIONS and config.region_of('CN') == 'eu'
+          and config.region_of('RU') == 'eu' and config.region_of(None) == 'eu')
+
+    class Session(object):
+        def __init__(self):
+            self.touched = []
+
+        def repeat(self, seconds, call):
+            self.touched.append(('repeat', seconds))
+
+        def on_close(self, func):
+            self.touched.append(('on_close',))
+
+    class Link(object):
+        secret = None
+        linking = False
+        name = None
+        card_hidden = False
+
+    saved = config.LINKABLE
+    held = {'helpers': sys.modules.get('helpers'),
+            'requesters': sys.modules.get('gui.shared.utils.requesters'),
+            'token_type': getattr(sys.modules.get('constants'), 'TOKEN_TYPE', None)}
+    try:
+        config.LINKABLE = False
+        session = Session()
+        check('the account card is not drawn off a supported realm',
+              account_card.install(session, Link()) is None and not session.touched)
+        session = Session()
+        check('nothing opens itself to offer the link off a supported realm',
+              insist.install(session, Link()) is None and not session.touched)
+
+        # connect() asks for no Wargaming token even if it is reached. A
+        # recorder stands in for the game's token requester: off a supported
+        # realm connect() must not consult it, on one it does.
+        requested = []
+
+        class Requester(object):
+            def isInProcess(self):
+                return False
+
+            def request(self, timeout=0.0):
+                requested.append(timeout)
+                return lambda received: None
+
+        requesters = types.ModuleType('gui.shared.utils.requesters')
+        requesters.getTokenRequester = lambda kind: Requester()
+        sys.modules['gui.shared.utils.requesters'] = requesters
+        helpers = types.ModuleType('helpers')
+        helpers.isPlayerAccount = lambda: True
+        sys.modules['helpers'] = helpers
+        sys.modules['constants'].TOKEN_TYPE = type('TOKEN_TYPE', (object,), {'WGNI': 'wgni'})
+
+        store = os.path.join(tempfile.mkdtemp(), 'account.json')
+        link = GameLink(Session(), store=store)
+        link._account = '1'
+
+        link.connect(done=None, twitch=False)
+        check('connect asks for no token off a supported realm', requested == [])
+
+        config.LINKABLE = True
+        link.connect(done=None, twitch=False)
+        check('connect does ask for a token on a supported realm (control)',
+              requested == [10.0])
+    finally:
+        config.LINKABLE = saved
+        for name, mod in (('helpers', held['helpers']),
+                          ('gui.shared.utils.requesters', held['requesters'])):
+            if mod is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = mod
+        if held['token_type'] is None:
+            if hasattr(sys.modules.get('constants'), 'TOKEN_TYPE'):
+                del sys.modules['constants'].TOKEN_TYPE
+        else:
+            sys.modules['constants'].TOKEN_TYPE = held['token_type']

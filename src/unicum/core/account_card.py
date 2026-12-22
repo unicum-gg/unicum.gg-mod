@@ -102,6 +102,12 @@ def _notice(text):
 
 
 def install(session, link):
+    from unicum.core import config
+    if not config.LINKABLE:
+        # Not a realm the site can sign a player in on (EU/NA/ASIA): the card
+        # only ever offers Connect here, so it is not drawn at all.
+        _logger.info('the account card is off on this realm: nothing to link')
+        return None
     card = AccountCard(session, link)
     card.install()
     return card

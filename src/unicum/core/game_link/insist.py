@@ -110,6 +110,12 @@ class Insist(object):
 
 
 def install(session, link):
+    from unicum.core import config
+    if not config.LINKABLE:
+        # Not a realm the site can sign a player in on (EU/NA/ASIA): nothing
+        # opens itself to offer the link. See config.LINKABLE.
+        _logger.info('the link is not offered on this realm: no supported sign-in endpoint')
+        return None
     insist = Insist(session, link)
     insist.install()
     return insist
