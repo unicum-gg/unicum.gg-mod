@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.16.1
+
+### Fixed
+
+- Keep the sign-in token out of game.log on every path
+
+<!-- 1 commit(s) not shown, being invisible to a player:
+     a way to read the moderation's comments, and say what the panel shows now
+-->
+
 ## 0.16.0
 
 ### Added
