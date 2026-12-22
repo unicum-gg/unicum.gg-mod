@@ -44,6 +44,14 @@ def check_logsafe_scrubs_every_credential():
     check('an access_token is redacted too',
           'secret' not in logsafe.scrub_text('access_token=secret&x=1')
           and logsafe.scrub_text('access_token=secret&x=1') == 'access_token=<redacted>&x=1')
+    # The forms a bare `token=value` match would miss: quoted, and serialised
+    # as JSON (a secret that rode in a body rather than a query).
+    check('a quoted token value is redacted, quotes kept',
+          logsafe.scrub_text('token="%s"' % token) == 'token="<redacted>"'
+          and logsafe.scrub_text("token='%s'" % token) == "token='<redacted>'")
+    check('a token serialised as JSON is redacted',
+          token not in logsafe.scrub_text('{"access_token": "%s", "x": 1}' % token)
+          and token not in logsafe.scrub_text('{"token":"%s"}' % token))
     check('a line with no token is left exactly as it was',
           logsafe.scrub_text('CTRL: Creating a browser: 4 - about:blank')
           == 'CTRL: Creating a browser: 4 - about:blank')

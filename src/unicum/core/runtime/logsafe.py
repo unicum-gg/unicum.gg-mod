@@ -20,25 +20,36 @@ from __future__ import absolute_import
 
 import re
 
-#: A secret parameter's value, up to the next separator. Covers `access_token`
-#: as well, since `token=` is its tail.
-_SECRET = re.compile(r'((?:access_)?token=)[^&\s"\']+', re.IGNORECASE)
+#: A token as `key=value`, the value quoted or bare. The optional quote is
+#: captured so the value can be redacted and the quotes put back: `token=x`,
+#: `token="x"` and `token='x'` all become `<redacted>` between whatever
+#: framed them. Covers `access_token` too, since `token` is its tail.
+_KV = re.compile(r'((?:access_)?token=)(["\']?)[^&\s"\']*\2', re.IGNORECASE)
 
-#: The same, plus the `hash` of the link secret, for a URL we log.
-_URL_SECRET = re.compile(r'((?:access_token|token|hash)=)[^&\s"\']+', re.IGNORECASE)
+#: A token serialised as `"token": "value"` (JSON, or any quoted key/value),
+#: which the `key=value` form above never sees: a secret that rode in a
+#: request body rather than a query would land this way.
+_JSON = re.compile(r'(["\'](?:access_)?token["\']\s*:\s*["\'])[^"\']*(["\'])',
+                   re.IGNORECASE)
 
-_REDACTED = r'\1<redacted>'
+#: The `hash` of the link secret as a URL parameter. Only in `scrub_url`: in
+#: free text `hash=` is as often a file digest as anything of ours.
+_HASH = re.compile(r'(hash=)(["\']?)[^&\s"\']*\2', re.IGNORECASE)
 
 
 def scrub_text(message):
     """A log message with any sign-in token in it redacted, else unchanged.
 
-    The cheap substring guard first: the redaction runs on the few lines that
-    carry a token, not on every line the client ever logs.
+    The cheap substring guard first, so the patterns run on the few lines
+    that name a token, not on every line the client ever logs. Both the
+    `token=value` form (a logged URL) and the `"token": "value"` form (a
+    logged body) are covered, quoted or bare.
     """
-    if not isinstance(message, basestring) or 'token=' not in message.lower():
+    if not isinstance(message, basestring) or 'token' not in message.lower():
         return message
-    return _SECRET.sub(_REDACTED, message)
+    message = _KV.sub(r'\1\2<redacted>\2', message)
+    message = _JSON.sub(r'\1<redacted>\2', message)
+    return message
 
 
 def scrub_url(url):
@@ -49,4 +60,6 @@ def scrub_url(url):
     """
     if not isinstance(url, basestring):
         return url
-    return _URL_SECRET.sub(_REDACTED, url)
+    url = _KV.sub(r'\1\2<redacted>\2', url)
+    url = _HASH.sub(r'\1\2<redacted>\2', url)
+    return url
