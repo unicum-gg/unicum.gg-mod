@@ -48,11 +48,12 @@ def comments(mod_id: int, session: str, csrf: str) -> list[dict]:
 
 def show(found: list[dict]) -> None:
     for one in found:
-        who = (one.get('user') or {}).get('name') or one.get('user_name') or '?'
-        staff = (one.get('user') or {}).get('is_staff')
+        who = (one.get('author_name') or (one.get('user') or {}).get('name')
+               or one.get('user_name') or '?')
+        staff = one.get('is_staff') or (one.get('user') or {}).get('is_staff')
         print('#%s  %s%s  %s' % (one.get('id'), who, '  [staff]' if staff else '',
                                 one.get('created_at', '')))
-        text = (one.get('text') or one.get('body') or '').strip()
+        text = (one.get('content') or one.get('text') or one.get('body') or '').strip()
         for line in text.splitlines():
             print('    %s' % line)
         if one.get('parent'):
@@ -61,7 +62,7 @@ def show(found: list[dict]) -> None:
 
 
 def reply(mod_id: int, parent: int | None, text: str, session: str, csrf: str) -> None:
-    body = {'mod': mod_id, 'text': text}
+    body = {'mod': mod_id, 'content': text}
     if parent:
         body['parent'] = parent
     status, payload = call(f'{BASE}/api/comments/', session, csrf,
