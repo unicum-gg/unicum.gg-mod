@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.16.4
+
+### Fixed
+
+- A full or closed replay archive no longer discards or pauses another account's pending replays on a shared computer
+
+<!-- 1 commit(s) not shown, being invisible to a player:
+     the context-menu hook keeps working after a dev reload instead of swallowing a click
+-->
+
 ## 0.16.3
 
 ### Improved
