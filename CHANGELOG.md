@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.16.3
+
+### Improved
+
+- Spell out that sharing your vehicles includes the garage roster and marks of excellence
+
+### Fixed
+
+- Turning off replay sharing no longer drops another account's replays on a shared computer
+
+<!-- 1 commit(s) not shown, being invisible to a player:
+     the tool that reads the moderation's comments now posts on the field the hub expects
+-->
+
 ## 0.16.2
 
 ### Improved
