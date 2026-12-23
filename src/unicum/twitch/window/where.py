@@ -140,8 +140,16 @@ class Watching(object):
                 self._destroy()
             if self._window is None:
                 self._create()
-            elif self._ready:
-                self._publish()
+            else:
+                if self._ready:
+                    self._publish()
+                # Place every tick, not only once the page has reported its
+                # size. Until that report lands the overlay sits at the origin
+                # (0,0) as a mouse-opaque default surface right over the top of
+                # the ally players panel, where it eats the hover and the
+                # right-click on those rows for the whole battle. Placing it
+                # from the window's own size carries it to its corner within a
+                # tick, so the panel is never left under it.
                 self._place()
         except Exception:
             _logger.exception('could not keep the Twitch window up to date')

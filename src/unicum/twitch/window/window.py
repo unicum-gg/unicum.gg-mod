@@ -26,6 +26,11 @@ LAYOUT = 'R.mods.unicum.TwitchWindow.views.UnicumTwitchWindow'
 
 _TICK_SECONDS = 0.5
 
+# The overlay's default surface before its page measures itself: a 256x256
+# box the window system puts at the origin (0,0). Used only to carry the
+# window off that origin, off the players panel, until the real size is known.
+_PROVISIONAL_SIZE = (256, 256)
+
 # Property indexes, in _initialize's order.
 _REVISION = 0
 _SCRIPT = 1
@@ -150,15 +155,25 @@ class TwitchWindowHost(Watching, Gestures):
             self._published = text
 
     def _place(self):
-        """The window where the garage panel was, once the page has its size."""
+        """Put the window in its corner, off the players panel.
+
+        Called every tick, not only once the page has reported its size: a
+        freshly made overlay sits at the origin (0,0) as a mouse-opaque
+        default surface right over the top of the ally players panel, where
+        it swallows the hover and the right-click on those rows. It is moved
+        from the window's own size so it leaves the origin within a tick, and
+        the place is refined once the page measures itself (`_on_item`).
+        """
         main = _main_window()
-        if main is None or self._window is None or self._size is None or self._gesture is not None:
+        if main is None or self._window is None or self._gesture is not None:
             return
         from unicum.twitch.garage import panel_rect
         rect = panel_rect()
         width, height = self._window.size
         if width <= 0 or height <= 0:
-            return
+            # No size yet: a provisional one still carries it off the origin,
+            # and _place runs again, with the real size, on the next tick.
+            width, height = _PROVISIONAL_SIZE
         if self._own_place():
             # On a loading screen the window is still standing in for the
             # garage panel, so it stays where that panel was. Once the
