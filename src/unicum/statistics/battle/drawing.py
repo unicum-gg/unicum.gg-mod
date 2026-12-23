@@ -57,13 +57,6 @@ class Drawing(TeamNames):
         order the client last sent is kept, since a mode may sort its own
         way; until one arrives, the client's default order stands in.
         """
-        # The view may have started drawing with no vehicle announced since,
-        # in which case `_mark` has had no chance to notice. This runs on a
-        # timer, so the rows marked before it was ready are taken back even
-        # when nothing else happens in the battle. Before the early return,
-        # and free unless a row is actually waiting.
-        if views.html_team_names():
-            self._take_back()
         view = views.battle_view()
         arena = _arena() if view is not None else None
         if arena is None:
@@ -167,41 +160,33 @@ class Drawing(TeamNames):
             self._redraw()
 
     def _mark(self, component, vInfoVO):
-        data = component.get()
-        player = getattr(vInfoVO, 'player', None)
-        if not modes.team_filter(self._settings)(getattr(vInfoVO, 'team', None)):
-            return
-        flags, badge = self._marker(getattr(player, 'accountDBID', None),
-                                    tank_of(vInfoVO))
+        """The client announced a vehicle to a panel row.
+
+        Nothing is written into the row. The battle view draws the ratings
+        and flags itself, beside the vehicle icon (drawList). The old
+        fallback appended them to data['region'], but the client composes
+        `region` into the player name's htmlText (formatPlayerName) and sizes
+        each row's `hit` sprite from that field's textWidth
+        (BasePlayersPanelListItem: getPlayerNameFullWidth ->
+        setPlayerNameFullWidth -> updatePositions -> hit.x = -x,
+        hit.width = WIDTH - x). A Scaleform inline <IMG> loads a frame late
+        (the 'inline images load late' trap), so the first rows added came
+        out too narrow, their `hit` too small, and the left of the row --
+        name, flags, frags -- fell outside it: no hover and no right-click,
+        and never healed, since updatePositions re-runs only on a full
+        vehicles batch, never on death or frags. Measured: the top ~7-8 live
+        rows went dead to the menu.
+
+        The hook stays only as a one-time note that it fired and what the
+        view is doing; the markers themselves are `_publish`'s job now.
+        """
         if not getattr(self, '_probed_mark', False):
             self._probed_mark = True
-            _logger.info('vehicle data: drawing=%s, flags=%d chars, badge=%d chars, '
-                         'data is dict=%s, region before=%r',
-                         views.html_team_names(), len(flags or ''), len(badge or ''),
+            data = component.get()
+            _logger.info('vehicle data: drawing=%s, data is dict=%s, region before=%r',
+                         views.html_team_names(),
                          isinstance(data, dict),
                          (data.get('region') if isinstance(data, dict) else None))
-        vehicle_id = getattr(vInfoVO, 'vehicleID', None)
-        # Beside the vehicle icon instead, drawn by the battle view.
-        if views.html_team_names():
-            self._inline.discard(vehicle_id)
-            self._take_back()
-            return
-        # Before the view is ready, NOTHING is written into the row. The
-        # fallback used to append the flags and the rating badge to
-        # data['region'], but the client composes `region` into the player
-        # name's htmlText (formatPlayerName), and sizes each row's `hit`
-        # sprite from that field's textWidth (BasePlayersPanelListItem:
-        # getPlayerNameFullWidth -> setPlayerNameFullWidth -> updatePositions
-        # -> hit.x = -x, hit.width = WIDTH - x). A Scaleform inline <IMG>
-        # loads a frame late (the 'inline images load late' trap), so the
-        # first rows added are measured too narrow, their `hit` is built too
-        # small, and the left of the row -- name, flags, frags -- falls
-        # outside it: those rows then take no hover and no right-click, and
-        # updatePositions is re-run only on a full vehicles batch, never on
-        # death or frags, so they never heal. Measured: the top ~7-8 live
-        # rows went dead to the menu. The flags and the badge are the view's
-        # to draw (drawList), beside the icon, where no image is ever
-        # measured into the name.
 
     def _tank_mode(self):
         """The mode a tank's record is read over in this battle, or None.
