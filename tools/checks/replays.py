@@ -316,6 +316,78 @@ def check_replays_go_to_the_account_that_played_them():
         shutil.rmtree(workdir, ignore_errors=True)
 
 
+def check_a_box_off_drops_only_the_account_that_set_it():
+    """One account turning the box off keeps another account's copies.
+
+    Wargaming's review, 2026-12-23: "replay cleanup can remove pending
+    uploads for other accounts on the same installation ... remove only the
+    pending entries and staged copies belonging to the account whose sharing
+    is disabled." The queue, the wanted list and the staged files all outlive
+    the session that filled them and hold more than one account's battles, so
+    the cleanup a falling box triggers has to name the account whose box fell
+    and leave every other account's data exactly where it was.
+
+    Both cleanup paths are driven here: `_on_setting`, which the falling box
+    reaches through `on_change`, and the collector's own short-circuit when it
+    finds the signed-in account's box already off.
+    """
+    import os
+    import shutil
+    import tempfile
+    from unicum.core.replays.uploader import Uploader
+
+    workdir = tempfile.mkdtemp(prefix='unicum-replays-')
+    original = os.getcwd()
+    try:
+        os.chdir(workdir)
+        now = int(time.time())
+        mine = os.path.join(workdir, 'copy-1')
+        theirs = os.path.join(workdir, 'copy-2')
+        for path in (mine, theirs):
+            with open(path, 'wb') as handle:
+                handle.write(b'replay')
+        session, settings, link = _Session(), _Settings(), _Link('7')
+        up = Uploader(session, settings, link)
+        up._queue = [{'arenaUniqueId': '1', 'startedAt': now, 'account': '7', 'file': mine},
+                     {'arenaUniqueId': '2', 'startedAt': now, 'account': '9', 'file': theirs}]
+        up._wanted = {'33': {'at': now, 'account': '7'},
+                      '44': {'at': now, 'account': '9'}}
+
+        # Account 7, signed in, unticks the box.
+        settings.tell(False)
+        check('the box off drops the signed-in account\'s copy',
+              [row['arenaUniqueId'] for row in up._queue] == ['2'])
+        check('and deletes the signed-in account\'s staged file',
+              not os.path.exists(mine))
+        check('but the other account\'s copy is left on disk',
+              os.path.exists(theirs))
+        check('and the other account\'s queue entry is left in place',
+              len(up._queue) == 1 and up._queue[0]['account'] == '9')
+        check('the signed-in account\'s wanted battle is dropped',
+              '33' not in up._wanted)
+        check('the other account\'s wanted battle is kept',
+              up._wanted.get('44', {}).get('account') == '9')
+
+        # The collector's own sharing-off short-circuit scopes the same way.
+        up._wanted = {'33': {'at': now, 'account': '7'},
+                      '44': {'at': now, 'account': '9'}}
+        up._collect()
+        check('the collector drops only the signed-in account\'s wanted battles',
+              list(up._wanted.keys()) == ['44'])
+
+        # Nobody signed in: there is no owner to act for, so nothing is removed.
+        link.sign_in(None)
+        up._queue = [{'arenaUniqueId': '2', 'startedAt': now, 'account': '9', 'file': theirs}]
+        up._wanted = {'44': {'at': now, 'account': '9'}}
+        up._sending = True
+        settings.tell(False)
+        check('a falling box with no account signed in removes nothing',
+              len(up._queue) == 1 and '44' in up._wanted and os.path.exists(theirs))
+    finally:
+        os.chdir(original)
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
 def check_a_switch_stops_the_transfer():
     """Switching account mid-transfer stops it; it does not re-sign it.
 

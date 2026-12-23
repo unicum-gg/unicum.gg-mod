@@ -99,7 +99,8 @@ from checks.releasing import (check_a_client_release_goes_out_on_its_own,
                              check_the_page_changelog_is_written_and_read_back,
                              check_the_publisher_and_the_release_agree_on_where_zips_live,
                              check_the_release_attaches_the_page_zips)
-from checks.replays import (check_a_switch_stops_the_transfer,
+from checks.replays import (check_a_box_off_drops_only_the_account_that_set_it,
+                           check_a_switch_stops_the_transfer,
                            check_nothing_is_sent_during_a_battle,
                            check_replays_go_to_the_account_that_played_them,
                            check_replay_answers, check_replay_confirmation,
@@ -290,6 +291,7 @@ def main():
         check_nothing_is_sent_during_a_battle()
         check_a_switch_stops_the_transfer()
         check_replays_go_to_the_account_that_played_them()
+        check_a_box_off_drops_only_the_account_that_set_it()
         check_replay_answers()
         check_replay_confirmation()
         check_replay_deadlines()

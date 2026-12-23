@@ -119,7 +119,7 @@ class Uploader(Sending, Deciding):
         self._settings.on_change(self._on_setting)
 
     def _on_setting(self):
-        """Unticking the box drops the copies, it does not park them.
+        """Unticking the box drops this account's copies, it does not park them.
 
         The same rule the battle results follow (`battles/reporter.py`), and
         for the same reason: `flush` refusing to send is not enough on its
@@ -129,27 +129,45 @@ class Uploader(Sending, Deciding):
         said no, sent because they later said yes. A box that says stop has to
         mean nothing is kept.
 
-        The battles still wanted are dropped too. They are only a list of ids
-        waiting for the garage, and keeping them would collect the files
-        later, which is the same thing one step further back.
+        Only this account's copies, though. The queue and the wanted list hold
+        entries for every account that has played on this installation, each
+        tagged with the account that owns it, and the box that just fell is one
+        account's own. Deleting another account's staged file or dropping their
+        pending replay because a neighbour said no would lose data they never
+        asked us to drop, so the falling edge removes only the entries whose
+        `account` is the one signed in now; every other account's stay as they
+        were. With nobody signed in there is no owner to act for, so nothing is
+        removed.
+
+        The battles this account still waits for are dropped too. They are only
+        a list of ids waiting for the garage, and keeping them would collect the
+        files later, which is the same thing one step further back.
 
         Only the falling edge: every change of any setting is notified here,
         so the previous answer is what makes this a moment.
         """
         sending = self._sends()
-        if self._sending and not sending and (self._queue or self._wanted):
-            _logger.info('the replay upload was turned off; dropping %d copy(ies) and '
-                         '%d battle(s) that had not been collected',
-                         len(self._queue), len(self._wanted))
-            for entry in self._queue:
-                forget(entry)
-            self._queue = []
-            self._wanted = {}
-            try:
-                save_queue(self._queue)
-                save_wanted(self._wanted)
-            except Exception:
-                _logger.exception('the dropped replays would not be written away')
+        if self._sending and not sending:
+            account = self._signed_in()
+            mine = [entry for entry in self._queue
+                    if entry.get('account') == account] if account else []
+            wanted_mine = [key for key, waiting in self._wanted.items()
+                           if waiting.get('account') == account] if account else []
+            if mine or wanted_mine:
+                _logger.info('the replay upload was turned off for account %s; '
+                             'dropping %d copy(ies) and %d battle(s) that had not '
+                             'been collected', account, len(mine), len(wanted_mine))
+                for entry in mine:
+                    forget(entry)
+                self._queue = [entry for entry in self._queue
+                               if entry.get('account') != account]
+                for key in wanted_mine:
+                    del self._wanted[key]
+                try:
+                    save_queue(self._queue)
+                    save_wanted(self._wanted)
+                except Exception:
+                    _logger.exception('the dropped replays would not be written away')
         self._sending = sending
 
     def install(self):
@@ -283,7 +301,12 @@ class Uploader(Sending, Deciding):
             return
         self._skipped = False
         if not self._sends():
-            self._wanted = {}
+            # This account said no. Drop only the battles it was waiting on;
+            # another account that has played on this installation keeps its
+            # own, the same way the collection loop below leaves them be.
+            signed_in = self._signed_in()
+            self._wanted = {key: waiting for key, waiting in self._wanted.items()
+                            if waiting.get('account') != signed_in}
             save_wanted(self._wanted)
             return
         if time.time() < self._quiet_until:
