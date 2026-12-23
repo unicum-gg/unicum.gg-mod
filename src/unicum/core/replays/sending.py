@@ -121,6 +121,15 @@ class Sending(object):
         if not account or not secret:
             self._done()
             return
+        if time.time() < self._quiet_for(account):
+            # This account is paused: a 429 or a closed archive set its deadline.
+            # `_post` is reached from the drain continuation (`answered` calls it
+            # once a replay is stored) as well as from `flush`, so the backoff is
+            # checked here too. Without it, another account's answer arriving
+            # while this one is signed in could start its upload before the pause
+            # it was given had expired.
+            self._done()
+            return
         entry = self._next(account)
         if entry is None:
             self._done()

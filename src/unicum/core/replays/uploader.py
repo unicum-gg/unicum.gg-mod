@@ -116,9 +116,14 @@ class Uploader(Sending, Deciding):
         # never a reason to hold another account's uploads on a shared computer.
         self._quiet_until = {}
         self._last_flush = 0.0
-        # What the box said when it was last looked at, so `_on_setting` can
-        # tell a falling edge from any other change of any other setting.
-        self._sending = self._sends()
+        # What the box said when each account was last looked at, so
+        # `_on_setting` can tell a falling edge from any other change of any
+        # other setting. Kept PER ACCOUNT: `_sends` reads the account signed in
+        # now, so a single flag would miss a second account turning its box off
+        # after a switch -- it would read off following off and see no edge.
+        # Seeded with the account signed in at install, if there is one.
+        account = self._signed_in()
+        self._sending = {account: self._sends()} if account else {}
         self._settings.on_change(self._on_setting)
 
     def _on_setting(self):
@@ -146,16 +151,26 @@ class Uploader(Sending, Deciding):
         a list of ids waiting for the garage, and keeping them would collect the
         files later, which is the same thing one step further back.
 
-        Only the falling edge: every change of any setting is notified here,
-        so the previous answer is what makes this a moment.
+        Only the falling edge, and this account's own: every change of any
+        setting is notified here, so this account's previous answer is what
+        makes this a moment. Kept per account, and defaulting to on for an
+        account not seen yet, so a second account turning its box off after a
+        switch is still caught instead of read as off following the first
+        account's off.
         """
+        account = self._signed_in()
+        if not account:
+            # Nobody signed in: no account whose box to read, and none to act
+            # for. The next change made while an account is signed in is the one
+            # that matters.
+            return
         sending = self._sends()
-        if self._sending and not sending:
-            account = self._signed_in()
-            mine = [entry for entry in self._queue
-                    if entry.get('account') == account] if account else []
+        was = self._sending.get(account, True)
+        self._sending[account] = sending
+        if was and not sending:
+            mine = [entry for entry in self._queue if entry.get('account') == account]
             wanted_mine = [key for key, waiting in self._wanted.items()
-                           if waiting.get('account') == account] if account else []
+                           if waiting.get('account') == account]
             if mine or wanted_mine:
                 _logger.info('the replay upload was turned off for account %s; '
                              'dropping %d copy(ies) and %d battle(s) that had not '
@@ -171,7 +186,6 @@ class Uploader(Sending, Deciding):
                     save_wanted(self._wanted)
                 except Exception:
                     _logger.exception('the dropped replays would not be written away')
-        self._sending = sending
 
     def install(self):
         try:
