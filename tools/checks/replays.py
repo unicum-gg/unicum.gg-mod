@@ -442,6 +442,106 @@ def check_a_closed_archive_drops_only_that_account():
         shutil.rmtree(workdir, ignore_errors=True)
 
 
+def check_a_box_off_is_caught_after_an_account_switch():
+    """A second account turning its box off after a switch still has its copies dropped.
+
+    The falling edge used to be read from one shared flag: account 7 turning
+    sharing off left it false, so when account 9 then signed in and turned its
+    own box off, the uploader saw false following false, found no edge, and left
+    9's staged copy on disk -- ready to upload if 9 re-enabled. CodeRabbit
+    flagged it on 2026-12-23. The flag is per account now, defaulting to on, so
+    9's own off is a falling edge whatever the account before it did.
+    """
+    import os
+    import shutil
+    import tempfile
+    from unicum.core.replays.uploader import Uploader
+
+    workdir = tempfile.mkdtemp(prefix='unicum-replays-')
+    original = os.getcwd()
+    try:
+        os.chdir(workdir)
+        now = int(time.time())
+        seven = os.path.join(workdir, 'copy-7')
+        nine = os.path.join(workdir, 'copy-9')
+        for path in (seven, nine):
+            with open(path, 'wb') as handle:
+                handle.write(b'replay')
+        session, settings, link = _Session(), _Settings(), _Link('7')
+        up = Uploader(session, settings, link)
+        up._queue = [{'arenaUniqueId': '1', 'startedAt': now, 'account': '7', 'file': seven},
+                     {'arenaUniqueId': '2', 'startedAt': now, 'account': '9', 'file': nine}]
+        up._wanted = {'71': {'at': now, 'account': '7'},
+                      '91': {'at': now, 'account': '9'}}
+
+        # Account 7, signed in with the box on, turns it off: its own goes.
+        settings.tell(False)
+        check('the first account\'s copy is dropped on its own box off',
+              [row['arenaUniqueId'] for row in up._queue] == ['2'] and not os.path.exists(seven))
+        check('and the second account\'s copy is left alone', os.path.exists(nine))
+
+        # Account 9 signs in with the box on, then turns it off. The shared flag
+        # is still the first account's off; per account, 9 defaults to on, so
+        # this is a falling edge for 9.
+        link.sign_in('9')
+        settings.sends = True
+        settings.tell(False)
+        check('the second account\'s copy is dropped when it turns its own box off',
+              up._queue == [] and not os.path.exists(nine))
+        check('and so is its wanted battle', '91' not in up._wanted)
+    finally:
+        os.chdir(original)
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
+def check_a_paused_account_does_not_send_on_the_drain():
+    """A drain continuation does not restart a paused account's upload.
+
+    `_post` is reached from `answered` when a replay is stored, not only from
+    `flush`. The per-account backoff was checked in `flush` and `_collect` but
+    not here, so another account's answer arriving while a paused account was
+    signed in could start its upload before the pause expired. CodeRabbit
+    flagged it on 2026-12-23.
+    """
+    import os
+    import shutil
+    import sys
+    import tempfile
+    import types as modules
+    from unicum.core.replays.uploader import Uploader
+
+    helpers = sys.modules.get('helpers') or modules.ModuleType('helpers')
+    sys.modules['helpers'] = helpers
+    helpers.isPlayerAccount = lambda: True
+
+    workdir = tempfile.mkdtemp(prefix='unicum-replays-')
+    original = os.getcwd()
+    try:
+        os.chdir(workdir)
+        now = int(time.time())
+        path = os.path.join(workdir, 'copy-1')
+        with open(path, 'wb') as handle:
+            handle.write(b'replay')
+        session, link = _Session(), _Link('7')
+        up = Uploader(session, _Settings(), link)
+        up._queue = [{'arenaUniqueId': '1', 'startedAt': now, 'account': '7', 'file': path}]
+        up._known = set(['1'])
+
+        up._pause('7', 1000.0)
+        up._post()
+        check('a paused account sends no piece from the drain', session.fetched == [])
+        check('and its copy is kept, not dropped', len(up._queue) == 1)
+
+        # Pause over: the same drain sends.
+        up._quiet_until = {}
+        up._busy_since = None
+        up._post()
+        check('and once the pause is over the piece goes out', len(session.fetched) == 1)
+    finally:
+        os.chdir(original)
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
 def check_a_switch_stops_the_transfer():
     """Switching account mid-transfer stops it; it does not re-sign it.
 

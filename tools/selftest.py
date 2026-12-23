@@ -100,7 +100,9 @@ from checks.releasing import (check_a_client_release_goes_out_on_its_own,
                              check_the_publisher_and_the_release_agree_on_where_zips_live,
                              check_the_release_attaches_the_page_zips)
 from checks.replays import (check_a_box_off_drops_only_the_account_that_set_it,
+                           check_a_box_off_is_caught_after_an_account_switch,
                            check_a_closed_archive_drops_only_that_account,
+                           check_a_paused_account_does_not_send_on_the_drain,
                            check_a_switch_stops_the_transfer,
                            check_nothing_is_sent_during_a_battle,
                            check_replays_go_to_the_account_that_played_them,
@@ -295,7 +297,9 @@ def main():
         check_a_switch_stops_the_transfer()
         check_replays_go_to_the_account_that_played_them()
         check_a_box_off_drops_only_the_account_that_set_it()
+        check_a_box_off_is_caught_after_an_account_switch()
         check_a_closed_archive_drops_only_that_account()
+        check_a_paused_account_does_not_send_on_the_drain()
         check_replay_answers()
         check_replay_confirmation()
         check_replay_deadlines()
