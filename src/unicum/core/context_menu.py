@@ -174,6 +174,17 @@ def install(session, settings):
     subject_of = _subject
     wanted = _wanted
     items_for = _items
+    # The ids a click is matched against and the two url builders, captured
+    # for the same reason as the rest: `onOptionSelect` read them from the
+    # module as it ran, so once a reload purged the globals to None an orphaned
+    # hook raised `startswith(None)` on EVERY option and the except below ate
+    # the click. Held here, the orphaned hook still recognises its own entries
+    # and still passes everything else to the client.
+    url_open = _open
+    url_ask = _ask
+    open_id = OPEN
+    ai_menu_id = AI_MENU
+    ai_prefix = AI_PREFIX
 
     def send_hook(original):
 
@@ -197,22 +208,27 @@ def install(session, settings):
 
         def onOptionSelect(manager, optionId):
             try:
-                if optionId == AI_MENU:
+                if optionId == ai_menu_id:
                     # The submenu's own row is a label rather than an action,
                     # and the handler would log it as an unknown option.
                     return
-                if optionId == OPEN or (optionId or '').startswith(AI_PREFIX):
+                if optionId == open_id or (optionId or '').startswith(ai_prefix):
                     handler = manager.getCurrentHandler()
                     subject = subject_of(handler) if handler is not None else None
                     if subject is not None:
-                        url = (_open(subject) if optionId == OPEN
-                               else _ask(subject, optionId[len(AI_PREFIX):]))
+                        url = (url_open(subject) if optionId == open_id
+                               else url_ask(subject, optionId[len(ai_prefix):]))
                         if url:
                             links.open_url(url)
                     return
             except Exception:
+                # Never swallow the click. If ours threw anyway, the player
+                # still asked the game for something, so fall through to the
+                # client's own handler rather than returning: a bug in here can
+                # at most add nothing, it can never break the menu. The `return`
+                # that used to sit here ate every option on a menu whose hook
+                # had gone stale after a dev reload.
                 log.exception('could not act on %r', optionId)
-                return
             original(manager, optionId)
 
         return onOptionSelect
