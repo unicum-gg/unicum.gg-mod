@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.16.2
+
+### Improved
+
+- Scrub credentials from our own logs, not only the browser's
+- The reload listing to say standalone starts on Every gun
+- The Twitch panel says it is off on an unsupported realm, not a dead Connect
+- The skirmish listing: the sort works without linking
+- Bring the Russian reload listing in line with the English
+
+### Fixed
+
+- Stop the battle Twitch window covering the players panel's top rows
+- Never offer the account link or request a token off EU/NA/ASIA
+- Drop only the unreadable replay, not the queue's head
+
 ## 0.16.1
 
 ### Fixed
