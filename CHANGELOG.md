@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.16.4
+
+### Fixed
+
+- Keep the context-menu hook working after a reload purges its module
+- Scope the closed-archive replay cleanup and its pause to the owning account
+- Keep the replay opt-out and backoff per account on every path
+
 ## 0.16.3
 
 ### Improved
