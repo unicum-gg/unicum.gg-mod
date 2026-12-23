@@ -185,15 +185,34 @@ class Deciding(object):
         save_queue(self._queue)
         self._done()
 
-    def _drop_all(self, why):
-        """Forget every pending file, and stop asking for a day."""
-        _logger.info('the server keeps no replays (%s); dropping %d copy(ies)',
-                     why, len(self._queue))
-        for entry in self._queue:
+    def _drop_all(self, why, account):
+        """Forget THIS account's pending files, and stop asking it for a day.
+
+        A full or closed archive is the answer to one account's upload, yet the
+        queue, the wanted list and the staged copies on disk hold entries for
+        every account that has played on this installation. Clearing all of
+        them because one account's upload was refused threw away replays another
+        account was still waiting to send, and staged files it still held;
+        Wargaming's review refused the release over exactly that on 2026-12-23.
+        So only this account's copies are dropped and only this account is
+        paused, and with no account named nothing is dropped at all.
+
+        The account is the one that OWNED the refused upload, read off its entry
+        rather than off whoever is signed in now: the response arrives later and
+        the player may have switched accounts in between.
+        """
+        if not account:
+            self._done()
+            return
+        mine = [entry for entry in self._queue if entry.get('account') == account]
+        _logger.info('the server keeps no replays for account %s (%s); dropping %d copy(ies)',
+                     account, why, len(mine))
+        for entry in mine:
             forget(entry)
-        self._queue = []
-        self._wanted = {}
+        self._queue = [entry for entry in self._queue if entry.get('account') != account]
+        self._wanted = {key: waiting for key, waiting in self._wanted.items()
+                        if waiting.get('account') != account}
         save_wanted(self._wanted)
-        self._quiet_until = time.time() + _CLOSED_BACKOFF
+        self._pause(account, _CLOSED_BACKOFF)
         save_queue(self._queue)
         self._done()

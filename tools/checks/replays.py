@@ -388,6 +388,60 @@ def check_a_box_off_drops_only_the_account_that_set_it():
         shutil.rmtree(workdir, ignore_errors=True)
 
 
+def check_a_closed_archive_drops_only_that_account():
+    """A full or closed archive for one account keeps another's copies.
+
+    Wargaming's review, 2026-12-23: a refusal because the replay archive is
+    full or the replay was not collected cleared the pending replays and staged
+    copies of EVERY account on the computer, and paused them all. `_drop_all`
+    now names the account that owned the refused upload (read off its entry, so
+    a switch before the response lands does not move it), drops only that
+    account's copies and wanted battles, and pauses only that account.
+    """
+    import os
+    import shutil
+    import tempfile
+
+    workdir = tempfile.mkdtemp(prefix='unicum-replays-')
+    original = os.getcwd()
+    try:
+        os.chdir(workdir)
+        now = int(time.time())
+        mine = os.path.join(workdir, 'copy-1')
+        theirs = os.path.join(workdir, 'copy-2')
+        for path in (mine, theirs):
+            with open(path, 'wb') as handle:
+                handle.write(b'replay')
+        up = _uploader(
+            [{'arenaUniqueId': '1', 'startedAt': now, 'account': '7', 'file': mine},
+             {'arenaUniqueId': '2', 'startedAt': now, 'account': '9', 'file': theirs}],
+            wanted={'33': {'at': now, 'account': '7'},
+                    '44': {'at': now, 'account': '9'}})
+
+        up._drop_all('archive_full', '7')
+        check('the refused account\'s copy is dropped',
+              [row['arenaUniqueId'] for row in up._queue] == ['2'])
+        check('and its staged file is deleted', not os.path.exists(mine))
+        check('the other account\'s copy is kept on disk', os.path.exists(theirs))
+        check('the other account\'s queue entry is left in place',
+              up._queue[0]['account'] == '9')
+        check('the refused account\'s wanted battle is dropped', '33' not in up._wanted)
+        check('the other account\'s wanted battle is kept',
+              up._wanted.get('44', {}).get('account') == '9')
+        check('only the refused account is paused',
+              up._quiet_for('7') > time.time() and up._quiet_for('9') == 0.0)
+
+        # A response with no account to attribute drops nothing at all.
+        up2 = _uploader([{'arenaUniqueId': '5', 'startedAt': now, 'account': '9',
+                          'file': theirs}], wanted={'44': {'at': now, 'account': '9'}})
+        up2._drop_all('not_collected', None)
+        check('a refusal with no account named drops nothing',
+              len(up2._queue) == 1 and '44' in up2._wanted and up2._quiet_for('9') == 0.0)
+    finally:
+        os.chdir(original)
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
 def check_a_switch_stops_the_transfer():
     """Switching account mid-transfer stops it; it does not re-sign it.
 

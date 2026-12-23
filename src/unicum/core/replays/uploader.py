@@ -111,7 +111,10 @@ class Uploader(Sending, Deciding):
         # the two would disagree the first time one of them was not written.
         self._known = set()
         self._busy_since = None
-        self._quiet_until = 0.0
+        # Until when each account's replays are paused, by account id. A 429 or
+        # a full/closed archive is one account's refusal (`_pause`, `_drop_all`),
+        # never a reason to hold another account's uploads on a shared computer.
+        self._quiet_until = {}
         self._last_flush = 0.0
         # What the box said when it was last looked at, so `_on_setting` can
         # tell a falling edge from any other change of any other setting.
@@ -300,31 +303,31 @@ class Uploader(Sending, Deciding):
             self._skipped = True
             return
         self._skipped = False
+        signed_in = self._signed_in()
         if not self._sends():
             # This account said no. Drop only the battles it was waiting on;
             # another account that has played on this installation keeps its
             # own, the same way the collection loop below leaves them be.
-            signed_in = self._signed_in()
             self._wanted = {key: waiting for key, waiting in self._wanted.items()
                             if waiting.get('account') != signed_in}
             save_wanted(self._wanted)
             return
-        if time.time() < self._quiet_until:
-            # KEPT, not forgotten. This branch is reached after a 429, which
-            # means "ask again later" and nothing else: the files are still on
-            # disk and the battles still want their replay. Emptying the list
-            # here threw away every pending replay on the first rate limit,
-            # and the quiet period is 15 minutes, so what was discarded was
-            # whatever the player had just played.
+        if time.time() < self._quiet_for(signed_in):
+            # KEPT, not forgotten. This branch is reached after a 429 for THIS
+            # account, which means "ask again later" and nothing else: the files
+            # are still on disk and the battles still want their replay. Emptying
+            # the list here threw away every pending replay on the first rate
+            # limit, and the quiet period is 15 minutes, so what was discarded
+            # was whatever the player had just played. The pause is this
+            # account's alone, so another account at the garage is not held by it.
             #
-            # The case that DOES mean forget is a server that keeps no
-            # replays at all, and `_drop_all` says so itself: it clears the
-            # list and sets a day of quiet in the same breath.
+            # The case that DOES mean forget is a server that keeps no replays
+            # for this account, and `_drop_all` says so itself: it clears this
+            # account's list and pauses this account in the same breath.
             return
         # Listed once for the whole pass rather than once per battle: the
         # newest files on disk do not change while we read their headers.
         newest = candidates()
-        signed_in = self._signed_in()
         for arena_id, waiting in list(self._wanted.items()):
             started_at, account = waiting['at'], waiting['account']
             if account != signed_in:

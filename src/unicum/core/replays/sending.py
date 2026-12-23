@@ -71,11 +71,29 @@ class Sending(object):
                         now - self._busy_since)
         return True
 
+    def _quiet_for(self, account):
+        """Until when this account's replays are paused, 0 if not at all."""
+        return self._quiet_until.get(account, 0.0) if account else 0.0
+
+    def _pause(self, account, seconds):
+        """Hold this account's replays a while, and no other account's.
+
+        A rate limit or a closed archive answers the upload of ONE account,
+        carried on the entry the response is about, so the account that owns
+        it is paused and the rest of the computer is left alone. With no
+        account named nothing is paused rather than everything.
+        """
+        if account:
+            self._quiet_until[account] = time.time() + seconds
+
     def flush(self):
         if not self._queue or not self._sends():
             return
         now = time.time()
-        if not self._free(now) or now < self._quiet_until:
+        if not self._free(now):
+            return
+        account = self._signed_in()
+        if now < self._quiet_for(account):
             return
         if now - self._last_flush < _MIN_INTERVAL:
             return
@@ -214,9 +232,10 @@ class Sending(object):
                 return
             if code == 429:
                 wait = _QUOTA_BACKOFF
-                self._quiet_until = time.time() + wait
+                self._pause(entry.get('account'), wait)
                 self._done()
-                _logger.warning('rate limited on replays; quiet for %.0fs', wait)
+                _logger.warning('rate limited on replays for account %s; quiet for %.0fs',
+                                entry.get('account'), wait)
                 return
             if code != 200:
                 # Kept. A network that refused one upload is one the next
@@ -242,7 +261,11 @@ class Sending(object):
                 return
             kind, detail = answer
             if kind == 'refused' and detail in self.CLOSED:
-                self._drop_all(detail)
+                # The account that owns this upload, read off the entry rather
+                # than off the client: the response arrives later and the
+                # player may have switched accounts by now, but the refusal is
+                # still about the account that submitted it.
+                self._drop_all(detail, entry.get('account'))
                 return
             if kind == 'refused' and detail in self.PENDING:
                 self._retry(entry, detail)
