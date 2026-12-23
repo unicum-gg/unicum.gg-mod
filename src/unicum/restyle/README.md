@@ -36,7 +36,7 @@ A window made translucent shows whatever is behind it, perfectly sharp, which lo
 **What it sends**
 
 - Nothing. It contains no network code and opens no connection. It writes no file and reads nothing about you.
-- The unicum.gg core ships inside this archive and is not optional. The core does send the battles this client plays, your vehicle setups and the replay file the client already wrote, which is what puts them on your unicum.gg page. When: a battle's result and its replay file once the battle is over and you are back in the garage, your tank setups while you are in the garage, and nothing at all while you are in a battle.
+- The unicum.gg core ships inside this archive and is not optional. The core does send the battles this client plays, your vehicle setups (which tanks your garage holds, how each is equipped, and your marks of excellence) and the replay file the client already wrote, which is what puts them on your unicum.gg page. When: a battle's result and its replay file once the battle is over and you are back in the garage, your tank setups while you are in the garage, and nothing at all while you are in a battle.
 - None of that happens until you link an account, which the mod offers once per sign-in and which you can close: everything this archive installs works without it. Once linked, all three start at once, and each has its own box in the mod's settings, under What this mod sends, kept per account and not per computer. Unticking one stops everything of that kind that has not left yet, the rest of a replay already going out included, but it cannot recall what the site already has.
 
 **Fair play**

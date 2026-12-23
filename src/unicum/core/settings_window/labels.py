@@ -292,7 +292,7 @@ SEND_TOOLTIPS = {
                 'you are signed in with, not for this computer.{/BODY}'),
     'loadouts': ('{HEADER}' + SEND_LABELS['loadouts'] + '{/HEADER}{BODY}From the garage, how your '
                  'vehicles are set up: equipment, directives, crew skills, field modifications, '
-                 'shells and consumables. It is read in the garage and never in a battle. Untick it '
+                 'shells and consumables, which tanks your garage holds, and your marks of excellence. It is read in the garage and never in a battle. Untick it '
                  'and the setups already on your page are withdrawn as well as stopped. This is for '
                  'the account you are signed in with, not for this computer.{/BODY}'),
 }
