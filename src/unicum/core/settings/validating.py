@@ -164,9 +164,6 @@ def validate(raw, sections=()):
         if answered:
             values['uploads'][account] = answered
     values['uploadsBefore'] = _uploads_before(raw)
-    accounts = raw.get('accounts') if isinstance(raw.get('accounts'), dict) else {}
-    values['accounts'] = dict((key, _bool(accounts.get(key), default))
-                              for key, default in DEFAULTS['accounts'].items())
     twitch = raw.get('twitch') if isinstance(raw.get('twitch'), dict) else {}
     values['twitch'] = {'channel': twitch_channel(twitch.get('channel')),
                         'panel': _panel(twitch),

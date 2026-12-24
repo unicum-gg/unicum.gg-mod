@@ -304,19 +304,6 @@ HIDE_BATTLES_TOOLTIP = (
     'met still see you among their encounters. The box that stops them being sent at all is '
     + SEND_LABELS['battles'] + ', at the bottom of this page.{/BODY}')
 
-REMEMBER_LABEL = 'Remember the accounts I sign in with'
-
-#: The one box in this window that turns on the keeping of a credential, so
-#: the tooltip says what is kept, where, and what turning it off does. OFF by
-#: default for that reason (core/settings/defaults.py).
-_REMEMBER_TOOLTIP = (
-    '{HEADER}' + REMEMBER_LABEL + '{/HEADER}{BODY}Puts a second dropdown under the server on the '
-    'login screen, listing the accounts this computer has signed in with, so switching between '
-    'them is a choice instead of a password. What is kept per account is the relogin ticket the '
-    'game itself issues to "remember me" -- never your password -- in a file only your Windows '
-    'account can read. Turning this off again deletes that file rather than merely stopping new '
-    'entries.{/BODY}')
-
 MEASURE_LABEL = 'Measure what this mod costs'
 
 _MODES_TOOLTIP = ('{HEADER}Whose stats, per mode{/HEADER}{BODY}Enemies only or Nobody keep the other team\'s '
