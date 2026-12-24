@@ -82,6 +82,9 @@ def _start_accounts(session, shared):
     the Gameface canvas, which it reaches through the core's own layouts.
     """
     from unicum import accounts
+    from unicum.accounts.settings import SECTION
+    shared.settings.add_section(SECTION)
+    session.on_close(lambda: shared.settings.drop_section(SECTION.KEY))
     accounts.install(session, shared.settings)
 
 

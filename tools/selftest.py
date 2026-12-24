@@ -30,7 +30,7 @@ from checks.accounts import (check_account_capture, check_account_default,
                             check_account_game_center,
                             check_account_login,
                             check_account_selector, check_account_screen,
-                            check_account_secrecy, check_account_store,
+                            check_account_secrecy, check_account_settings, check_account_store,
                             check_account_wgc, check_accounts_without_crypt,
                             check_no_sign_in_token_is_ever_opened, check_link_opens_itself,
                             check_no_wargaming_credential_in_our_addresses,
@@ -201,6 +201,7 @@ def main():
         check_badges(workdir)
         check_room_sort(workdir)
         check_account_store(workdir)
+        check_account_settings(workdir)
         check_accounts_without_crypt(workdir)
         check_logsafe_scrubs_every_credential()
         check_the_filter_rewrites_a_record()

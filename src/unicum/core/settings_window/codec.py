@@ -212,8 +212,7 @@ def to_window(values, card_shown=True, loadouts_hidden=False, battles_hidden=Fal
               'twitchBattleChat': values['twitch']['battleChat'],
               'metric': METRICS.index(values['metric']), 'window': WINDOWS.index(values['window']),
               'winrate': EXTRAS.index(values['winrate']), 'battles': EXTRAS.index(values['battles']),
-              'winrateDecimal': values['winrateDecimal'],
-              'rememberAccounts': values['accounts']['remember']}
+              'winrateDecimal': values['winrateDecimal']}
     if uploads is not None:
         for kind, var in SEND_VARS.items():
             window[var] = bool(uploads[kind]) and _still_sent(kind, uploads)
@@ -272,8 +271,6 @@ def from_window(raw, room_choices=None, sections=()):
             twitch[key] = TEXT_SIZE_CHOICES[step]
     if twitch:
         changes['twitch'] = twitch
-    if isinstance(raw.get('rememberAccounts'), bool):
-        changes['accounts'] = {'remember': raw['rememberAccounts']}
     if _index(raw.get('metric'), METRICS) is not None:
         changes['metric'] = METRICS[raw['metric']]
     if _index(raw.get('window'), WINDOWS) is not None:
