@@ -141,16 +141,24 @@ the crop to blur them.
 
 ## In battle
 
-- [ ] **B2. The players panel, both sides**, badges and flags, with the vehicle
+- [x] **B2. The players panel, both sides**, badges and flags, with the vehicle
       icons, the chips naming the columns above them and each side's average
       under the names. The core shot of the whole mod. Since 0.16.0 both sides
       mirror the whole column order, so the rating hugs the vehicle icon on
       the left panel and on the right one: a shot that shows both is a shot
-      that shows that.
+      that shows that. Taken on 2026-12-24 from a Himmelsdorf replay at the
+      countdown, both panels full, WNX/WR/BTL and flags on every row. `shots.py`
+      crops the left panel on 0.16.4 (`PANEL_LEFT`); the frame beside it carries
+      the mirrored right one. A kill marker clips the top rows of the enlarged
+      panel: WORTH A RETAKE from a frame where nothing overlaps the first rows.
 - [ ] **B3. The same panel with Alt held**, if you have a screen set to show on
       Alt, so the difference is visible.
-- [ ] **B4. Names above vehicles**, several tanks in view, badge and flags
-      beside each name. Needs enemies visible, so a spotting moment.
+- [x] **B4. Names above vehicles**, several tanks in view, badge and flags
+      beside each name. Needs enemies visible, so a spotting moment. Taken on
+      2026-12-24 from the same Himmelsdorf replay. The clean close marker in
+      hand sits over an ALLY, not an enemy: name, rating and flags read the
+      same over either side, so the claim holds, but a retake with an enemy
+      marker is nicer. `shots.py` enlarges that marker on 0.16.4 (`MARKERS`).
 - [ ] **B5. The Tab screen of a random battle**, the modern one, with the
       columns, the chips naming them, and the team averages on the header.
 - [ ] **B6. A moment with several vehicles on the minimap**, labels set to
