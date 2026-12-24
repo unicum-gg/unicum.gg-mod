@@ -11,10 +11,13 @@ from the client's own strings and the rating the player had chosen, so it read
 list of its own, so the same order read "By unicum.gg rating" there. One list,
 two vocabularies, and only one of them followed the player's language.
 
-So the naming lives here and both callers ask for it. Here in the core rather
-than in `skirmish/`, for two reasons: the settings window is the core's and
-the core may not import a mod, and this needs nothing from that mod anyway --
-only the client's own strings and the name of the rating the room shows.
+So the naming lives here and both callers ask for it. In `skirmish/` now that
+both are the mod's own: the room sort (sorting.py) and the sort dropdown's
+options (settings.py, through the section's data channel). It lived in the core
+while the core's settings window drew that dropdown itself; the section draws it
+now, so the one reader outside the mod is gone and this came with it. It still
+needs only the client's own strings and the rating the room shows, reading the
+latter through the settings object the core hands in.
 """
 from __future__ import absolute_import
 

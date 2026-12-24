@@ -355,7 +355,7 @@ def check_room_sort(workdir):
         # "By unicum.gg rating" in the window, in a language the player had
         # not asked for.
         settings.update({'skirmishRoom': {'rating': True}, 'metric': 'wn8', 'window': 'total'})
-        from unicum.core import room_orders
+        from unicum.skirmish import room_orders
         room = sorting.labels(settings.label('skirmishRoom')).split('\n')
         offered = room_orders.opening_labels(settings.label('skirmishRoom'))
         check('the settings window offers the orders the room names',
