@@ -50,6 +50,9 @@ def _start_twitch(session, shared):
 def _start_reload(session, shared):
     """Announcing your own reload in the team chat."""
     from unicum.reload import announcer
+    from unicum.reload.settings import SECTION
+    shared.settings.add_section(SECTION)
+    session.on_close(lambda: shared.settings.drop_section(SECTION.KEY))
     announcer.install(session, shared.settings)
 
 

@@ -31,7 +31,6 @@ PRODUCT_ENTRIES = (
     ('core', LINKAGE, u'unicum.gg [Main]'),
     ('statistics', LINKAGE + '.statistics', u'unicum.gg [Statistics]'),
     ('twitch', LINKAGE + '.twitch', u'unicum.gg [Twitch]'),
-    ('reload', LINKAGE + '.reload', u'unicum.gg [Reload]'),
     ('skirmish', LINKAGE + '.skirmish', u'unicum.gg [Skirmish]'),
     ('minimap', LINKAGE + '.minimap', u'unicum.gg [Minimap]'),
     ('accounts', LINKAGE + '.accounts', u'unicum.gg [Accounts]'),
