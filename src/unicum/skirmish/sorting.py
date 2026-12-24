@@ -18,7 +18,8 @@ import json
 import logging
 import os
 
-from unicum.core import room_orders, views
+from unicum.core import views
+from unicum.skirmish import room_orders
 
 _logger = logging.getLogger('unicum.skirmish.sorting')
 

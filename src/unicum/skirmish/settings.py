@@ -5,12 +5,12 @@ Registered with the core when the mod installs. One setting, `roomSort`: the
 order a freshly opened detachment list starts in. Its dropdown is the one
 dynamic one in the whole settings window: the orders are named by the room
 itself, from the client's own strings and the rating the player chose
-(core/room_orders.py, which stays in the core because it needs only those two
-things, and the core may not import a mod). So this section carries its options
-through the data channel: `data(settings)` builds them, and the window hands
-them back to `to_window`/`from_window`/`page`/`native`. Without that data (the
-checks, or a client that cannot answer) it falls back to a fixed English list,
-exactly as the core did.
+(room_orders.py, the mod's own since the section draws the dropdown rather than
+the core). So this section carries its options through the data channel:
+`data(settings)` builds them, and the window hands them back to
+`to_window`/`from_window`/`page`/`native`. Without that data (the checks, or a
+client that cannot answer) it falls back to a fixed English list, as the core
+window once did.
 
 The mod reads `roomSort` straight from the store (sorting.py).
 """
@@ -64,7 +64,7 @@ class _Skirmish(object):
         labels and the full key tuple: the same fallback the core had.
         """
         try:
-            from unicum.core import room_orders
+            from unicum.skirmish import room_orders
             label = room_orders.rating_label(settings)
             return {'labels': room_orders.opening_labels(label),
                     'choices': room_orders.opening_choices(label)}
