@@ -138,9 +138,10 @@ class SettingsTab(object):
             return self._drawing
         try:
             merged = self._settings.values()
-            _merge(merged, codec.from_window(self._peek, self._room_choices()))
+            _merge(merged, codec.from_window(self._peek, self._room_choices(),
+                                             self._settings.sections()))
             shadow = Settings.__new__(Settings)
-            shadow._values = validate(merged)
+            shadow._values = validate(merged, self._settings.sections())
             badges, textures, _ = self._drawing
             return (badges, textures, shadow)
         except Exception:
@@ -170,7 +171,8 @@ class SettingsTab(object):
             battles_hidden=link.battles_hidden if linked else None,
             uploads=self._settings.uploads() if linked else None,
             drawing=self._previewing(), installed=self._installed(),
-            room_orders=self._room_orders(), room_choices=self._page_choices)
+            room_orders=self._room_orders(), room_choices=self._page_choices,
+            sections=self._settings.sections())
 
     def _tick(self):
         showing = (('lobby', views.lobby_view()), ('battle', views.battle_view()))

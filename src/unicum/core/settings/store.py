@@ -24,6 +24,7 @@ class Settings(Reading):
         self._session = session
         self._store = store
         self._listeners = []
+        self._sections = []
         self._values, self._stamp = self._read()
         # Written when missing, or to normalise what was read; never over a
         # file that did not parse, which holds the player's edits.
@@ -175,12 +176,35 @@ class Settings(Reading):
         """
         merged = self.values()
         _merge(merged, changes)
-        values = validate(merged)
+        values = validate(merged, self._sections)
         if values == self._values:
             return
         self._values = values
         self._write()
         self._notify()
+
+    def add_section(self, section):
+        """Take a mod's settings section when it installs: register it, validate
+        its keys from what the file already held, and tell every listener.
+
+        The core imports no mod, so a mod reaches in here instead -- the one
+        direction the boundaries allow. Re-registering the same key (a hot
+        reload) replaces rather than stacks. The player's saved values for the
+        section survive because `validate` preserved its key until now.
+        """
+        self._sections = [s for s in self._sections if s.KEY != section.KEY]
+        self._sections.append(section)
+        self._values = validate(self._raw if isinstance(self._raw, dict) else {}, self._sections)
+        self._write()
+        self._notify()
+
+    def drop_section(self, key):
+        """Forget a section when its mod stops; its saved values stay on disk."""
+        self._sections = [s for s in self._sections if s.KEY != key]
+
+    def sections(self):
+        """Every registered settings section, for the window and the codec."""
+        return tuple(self._sections)
 
     def _check(self):
         """Pick up a hand edit of the file."""
@@ -215,15 +239,15 @@ class Settings(Reading):
         self._raw = None
         stamp = _mtime(self._store)
         if stamp is None:
-            return validate({}), None
+            return validate({}, self._sections), None
         try:
             with open(self._store, 'rb') as handle:
                 self._raw = json.load(handle)
         except (IOError, ValueError):
             _logger.exception('could not read %s, using the defaults and leaving the file as it is',
                               self._store)
-            return validate({}), stamp
-        return validate(self._raw), stamp
+            return validate({}, self._sections), stamp
+        return validate(self._raw, self._sections), stamp
 
     def _write(self):
         try:

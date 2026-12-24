@@ -126,8 +126,13 @@ def _uploads_before(raw):
         before['loadouts'] = False
     return before
 
-def validate(raw):
-    """A complete, valid settings dict: defaults for anything missing or wrong."""
+def validate(raw, sections=()):
+    """A complete, valid settings dict: defaults for anything missing or wrong.
+
+    `sections` are the registered mod settings sections; each validates the
+    keys it owns. A top-level dict a mod owns but has not registered yet is
+    preserved untouched, so its saved values are not erased on the first write.
+    """
     if not isinstance(raw, dict):
         raw = {}
     raw = _migrate(raw)
@@ -204,6 +209,13 @@ def validate(raw):
         # behaviour that every other one has.
         values[surface] = dict((key, _SURFACE_READERS.get(key, _bool)(given.get(key), default))
                                for key, default in DEFAULTS[surface].items())
+    for section in sections:
+        values.update(section.validate(raw))
+    # Preserve a top-level dict a migrated mod owns but has not registered yet,
+    # so its saved values are not erased on the first normalising write.
+    for key, value in raw.items():
+        if key not in values and isinstance(value, dict):
+            values[key] = value
     return values
 
 def _figures_legacy(raw, migrated):

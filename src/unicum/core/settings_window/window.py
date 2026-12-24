@@ -41,7 +41,10 @@ LINKAGES = frozenset(linkage for _key, linkage, _title in PRODUCT_ENTRIES)
 def reset_defaults(settings):
     """Every setting back to its default, and a system message saying so."""
     from unicum.core.settings import DEFAULTS
-    settings.update(json.loads(json.dumps(DEFAULTS)))
+    reset = json.loads(json.dumps(DEFAULTS))
+    for section in settings.sections():
+        reset.update(json.loads(json.dumps(section.defaults())))
+    settings.update(reset)
     _logger.info('the settings were put back to their defaults')
     try:
         from gui import SystemMessages
@@ -219,8 +222,11 @@ class SettingsWindow(object):
         is worse than no entry.
         """
         installed = self._installed()
-        return [(linkage, title, key) for key, linkage, title in PRODUCT_ENTRIES
-                if installed is None or key in installed]
+        legacy = [(linkage, title, key) for key, linkage, title in PRODUCT_ENTRIES
+                  if installed is None or key in installed]
+        extra = [(s.LINKAGE, s.TITLE, s.KEY) for s in self._settings.sections()
+                 if installed is None or s.KEY in installed]
+        return legacy + extra
 
     def _room_choices(self):
         """The keys behind `_room_orders`. See settings_tab.py."""
@@ -246,12 +252,14 @@ class SettingsWindow(object):
         values = self._settings.values()
         orders = self._room_orders()
         keys = self._room_choices()
-        pushed = to_window(values, card_shown, hidden, battles_hidden, keys, uploads=uploads)
+        pushed = to_window(values, card_shown, hidden, battles_hidden, keys, uploads=uploads,
+                           sections=self._settings.sections())
         shown = []
         for linkage, title, key in self._entries():
             page = template(values, channel, writable, card_shown, supporter, hidden,
                             battles_hidden, drawing=self._drawing, installed={key}, title=title,
-                            room_orders=orders, room_choices=keys, uploads=uploads)
+                            room_orders=orders, room_choices=keys, uploads=uploads,
+                            sections=self._settings.sections())
             if not (page['column1'] or page['column2']):
                 continue
             self._api.setModTemplate(linkage, page, self._on_window, self._on_button)
@@ -295,7 +303,7 @@ class SettingsWindow(object):
         # they had hidden to be shown again.
         pushed = to_window(self._settings.values(), self._card_shown(),
                            self._hidden(), self._battles_hidden(), self._room_choices(),
-                           uploads=self._uploads())
+                           uploads=self._uploads(), sections=self._settings.sections())
         for linkage, _title, _key in self._entries():
             self._api.updateModSettings(linkage, pushed)
 

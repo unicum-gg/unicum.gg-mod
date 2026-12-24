@@ -126,7 +126,7 @@ def _button_line(templates, text, var, button, tooltip=None):
 def template(values, channel=u'', linked=False, card_shown=True,
              supporter=False, loadouts_hidden=False, battles_hidden=None,
              drawing=None, installed=None, title=u'unicum.gg', room_orders=None,
-             room_choices=None, uploads=None):
+             room_choices=None, uploads=None, sections=()):
     """The API's page for these settings, showing `values` and the Twitch channel followed.
 
     `linked` is whether the Twitch chat can be written to, `card_shown` whether
@@ -140,7 +140,7 @@ def template(values, channel=u'', linked=False, card_shown=True,
     """
     from gui.modsSettingsApi import templates
     window = to_window(values, card_shown, loadouts_hidden, battles_hidden, room_choices,
-                       uploads=uploads)
+                       uploads=uploads, sections=sections)
 
     def checkbox(label, var, tooltip=None):
         return templates.createCheckbox(label, var, window[var], tooltip=tooltip)
@@ -391,5 +391,9 @@ def template(values, channel=u'', linked=False, card_shown=True,
     # the sub-tabs do in the game's own window, and one GARAGE rule over the
     # account boxes and the links alike was wrong the moment the tab grew
     # sections and this page did not.
+    ctx = {'heading': lambda t: _heading(templates, t), 'checkbox': checkbox, 'choice': choice}
+    for section in sections:
+        if has(section.KEY):
+            garage.extend(section.page(ctx))
     return {'modDisplayName': title, 'enabled': values['enabled'],
             'column1': garage, 'column2': battle}

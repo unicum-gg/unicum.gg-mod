@@ -115,7 +115,7 @@ def apply_window(raw, settings, link, room_choices=None):
             and battles_hidden != link.battles_hidden):
         link.hide_battles(battles_hidden)
     _apply_uploads(raw, settings)
-    settings.update(from_window(raw, room_choices))
+    settings.update(from_window(raw, room_choices, settings.sections()))
 
 
 def _still_sent(kind, uploads):
@@ -182,7 +182,7 @@ def _pair_the_replays(answered, before):
         answered['battles'] = True
 
 def to_window(values, card_shown=True, loadouts_hidden=False, battles_hidden=False,
-              room_choices=None, uploads=None):
+              room_choices=None, uploads=None, sections=()):
     """What the window stores for these settings: flat, choices by index.
 
     `room_choices` is the orders the window is DRAWING for the detachment
@@ -230,9 +230,11 @@ def to_window(values, card_shown=True, loadouts_hidden=False, battles_hidden=Fal
         window[_show_key(surface)] = _choice_of(SHOW_CHOICES, values[surface]['rating'], values[surface]['flags'])
     for surface in FIGURED:
         window[_figures_key(surface)] = FIGURE_CHOICES.index(values[surface]['figures'])
+    for section in sections:
+        section.to_window(values, window)
     return window
 
-def from_window(raw, room_choices=None):
+def from_window(raw, room_choices=None, sections=()):
     """settings.json changes from what the window sends back.
 
     `room_choices` as in `to_window`: the same list the window drew, or the
@@ -311,6 +313,8 @@ def from_window(raw, room_choices=None):
             modes[mode] = {'allies': allies, 'enemies': enemies}
     if modes:
         changes['modes'] = modes
+    for section in sections:
+        changes.update(section.from_window(raw))
     return changes
 
 def _show_key(surface):
