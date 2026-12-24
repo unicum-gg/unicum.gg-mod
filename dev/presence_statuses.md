@@ -54,9 +54,10 @@ numbers (score, damage) refresh on a timer of a few seconds, not every shot.
 
 ## Between
 
-- [ ] **Searching for a battle** (the ~30s queue)
+- [x] **Searching for a battle** (the queue) — shipped
   - details: `Finding a battle`
-  - state: `<tank> · <mode>`
+  - state: `<tank> · Tier <n>` (the tank being queued in)
+  - detected from the client's own prebattle dispatcher (`entity.isInQueue()`)
 
 - [ ] **Loading into battle**
   - details: `Loading…`
@@ -87,12 +88,13 @@ numbers (score, damage) refresh on a timer of a few seconds, not every shot.
 
 ## Modes to name (for the mode token)
 
-Random · Ranked · Frontline · Onslaught · Steel Hunter · Grand Battle (30v30) ·
-Stronghold / Skirmish · Clan Wars · Training · Tournament · event modes
-(Holiday Ops…) · Bootcamp. **Shipped**: mapped from the arena's
-`arenaBonusType` (ARENA_BONUS_TYPE), one label per type, looked up by the
-constant's name with `hasattr` so a type this client does not define is
-skipped; a type with no entry shows no mode token rather than a wrong one.
+**Shipped, and from the client itself rather than a table.** The mode is read
+the way the battle results read it: a random battle shows its gameplay
+(Standard Battle / Encounter / Assault) via `#arenas:type/<gameplay>/name`,
+every other GUI type shows `#menu:loading/battleTypes/<arenaGuiType>`. Both are
+the client's own localised strings, so the names follow the client's language
+and no mode table can drift. (The tier numeral is likewise the client's own
+`int2roman`, not a table, so XI and beyond read right.)
 
 ## The unicum.gg layer (what sets it apart from a generic presence)
 
@@ -115,5 +117,6 @@ The player can switch off, line by line: master on/off · show the **tank** · t
   garage, the live score + damage in battle, and the destroyed state are in.
   Left over: small image = tank, large image = map, which both need art
   uploaded to the Discord app.
-- **v3**: party/member counts (platoon, detachment, training), the queue,
-  special-mode lobbies, the full opt-in settings.
+- **v3**: the queue ("Finding a battle") is in. Left: party/member counts
+  (platoon, detachment, training), special-mode lobbies, the battle-results and
+  loading states, the images, and the full opt-in settings.
