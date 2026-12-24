@@ -9,17 +9,15 @@ from __future__ import absolute_import
 
 import logging
 
-from unicum.core import config
 from unicum.core.settings import EXTRAS, MAX_FLAGS, METRICS, MODES, UPLOAD_KINDS, WINDOWS
 from unicum.core.settings_window.labels import (_ALT_SCREENS, _CHOICE_WIDTH,
-                                           _CONNECT_TOOLTIP, _EXTRA_LABELS,
+                                           _EXTRA_LABELS,
                                            _LINK_TOOLTIPS, _MENU_KEYS,
                                            _MODES_TOOLTIP, _RESET_TOOLTIP,
                                            _RULE, _SURFACE_LABELS,
                                            _TAB_TOOLTIP, _WINDOW_LABELS,
-                                           HIDE_BATTLES_LABEL, BATTLE_CHAT_LABEL,
-                                           PANEL_LABEL, PANEL_LABELS, CARD_LABEL,
-                                           CARD_VAR, CONNECT_VAR,
+                                           HIDE_BATTLES_LABEL, CARD_LABEL,
+                                           CARD_VAR,
                                            DISCORD_VAR, HIDE_BATTLES_VAR,
                                            HIDE_VAR, LINKS,
                                            SEND_LABELS, SEND_TOOLTIPS, SEND_VARS,
@@ -34,9 +32,7 @@ from unicum.core.settings_window.labels import (_ALT_SCREENS, _CHOICE_WIDTH,
                                            TEAM_CHOICES, WHEN_CHOICES,
                                            _GARAGE_SURFACES, _MODE_LABELS,
                                            _SPACER, HIDE_BATTLES_TOOLTIP,
-                                           HIDE_LABEL,
-                                           PANEL_TEXT_LABEL, BATTLE_TEXT_LABEL,
-                                           TEXT_SIZE_LABELS)
+                                           HIDE_LABEL)
 from unicum.core.settings_window.codec import (_alt_key, _figures_key, _menu_key,
                                           _mode_key, _show_key, to_window)
 from unicum.core.settings_window import preview
@@ -108,27 +104,21 @@ def preview_lines(drawing):
 def _heading(templates, text):
     return templates.createLabel(u'%s  %s' % (text.upper(), _RULE))
 
-def channel_label(channel, linked):
-    """The Twitch section's channel line."""
-    if not channel:
-        return u'Channel: not linked'
-    return u'Channel: %s' % channel if linked else u'Channel: %s (Connect to write in it)' % channel
-
 def _button_line(templates, text, var, button, tooltip=None):
     # A label with a button: the API draws one on any component that names a
     # varName, which is what the button's callback reports.
     return dict(templates.createLabel(text, tooltip=tooltip), varName=var,
                 button=templates.createButton(width=90, height=24, text=button))
 
-def template(values, channel=u'', linked=False, card_shown=True,
+def template(values, card_shown=True,
              supporter=False, loadouts_hidden=False, battles_hidden=None,
              drawing=None, installed=None, title=u'unicum.gg',
              uploads=None, sections=(), section_data=None):
-    """The API's page for these settings, showing `values` and the Twitch channel followed.
+    """The API's page for these settings, showing `values`.
 
-    `linked` is whether the Twitch chat can be written to, `card_shown` whether
-    the account card shows for the account logged in. `supporter` decides
-    whether the hiding box is drawn at all, and `loadouts_hidden` where it sits.
+    `card_shown` is whether the account card shows for the account logged in.
+    `supporter` decides whether the hiding box is drawn at all, and
+    `loadouts_hidden` where it sits.
     `battles_hidden` is None when the game is linked to no account, which is
     the one case the battle-hiding box is left out: the site keys it there.
     `uploads` is that account's three send answers, or None for a page that
@@ -282,28 +272,6 @@ def template(values, channel=u'', linked=False, card_shown=True,
         garage.extend(core_garage)
         garage.extend(core_sending)
         garage.extend(core_links)
-    if has('twitch'):
-        garage.append(_heading(templates, 'Twitch'))
-        garage.extend([
-            choice(PANEL_LABEL, 'twitchPanel', PANEL_LABELS,
-                   tooltip='{HEADER}' + PANEL_LABEL + '{/HEADER}{BODY}Where the chat panel shows. In the '
-                           'garage keeps it on the queue screen and the battle\'s loading screen too, '
-                           'which are the same panel standing in for itself once the hangar is gone. In '
-                           'battle keeps it up over the battle itself, drawn the same and draggable to a '
-                           'place of its own, which is remembered apart from the garage\'s. While you are '
-                           'aiming the game keeps the mouse to itself, so that one is there to read, not '
-                           'to type in.{/BODY}'),
-            choice(PANEL_TEXT_LABEL, 'twitchPanelText', TEXT_SIZE_LABELS,
-                   tooltip="{HEADER}" + PANEL_TEXT_LABEL + "{/HEADER}{BODY}How big the chat lines are "
-                           "drawn in the panel, in the garage and in the window over a battle, which are "
-                           "the same panel. The panel keeps the size you gave it, so a larger text shows "
-                           "fewer lines at once: drag the panel's corner for more room.{/BODY}"),
-            # Connect only while it has something to do: once the chat can be
-            # written to, the line only says which channel it is.
-            (templates.createLabel(channel_label(channel, linked), tooltip=_CONNECT_TOOLTIP) if (linked or not config.LINKABLE) else
-             _button_line(templates, channel_label(channel, linked), CONNECT_VAR, 'Connect', _CONNECT_TOOLTIP)),
-            templates.createEmpty(_SPACER),
-        ])
     if has('core'):
         garage.extend(_button_line(templates, text, var, word, _LINK_TOOLTIPS[var])
                       for var, text, word in LINKS)
@@ -325,27 +293,13 @@ def template(values, channel=u'', linked=False, card_shown=True,
         battle.append(templates.createEmpty(_SPACER))
         battle.extend(choice(label, _alt_key(key), WHEN_CHOICES, tooltip=_TAB_TOOLTIP if key == 'tab' else None)
                       for key, label in _ALT_SCREENS)
-    if has('twitch'):
-        battle.extend([
-            templates.createEmpty(_SPACER),
-            checkbox(BATTLE_CHAT_LABEL, 'twitchBattleChat',
-                     tooltip='{HEADER}' + BATTLE_CHAT_LABEL + '{/HEADER}{BODY}Puts each Twitch message in '
-                             'the game\'s own chat, under the team\'s own lines, once the battle has '
-                             'started. The panel is the other way to read it in battle, and it has a line '
-                             'of its own, "' + PANEL_LABEL + '": the two are separate, and both at once '
-                             'shows every message twice, which some players want.{/BODY}'),
-            choice(BATTLE_TEXT_LABEL, 'twitchBattleText', TEXT_SIZE_LABELS,
-                   tooltip="{HEADER}" + BATTLE_TEXT_LABEL + "{/HEADER}{BODY}How big the Twitch lines are "
-                           "drawn in the game's own battle chat. Asked as a step up or down from the size "
-                           "the game draws with, so it follows your interface scale instead of fighting "
-                           "it. The Glitch and the viewer badges are images and keep their own size."
-                           "{/BODY}"),
-        ])
     # No heading for the column itself: every chunk names its own section, as
     # the sub-tabs do in the game's own window, and one GARAGE rule over the
     # account boxes and the links alike was wrong the moment the tab grew
     # sections and this page did not.
-    ctx = {'heading': lambda t: _heading(templates, t), 'checkbox': checkbox, 'choice': choice}
+    ctx = {'heading': lambda t: _heading(templates, t), 'checkbox': checkbox, 'choice': choice,
+           'label': lambda text, tooltip=None: templates.createLabel(text, tooltip=tooltip),
+           'button': lambda text, var, word, tooltip=None: _button_line(templates, text, var, word, tooltip)}
     for section in sections:
         if has(section.KEY):
             garage.extend(section.page(ctx, (section_data or {}).get(section.KEY)))

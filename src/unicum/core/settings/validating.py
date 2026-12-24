@@ -11,56 +11,16 @@ from __future__ import absolute_import
 
 import logging
 
-from unicum.core.settings.defaults import (_RATED_BY_DEFAULT, _TWITCH_CHANNEL,
-                                      AVERAGED, BATTLE_CHAT_CHOICES,
+from unicum.core.settings.defaults import (_RATED_BY_DEFAULT,
+                                      AVERAGED,
                                       DEFAULTS,
                                       EXTRAS, FIGURE_CHOICES, FIGURED,
-                                      MAX_FLAGS, MAX_PANEL, METRICS,
-                                      MIN_PANEL, MODES,
-                                      PANEL_CHOICES,
+                                      MAX_FLAGS, METRICS,
+                                      MODES,
                                       SURFACES,
-                                      TEXT_SIZE_CHOICES, UPLOAD_KINDS, WINDOWS)
+                                      UPLOAD_KINDS, WINDOWS)
 
 _logger = logging.getLogger('unicum.core.settings.validating')
-
-def _panel(twitch):
-    """Where the chat panel shows.
-
-    Two settings answered for it before this one: a tick box for the garage,
-    and the window half of the battle chat's choice. A file written by either
-    gives the same panel back, since every pair of the old two is one of the
-    four here.
-    """
-    raw = twitch.get('panel')
-    if raw in PANEL_CHOICES:
-        return raw
-    garage = _bool(twitch.get('garage'), DEFAULTS['twitch']['panel'] in ('garage', 'both'))
-    battle = twitch.get('battle') in ('window', 'both')
-    if garage and battle:
-        return 'both'
-    return 'garage' if garage else ('battle' if battle else 'off')
-
-
-def _battle_chat(twitch):
-    """Whether the game's own battle chat carries the Twitch messages.
-
-    A tick box again, as it was before the panel's places were folded into
-    the same choice. `battleChat` is read first and means now what it meant
-    then, so the oldest files and the newest agree without a rule of their
-    own; `battle` in between held both this and the panel.
-    """
-    raw = twitch.get('battleChat')
-    if isinstance(raw, bool):
-        return raw
-    legacy = twitch.get('battle')
-    if legacy in BATTLE_CHAT_CHOICES:
-        return legacy in ('chat', 'both')
-    return DEFAULTS['twitch']['battleChat']
-
-def _text_size(twitch, key):
-    """One chat text size step, falling back to the one that changes nothing."""
-    raw = twitch.get(key)
-    return raw if raw in TEXT_SIZE_CHOICES else DEFAULTS['twitch'][key]
 
 #: Each upload and the flat key that governed it before the answers were per
 #: account: `sendLoadouts` and `sendReplays` up to 0.11.1, `sendBattles` up to
@@ -154,17 +114,6 @@ def validate(raw, sections=()):
         if answered:
             values['uploads'][account] = answered
     values['uploadsBefore'] = _uploads_before(raw)
-    twitch = raw.get('twitch') if isinstance(raw.get('twitch'), dict) else {}
-    values['twitch'] = {'channel': twitch_channel(twitch.get('channel')),
-                        'panel': _panel(twitch),
-                        'battleChat': _battle_chat(twitch),
-                        'garageCollapsed': _bool(twitch.get('garageCollapsed'),
-                                                 DEFAULTS['twitch']['garageCollapsed']),
-                        'garagePosition': _position(twitch.get('garagePosition')),
-                        'garageSize': panel_size(twitch.get('garageSize')),
-                        'battlePosition': _position(twitch.get('battlePosition')),
-                        'panelText': _text_size(twitch, 'panelText'),
-                        'battleText': _text_size(twitch, 'battleText')}
     modes = raw.get('modes') if isinstance(raw.get('modes'), dict) else {}
     values['modes'] = {}
     for mode in MODES:
@@ -239,34 +188,12 @@ def _migrate(raw):
                 migrated[surface] = section
     return _figures_legacy(raw, migrated)
 
-def twitch_channel(value):
-    """A Twitch channel name as typed, "#Name" or a channel URL, as its login; else ''."""
-    if not isinstance(value, basestring):
-        return ''
-    login = value.strip().rstrip('/').split('/')[-1].lstrip('#').lower()
-    return login if _TWITCH_CHANNEL.match(login) else ''
-
 def _merge(target, changes):
     for key, value in changes.items():
         if isinstance(value, dict) and isinstance(target.get(key), dict):
             _merge(target[key], value)
         else:
             target[key] = value
-
-def _position(value):
-    """[left, top] in rem where the player dragged the garage panel, or None for its own place."""
-    if (isinstance(value, list) and len(value) == 2
-            and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in value)):
-        return [max(0, min(10000, int(v))) for v in value]
-    return None
-
-def panel_size(value):
-    """[width, height] in rem the player resized the garage panel to, or None for its own."""
-    if (isinstance(value, list) and len(value) == 2
-            and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in value)):
-        return [max(low, min(high, int(v)))
-                for v, low, high in zip(value, MIN_PANEL, MAX_PANEL)]
-    return None
 
 def _bool(value, default):
     return value if isinstance(value, bool) else default

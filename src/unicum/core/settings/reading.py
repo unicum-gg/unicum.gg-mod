@@ -15,7 +15,6 @@ the double it stands in for.
 from __future__ import absolute_import
 
 from unicum.core.settings.defaults import CAREER_ONLY, WINDOWS
-from unicum.core.settings.validating import twitch_channel
 
 
 class Reading(object):
@@ -26,32 +25,6 @@ class Reading(object):
         the 'tab' screen or the 'loading' screen, team averages included, the battle
         'results', or the 'skirmishRoom'. A surface that never waits says so."""
         return self._values['altOnly'].get(surface, False)
-
-    def twitch_channel(self, linked=''):
-        """The Twitch channel to follow, or '' when there is none or the mod is off.
-
-        The one typed in the settings wins; without one, `linked`, the channel
-        the player linked to their account on unicum.gg.
-        """
-        if not self._values['enabled']:
-            return ''
-        return self._values['twitch']['channel'] or twitch_channel(linked)
-
-    def shows_twitch_in_battle(self):
-        """Whether the game's own battle chat carries the Twitch messages."""
-        return self._values['enabled'] and self._values['twitch']['battleChat']
-
-    def shows_twitch_window_in_battle(self):
-        """Whether the chat panel stays up over the battle itself.
-
-        Not the battle's loading screen: there the panel stands in for the one
-        the queue screen took away, so the garage's half asks for it.
-        """
-        return self._values['enabled'] and self._values['twitch']['panel'] in ('battle', 'both')
-
-    def shows_twitch_in_garage(self):
-        """Whether the chat panel shows in the garage, and so in the queue."""
-        return self._values['enabled'] and self._values['twitch']['panel'] in ('garage', 'both')
 
     def shows_team(self, mode, ally):
         """Whether a battle of this kind shows the allies' (or enemies') ratings and flags."""

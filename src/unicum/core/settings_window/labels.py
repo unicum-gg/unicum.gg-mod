@@ -64,14 +64,6 @@ TEAM_CHOICES = (
 # When a screen shows them: at once, or while the extended info key is held.
 WHEN_CHOICES = ('Always', 'While Alt is held')
 
-# Where the chat panel shows, in the order of PANEL_CHOICES, which says more.
-PANEL_LABELS = ('Off', 'In the garage', 'In battle', 'In both')
-
-# The chat's text size, in the order of TEXT_SIZE_CHOICES. The same four
-# steps for both renderers, so a player sets one list the way they set the
-# other.
-TEXT_SIZE_LABELS = ('Small', 'Normal', 'Large', 'Larger')
-
 # What a row is about, in the order of FIGURE_CHOICES. "On the tank" rather
 # than "Per vehicle": the row is about a player, and what changes is which of
 # their battles are counted.
@@ -133,15 +125,6 @@ _MENU_KEYS = ('players', 'vehicles')
 # characters are missing from the window's font and drew nothing.
 _RULE = u'\u2014' * 16
 
-# The line carrying a button: the Twitch section's Connect. Linking the account
-# alone is the garage's account card (account_card.js).
-CONNECT_VAR = 'twitchConnect'
-
-_CONNECT_TOOLTIP = ('{HEADER}Twitch{/HEADER}{BODY}The channel is the one linked to your unicum.gg account. '
-                    'Connect links this game to that account and your Twitch channel, in your browser: nothing '
-                    'to type, you only confirm. Then the battle chat has a TO TWITCH receiver, and the garage '
-                    'panel a field to write in your chat.{/BODY}')
-
 # The button opening the site's support page in the player's browser. Not a
 # setting: nothing is stored, the click only opens the page.
 SUPPORT_VAR = 'support'
@@ -193,14 +176,6 @@ CARD_VAR = 'accountCard'
 # window cannot name the same box differently. The Twitch panel's notice once
 # pointed at "Twitch chat in the garage", a box that never existed.
 CARD_LABEL = 'unicum.gg account card'
-# One line for the panel wherever it shows, one for the game's own chat. It was
-# one line per place, and PANEL_CHOICES in the defaults says what that cost.
-PANEL_LABEL = 'Chat panel'
-BATTLE_CHAT_LABEL = 'Twitch chat in the battle chat'
-# Named after what draws the chat rather than where the player is: the
-# panel is the same panel in the garage and in the window over a battle.
-PANEL_TEXT_LABEL = 'Chat text size in the panel'
-BATTLE_TEXT_LABEL = 'Chat text size in the battle chat'
 
 # Not a settings.json value either: the site owns this row, and the box is
 # only drawn for the accounts allowed to move it.

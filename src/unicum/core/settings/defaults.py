@@ -8,7 +8,6 @@ from __future__ import absolute_import
 
 import logging
 import os
-import re
 
 _logger = logging.getLogger('unicum.core.settings.defaults')
 
@@ -75,9 +74,6 @@ FIGURED = ('battle', 'battleResults')
 # everywhere else is the career alone: nothing new is asked of the site until
 # somebody asks for it.
 _FIGURES_DEFAULT = {'battle': 'both'}
-
-# A Twitch login: what a channel name may be.
-_TWITCH_CHANNEL = re.compile(r'^[a-z0-9_]{3,25}$')
 
 # Kinds of battle, as modes.py tells them apart from the arena's bonus type.
 MODES = ('random', 'ranked', 'onslaught', 'stronghold', 'frontline', 'training', 'other')
@@ -181,18 +177,6 @@ DEFAULTS = dict({
     # (minimap/settings.py), deep-merged into this dict when it registers.
     'altOnly': {'markers': False, 'panel': False, 'tab': False, 'loading': False, 'results': False,
                 'skirmishRoom': False, 'stronghold': False},
-    # `battle` is where the Twitch chat shows in battle, a checkbox before it
-    # was a choice: 'chat' is the True it used to be. `battlePosition` is
-    # where the player dragged the chat window in battle, which is its own
-    # place: the garage's is under the mission column, and in battle that
-    # corner is the minimap's.
-    # `panelText` and `battleText` are how big the chat is drawn where it is
-    # read. Two settings rather than one because they are two renderers, not
-    # two places: the panel is the same panel in the garage and in the window
-    # over a battle, and the battle chat is the game's own.
-    'twitch': {'channel': '', 'panel': 'garage', 'battleChat': True, 'garageCollapsed': False,
-               'garagePosition': None, 'garageSize': None, 'battlePosition': None,
-               'panelText': 'normal', 'battleText': 'normal'},
     'modes': dict((mode, {'allies': True, 'enemies': True}) for mode in MODES),
 }, **dict((surface, _surface(surface)) for surface in SURFACES))
 
@@ -203,30 +187,6 @@ DEFAULTS = dict({
 # and leaves the room's dropdown when the room shows no rating, so a pin on
 # it falls back rather than selecting an entry that is not there.
 ROOM_SORT_CHOICES = ('last', 'default', 'vehicle', 'status', 'name', 'score', 'rating')
-
-# Where the chat panel shows. 'garage' is the garage, and with it the queue
-# screen and the battle's loading screen, which are the same panel standing in
-# for itself where the hangar is gone; 'battle' is the window kept up over the
-# battle itself. The panel is one thing in one setting, which it was not:
-# 'garage' was a tick box of its own and 'battle' lived inside the battle
-# chat's choice, so two settings answered for the same window.
-PANEL_CHOICES = ('off', 'garage', 'battle', 'both')
-
-# LEGACY, read when an older settings.json is opened and written by nothing:
-# where the Twitch chat showed in battle when the panel and the battle chat
-# shared one choice. 'chat' is the battle chat carrying the messages,
-# 'window' the panel over the battle, 'both' both of them.
-BATTLE_CHAT_CHOICES = ('off', 'chat', 'window', 'both')
-
-# The steps the chat's text size offers. 'normal' is what both renderers have
-# always drawn, and both are written so that it changes nothing at all: the
-# panel adds no class and the battle lines carry no size of their own.
-TEXT_SIZE_CHOICES = ('small', 'normal', 'large', 'larger')
-
-# What the panel can be dragged to, in rem: wide enough for a name and a line
-# of chat, and never larger than a big screen, whatever a hand-edited file says.
-MIN_PANEL = (220, 120)
-MAX_PANEL = (1600, 1200)
 
 # The three uploads a player can stop, by the key each holds under `uploads`
 # per account. Order is the one the settings window lists them in, which is

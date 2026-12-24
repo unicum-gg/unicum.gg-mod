@@ -39,9 +39,14 @@ def _start_twitch(session, shared):
     """
     from unicum import twitch
     from unicum.twitch import garage, sending, window
+    from unicum.twitch.settings import SECTION
     chat = twitch.install(session, shared.settings, shared.link)
-    shared.window.follow_twitch(chat)
-    shared.tab.follow_twitch(chat)
+    # The section holds the live chat and link so its channel line reads off
+    # them; the window and tab learn the channel through the section's render
+    # data now, not a follow_twitch of their own.
+    SECTION.follow(chat, shared.link)
+    shared.settings.add_section(SECTION)
+    session.on_close(lambda: shared.settings.drop_section(SECTION.KEY))
     sender = sending.install(session, shared.link, chat)
     garage.install(session, shared.settings, chat, shared.link, sender)
     window.install(session, shared.settings, chat, shared.link)
