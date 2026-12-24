@@ -355,6 +355,80 @@ def check_settings_preview(workdir):
           settings['metric'] == 'wnx')
 
 
+def check_section_registration_keeps_saved_values(workdir):
+    """A mod's saved settings survive the start before its section registers.
+
+    The core builds `Settings` with no section and writes the normalised file,
+    and only then do the mods register (products.py). A section's saved keys --
+    a scalar such as `roomSort`, or the minimap's one `altOnly` key beside the
+    ratings' -- have to survive that write and reach the section, or every such
+    setting silently resets at the next start. And an `update` whose write fails
+    leaves its value only in memory; registering a section must not then restore
+    the stale on-disk value over it. These are the regressions the decouple
+    risked, none of which the other checks exercise (they register on a fresh
+    store), so they are pinned here.
+    """
+    import os
+    from unicum.core.runtime.session import Session
+    from unicum.core.settings import Settings
+    from unicum.skirmish.settings import SECTION as skirmish
+    from unicum.statistics.settings import SECTION as statistics
+    from unicum.minimap.settings import SECTION as minimap
+
+    store = os.path.join(workdir, 'section-save', 'settings.json')
+    os.makedirs(os.path.dirname(store))
+    with open(store, 'w') as handle:
+        # A player's file, as a build that had these keys wrote it: a scalar the
+        # skirmish section owns, the minimap's one nested alt key, and a core
+        # switch, read now by a core that knows none of the section keys until
+        # the mods register.
+        handle.write('{"roomSort": "vehicle", "tankButton": false, '
+                     '"altOnly": {"minimap": false}}')
+    first = Settings(Session(generation=0), store=store)
+    with open(store) as handle:
+        on_disk = json.load(handle)
+    check('a section scalar survives the first normalising write',
+          on_disk.get('roomSort') == 'vehicle')
+    check('and a section\'s own nested key survives beside the core dict',
+          on_disk.get('altOnly', {}).get('minimap') is False)
+    check('while the core still applies its own switch', first['tankButton'] is False)
+
+    first.add_section(statistics)   # claims altOnly's battle keys
+    first.add_section(minimap)      # claims altOnly.minimap
+    first.add_section(skirmish)     # claims roomSort
+    check('the skirmish section reads the saved room order, not its default',
+          first['roomSort'] == 'vehicle')
+    check('the minimap reads its saved alt key beside the ratings\' own',
+          first['altOnly']['minimap'] is False and first['altOnly']['markers'] is False)
+
+    # A file that does not parse is kept, never replaced with defaults, and no
+    # listener is told of a reset -- a stale one from an earlier session would
+    # act on it (the accounts capture deletes its file).
+    broken = os.path.join(workdir, 'section-broken', 'settings.json')
+    os.makedirs(os.path.dirname(broken))
+    with open(broken, 'wb') as handle:
+        handle.write(b'{"roomSort": "vehicle",')
+    over_broken = Settings(Session(generation=0), store=broken)
+    heard = []
+    over_broken.on_change(lambda: heard.append(True))
+    over_broken.add_section(skirmish)
+    with open(broken, 'rb') as handle:
+        check('registering a section over an unparseable file leaves it as it is',
+              handle.read() == b'{"roomSort": "vehicle",')
+    check('and tells no listener of a reset to defaults', heard == [])
+    check('while the section answers from its own default in memory',
+          over_broken['roomSort'] == skirmish.defaults()['roomSort'])
+
+    # A setting applied through an update whose write then failed lives only in
+    # the effective values; registration must keep it, not restore the file's.
+    applied = Settings(Session(generation=0), store=os.path.join(workdir, 'applied.json'))
+    applied._write = lambda: None   # every write from here on is a no-op
+    applied.update({'enabled': False})
+    applied.add_section(skirmish)
+    check('a setting applied before a failed write survives registration',
+          applied['enabled'] is False)
+
+
 def check_res_mods_version():
     """The newest res_mods folder is picked by version, not by spelling."""
     from unicum.core.config import _version_key

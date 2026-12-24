@@ -23,6 +23,12 @@ _BEFORE_KEYS = (('battles', 'sendBattles'),
                 ('replays', 'sendReplays'),
                 ('loadouts', 'sendLoadouts'))
 
+#: The legacy flat keys `_uploads_before` reads and the migration then drops:
+#: their answer lives in `uploadsBefore` now, so they must NOT be carried over
+#: by the preserve-unknowns pass, which would otherwise keep them on disk for
+#: good and undo the one thing the migration is there to do.
+_CONSUMED_KEYS = frozenset(key for _, key in _BEFORE_KEYS)
+
 def _uploads_before(raw):
     """The uploads an earlier build was told to stop, which no account owns.
 
@@ -106,11 +112,30 @@ def validate(raw, sections=()):
         # legacy migration of a file written before they were choices went with
         # them (`statistics/settings.py`).
         _merge(values, section.validate(raw))
-    # Preserve a top-level dict a migrated mod owns but has not registered yet,
-    # so its saved values are not erased on the first normalising write.
+    # Preserve what a mod owns but has not registered yet, so its saved values
+    # survive the first normalising write and reach the section when it
+    # registers. The core builds `Settings` with no section (store.py), writes
+    # the normalised file, and only then do the mods register (products.py): a
+    # value dropped here is gone from disk before its owner can validate it.
+    #
+    # Scalars as well as dicts: a section's setting is often a scalar
+    # (`roomSort`, `autoReload`, `reloadFloor`, `minimapNames`), and the
+    # dict-only rule this replaced silently reset every one of them at the next
+    # start. And one level down, the extra keys of a dict a REGISTERED section
+    # only partly fills -- the minimap's `altOnly['minimap']` beside the
+    # ratings' own alt keys -- which a top-level check alone would drop once
+    # Statistics has claimed `altOnly`. A key a section did set wins (its
+    # validation stands); only the ones no section touched are carried over.
     for key, value in raw.items():
-        if key not in values and isinstance(value, dict):
+        if key in _CONSUMED_KEYS:
+            # A legacy flat upload key, already read into `uploadsBefore`: the
+            # migration drops it, so it is not carried over here.
+            continue
+        if key not in values:
             values[key] = value
+        elif isinstance(value, dict) and isinstance(values.get(key), dict):
+            for sub, sub_value in value.items():
+                values[key].setdefault(sub, sub_value)
     return values
 
 def _merge(target, changes):
