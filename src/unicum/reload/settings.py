@@ -62,11 +62,11 @@ class _Reload(object):
         return {'autoReload': _announce(raw.get('autoReload')),
                 'reloadFloor': _value(raw.get('reloadFloor'), _FLOOR, '5')}
 
-    def to_window(self, values, window):
+    def to_window(self, values, window, data=None):
         window['autoReload'] = _ANNOUNCE.index(values['autoReload'])
         window['reloadFloor'] = _FLOOR.index(values['reloadFloor'])
 
-    def from_window(self, raw):
+    def from_window(self, raw, data=None):
         changes = {}
         announced = _index(raw.get('autoReload'), _ANNOUNCE)
         if announced is not None:
@@ -76,11 +76,11 @@ class _Reload(object):
             changes['reloadFloor'] = _FLOOR[floor]
         return changes
 
-    def page(self, ctx):
+    def page(self, ctx, data=None):
         return [ctx['choice'](u'Announce reloading', 'autoReload', _ANNOUNCE_LABELS, _ANNOUNCE_TOOLTIP),
                 ctx['choice'](u'Shortest reload announced', 'reloadFloor', _FLOOR_LABELS, _FLOOR_TOOLTIP)]
 
-    def native(self, ctx):
+    def native(self, ctx, data=None):
         ctx['tab'](u'Reload')
         ctx['group'](0, u'Announce your reload')
         ctx['dropdown'](u'Announce reloading', 'autoReload', _ANNOUNCE_LABELS)

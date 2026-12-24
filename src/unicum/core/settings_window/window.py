@@ -9,7 +9,7 @@ from __future__ import absolute_import
 import json
 import logging
 
-from unicum.core.settings_window.codec import apply_window, read_native, to_window
+from unicum.core.settings_window.codec import apply_window, read_native, render_data, to_window
 from unicum.core.settings_window.labels import (_GARAGE_SURFACES, linked_notice, CONNECT_VAR,
                                            DISCORD_URL, DISCORD_VAR, LINKAGE,
                                            LINKS, RESET_VAR, SOURCE_URL,
@@ -31,7 +31,6 @@ PRODUCT_ENTRIES = (
     ('core', LINKAGE, u'unicum.gg [Main]'),
     ('statistics', LINKAGE + '.statistics', u'unicum.gg [Statistics]'),
     ('twitch', LINKAGE + '.twitch', u'unicum.gg [Twitch]'),
-    ('skirmish', LINKAGE + '.skirmish', u'unicum.gg [Skirmish]'),
 )
 LINKAGES = frozenset(linkage for _key, linkage, _title in PRODUCT_ENTRIES)
 
@@ -225,38 +224,27 @@ class SettingsWindow(object):
                  if installed is None or s.KEY in installed]
         return legacy + extra
 
-    def _room_choices(self):
-        """The keys behind `_room_orders`. See settings_tab.py."""
-        try:
-            from unicum.core import room_orders
-            return room_orders.opening_choices(room_orders.rating_label(self._settings))
-        except Exception:
-            _logger.exception('could not read the detachment order keys')
-            return None
+    def _section_data(self):
+        """Each registered section's per-render data, keyed by mod.
 
-    def _room_orders(self):
-        """The detachment orders as the ROOM names them. See settings_tab.py."""
-        try:
-            from unicum.core import room_orders
-            return room_orders.opening_labels(room_orders.rating_label(self._settings))
-        except Exception:
-            _logger.exception('could not read the detachment order names')
-            return None
+        Only the one dynamic section (skirmish) has any; `codec.render_data`
+        builds it from the store, which is where the detachment order names
+        that used to be `_room_orders`/`_room_choices` went.
+        """
+        return render_data(self._settings)
 
     def _register(self):
         (channel, writable, linked, name, card_shown, supporter, hidden,
          battles_hidden, uploads, _drawn, _garage_drawn, _products) = self._state
         values = self._settings.values()
-        orders = self._room_orders()
-        keys = self._room_choices()
-        pushed = to_window(values, card_shown, hidden, battles_hidden, keys, uploads=uploads,
-                           sections=self._settings.sections())
+        data = self._section_data()
+        pushed = to_window(values, card_shown, hidden, battles_hidden, uploads=uploads,
+                           sections=self._settings.sections(), section_data=data)
         shown = []
         for linkage, title, key in self._entries():
             page = template(values, channel, writable, card_shown, supporter, hidden,
                             battles_hidden, drawing=self._drawing, installed={key}, title=title,
-                            room_orders=orders, room_choices=keys, uploads=uploads,
-                            sections=self._settings.sections())
+                            uploads=uploads, sections=self._settings.sections(), section_data=data)
             if not (page['column1'] or page['column2']):
                 continue
             self._api.setModTemplate(linkage, page, self._on_window, self._on_button)
@@ -281,7 +269,7 @@ class SettingsWindow(object):
     def _on_window(self, linkage, raw):
         if not self._alive or linkage not in LINKAGES or not isinstance(raw, dict):
             return
-        apply_window(raw, self._settings, self._link, self._room_choices())
+        apply_window(raw, self._settings, self._link)
 
     def _on_button(self, linkage, var_name, value=None):
         if not self._alive or linkage not in LINKAGES:
@@ -299,8 +287,9 @@ class SettingsWindow(object):
         # went out unticked and that answer read as a player asking for what
         # they had hidden to be shown again.
         pushed = to_window(self._settings.values(), self._card_shown(),
-                           self._hidden(), self._battles_hidden(), self._room_choices(),
-                           uploads=self._uploads(), sections=self._settings.sections())
+                           self._hidden(), self._battles_hidden(),
+                           uploads=self._uploads(), sections=self._settings.sections(),
+                           section_data=self._section_data())
         for linkage, _title, _key in self._entries():
             self._api.updateModSettings(linkage, pushed)
 

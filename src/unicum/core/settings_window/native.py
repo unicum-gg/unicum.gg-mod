@@ -20,7 +20,6 @@ from unicum.core.settings_window.labels import (BATTLE_CHAT_LABEL, PANEL_LABEL, 
                                                 RESET_VAR, RESULTS_FIGURES_LABEL, SEND_LABELS,
                                                 SEND_VARS, TEXT_SIZE_LABELS)
 from unicum.core.settings_window.page import (EXTRAS, FIGURE_LABELS, MAX_FLAGS, METRICS,
-                                              ROOM_SORT_LABEL, ROOM_SORT_LABELS,
                                               MODES,
                                               SHOW_CHOICES, TEAM_CHOICES, UPLOAD_KINDS,
                                               WHEN_CHOICES, WINDOWS,
@@ -33,8 +32,8 @@ from unicum.core.settings_window.page import (EXTRAS, FIGURE_LABELS, MAX_FLAGS, 
 
 def native_page(values, channel=u'', linked=False, card_shown=True,
                 supporter=False, loadouts_hidden=False, battles_hidden=None,
-                drawing=None, installed=None, room_orders=None, room_choices=None,
-                uploads=None, sections=()):
+                drawing=None, installed=None,
+                uploads=None, sections=(), section_data=None):
     """The same settings for the unicum.gg tab of the game's settings window (settings_tab.py).
 
     The same variables and the same choices as template(), laid out for a
@@ -52,8 +51,8 @@ def native_page(values, channel=u'', linked=False, card_shown=True,
 
     A dropdown sends back its index plus its offset: maxFlags counts from 1.
     """
-    window = to_window(values, card_shown, loadouts_hidden, battles_hidden, room_choices,
-                       uploads=uploads, sections=sections)
+    window = to_window(values, card_shown, loadouts_hidden, battles_hidden,
+                       uploads=uploads, sections=sections, section_data=section_data)
     lines = []
 
     def tab(label):
@@ -156,17 +155,9 @@ def native_page(values, channel=u'', linked=False, card_shown=True,
         checkbox(BATTLE_CHAT_LABEL, 'twitchBattleChat')
         dropdown(BATTLE_TEXT_LABEL, 'twitchBattleText', TEXT_SIZE_LABELS)
 
-    # Its own sub-tab, and the mod's first setting: until now it had none at
-    # all, so a player who installed it alone had a unicum.gg tab with nothing
-    # of theirs in it.
-    if has('skirmish'):
-        tab(u'Detachment')
-        group(0, u'The detachment member list')
-        dropdown(ROOM_SORT_LABEL, 'roomSort', room_orders or ROOM_SORT_LABELS)
-
     ctx = {'tab': tab, 'group': group, 'checkbox': checkbox, 'dropdown': dropdown}
     for section in sections:
         if has(section.KEY):
-            section.native(ctx)
+            section.native(ctx, (section_data or {}).get(section.KEY))
 
     return u'\n'.join(line.replace(u'\n', u' ') for line in lines)

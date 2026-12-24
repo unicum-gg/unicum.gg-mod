@@ -526,27 +526,28 @@ def check_settings_window():
                         if line.startswith(u'tab\t')]
     check('the settings tab draws one sub-tab per mod it knows',
           [line[1] for line in lines if line[0] == u'tab']
-          == [u'Main', u'Statistics', u'Twitch', u'Detachment'])
+          == [u'Main', u'Statistics', u'Twitch'])
     # The point of the split, and what a player with one archive sees: the
     # core's own sub-tab and that mod's, and not the others' options. A mod
-    # that owns its settings as a section (discord, reload, accounts, minimap)
-    # is not drawn here at all unless it is registered: its own check does
-    # that, this is the core's legacy page.
-    alone = native_page(values, installed={'core', 'skirmish'})
+    # that owns its settings as a section (discord, reload, accounts, minimap,
+    # skirmish) is not drawn here at all unless it is registered: its own
+    # check does that, this is the core's legacy page, so Statistics stands in
+    # for "the one archive a player has".
+    alone = native_page(values, installed={'core', 'statistics'})
     check('and only the ones installed, when it is told which',
-          tabs(alone) == [u'Main', u'Detachment'])
-    check('so no rating or Twitch setting is offered without its archive',
-          not any(line.split(u'\t')[1] in (u'metric', u'twitchPanel', u'minimapNames')
+          tabs(alone) == [u'Main', u'Statistics'])
+    check('so no Twitch setting is offered without its archive',
+          not any(line.split(u'\t')[1] in (u'twitchPanel', u'minimapNames', u'roomSort')
                   for line in alone.split(u'\n')
                   if line.startswith((u'dropdown\t', u'checkbox\t'))))
-    check('while the detachment sort it does have is',
-          any(line.startswith(u'dropdown\troomSort\t') for line in alone.split(u'\n')))
+    check('while the rating setting it does have is',
+          any(line.startswith(u'dropdown\tmetric\t') for line in alone.split(u'\n')))
     check('and the core keeps what belongs to it, whatever else is installed',
           any(line.startswith(u'checkbox\ttankButton\t') for line in alone.split(u'\n'))
           and any(line.startswith(u'checkbox\taccountCard\t') for line in alone.split(u'\n')))
     flags = [line for line in lines if line[0] == u'dropdown' and line[1] == u'maxFlags'][0]
     check('a dropdown carries its index, its offset and its options',
-          flags[3:] == [u'1', u'1', u'1|2|3'] and len([l for l in lines if l[0] == u'dropdown']) == 31)
+          flags[3:] == [u'1', u'1', u'1|2|3'] and len([l for l in lines if l[0] == u'dropdown']) == 30)
     check('a linked Twitch shows its channel, an unlinked one a Connect button',
           [u'text', u'Channel: license__'] in lines
           and [u'button', CONNECT_VAR, u'Channel: not linked', u'Connect'] in
@@ -643,8 +644,8 @@ def check_settings_registration(workdir):
 
     def fake_template(values, channel=u'', linked=False, card_shown=True,
                       supporter=False, loadouts_hidden=False, battles_hidden=None,
-                      drawing=None, installed=None, title=u'unicum.gg', room_orders=None,
-                      room_choices=None, uploads=None, sections=()):
+                      drawing=None, installed=None, title=u'unicum.gg',
+                      uploads=None, sections=(), section_data=None):
         """Stands in for `page.template`, which needs the client's own builders."""
         drawn.append((loadouts_hidden, battles_hidden, installed, title))
         # A page with nothing in it registers nothing, so the stand-in has to
@@ -667,8 +668,7 @@ def check_settings_registration(workdir):
         from unicum.core.settings_window.window import PRODUCT_ENTRIES
         check('and the sidebar names them so they sit together in it',
               [title for _key, _linkage, title in PRODUCT_ENTRIES]
-              == [u'unicum.gg [Main]', u'unicum.gg [Statistics]', u'unicum.gg [Twitch]',
-                  u'unicum.gg [Skirmish]'])
+              == [u'unicum.gg [Main]', u'unicum.gg [Statistics]', u'unicum.gg [Twitch]'])
         check('and draws it before the link has answered, as its seed says',
               drawn[-1][:2] == (False, None))
 
@@ -792,7 +792,7 @@ def check_api_page_follows_products():
     try:
         values = validate({})
         whole = template(values)
-        alone = template(values, installed={'core', 'skirmish'})
+        alone = template(values, installed={'core', 'twitch'})
 
         def vars_of(page):
             # Headings and spacers carry no varName; only settings do.
@@ -802,23 +802,20 @@ def check_api_page_follows_products():
 
         every, few = vars_of(whole), vars_of(alone)
         check('the third-party page draws everything when it is told nothing',
-              {'metric', 'twitchPanel', 'roomSort', 'tankButton'} <= every)
+              {'metric', 'twitchPanel', 'tankButton'} <= every)
         check('and only the installed mods when it is told which',
-              'roomSort' in few and 'tankButton' in few and 'accountCard' in few)
+              'twitchPanel' in few and 'tankButton' in few and 'accountCard' in few)
         check('so no rating setting is offered without that archive',
               not ({'metric', 'window', 'maxFlags', 'minimapNames'} & few))
-        check('and no Twitch setting without that one',
-              not ({'twitchPanel', 'twitchBattleChat', 'twitchPanelText'} & few))
         check('and the page is smaller for it, not merely reordered',
               len(few) < len(every))
-        # The two edges: the smallest mod that still has a page, and the
-        # one that has none. An entry opening on nothing is worse than no
-        # entry, so the window skips a mod whose page is empty.
+        # One page per legacy mod. A mod that owns its settings as a section is
+        # not in PRODUCT_ENTRIES at all now; its own check proves its page. An
+        # entry opening on nothing is worse than no entry, so the window skips a
+        # mod whose page is empty.
         from unicum.core.settings_window.window import PRODUCT_ENTRIES
         pages = dict((key, template(values, installed={key}, title=title))
                      for key, _linkage, title in PRODUCT_ENTRIES)
-        check('the detachment sort is a page of exactly its one setting',
-              vars_of(pages['skirmish']) == {'roomSort'})
         # The two windows are written separately and drift: the tab grew
         # sections while this page kept one GARAGE heading over everything,
         # and a setting removed from one survived in the other. What must hold

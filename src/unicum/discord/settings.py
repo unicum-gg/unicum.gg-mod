@@ -56,23 +56,23 @@ class _Discord(object):
         return {'discord': dict((name, given[name] if isinstance(given.get(name), bool) else True)
                                 for name in _ORDER)}
 
-    def to_window(self, values, window):
+    def to_window(self, values, window, data=None):
         discord = values.get('discord') or {}
         for name in _ORDER:
             window[_var(name)] = bool(discord.get(name, True))
 
-    def from_window(self, raw):
+    def from_window(self, raw, data=None):
         chosen = dict((name, bool(raw[_var(name)])) for name in _ORDER
                       if isinstance(raw.get(_var(name)), bool))
         return {'discord': chosen} if chosen else {}
 
-    def page(self, ctx):
+    def page(self, ctx, data=None):
         """Rows for the modsSettingsApi page: a heading and a checkbox a switch."""
         rows = [ctx['heading'](HEADING)]
         rows.extend(ctx['checkbox'](_LABELS[name], _var(name)) for name in _ORDER)
         return rows
 
-    def native(self, ctx):
+    def native(self, ctx, data=None):
         """The same for the game's own settings tab: a sub-tab of checkboxes."""
         ctx['tab'](HEADING)
         ctx['group'](0, u'Discord presence')

@@ -194,13 +194,6 @@ DEFAULTS = dict({
                'garagePosition': None, 'garageSize': None, 'battlePosition': None,
                'panelText': 'normal', 'battleText': 'normal'},
     'modes': dict((mode, {'allies': True, 'enemies': True}) for mode in MODES),
-    # The order a freshly opened detachment member list starts in.
-    #
-    # 'last' is the mod as it shipped: whatever the player picked, kept
-    # across sessions in mods/configs/unicum/room_sort.json. Any other value
-    # pins an order, and pinning one IS the "do not remember mine" switch,
-    # which is why there is no second box for it.
-    'roomSort': 'last',
 }, **dict((surface, _surface(surface)) for surface in SURFACES))
 
 

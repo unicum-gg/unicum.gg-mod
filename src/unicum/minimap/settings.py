@@ -73,11 +73,11 @@ class _Minimap(object):
         return {'minimapNames': _names(raw.get('minimapNames')),
                 'altOnly': {'minimap': wait if isinstance(wait, bool) else True}}
 
-    def to_window(self, values, window):
+    def to_window(self, values, window, data=None):
         window[NAMES_VAR] = NAME_CHOICES.index(values['minimapNames'])
         window[WHEN_VAR] = 1 if values['altOnly']['minimap'] else 0
 
-    def from_window(self, raw):
+    def from_window(self, raw, data=None):
         changes = {}
         labelled = _index(raw.get(NAMES_VAR), NAME_CHOICES)
         if labelled is not None:
@@ -87,12 +87,12 @@ class _Minimap(object):
             changes['altOnly'] = {'minimap': bool(waited)}
         return changes
 
-    def page(self, ctx):
+    def page(self, ctx, data=None):
         return [ctx['heading'](u'Minimap'),
                 ctx['choice'](_NAME_LABEL, NAMES_VAR, _NAME_LABELS, _NAMES_TOOLTIP),
                 ctx['choice'](_WHEN_LABEL, WHEN_VAR, _WHEN_LABELS, _WHEN_TOOLTIP)]
 
-    def native(self, ctx):
+    def native(self, ctx, data=None):
         ctx['tab'](u'Minimap')
         ctx['group'](0, u'The labels on the minimap')
         ctx['dropdown'](_NAME_LABEL, NAMES_VAR, _NAME_LABELS)

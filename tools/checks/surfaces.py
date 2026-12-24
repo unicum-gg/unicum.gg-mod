@@ -293,10 +293,15 @@ def check_room_sort(workdir):
     from unicum.core.runtime.session import Session
     from unicum.core.settings import Settings
 
+    from unicum.skirmish.settings import SECTION as skirmish_section
+
     view = type('LobbyView', (object,), {'sortMode': '', 'sortLabels': ''})()
     real_view, views.lobby_view = views.lobby_view, lambda: view
     store = os.path.join(workdir, 'sort.json')
     settings = Settings(Session(generation=0), store=os.path.join(workdir, 'sort-settings.json'))
+    # roomSort is the skirmish mod's own setting now, so the store only carries
+    # it once the section is registered -- which is what the mod does on install.
+    settings.add_section(skirmish_section)
     try:
         # Closed below: its repeating poll must not outlive the check.
         session = Session(generation=0)
@@ -371,10 +376,14 @@ def check_room_sort(workdir):
               len(bare) == 6 and 'score' not in keys and len(keys) == len(bare))
         from unicum.core.settings import validate
         from unicum.core.settings_window.codec import from_window, to_window
+        # The section carries its orders through the data channel now, where
+        # the window used to be handed `room_choices`: the same shorter list.
+        data = {'skirmish': {'labels': bare, 'choices': keys}}
         for pinned in keys:
-            values = validate({'roomSort': pinned})
-            index = to_window(values, room_choices=keys)['roomSort']
-            back = from_window({'roomSort': index}, room_choices=keys)['roomSort']
+            values = validate({'roomSort': pinned}, [skirmish_section])
+            index = to_window(values, sections=[skirmish_section], section_data=data)['roomSort']
+            back = from_window({'roomSort': index}, sections=[skirmish_section],
+                               section_data=data)['roomSort']
             if back != pinned:
                 break
         check('and every pin still answers as itself through the shorter list',
@@ -398,3 +407,64 @@ def check_room_sort(workdir):
     finally:
         session.close()
         views.lobby_view = real_view
+
+
+def check_skirmish_settings(workdir):
+    """The detachment sort, owned by the mod, with its options on the data channel.
+
+    The core carries no roomSort key now: the section validates it, the mod
+    reads it straight from the store (sorting.py), and the dropdown is drawn
+    from options the window hands the section through `section_data`. Without
+    that data it falls back to a fixed English list, the one the core carried.
+    """
+    import os
+    from unicum.core.runtime.session import Session
+    from unicum.core.settings import Settings, validate
+    from unicum.core.settings_window.codec import from_window, render_data, to_window
+    from unicum.core.settings_window.native import native_page
+    from unicum.skirmish.settings import SECTION, VAR
+
+    check('the core on its own knows nothing of the detachment sort',
+          'roomSort' not in validate({}))
+    check('the section starts on the order the player last picked',
+          SECTION.defaults() == {'roomSort': 'last'})
+    check('a bad order keeps the default',
+          SECTION.validate({'roomSort': 'name'})['roomSort'] == 'name'
+          and SECTION.validate({'roomSort': 'nonsense'})['roomSort'] == 'last'
+          and SECTION.validate({})['roomSort'] == 'last')
+
+    store = os.path.join(workdir, 'skirmish-settings', 'settings.json')
+    settings = Settings(Session(generation=0), store=store)
+    settings.add_section(SECTION)
+    check('registering the section brings the key into the store at its default',
+          settings['roomSort'] == 'last')
+    sections = settings.sections()
+
+    # With no data, the fixed fallback: the index maps against the full tuple.
+    window = to_window(settings.values(), sections=sections)
+    check('with no data the default reads as index 0 and an index reads back',
+          window[VAR] == 0
+          and from_window({VAR: 2}, sections=sections) == {'roomSort': 'vehicle'})
+    # The dynamic path: the data channel carries a shorter list (no rating
+    # order), and an index reads back against THAT list, not the full tuple.
+    data = {'skirmish': {'labels': ('Last one I picked', 'By vehicle'),
+                         'choices': ('last', 'vehicle')}}
+    settings.update({'roomSort': 'vehicle'})
+    shortened = to_window(settings.values(), sections=sections, section_data=data)
+    check('the data channel shortens the list and the index follows it',
+          shortened[VAR] == 1
+          and from_window({VAR: 1}, sections=sections, section_data=data) == {'roomSort': 'vehicle'})
+
+    def tabs(page):
+        return [line.split(u'\t')[1] for line in page.split(u'\n') if line.startswith(u'tab\t')]
+
+    mine = native_page(settings.values(), installed={'core', 'skirmish'}, sections=sections)
+    check('the native tab draws a Detachment sub-tab with the sort dropdown, with that archive',
+          u'Detachment' in tabs(mine)
+          and any(line.startswith(u'dropdown\t%s\t' % VAR) for line in mine.split(u'\n')))
+    without = native_page(settings.values(), installed={'core', 'statistics'}, sections=sections)
+    check('and nothing of it for a player without the archive',
+          u'Detachment' not in tabs(without)
+          and not any(line.startswith(u'dropdown\t%s\t' % VAR) for line in without.split(u'\n')))
+
+    check('render_data keys each dynamic section by its mod', 'skirmish' in render_data(settings))

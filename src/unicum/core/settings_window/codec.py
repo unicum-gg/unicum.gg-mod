@@ -10,14 +10,13 @@ from __future__ import absolute_import
 import logging
 
 from unicum.core.settings import (AVERAGED, EXTRAS, PANEL_CHOICES,
-                             METRICS, MODES, ROOM_SORT_CHOICES,
+                             METRICS, MODES,
                              SURFACES,
                              TEXT_SIZE_CHOICES, WINDOWS)
 from unicum.core.settings_window.labels import (_ALT_KEYS, _ALT_SCREENS,
                                            _MENU_KEYS, _SURFACE_LABELS,
                                            CARD_VAR, HIDE_BATTLES_VAR,
                                            HIDE_VAR,
-                                           ROOM_SORT_LABELS,
                                            SEND_VARS, SHOW_CHOICES,
                                            TEAM_CHOICES, WHEN_CHOICES)
 from unicum.core.settings import FIGURE_CHOICES, FIGURED
@@ -79,13 +78,35 @@ def read_peek(text):
     return peek
 
 
-def apply_window(raw, settings, link, room_choices=None):
+def render_data(settings):
+    """Each section's per-render data, keyed by mod, from the settings store.
+
+    The one dynamic section (skirmish) builds its room-order names and keys
+    here, through its own `data` method; every other section defines none and
+    is left out, so the window and codec default it to None. Computed from the
+    store, which the checks do not have: they call the codec with no data, and
+    the sections fall back to their own static lists.
+    """
+    out = {}
+    for section in settings.sections():
+        getter = getattr(section, 'data', None)
+        if getter is not None:
+            out[section.KEY] = getter(settings)
+    return out
+
+
+def apply_window(raw, settings, link, section_data=None):
     """A page's values into settings.json, and the site-owned boxes into the link.
 
     The card's box and the two hiding boxes are not settings: one lives in
     account.json and the others are a row on the site, so none can go through
     `settings.update`. They are read off the same page all the same, because
     to the player they are boxes in the same list.
+
+    `section_data` is the per-section data the page was drawn from: the native
+    tab caches it (settings_tab) so a reply reads an index back against the
+    list the player actually saw. None recomputes it from the store, which the
+    API window does, re-registering its page on every change.
     """
     wanted = raw.get(CARD_VAR)
     if isinstance(wanted, bool) and link is not None and wanted != (not link.card_hidden):
@@ -116,7 +137,9 @@ def apply_window(raw, settings, link, room_choices=None):
             and battles_hidden != link.battles_hidden):
         link.hide_battles(battles_hidden)
     _apply_uploads(raw, settings)
-    settings.update(from_window(raw, room_choices, settings.sections()))
+    if section_data is None:
+        section_data = render_data(settings)
+    settings.update(from_window(raw, sections=settings.sections(), section_data=section_data))
 
 
 def _still_sent(kind, uploads):
@@ -183,14 +206,13 @@ def _pair_the_replays(answered, before):
         answered['battles'] = True
 
 def to_window(values, card_shown=True, loadouts_hidden=False, battles_hidden=False,
-              room_choices=None, uploads=None, sections=()):
+              uploads=None, sections=(), section_data=None):
     """What the window stores for these settings: flat, choices by index.
 
-    `room_choices` is the orders the window is DRAWING for the detachment
-    list, which is one short when the room offers no rating order
-    (`core/room_orders.opening_choices`). Read against the full tuple
-    instead, every order after the missing one would answer as its
-    neighbour.
+    `section_data` is each registered section's per-render data, keyed by mod
+    (`render_data`): the one dynamic section, skirmish, reads its room-order
+    keys out of it. None, or a mod left out, falls that section back to its own
+    static list.
 
     `uploads` is the three answers of the account signed in, as
     `Settings.uploads` gives them, or None for a page that draws no such row
@@ -198,13 +220,10 @@ def to_window(values, card_shown=True, loadouts_hidden=False, battles_hidden=Fal
     rather than defaulted in that case: the window writes back every key it
     was handed, so a default here would be an answer nobody gave.
     """
-    room_choices = room_choices or ROOM_SORT_CHOICES
     window = {CARD_VAR: card_shown, HIDE_VAR: loadouts_hidden,
               HIDE_BATTLES_VAR: bool(battles_hidden),
               'enabled': values['enabled'], 'maxFlags': values['maxFlags'], 'tankButton': values['tankButton'],
               'measurePerformance': values['measurePerformance'],
-              'roomSort': (room_choices.index(values['roomSort'])
-                           if values['roomSort'] in room_choices else 0),
               'twitchChannel': values['twitch']['channel'],
               'twitchPanel': PANEL_CHOICES.index(values['twitch']['panel']),
               'twitchPanelText': TEXT_SIZE_CHOICES.index(values['twitch']['panelText']),
@@ -228,24 +247,21 @@ def to_window(values, card_shown=True, loadouts_hidden=False, battles_hidden=Fal
     for surface in FIGURED:
         window[_figures_key(surface)] = FIGURE_CHOICES.index(values[surface]['figures'])
     for section in sections:
-        section.to_window(values, window)
+        section.to_window(values, window, (section_data or {}).get(section.KEY))
     return window
 
-def from_window(raw, room_choices=None, sections=()):
+def from_window(raw, sections=(), section_data=None):
     """settings.json changes from what the window sends back.
 
-    `room_choices` as in `to_window`: the same list the window drew, or the
-    index it answers with means something else.
+    `section_data` as in `to_window`: the same per-section data the window drew
+    the page from, so the one dynamic section (skirmish) reads an index back
+    against the list it was shown, not today's.
     """
-    room_choices = room_choices or ROOM_SORT_CHOICES
     changes = {}
     for key in ('enabled', 'tankButton',
                 'measurePerformance', 'winrateDecimal'):
         if isinstance(raw.get(key), bool):
             changes[key] = raw[key]
-    ordered = _index(raw.get('roomSort'), room_choices)
-    if ordered is not None:
-        changes['roomSort'] = room_choices[ordered]
     context_menu = dict((key, bool(raw[_menu_key(key)])) for key in _MENU_KEYS
                         if isinstance(raw.get(_menu_key(key)), bool))
     if context_menu:
@@ -303,7 +319,7 @@ def from_window(raw, room_choices=None, sections=()):
         # Deep-merged, not replaced: a section can own one key of a dict the
         # core also writes (minimap's `altOnly['minimap']` beside the ratings'
         # own alt keys), and a plain update would drop the core's half.
-        _merge(changes, section.from_window(raw))
+        _merge(changes, section.from_window(raw, (section_data or {}).get(section.KEY)))
     return changes
 
 def _show_key(surface):
