@@ -157,6 +157,7 @@ class Watching(object):
     def _wanted(self):
         """Whether the window should be up: over a battle, in a queue, about to be, or just out of one."""
         from unicum.twitch.garage import panel_reports
+        from unicum.twitch import settings as twitch_settings
         now = time.time()
         if not _in_lobby():
             self._entering_until = 0
@@ -170,10 +171,10 @@ class Watching(object):
             # has. The battle itself is the player's separate choice, and
             # they may well want one without the other.
             if self._loading:
-                return self._settings.shows_twitch_in_garage()
-            return self._settings.shows_twitch_window_in_battle()
+                return twitch_settings.shows_in_garage(self._settings)
+            return twitch_settings.shows_window_in_battle(self._settings)
         self._loading = False
-        if not self._settings.shows_twitch_in_garage():
+        if not twitch_settings.shows_in_garage(self._settings):
             return False
         if queue_open():
             self._entering_until = 0

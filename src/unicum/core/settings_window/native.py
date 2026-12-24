@@ -10,15 +10,13 @@ The AS3 side reads this without a JSON parser, a line an item, its fields
 apart by tabs. `page.py` holds everything both renderers share: the encoding
 of the values, the keys, the previews and the labels.
 """
-from unicum.core import config
-from unicum.core.settings_window.labels import (BATTLE_CHAT_LABEL, PANEL_LABEL, PANEL_LABELS,
-                                                BATTLE_TEXT_LABEL, CARD_LABEL, CARD_VAR,
-                                                CONNECT_VAR, FIGURES_LABEL,
+from unicum.core.settings_window.labels import (CARD_LABEL, CARD_VAR,
+                                                FIGURES_LABEL,
                                                 HIDE_BATTLES_LABEL, HIDE_BATTLES_VAR, HIDE_LABEL,
-                                                HIDE_VAR, LINKS, MEASURE_LABEL, PANEL_TEXT_LABEL,
+                                                HIDE_VAR, LINKS, MEASURE_LABEL,
                                                 RESET_BUTTON, RESET_LABEL,
                                                 RESET_VAR, RESULTS_FIGURES_LABEL, SEND_LABELS,
-                                                SEND_VARS, TEXT_SIZE_LABELS)
+                                                SEND_VARS)
 from unicum.core.settings_window.page import (EXTRAS, FIGURE_LABELS, MAX_FLAGS, METRICS,
                                               MODES,
                                               SHOW_CHOICES, TEAM_CHOICES, UPLOAD_KINDS,
@@ -26,11 +24,11 @@ from unicum.core.settings_window.page import (EXTRAS, FIGURE_LABELS, MAX_FLAGS, 
                                               _ALT_SCREENS, _EXTRA_LABELS, _GARAGE_SURFACES,
                                               _MODE_LABELS, _SURFACE_LABELS, _WINDOW_LABELS,
                                               _alt_key, _figures_key, _menu_key, _mode_key,
-                                              _show_key, channel_label, preview_lines,
+                                              _show_key, preview_lines,
                                               surface_preview_lines, to_window)
 
 
-def native_page(values, channel=u'', linked=False, card_shown=True,
+def native_page(values, card_shown=True,
                 supporter=False, loadouts_hidden=False, battles_hidden=None,
                 drawing=None, installed=None,
                 uploads=None, sections=(), section_data=None):
@@ -143,19 +141,14 @@ def native_page(values, channel=u'', linked=False, card_shown=True,
         for mode in MODES:
             dropdown(_MODE_LABELS[mode], _mode_key(mode), [c[0] for c in TEAM_CHOICES])
 
-    if has('twitch'):
-        tab(u'Twitch')
-        group(0, u'Twitch')
-        if linked or not config.LINKABLE:
-            lines.append(u'text	' + channel_label(channel, linked))
-        else:
-            lines.append(u'button	%s	%s	Connect' % (CONNECT_VAR, channel_label(channel, linked)))
-        dropdown(PANEL_LABEL, 'twitchPanel', PANEL_LABELS)
-        dropdown(PANEL_TEXT_LABEL, 'twitchPanelText', TEXT_SIZE_LABELS)
-        checkbox(BATTLE_CHAT_LABEL, 'twitchBattleChat')
-        dropdown(BATTLE_TEXT_LABEL, 'twitchBattleText', TEXT_SIZE_LABELS)
+    def text(label):
+        lines.append(u'text\t' + label)
 
-    ctx = {'tab': tab, 'group': group, 'checkbox': checkbox, 'dropdown': dropdown}
+    def button(label, var, word):
+        lines.append(u'button\t%s\t%s\t%s' % (var, label, word))
+
+    ctx = {'tab': tab, 'group': group, 'checkbox': checkbox, 'dropdown': dropdown,
+           'text': text, 'button': button}
     for section in sections:
         if has(section.KEY):
             section.native(ctx, (section_data or {}).get(section.KEY))

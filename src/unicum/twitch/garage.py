@@ -34,6 +34,7 @@ _panel = None
 def state(settings, chat, link, icon=None):
     """The panel's JSON-ready state."""
     from unicum.core import config
+    from unicum.twitch import settings as twitch_settings
     channel = chat.channel
     messages = []
     for message in chat.history:
@@ -45,7 +46,7 @@ def state(settings, chat, link, icon=None):
             'badges': ['img://%s' % path for path in chat.badge_sources(message.badges)],
         })
     return {
-        'shown': settings.shows_twitch_in_garage(),
+        'shown': twitch_settings.shows_in_garage(settings),
         # The Twitch window lies over the panel, drawn the same: the panel
         # steps aside rather than darken it with a second veil.
         'covered': _covered,
@@ -166,9 +167,9 @@ def _closed_notice():
     # Named after the line in the settings rather than after what it does, so
     # a player sent looking for it finds exactly that wording there. It is a
     # choice now and not a tick box, hence "set" rather than "turn back on".
-    from unicum.core.settings_window.labels import PANEL_LABEL, PANEL_LABELS
+    from unicum.twitch.settings import PANEL_LABEL, _PANEL_LABELS
     _notice(u'unicum.gg: the Twitch chat panel is off. Set "%s" to "%s" in the unicum.gg settings to '
-            u'bring it back.' % (PANEL_LABEL, PANEL_LABELS[1]))
+            u'bring it back.' % (PANEL_LABEL, _PANEL_LABELS[1]))
 
 
 
@@ -253,10 +254,11 @@ def update_rect(**fields):
 def parse_size(text):
     """[width, height] from the panel's "width,height" in rem; None (its own size) otherwise.
 
-    The bounds are the settings' own (settings.panel_size), so a size typed
-    into settings.json and one dragged in the garage answer to the same limits.
+    The bounds are the section's own (twitch/settings.panel_size), so a size
+    typed into settings.json and one dragged in the garage answer to the same
+    limits.
     """
-    from unicum.core.settings import panel_size
+    from unicum.twitch.settings import panel_size
     try:
         width, height = [int(round(float(part))) for part in text.split(',')]
     except (AttributeError, ValueError):

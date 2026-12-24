@@ -9,10 +9,10 @@ from __future__ import absolute_import
 
 import logging
 
-from unicum.core.settings import (AVERAGED, EXTRAS, PANEL_CHOICES,
+from unicum.core.settings import (AVERAGED, EXTRAS,
                              METRICS, MODES,
                              SURFACES,
-                             TEXT_SIZE_CHOICES, WINDOWS)
+                             WINDOWS)
 from unicum.core.settings_window.labels import (_ALT_KEYS, _ALT_SCREENS,
                                            _MENU_KEYS, _SURFACE_LABELS,
                                            CARD_VAR, HIDE_BATTLES_VAR,
@@ -224,11 +224,6 @@ def to_window(values, card_shown=True, loadouts_hidden=False, battles_hidden=Fal
               HIDE_BATTLES_VAR: bool(battles_hidden),
               'enabled': values['enabled'], 'maxFlags': values['maxFlags'], 'tankButton': values['tankButton'],
               'measurePerformance': values['measurePerformance'],
-              'twitchChannel': values['twitch']['channel'],
-              'twitchPanel': PANEL_CHOICES.index(values['twitch']['panel']),
-              'twitchPanelText': TEXT_SIZE_CHOICES.index(values['twitch']['panelText']),
-              'twitchBattleText': TEXT_SIZE_CHOICES.index(values['twitch']['battleText']),
-              'twitchBattleChat': values['twitch']['battleChat'],
               'metric': METRICS.index(values['metric']), 'window': WINDOWS.index(values['window']),
               'winrate': EXTRAS.index(values['winrate']), 'battles': EXTRAS.index(values['battles']),
               'winrateDecimal': values['winrateDecimal']}
@@ -270,20 +265,6 @@ def from_window(raw, sections=(), section_data=None):
                     if _index(raw.get(_alt_key(key)), WHEN_CHOICES) is not None)
     if alt_only:
         changes['altOnly'] = alt_only
-    twitch = {}
-    if isinstance(raw.get('twitchChannel'), basestring):
-        twitch['channel'] = raw['twitchChannel']
-    panel = _index(raw.get('twitchPanel'), PANEL_CHOICES)
-    if panel is not None:
-        twitch['panel'] = PANEL_CHOICES[panel]
-    if isinstance(raw.get('twitchBattleChat'), bool):
-        twitch['battleChat'] = raw['twitchBattleChat']
-    for var, key in (('twitchPanelText', 'panelText'), ('twitchBattleText', 'battleText')):
-        step = _index(raw.get(var), TEXT_SIZE_CHOICES)
-        if step is not None:
-            twitch[key] = TEXT_SIZE_CHOICES[step]
-    if twitch:
-        changes['twitch'] = twitch
     if _index(raw.get('metric'), METRICS) is not None:
         changes['metric'] = METRICS[raw['metric']]
     if _index(raw.get('window'), WINDOWS) is not None:

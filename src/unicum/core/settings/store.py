@@ -12,7 +12,7 @@ import os
 
 from unicum.core.settings.defaults import DEFAULTS, STORE, UPLOAD_KINDS
 from unicum.core.settings.reading import Reading
-from unicum.core.settings.validating import _merge, panel_size, validate
+from unicum.core.settings.validating import _merge, validate
 
 _logger = logging.getLogger('unicum.core.settings.store')
 

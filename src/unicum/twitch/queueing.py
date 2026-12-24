@@ -132,7 +132,7 @@ def linked_url(api_base, region, nickname):
 
 def linked_channel(payload):
     """The Twitch login in a player's answer, or '' when they linked none."""
-    from unicum.core.settings import twitch_channel
+    from unicum.twitch.settings import twitch_channel
     return twitch_channel(payload.get('twitchLogin')) if isinstance(payload, dict) else ''
 
 class LinkedChannel(object):

@@ -144,9 +144,10 @@ class TwitchChat(object):
     def _check(self):
         """Follow the channel the settings name: join it, change, or leave."""
         import BigWorld
-        wanted = self._settings.twitch_channel()
+        from unicum.twitch import settings as twitch_settings
+        wanted = twitch_settings.channel(self._settings)
         if not wanted and self._settings['enabled']:
-            wanted = self._settings.twitch_channel(self._linked_channel())
+            wanted = twitch_settings.channel(self._settings, self._linked_channel())
         if wanted != self._channel:
             self._close()
             self._retry_at = 0.0
@@ -277,9 +278,10 @@ class TwitchChat(object):
         """Show a message the player just sent to their chat, before Twitch sends it back."""
         import BigWorld
         from helpers import isPlayerAvatar
+        from unicum.twitch import settings as twitch_settings
         self._echoes.expect(text, BigWorld.time())
         message = own_message(self._self, self._channel or '', text)
-        in_battle = isPlayerAvatar() and self._settings.shows_twitch_in_battle()
+        in_battle = isPlayerAvatar() and twitch_settings.shows_in_battle(self._settings)
         # Shown at once only once the battle has had its opening chat. Before
         # that, and while the battle loads, it waits in the queue like the
         # others: it is in the history too, so the opening chat carries it, and
@@ -304,7 +306,8 @@ class TwitchChat(object):
         # Out of battle, what waited is stale for the next one, which opens
         # from the history instead. Re-arming here rather than on a battle
         # event keeps the two halves of this in one place.
-        if not self._settings.shows_twitch_in_battle() or not _in_battle():
+        from unicum.twitch import settings as twitch_settings
+        if not twitch_settings.shows_in_battle(self._settings) or not _in_battle():
             self._queue.pending.clear()
             self._seeded = False
             self._loading_until = 0.0

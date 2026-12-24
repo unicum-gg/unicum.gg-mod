@@ -392,9 +392,9 @@ def check_settings_window():
           and HIDE_VAR not in from_window({HIDE_VAR: True}))
 
     from unicum.core.settings_window.codec import read_native
-    from unicum.core.settings_window.labels import CONNECT_VAR, SEND_VARS
+    from unicum.core.settings_window.labels import SEND_VARS
     from unicum.core.settings_window.native import native_page
-    lines = [line.split(u'\t') for line in native_page(values, u'license__', True).split(u'\n')]
+    lines = [line.split(u'\t') for line in native_page(values).split(u'\n')]
     # Both hiding boxes are rows the site owns on the page that names the
     # player, so a game linked to no account is shown neither: there is no
     # page to take anything off, and a box that commands nothing is worse
@@ -408,13 +408,13 @@ def check_settings_window():
     # when it is ticked (`codec.to_settings`), which is the half this one
     # cannot see.
     not_yet = [line.split(u'\t') for line
-               in native_page(values, u'license__', True, True, False, False, False).split(u'\n')]
+               in native_page(values, True, False, False, False).split(u'\n')]
     offered = [line for line in not_yet
                if line[0] == u'checkbox' and line[2] == HIDE_LABEL]
     check('and offered, unticked, to a linked account that cannot use it',
           len(offered) == 1 and offered[0][3] == u'0')
     supporter = [line.split(u'\t') for line
-                 in native_page(values, u'license__', True, True, True, True, False).split(u'\n')]
+                 in native_page(values, True, True, True, False).split(u'\n')]
     boxes = [line[2] for line in supporter if line[0] == u'checkbox']
     hiding = [line for line in supporter if line[0] == u'checkbox' and line[2] == HIDE_LABEL]
     check('and is offered, ticked, to a supporter who has hidden theirs',
@@ -425,7 +425,7 @@ def check_settings_window():
     check('the battle-hiding box is left out when no account is linked',
           HIDE_BATTLES_LABEL not in [line[2] for line in lines if line[0] == u'checkbox'])
     linked = [line.split(u'\t') for line
-              in native_page(values, u'license__', True, True, False, False, True).split(u'\n')]
+              in native_page(values, True, False, False, True).split(u'\n')]
     battles = [line for line in linked if line[0] == u'checkbox' and line[2] == HIDE_BATTLES_LABEL]
     check('and offered, ticked, to any linked account that has hidden its battles',
           len(battles) == 1 and battles[0][3] == u'1')
@@ -436,7 +436,7 @@ def check_settings_window():
     check('the send boxes are left out when nothing is signed in',
           not [var for var in boxed if var in SEND_VARS.values()])
     signed_in = [line.split(u'\t') for line in native_page(
-        values, u'license__', True, True, False, False, True,
+        values, True, False, False, True,
         uploads={'battles': True, 'replays': False, 'loadouts': True}).split(u'\n')]
     sending = dict((line[1], line[3]) for line in signed_in if line[0] == u'checkbox'
                    and line[1] in SEND_VARS.values())
@@ -526,13 +526,13 @@ def check_settings_window():
                         if line.startswith(u'tab\t')]
     check('the settings tab draws one sub-tab per mod it knows',
           [line[1] for line in lines if line[0] == u'tab']
-          == [u'Main', u'Statistics', u'Twitch'])
+          == [u'Main', u'Statistics'])
     # The point of the split, and what a player with one archive sees: the
-    # core's own sub-tab and that mod's, and not the others' options. A mod
-    # that owns its settings as a section (discord, reload, accounts, minimap,
-    # skirmish) is not drawn here at all unless it is registered: its own
-    # check does that, this is the core's legacy page, so Statistics stands in
-    # for "the one archive a player has".
+    # core's own sub-tab and that mod's, and not the others' options. Every mod
+    # but Statistics owns its settings as a section now (discord, reload,
+    # accounts, minimap, skirmish, twitch), not drawn here unless registered:
+    # its own check does that, this is the core's legacy page, so Statistics
+    # stands in for "the one archive a player has".
     alone = native_page(values, installed={'core', 'statistics'})
     check('and only the ones installed, when it is told which',
           tabs(alone) == [u'Main', u'Statistics'])
@@ -547,15 +547,11 @@ def check_settings_window():
           and any(line.startswith(u'checkbox\taccountCard\t') for line in alone.split(u'\n')))
     flags = [line for line in lines if line[0] == u'dropdown' and line[1] == u'maxFlags'][0]
     check('a dropdown carries its index, its offset and its options',
-          flags[3:] == [u'1', u'1', u'1|2|3'] and len([l for l in lines if l[0] == u'dropdown']) == 30)
-    check('a linked Twitch shows its channel, an unlinked one a Connect button',
-          [u'text', u'Channel: license__'] in lines
-          and [u'button', CONNECT_VAR, u'Channel: not linked', u'Connect'] in
-          [line.split(u'\t') for line in native_page(values, u'', False).split(u'\n')])
+          flags[3:] == [u'1', u'1', u'1|2|3'] and len([l for l in lines if l[0] == u'dropdown']) == 27)
     from unicum.core.settings_window.labels import (DISCORD_VAR, LINKS, SOURCE_VAR,
                                                SUPPORT_VAR)
     from unicum.core.settings_window.window import link_url
-    unlinked = [line.split(u'\t') for line in native_page(values, u'', False).split(u'\n')]
+    unlinked = [line.split(u'\t') for line in native_page(values).split(u'\n')]
     check('the settings tab has the link buttons, whatever the Twitch state',
           all([u'button', var, text, word] in lines and [u'button', var, text, word] in unlinked
               for var, text, word in LINKS))
@@ -565,6 +561,7 @@ def check_settings_window():
           and link_url(DISCORD_VAR, 'x').startswith('https://discord.gg/')
           and link_url(SOURCE_VAR, 'x') == 'https://github.com/unicum-gg/unicum.gg-mod'
           and link_url('maxFlags', 'x') is None)
+    from unicum.twitch.settings import CONNECT_VAR
     raw, buttons = read_native(u'maxFlags\td\t3\nmetric\td\t1\ntankButton\tc\t0\n%s\tb\t1\nbad line' % CONNECT_VAR)
     check('what the tab sends back reads as the window\'s values',
           raw == {'maxFlags': 3, 'metric': 1, 'tankButton': False} and buttons == [CONNECT_VAR]
@@ -642,7 +639,7 @@ def check_settings_registration(workdir):
 
     drawn = []
 
-    def fake_template(values, channel=u'', linked=False, card_shown=True,
+    def fake_template(values, card_shown=True,
                       supporter=False, loadouts_hidden=False, battles_hidden=None,
                       drawing=None, installed=None, title=u'unicum.gg',
                       uploads=None, sections=(), section_data=None):
@@ -668,7 +665,7 @@ def check_settings_registration(workdir):
         from unicum.core.settings_window.window import PRODUCT_ENTRIES
         check('and the sidebar names them so they sit together in it',
               [title for _key, _linkage, title in PRODUCT_ENTRIES]
-              == [u'unicum.gg [Main]', u'unicum.gg [Statistics]', u'unicum.gg [Twitch]'])
+              == [u'unicum.gg [Main]', u'unicum.gg [Statistics]'])
         check('and draws it before the link has answered, as its seed says',
               drawn[-1][:2] == (False, None))
 
@@ -790,9 +787,14 @@ def check_api_page_follows_products():
     held = sys.modules.get('gui.modsSettingsApi')
     sys.modules['gui.modsSettingsApi'] = module
     try:
-        values = validate({})
-        whole = template(values)
-        alone = template(values, installed={'core', 'twitch'})
+        from unicum.core.settings_window.native import native_page
+        from unicum.twitch.settings import SECTION as twitch_section
+        # Statistics is the one legacy mod left on this page; twitch, a section,
+        # stands for the rest. Register it so both windows can draw it.
+        sections = (twitch_section,)
+        values = validate({}, sections)
+        whole = template(values, sections=sections)
+        bare = template(values, installed={'core'}, sections=sections)
 
         def vars_of(page):
             # Headings and spacers carry no varName; only settings do.
@@ -800,32 +802,14 @@ def check_api_page_follows_products():
                        for item in page[column]
                        if isinstance(item, dict) and item.get('varName'))
 
-        every, few = vars_of(whole), vars_of(alone)
-        check('the third-party page draws everything when it is told nothing',
+        every, few = vars_of(whole), vars_of(bare)
+        check('the third-party page draws every installed mod when told nothing',
               {'metric', 'twitchPanel', 'tankButton'} <= every)
-        check('and only the installed mods when it is told which',
-              'twitchPanel' in few and 'tankButton' in few and 'accountCard' in few)
-        check('so no rating setting is offered without that archive',
-              not ({'metric', 'window', 'maxFlags', 'minimapNames'} & few))
+        check('and only the core when it is told only the core',
+              'tankButton' in few and 'accountCard' in few
+              and not ({'metric', 'window', 'maxFlags', 'twitchPanel'} & few))
         check('and the page is smaller for it, not merely reordered',
               len(few) < len(every))
-        # One page per legacy mod. A mod that owns its settings as a section is
-        # not in PRODUCT_ENTRIES at all now; its own check proves its page. An
-        # entry opening on nothing is worse than no entry, so the window skips a
-        # mod whose page is empty.
-        from unicum.core.settings_window.window import PRODUCT_ENTRIES
-        pages = dict((key, template(values, installed={key}, title=title))
-                     for key, _linkage, title in PRODUCT_ENTRIES)
-        # The two windows are written separately and drift: the tab grew
-        # sections while this page kept one GARAGE heading over everything,
-        # and a setting removed from one survived in the other. What must hold
-        # is that a player can reach the SAME settings either way.
-        #
-        # Not mod by mod: the shapes differ on purpose. The tab is one
-        # window whose core sub-tab is always there, since the core always is;
-        # this page is one entry per mod, so the core's settings belong to
-        # the Main entry alone. The union is what compares.
-        from unicum.core.settings_window.native import native_page
 
         def tab_vars(page):
             found = set()
@@ -835,41 +819,30 @@ def check_api_page_follows_products():
                     found.add(parts[1])
             return found
 
-        reachable = set()
-        for key, _linkage, _title in PRODUCT_ENTRIES:
-            reachable |= vars_of(pages[key])
-        check('both windows reach the same settings, taken together',
-              reachable == tab_vars(native_page(values)))
-        # THE HOLE THE CHECK ABOVE LEAVES, and what it cost: the minimap's two
-        # settings were drawn under the ratings' guard in BOTH windows, so the
-        # union matched, every assertion here passed, and the one mod whose
-        # whole purpose is that dropdown showed it only to a player who had
-        # also installed the ratings archive -- while its own page told them to
-        # open the settings and set it.
-        #
-        # Taken together is not enough: each mod's own settings have to be
-        # reachable with THAT archive and the core, which is what a player who
-        # bought one mod has. Ownership is written down here because nothing
-        # else knows it: a variable name does not say which code reads it, and
-        # both renderers would happily draw a line for a mod that is not there.
+        # Each mod's own settings have to be reachable with THAT archive and
+        # the core, which is what a player who bought one mod has, and no mod's
+        # page may carry another's. Ownership is written down here because
+        # nothing else knows it: a variable name does not say which code reads
+        # it, and both renderers would happily draw a line for a mod that is
+        # not there. Statistics is a legacy page, twitch a section; the gating
+        # has to hold for both shapes.
         owned = {
             'statistics': {'metric', 'window', 'maxFlags', 'altOnlyPanel'},
             'twitch': {'twitchPanel', 'twitchBattleChat', 'twitchPanelText', 'twitchBattleText'},
         }
         for key in sorted(owned):
-            mine, alone = owned[key], native_page(values, installed={'core', key})
+            page = template(values, installed={'core', key}, sections=sections)
+            tab = native_page(values, installed={'core', key}, sections=sections)
             check('the %s settings are reachable with that archive and the core alone' % key,
-                  mine <= vars_of(pages[key]) and mine <= tab_vars(alone))
-        # And the other way round, which is the same mistake read backwards: a
-        # mod's page may not carry another mod's settings.
-        for key in sorted(owned):
+                  owned[key] <= vars_of(page) and owned[key] <= tab_vars(tab))
             others = set().union(*[owned[other] for other in owned if other != key])
             check('while the %s page carries nothing another mod owns' % key,
-                  not (others & vars_of(pages[key]))
-                  and not (others & tab_vars(native_page(values, installed={'core', key}))))
-        check('and each page is named for its own line in the sidebar',
-              [pages[key]['modDisplayName'] for key, _l, _t in PRODUCT_ENTRIES]
-              == [title for _k, _l, title in PRODUCT_ENTRIES])
+                  not (others & vars_of(page)) and not (others & tab_vars(tab)))
+        # The two windows are written separately and drift. What must hold is
+        # that a player reaches the SAME settings either way, so the whole page
+        # and the whole tab name the same variables.
+        check('both windows reach the same settings, taken together',
+              vars_of(whole) == tab_vars(native_page(values, sections=sections)))
     finally:
         if held is None:
             sys.modules.pop('gui.modsSettingsApi', None)

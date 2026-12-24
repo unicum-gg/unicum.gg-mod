@@ -53,23 +53,30 @@ def check_twitch():
     check_battle_choice()
     check_text_size()
 
+    import copy
+    from unicum.core.settings.validating import _merge
+    from unicum.twitch import settings as twitch_settings
+    from unicum.twitch.settings import PANEL_CHOICES, SECTION as twitch_section
+    sections = (twitch_section,)
     check('a channel is read from a name, "#Name" or its link',
-          [validate({'twitch': {'channel': value}})['twitch']['channel'] for value in
+          [twitch_section.validate({'twitch': {'channel': value}})['twitch']['channel'] for value in
            ('Unicum_GG', '#unicum_gg', 'https://www.twitch.tv/unicum_gg/', 'no spaces!', 42)] ==
           ['unicum_gg', 'unicum_gg', 'unicum_gg', '', ''])
-    from unicum.core.settings import PANEL_CHOICES
-    values = validate({'twitch': {'channel': 'unicum_gg', 'panel': 'battle'}})
-    window = to_window(values)
-    check('the channel and the panel choice go to the window and back',
-          window['twitchChannel'] == 'unicum_gg'
-          and window['twitchPanel'] == PANEL_CHOICES.index('battle')
-          and validate(dict(values, **from_window(window))) == values)
+    # The channel is set by the account link, not typed in the window, so it is
+    # not a window variable and does not round trip; the panel choice does.
+    values = validate({'twitch': {'channel': 'unicum_gg', 'panel': 'battle'}}, sections)
+    window = to_window(values, sections=sections)
+    merged = copy.deepcopy(values)
+    _merge(merged, from_window(window, sections=sections))
+    check('the panel choice goes to the window and back',
+          window['twitchPanel'] == PANEL_CHOICES.index('battle')
+          and validate(merged, sections) == values)
     # The two settings this one replaces: a tick box for the garage, and the
     # window half of the battle chat's choice, which is how the panel over a
     # battle answered to a line that never mentioned it. Every pair of the old
     # two is one of the four places, so no file loses the panel it had.
     check('the panel keeps the places its two old settings named',
-          [validate({'twitch': twitch})['twitch']['panel'] for twitch in
+          [twitch_section.validate({'twitch': twitch})['twitch']['panel'] for twitch in
            ({'garage': True, 'battle': 'window'}, {'garage': True, 'battle': 'chat'},
             {'garage': False, 'battle': 'both'}, {'garage': False, 'battle': 'off'},
             {}, {'panel': 'nonsense'})]
@@ -77,12 +84,12 @@ def check_twitch():
     # A tick box again, and `battleChat` means what it meant when it last was
     # one, so the oldest files and the newest need no rule between them.
     check('and the battle chat is a tick box again, whichever spelling said so',
-          [validate({'twitch': twitch})['twitch']['battleChat'] for twitch in
+          [twitch_section.validate({'twitch': twitch})['twitch']['battleChat'] for twitch in
            ({'battleChat': True}, {'battleChat': False}, {'battle': 'both'},
             {'battle': 'window'}, {'battle': 'off'}, {})]
           == [True, False, True, False, False, True])
     check('a place of its own over a battle is kept, and a bad one dropped',
-          [validate({'twitch': {'battlePosition': value}})['twitch']['battlePosition']
+          [twitch_section.validate({'twitch': {'battlePosition': value}})['twitch']['battlePosition']
            for value in ([40, 500], [-5, 99999], 'x', None)]
           == [[40, 500], [0, 10000], None, None])
 
@@ -95,13 +102,14 @@ def check_twitch():
     from unicum.core.settings import Settings
     import os, tempfile
     settings = Settings(Session(generation=0), store=os.path.join(tempfile.mkdtemp(), 'settings.json'))
+    settings.add_section(twitch_section)
     check('without a typed channel, the linked one is followed',
-          settings.twitch_channel() == '' and settings.twitch_channel('Linked') == 'linked')
+          twitch_settings.channel(settings) == '' and twitch_settings.channel(settings, 'Linked') == 'linked')
     settings.update({'twitch': {'channel': 'typed'}})
-    check('a typed channel wins over the linked one', settings.twitch_channel('linked') == 'typed')
+    check('a typed channel wins over the linked one', twitch_settings.channel(settings, 'linked') == 'typed')
     settings.update({'enabled': False})
-    check('the mod off follows no channel', settings.twitch_channel('linked') == ''
-          and not settings.shows_twitch_in_battle())
+    check('the mod off follows no channel', twitch_settings.channel(settings, 'linked') == ''
+          and not twitch_settings.shows_in_battle(settings))
 
 
 def check_battle_choice():
@@ -110,21 +118,23 @@ def check_battle_choice():
     import tempfile
     from checks.common import REPO
     from unicum.core.runtime.session import Session
-    from unicum.core.settings import PANEL_CHOICES, Settings
-    from unicum.core.settings_window.labels import PANEL_LABELS
+    from unicum.core.settings import Settings
+    from unicum.twitch import settings as twitch_settings
+    from unicum.twitch.settings import PANEL_CHOICES, SECTION as twitch_section, _PANEL_LABELS
     from unicum.twitch.garage import PanelRect
     from unicum.twitch.window.placing import (battle_place, units_per_rem,
                                               window_place)
 
     check('every panel place has a label of its own',
-          len(PANEL_LABELS) == len(PANEL_CHOICES) == 4)
+          len(_PANEL_LABELS) == len(PANEL_CHOICES) == 4)
 
 
     settings = Settings(Session(generation=0), store=os.path.join(tempfile.mkdtemp(), 'settings.json'))
+    settings.add_section(twitch_section)
 
     def shows(place):
         settings.update({'twitch': {'panel': place}})
-        return (settings.shows_twitch_in_garage(), settings.shows_twitch_window_in_battle())
+        return (twitch_settings.shows_in_garage(settings), twitch_settings.shows_window_in_battle(settings))
 
     check('each panel place turns on only what it names',
           [shows(place) for place in PANEL_CHOICES]
@@ -134,14 +144,14 @@ def check_battle_choice():
     # had without a word about the other.
     settings.update({'twitch': {'panel': 'off', 'battleChat': True}})
     check('the battle chat stands without the panel, and the panel without it',
-          settings.shows_twitch_in_battle() and not settings.shows_twitch_window_in_battle())
+          twitch_settings.shows_in_battle(settings) and not twitch_settings.shows_window_in_battle(settings))
     settings.update({'twitch': {'panel': 'battle', 'battleChat': False}})
     check('and the other way round',
-          settings.shows_twitch_window_in_battle() and not settings.shows_twitch_in_battle())
+          twitch_settings.shows_window_in_battle(settings) and not twitch_settings.shows_in_battle(settings))
     settings.update({'twitch': {'panel': 'both', 'battleChat': True}, 'enabled': False})
     check('the mod off shows the chat neither way',
-          not settings.shows_twitch_in_battle() and not settings.shows_twitch_window_in_battle()
-          and not settings.shows_twitch_in_garage())
+          not twitch_settings.shows_in_battle(settings) and not twitch_settings.shows_window_in_battle(settings)
+          and not twitch_settings.shows_in_garage(settings))
 
     # 644 hangar pixels for 322 rem: two pixels to the rem, and the hangar is
     # as wide as the main window, so a rem is worth two of its units as well.
@@ -185,8 +195,8 @@ def check_battle_choice():
     # The garage panel's setting used to gate the window everywhere, a battle
     # included, so the choice could not have been asked for there.
     check('the window asks the setting that goes with where the player is',
-          'shows_twitch_in_garage() and self._wanted()' not in where
-          and 'return self._settings.shows_twitch_window_in_battle()' in where
+          'shows_in_garage(self._settings) and self._wanted()' not in where
+          and 'return twitch_settings.shows_window_in_battle(self._settings)' in where
           and 'if self._loading:' in where)
     # Taken after _PANEL_ITEMS, a move over a battle would carry the garage
     # panel along with it and lose the place the player chose there.
@@ -222,25 +232,28 @@ def check_text_size():
     """
     import os
     from checks.common import REPO
-    from unicum.core.settings import TEXT_SIZE_CHOICES, validate
+    from unicum.core.settings import validate
     from unicum.core.settings_window.codec import from_window, to_window
-    from unicum.core.settings_window.labels import TEXT_SIZE_LABELS
+    from unicum.twitch.settings import (TEXT_SIZE_CHOICES, SECTION as twitch_section,
+                                        _TEXT_SIZE_LABELS as TEXT_SIZE_LABELS)
     from unicum.twitch.protocol import Message, format_message
+    sections = (twitch_section,)
 
     check('every text size step has a label of its own',
           len(TEXT_SIZE_LABELS) == len(TEXT_SIZE_CHOICES) == 4)
-    values = validate({'twitch': {'panelText': 'larger', 'battleText': 'nonsense'}})
+    values = validate({'twitch': {'panelText': 'larger', 'battleText': 'nonsense'}}, sections)
     check('a step that is not one falls back to the step that changes nothing',
           values['twitch']['panelText'] == 'larger'
           and values['twitch']['battleText'] == 'normal')
-    bare = validate({'twitch': {'channel': 'someone'}})['twitch']
+    bare = validate({'twitch': {'channel': 'someone'}}, sections)['twitch']
     check('and a settings file written before the setting existed reads as normal',
           bare['panelText'] == 'normal' and bare['battleText'] == 'normal')
     check('both steps go to the window by index and come back',
-          to_window(values)['twitchPanelText'] == TEXT_SIZE_CHOICES.index('larger')
-          and from_window({'twitchPanelText': 0, 'twitchBattleText': 2})['twitch']
+          to_window(values, sections=sections)['twitchPanelText'] == TEXT_SIZE_CHOICES.index('larger')
+          and from_window({'twitchPanelText': 0, 'twitchBattleText': 2}, sections=sections)['twitch']
           == {'panelText': 'small', 'battleText': 'large'})
-    check('an index out of range is ignored', 'twitch' not in from_window({'twitchPanelText': 9}))
+    check('an index out of range is ignored',
+          'twitch' not in from_window({'twitchPanelText': 9}, sections=sections))
 
     # The battle chat asks the game for a step up or down from the size it
     # draws with, because that size follows the player's interface scale and a
@@ -344,12 +357,14 @@ def check_loading_screen_hold():
     from unicum.core.settings import Settings
     from unicum.twitch.chat import _LOADING_HOLD, TwitchChat
     from unicum.twitch.protocol import Message
+    from unicum.twitch.settings import SECTION as twitch_section
 
     def loading(shown):
         return type('FiredEvent', (object,), {'ctx': {'isShown': shown}})()
 
     session = Session(generation=0)
     settings = Settings(session, store=os.path.join(tempfile.mkdtemp(), 'settings.json'))
+    settings.add_section(twitch_section)
     chat = TwitchChat(session, settings, None)
     shown = []
     chat._show = shown.extend
@@ -596,12 +611,11 @@ def check_twitch_panel():
         """
 
         def __getitem__(self, key):
-            from unicum.core.settings import validate
-            return dict(validate({})['twitch'], garageCollapsed=True, garagePosition=None,
-                        garageSize=[400, 300], panelText='large')
-
-        def shows_twitch_in_garage(self):
-            return True
+            from unicum.twitch.settings import SECTION as twitch_section
+            if key == 'enabled':
+                return True
+            return dict(twitch_section.validate({})['twitch'], garageCollapsed=True,
+                        garagePosition=None, garageSize=[400, 300], panelText='large')
 
     class Chat(object):
         channel = 'license__'
@@ -629,18 +643,22 @@ def check_twitch_panel():
 def check_panel_position():
     from unicum.core.settings import validate
     from unicum.twitch.garage import parse_position
+    from unicum.twitch.settings import SECTION as twitch_section
+    sections = (twitch_section,)
 
     check('a dragged panel position is read in rem, and anything else puts it back in its place',
           parse_position('1200.4,310') == [1200, 310] and parse_position('') is None
           and parse_position('a,b') is None and parse_position(None) is None)
     check('the panel position survives the settings file, and a bad one is dropped',
-          validate({'twitch': {'garagePosition': [40, 50]}})['twitch']['garagePosition'] == [40, 50]
-          and validate({'twitch': {'garagePosition': 'left'}})['twitch']['garagePosition'] is None)
+          validate({'twitch': {'garagePosition': [40, 50]}}, sections)['twitch']['garagePosition'] == [40, 50]
+          and validate({'twitch': {'garagePosition': 'left'}}, sections)['twitch']['garagePosition'] is None)
 
 
 def check_panel_size():
-    from unicum.core.settings import MAX_PANEL, MIN_PANEL, validate
+    from unicum.core.settings import validate
     from unicum.twitch.garage import parse_size
+    from unicum.twitch.settings import MAX_PANEL, MIN_PANEL, SECTION as twitch_section
+    sections = (twitch_section,)
 
     check('a panel dragged by its corner is read in rem, and anything else puts its size back',
           parse_size('400.6,301') == [401, 301] and parse_size('') is None
@@ -648,12 +666,12 @@ def check_panel_size():
     check('a size is held between what a chat needs and what a screen holds',
           parse_size('10,10') == list(MIN_PANEL) and parse_size('9000,9000') == list(MAX_PANEL))
     check('the panel size survives the settings file, and a bad one is dropped',
-          validate({'twitch': {'garageSize': [400, 300]}})['twitch']['garageSize'] == [400, 300]
-          and validate({'twitch': {'garageSize': 'large'}})['twitch']['garageSize'] is None)
+          validate({'twitch': {'garageSize': [400, 300]}}, sections)['twitch']['garageSize'] == [400, 300]
+          and validate({'twitch': {'garageSize': 'large'}}, sections)['twitch']['garageSize'] is None)
 
 
 def check_channel_label():
-    from unicum.core.settings_window.page import channel_label
+    from unicum.twitch.settings import channel_label
 
     check('the Twitch section names the channel followed, and says when writing needs Connect',
           channel_label(u'license__', True) == u'Channel: license__'

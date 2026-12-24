@@ -22,7 +22,7 @@ import time
 from unicum.core import views
 from unicum.core.settings import Settings, validate
 from unicum.core.settings.validating import _merge
-from unicum.core.settings_window import codec, labels, native, window
+from unicum.core.settings_window import codec, native, window
 
 _logger = logging.getLogger('unicum.core.settings_tab')
 
@@ -39,7 +39,6 @@ class SettingsTab(object):
         self._session = session
         self._settings = settings
         self._link = link
-        self._chat = None
         self._published = {}  # view name -> page it was last handed
         self._drawing = None  # (badges, flag textures, settings), once built
         # Window values changed but not yet applied, so the preview can show
@@ -94,10 +93,6 @@ class SettingsTab(object):
         """
         self._drawing = (badges, textures, self._settings)
 
-    def follow_twitch(self, chat):
-        """Show the channel `chat` follows on the Twitch sub-tab."""
-        self._chat = chat
-
     def _section_data(self):
         """Each registered section's per-render data, keyed by mod.
 
@@ -145,10 +140,9 @@ class SettingsTab(object):
         self._page_section_data = self._section_data()
         link = self._link
         linked = bool(link is not None and link.secret)
-        channel = self._chat.channel if self._chat is not None else u''
         card_shown = not (link is not None and link.card_hidden)
         return native.native_page(
-            self._settings.values(), channel, linked and link.twitch == 'ready', card_shown,
+            self._settings.values(), card_shown,
             supporter=bool(link is not None and link.supporter),
             loadouts_hidden=bool(link is not None and link.loadouts_hidden),
             battles_hidden=link.battles_hidden if linked else None,
@@ -229,11 +223,10 @@ class SettingsTab(object):
                                self._page_section_data
                                if self._page_section_data is not None
                                else self._section_data())
-        # Each button once, however many times the message names it.
+        # Each button once, however many times the message names it. Connect
+        # and the rest are routed by handle_button, section buttons included.
         for var in dict.fromkeys(buttons):
             window.handle_button(var, self._settings, 'settings-tab')
-        if labels.CONNECT_VAR in buttons and self._link is not None:
-            self._link.connect(labels.linked_notice)
 
 
 #: The tab in this load, for `repaint`. A list for the reason every other

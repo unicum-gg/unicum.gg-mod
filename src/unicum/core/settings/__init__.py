@@ -34,15 +34,13 @@ redraws what it has on screen, so nothing needs a restart.
 
 from __future__ import absolute_import
 
-from unicum.core.settings.defaults import (AVERAGED, BATTLE_CHAT_CHOICES,
+from unicum.core.settings.defaults import (AVERAGED,
                                       CAREER_ONLY, DEFAULTS, EXTRAS,
                                       FIGURE_CHOICES, FIGURED,
-                                      MAX_FLAGS, MAX_PANEL, METRICS,
-                                      MIN_PANEL, PANEL_CHOICES,
+                                      MAX_FLAGS, METRICS,
                                       ROOM_SORT_CHOICES,
                                       MODES, STORE,
-                                      SURFACES, TEXT_SIZE_CHOICES,
+                                      SURFACES,
                                       UPLOAD_KINDS, WINDOWS)
 from unicum.core.settings.store import Settings
-from unicum.core.settings.validating import (panel_size, twitch_channel,
-                                        validate)
+from unicum.core.settings.validating import validate
