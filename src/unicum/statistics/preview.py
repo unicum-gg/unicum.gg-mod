@@ -21,9 +21,9 @@ from __future__ import absolute_import
 
 import logging
 
-from unicum.core import badges as badge_lib
+from unicum.statistics import badges as badge_lib
 
-_logger = logging.getLogger('unicum.core.settings_window.preview')
+_logger = logging.getLogger('unicum.statistics.preview')
 
 # What the sample player has done. Both windows carry every metric, so the
 # line redraws whichever rating and period are chosen rather than falling

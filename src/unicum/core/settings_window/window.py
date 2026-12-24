@@ -9,18 +9,18 @@ from __future__ import absolute_import
 import json
 import logging
 
-from unicum.core.settings_window.codec import apply_window, read_native, render_data, to_window
-from unicum.core.settings_window.labels import (_GARAGE_SURFACES,
-                                           DISCORD_URL, DISCORD_VAR, LINKAGE,
-                                           LINKS, RESET_VAR, SOURCE_URL,
+from unicum.core.settings_window.codec import apply_window, render_data, to_window
+from unicum.core.settings_window.labels import (DISCORD_URL, DISCORD_VAR, LINKAGE,
+                                           RESET_VAR, SOURCE_URL,
                                            SOURCE_VAR, SUPPORT_VAR)
-from unicum.core.settings_window.native import native_page
-from unicum.core.settings_window.page import (preview_lines, surface_preview_lines,
-                                         template)
+from unicum.core.settings_window.page import template
 
 _logger = logging.getLogger('unicum.core.settings_window.window')
 
-#: One entry per mod, as (mod key, linkage, the name its line shows).
+#: One entry per mod drawn the legacy way, as (mod key, linkage, the name its
+#: line shows). The core is the last one: Statistics was here until it became a
+#: section like the others, registered with the store and listed by `_entries`
+#: through `settings.sections()`, so the window holds no static entry for it.
 #:
 #: The linkage is the mod id its archive carries (tools/mods.py), so the
 #: window's own store keys a mod's page to the archive that brought it.
@@ -28,7 +28,6 @@ _logger = logging.getLogger('unicum.core.settings_window.window')
 #: together instead of scattering through the other authors' mods.
 PRODUCT_ENTRIES = (
     ('core', LINKAGE, u'unicum.gg [Main]'),
-    ('statistics', LINKAGE + '.statistics', u'unicum.gg [Statistics]'),
 )
 
 def _is_ours(linkage):
@@ -97,15 +96,16 @@ class SettingsWindow(object):
         self._settings = settings
         self._link = link
         # (card shown, supports the site, loadouts hidden, battles hidden, the
-        # three send answers of the account signed in, the drawn battle rows,
-        # the drawn garage rows, and each section's live render data) as the
-        # page shows them. It has to match what `_register` unpacks and what
-        # `_check_state` builds: `install` registers off this one, before the
-        # link has answered anything. A field added to the readers and not to
-        # the seed took the whole mod down at every start. The Twitch channel
-        # and link state used to lead this tuple; they are the Twitch section's
-        # now and ride in the last field with the other sections' render data.
-        self._state = (True, False, False, None, None, (), (), None, {})
+        # three send answers of the account signed in, the mods installed, and
+        # each section's live render data) as the page shows them. It has to
+        # match what `_register` unpacks and what `_check_state` builds:
+        # `install` registers off this one, before the link has answered
+        # anything. A field added to the readers and not to the seed took the
+        # whole mod down at every start. The Twitch channel, the link state and
+        # the ratings preview used to have fields of their own here; they are
+        # the sections' now and ride in the last field with the rest of the
+        # sections' render data, so a change to any of it re-registers.
+        self._state = (True, False, False, None, None, None, {})
         #: The linkages last registered, so the log says it once per change.
         self._shown = []
         #: How many templates are registered, so exactly that many event
@@ -115,8 +115,6 @@ class SettingsWindow(object):
         self._registered = 0
         self._alive = True
         self._api = None
-        # (badges, flag textures, settings) once the mod has built them.
-        self._drawing = None
 
     def install(self):
         try:
@@ -127,39 +125,23 @@ class SettingsWindow(object):
         self._api = g_modsSettingsApi
         self._register()
         # The window's own refresh: a mod registers its section after the core
-        # is up, and the Twitch channel and link state change on their own, so
-        # the window polls and re-registers when anything it draws has moved.
+        # is up, and the Twitch channel, the link state and the ratings preview
+        # change on their own, so the window polls and re-registers when
+        # anything it draws has moved. The preview rides in each section's
+        # render data (`_section_data`), so a metric change re-registers here.
         self._session.repeat(2.0, self._check_state)
         self._session.on_close(self._remove)
         self._settings.on_change(self._on_settings)
 
-    def follow_badges(self, badges, textures):
-        """Hand over what the preview draws with, once the mod has built it.
-
-        Separate from the constructor because the window is installed before
-        the badges exist: it is one of the first things up, so that a client
-        that fails later still has somewhere to turn the mod off.
-
-        Guarded against a missing API: without modsSettingsApi there is no
-        page to put a preview on, and `_check_state` would reach for an API
-        that was never found.
-        """
-        self._drawing = (badges, textures, self._settings)
-        if self._api is not None:
-            self._check_state()
-
     def _check_state(self):
         state = (self._card_shown(), self._supporter(), self._hidden(),
                  self._battles_hidden(), self._uploads(),
-                 tuple(preview_lines(self._drawing)),
-                 tuple(tuple(surface_preview_lines(self._drawing, surface))
-                       for surface in _GARAGE_SURFACES),
                  # The mods the player has. They install AFTER the core, so
                  # the first registration is the core's alone and this is what
                  # brings the others in, one poll later.
                  self._installed_key(),
-                 # Each section's live render data (the Twitch channel and
-                 # whether its chat can be written to among it), so a change to
+                 # Each section's live render data (the Twitch channel, and the
+                 # ratings preview that redraws with the metric), so a change to
                  # any of it re-registers the page.
                  self._section_data())
         if state == self._state:
@@ -243,7 +225,7 @@ class SettingsWindow(object):
 
     def _register(self):
         (card_shown, supporter, hidden,
-         battles_hidden, uploads, _drawn, _garage_drawn, _products, _data) = self._state
+         battles_hidden, uploads, _products, _data) = self._state
         values = self._settings.values()
         data = self._section_data()
         pushed = to_window(values, card_shown, hidden, battles_hidden, uploads=uploads,
@@ -251,7 +233,7 @@ class SettingsWindow(object):
         shown = []
         for linkage, title, key in self._entries():
             page = template(values, card_shown, supporter, hidden,
-                            battles_hidden, drawing=self._drawing, installed={key}, title=title,
+                            battles_hidden, installed={key}, title=title,
                             uploads=uploads, sections=self._settings.sections(), section_data=data)
             if not (page['column1'] or page['column2']):
                 continue

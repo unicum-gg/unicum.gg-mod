@@ -10,27 +10,18 @@ The AS3 side reads this without a JSON parser, a line an item, its fields
 apart by tabs. `page.py` holds everything both renderers share: the encoding
 of the values, the keys, the previews and the labels.
 """
+from unicum.core.settings import UPLOAD_KINDS
 from unicum.core.settings_window.labels import (CARD_LABEL, CARD_VAR,
-                                                FIGURES_LABEL,
                                                 HIDE_BATTLES_LABEL, HIDE_BATTLES_VAR, HIDE_LABEL,
                                                 HIDE_VAR, LINKS, MEASURE_LABEL,
                                                 RESET_BUTTON, RESET_LABEL,
-                                                RESET_VAR, RESULTS_FIGURES_LABEL, SEND_LABELS,
-                                                SEND_VARS)
-from unicum.core.settings_window.page import (EXTRAS, FIGURE_LABELS, MAX_FLAGS, METRICS,
-                                              MODES,
-                                              SHOW_CHOICES, TEAM_CHOICES, UPLOAD_KINDS,
-                                              WHEN_CHOICES, WINDOWS,
-                                              _ALT_SCREENS, _EXTRA_LABELS, _GARAGE_SURFACES,
-                                              _MODE_LABELS, _SURFACE_LABELS, _WINDOW_LABELS,
-                                              _alt_key, _figures_key, _menu_key, _mode_key,
-                                              _show_key, preview_lines,
-                                              surface_preview_lines, to_window)
+                                                RESET_VAR, SEND_LABELS, SEND_VARS)
+from unicum.core.settings_window.codec import _menu_key, to_window
 
 
 def native_page(values, card_shown=True,
                 supporter=False, loadouts_hidden=False, battles_hidden=None,
-                drawing=None, installed=None,
+                installed=None,
                 uploads=None, sections=(), section_data=None):
     """The same settings for the unicum.gg tab of the game's settings window (settings_tab.py).
 
@@ -63,15 +54,17 @@ def native_page(values, card_shown=True,
         lines.append(u'dropdown\t%s\t%s\t%d\t%d\t%s' % (var, label, window[var] - offset, offset,
                                                          u'|'.join(options)))
 
-    def show(surface):
-        dropdown(_SURFACE_LABELS[surface], _show_key(surface), [c[0] for c in SHOW_CHOICES])
-
     def checkbox(label, var):
         lines.append(u'checkbox\t%s\t%s\t%d' % (var, label, 1 if window[var] else 0))
 
-    def preview_rows(rows):
-        for row in rows:
-            lines.append(u'preview\t' + row)
+    def preview(row):
+        lines.append(u'preview\t' + row)
+
+    def stepper(label, var, low, high):
+        # A number with a floor and a ceiling, as a dropdown of the values it
+        # may take: the AS3 side has no stepper, and the dropdown sends its
+        # index plus the offset back, so `low` is the offset.
+        dropdown(label, var, [str(n) for n in range(low, high + 1)], offset=low)
 
     # One sub-tab per mod the player has, where there were three that mixed
     # a place in the game with a mod: Garage, Battle, Twitch. A player who
@@ -113,34 +106,9 @@ def native_page(values, card_shown=True,
         lines.append(u'button	%s	%s	%s' % (var, text, word))
     lines.append(u'button	%s	%s	%s' % (RESET_VAR, RESET_LABEL, RESET_BUTTON))
 
-    if has('statistics'):
-        tab(u'Statistics')
-        group(0, u'What is shown')
-        dropdown(u'Rating', 'metric', [metric.upper() for metric in METRICS])
-        dropdown(u'Period', 'window', [_WINDOW_LABELS[w] for w in WINDOWS])
-        dropdown(u'Win rate', 'winrate', [_EXTRA_LABELS[e] for e in EXTRAS])
-        checkbox(u'Win rate to a tenth', 'winrateDecimal')
-        dropdown(u'Battles', 'battles', [_EXTRA_LABELS[e] for e in EXTRAS])
-        dropdown(u'Flags per player or clan', 'maxFlags',
-                 [str(n) for n in range(1, MAX_FLAGS + 1)], offset=1)
-        group(0, u'In battle')
-        show('battle')
-        dropdown(FIGURES_LABEL, _figures_key('battle'), list(FIGURE_LABELS))
-        preview_rows(preview_lines(drawing))
-        for key, label in _ALT_SCREENS:
-            dropdown(label, _alt_key(key), WHEN_CHOICES)
-        group(1, u'In the garage')
-        for surface in _GARAGE_SURFACES:
-            show(surface)
-            preview_rows(surface_preview_lines(drawing, surface))
-        dropdown(u'Skirmish room: when', _alt_key('skirmishRoom'), WHEN_CHOICES)
-        dropdown(u'Stronghold: when', _alt_key('stronghold'), WHEN_CHOICES)
-        dropdown(u'Battle results: when', _alt_key('results'), WHEN_CHOICES)
-        dropdown(RESULTS_FIGURES_LABEL, _figures_key('battleResults'), list(FIGURE_LABELS))
-        group(1, u'Whose stats, per mode')
-        for mode in MODES:
-            dropdown(_MODE_LABELS[mode], _mode_key(mode), [c[0] for c in TEAM_CHOICES])
-
+    # The Statistics sub-tab that stood here is the Statistics section's now,
+    # drawn through the section loop below like every other mod's, right after
+    # Main because the section registers first (`products.ORDERED`).
     def text(label):
         lines.append(u'text\t' + label)
 
@@ -148,7 +116,7 @@ def native_page(values, card_shown=True,
         lines.append(u'button\t%s\t%s\t%s' % (var, label, word))
 
     ctx = {'tab': tab, 'group': group, 'checkbox': checkbox, 'dropdown': dropdown,
-           'text': text, 'button': button}
+           'text': text, 'button': button, 'preview': preview, 'stepper': stepper}
     for section in sections:
         if has(section.KEY):
             section.native(ctx, (section_data or {}).get(section.KEY))

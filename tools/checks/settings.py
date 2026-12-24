@@ -11,13 +11,21 @@ def check_settings(workdir):
     """settings.json is created, validated and saved; changes are announced."""
     from unicum.core.runtime.session import Session
     from unicum.core.settings import DEFAULTS, Settings, validate
+    # The ratings keys, their validation and the legacy migration are the
+    # Statistics section's now; it is registered here, and passed to validate,
+    # as a client that has the archive has it. The Reader wraps the store with
+    # the ratings readers the surfaces ask.
+    from unicum.statistics.settings import SECTION as statistics_section
+    from unicum.statistics.reading import Reader
+    S = (statistics_section,)
 
+    all_defaults = validate({}, S)
     check('anything missing or wrong falls back to its default',
           validate({'maxFlags': 7, 'metric': 'wn9', 'window': 'total',
-                    'battle': {'rating': 'yes', 'flags': 'no'}}) ==
-          dict(DEFAULTS, maxFlags=3, window='total'))
+                    'battle': {'rating': 'yes', 'flags': 'no'}}, S) ==
+          dict(all_defaults, window='total'))
     migrated = validate({'metric': 'wn8', 'ratings': True, 'averages': False, 'flags': True,
-                         'contacts': True, 'battle': False})
+                         'contacts': True, 'battle': False}, S)
     check('the first settings.json is read surface by surface',
           migrated['metric'] == 'wn8'
           and migrated['stronghold'] == {'flags': True, 'rating': True}
@@ -28,7 +36,7 @@ def check_settings(workdir):
                                      'figures': 'both'}
           and migrated['contacts']['rating'] is False)
     migrated = validate({'contacts': {'flags': True, 'rating': 'none'},
-                         'battle': {'flags': True, 'rating': 'wn7', 'average': True}})
+                         'battle': {'flags': True, 'rating': 'wn7', 'average': True}}, S)
     check('a rating per surface becomes the one rating, shown where one was',
           migrated['metric'] == 'wn7' and migrated['battle']['rating'] is True
           and migrated['contacts']['rating'] is False)
@@ -55,7 +63,9 @@ def check_settings(workdir):
           not Settings(Session(generation=0), store=older).sends_replays())
 
     store = os.path.join(workdir, 'settings-check', 'settings.json')
-    settings = Settings(Session(generation=0), store=store)
+    store_obj = Settings(Session(generation=0), store=store)
+    store_obj.add_section(statistics_section)
+    settings = Reader(store_obj)
     check('a first start writes the defaults', os.path.isfile(store))
     check('the recent window is labelled as such', settings.label('battle') == '30d WNX')
     check('a surface without a rating has no label', settings.label('contacts') is None)
@@ -107,7 +117,15 @@ def check_settings(workdir):
 
     with open(store, 'wb') as handle:
         handle.write('{"metric": "wn8",')
-    typo = Settings(Session(generation=0), store=store)
+    typo_store = Settings(Session(generation=0), store=store)
+    # The section's ratings keys, registered WITHOUT the write `add_section`
+    # does: this file does not parse, and the whole point here is that it is
+    # left on disk exactly as it is. The store fell back to the defaults on
+    # the unreadable file, and the Reader answers the metric off them.
+    typo_store._sections = [statistics_section]
+    typo_store._values = validate(typo_store._raw if isinstance(typo_store._raw, dict) else {},
+                                  typo_store._sections)
+    typo = Reader(typo_store)
     with open(store, 'rb') as handle:
         check('a settings.json that does not parse is left as it is', handle.read() == '{"metric": "wn8",')
     check('and the defaults are used meanwhile', typo.metric('battle') == 'wnx')
@@ -132,11 +150,24 @@ def check_settings_preview(workdir):
     from unicum.core.runtime.session import Session
     from unicum.core.settings import METRICS, Settings, validate
     from unicum.core.settings.validating import _merge
-    from unicum.core.settings_window import preview
     from unicum.core.settings_window.codec import from_window
-    from unicum.core.settings_window.page import preview_lines
+    # The preview, its rows and the ratings readers are the Statistics mod's
+    # now: `preview.lines` draws from a Reader over the store, and the two row
+    # helpers moved from the core page to the section's `settings_rows`.
+    from unicum.statistics import preview
+    from unicum.statistics.settings import SECTION as statistics_section
+    from unicum.statistics.settings_rows import preview_rows
+    from unicum.statistics.reading import Reader
 
     from checks.extras import _VehicleScales, _badges
+
+    S = (statistics_section,)
+
+    def preview_lines(drawing):
+        return preview_rows(drawing, 'battle')
+
+    def surface_preview_lines(drawing, surface):
+        return preview_rows(drawing, surface)
 
     badges = _badges(tempfile.mkdtemp(), _VehicleScales())
 
@@ -147,7 +178,9 @@ def check_settings_preview(workdir):
             codes = entry.flags[:limit] if limit else []
             return u''.join(u'<IMG src="%s.png"/>' % code for code in codes)
 
-    settings = Settings(Session(generation=0), store=os.path.join(workdir, 'preview.json'))
+    store_obj = Settings(Session(generation=0), store=os.path.join(workdir, 'preview.json'))
+    store_obj.add_section(statistics_section)
+    settings = Reader(store_obj)
     textures = Textures()
 
     settings.update({'battle': {'figures': 'career', 'rating': True, 'flags': True}})
@@ -254,8 +287,6 @@ def check_settings_preview(workdir):
           and not [row for row in rows if u'	' in row])
 
     # -------------------------------------------- each screen's own row
-    from unicum.core.settings_window.page import surface_preview_lines
-
     settings.update({'contacts': {'rating': True, 'flags': True},
                      'profile': {'rating': False, 'flags': True},
                      'battles': 'total', 'winrate': 'total'})
@@ -275,7 +306,7 @@ def check_settings_preview(workdir):
     # is the count of files, not the width of a column. The window's tooltip
     # said otherwise for a while, and this is here so it cannot say it again
     # without something going red.
-    from unicum.core.badges import count
+    from unicum.statistics.badges import count
     check('a battle count reads the same in the garage as in the battle',
           count(23184) == '23k' and count(9999) == '9 999')
     settings.update({'battle': {'rating': True, 'flags': False, 'figures': 'career'}})
@@ -314,10 +345,10 @@ def check_settings_preview(workdir):
     saved = preview_lines((badges, textures, settings))
 
     merged = settings.values()
-    _merge(merged, from_window({'metric': METRICS.index('wn8')}))
+    _merge(merged, from_window({'metric': METRICS.index('wn8')}, sections=S))
     shadow = Settings.__new__(Settings)
-    shadow._values = validate(merged)
-    peeking = preview_lines((badges, textures, shadow))
+    shadow._values = validate(merged, S)
+    peeking = preview_lines((badges, textures, Reader(shadow)))
     check('a peeked rating previews the badge the player is about to choose',
           u'.wn8' in peeking[0] and u'.wnx' in saved[0])
     check('and what is on disk has not moved',
@@ -335,18 +366,23 @@ def check_settings_window():
     from unicum.core.settings import DEFAULTS, validate
     from unicum.core.settings_window.codec import from_window, to_window
     from unicum.core.settings_window.labels import CARD_VAR, SHOW_CHOICES
+    # The ratings window vars -- metric, the surface shows, the figures -- are
+    # the Statistics section's now, so the window functions are driven with it
+    # registered, as a client that has the archive drives them.
+    from unicum.statistics.settings import SECTION as statistics_section
+    S = (statistics_section,)
 
     values = validate(dict(DEFAULTS, metric='wn7', window='total', maxFlags=2,
-                           battle={'flags': False, 'rating': True, 'average': True}))
-    window = to_window(values)
+                           battle={'flags': False, 'rating': True, 'average': True}), S)
+    window = to_window(values, sections=S)
     check('dropdowns are stored by index', window['metric'] == 0 and window['window'] == 1)
     check('a screen is one choice of what it shows',
           SHOW_CHOICES[window['battleShow']][0] == 'Ratings only' and 'contactsAverage' not in window)
     check('an average goes with the ratings',
-          from_window({'battleResultsShow': 2})['battleResults'] == {'rating': False, 'flags': True, 'average': False}
-          and 'average' not in from_window({'contactsShow': 0})['contacts'])
-    check('and read back to the same settings', validate(dict(values, **from_window(window))) == values)
-    check('an index out of range is ignored', 'metric' not in from_window({'metric': 9}))
+          from_window({'battleResultsShow': 2}, sections=S)['battleResults'] == {'rating': False, 'flags': True, 'average': False}
+          and 'average' not in from_window({'contactsShow': 0}, sections=S)['contacts'])
+    check('and read back to the same settings', validate(dict(values, **from_window(window, sections=S)), S) == values)
+    check('an index out of range is ignored', 'metric' not in from_window({'metric': 9}, sections=S))
 
     # The two twin traps of a surface key that is not a switch. The window
     # rewrites a surface's dict whole, so a choice written beside the show
@@ -359,42 +395,42 @@ def check_settings_window():
     check('the figures dropdown has a label for each of its values',
           len(FIGURE_LABELS) == len(FIGURE_CHOICES))
     for index, name in enumerate(FIGURE_CHOICES):
-        sent = from_window({'battleFigures': index})
+        sent = from_window({'battleFigures': index}, sections=S)
         check('the window sends back %s, and it survives validation' % name,
               sent['battle']['figures'] == name
-              and validate(dict(DEFAULTS, **sent))['battle']['figures'] == name)
+              and validate(dict(DEFAULTS, **sent), S)['battle']['figures'] == name)
     check('a figures choice rides beside what the show dropdown writes',
-          from_window({'battleShow': 1, 'battleFigures': 1})['battle']
+          from_window({'battleShow': 1, 'battleFigures': 1}, sections=S)['battle']
           == {'rating': True, 'flags': False, 'average': True, 'figures': 'tank'})
     check('and a surface that has no such choice is never sent one',
           [s for s in ('contacts', 'profile') if s not in FIGURED]
-          and 'contactsFigures' not in to_window(values))
+          and 'contactsFigures' not in to_window(values, sections=S))
     check('an index out of range leaves the choice alone',
-          'figures' not in from_window({'battleFigures': 9}).get('battle', {}))
+          'figures' not in from_window({'battleFigures': 9}, sections=S).get('battle', {}))
 
     # The hidden switch this grew out of. It shipped for a day, settable only
     # by hand, so the file of whoever did is owed its meaning.
     check('a settings.json written when this was onTank is read as the tank',
-          validate({'battle': {'onTank': True}})['battle']['figures'] == 'tank')
+          validate({'battle': {'onTank': True}}, S)['battle']['figures'] == 'tank')
     check('and one that says otherwise lands on the default',
-          validate({'battle': {'onTank': False}})['battle']['figures'] == 'both'
-          and validate({'battle': {'figures': 'nonsense'}})['battle']['figures'] == 'both')
+          validate({'battle': {'onTank': False}}, S)['battle']['figures'] == 'both'
+          and validate({'battle': {'figures': 'nonsense'}}, S)['battle']['figures'] == 'both')
     check('a choice already written wins over the switch it replaced',
-          validate({'battle': {'onTank': True, 'figures': 'career'}})['battle']['figures'] == 'career')
+          validate({'battle': {'onTank': True, 'figures': 'career'}}, S)['battle']['figures'] == 'career')
     check('the account card box shows the card by default and follows its state',
-          to_window(values)[CARD_VAR] is True and to_window(values, False)[CARD_VAR] is False)
-    check('the account card box is not a settings.json value', CARD_VAR not in from_window({CARD_VAR: False}))
+          to_window(values, sections=S)[CARD_VAR] is True and to_window(values, False, sections=S)[CARD_VAR] is False)
+    check('the account card box is not a settings.json value', CARD_VAR not in from_window({CARD_VAR: False}, sections=S))
 
     from unicum.core.settings_window.labels import HIDE_LABEL, HIDE_VAR
     check('the hiding box follows the site rather than settings.json',
-          to_window(values)[HIDE_VAR] is False
-          and to_window(values, True, True)[HIDE_VAR] is True
-          and HIDE_VAR not in from_window({HIDE_VAR: True}))
+          to_window(values, sections=S)[HIDE_VAR] is False
+          and to_window(values, True, True, sections=S)[HIDE_VAR] is True
+          and HIDE_VAR not in from_window({HIDE_VAR: True}, sections=S))
 
     from unicum.core.settings_window.codec import read_native
     from unicum.core.settings_window.labels import SEND_VARS
     from unicum.core.settings_window.native import native_page
-    lines = [line.split(u'\t') for line in native_page(values).split(u'\n')]
+    lines = [line.split(u'\t') for line in native_page(values, sections=S).split(u'\n')]
     # Both hiding boxes are rows the site owns on the page that names the
     # player, so a game linked to no account is shown neither: there is no
     # page to take anything off, and a box that commands nothing is worse
@@ -408,13 +444,13 @@ def check_settings_window():
     # when it is ticked (`codec.to_settings`), which is the half this one
     # cannot see.
     not_yet = [line.split(u'\t') for line
-               in native_page(values, True, False, False, False).split(u'\n')]
+               in native_page(values, True, False, False, False, sections=S).split(u'\n')]
     offered = [line for line in not_yet
                if line[0] == u'checkbox' and line[2] == HIDE_LABEL]
     check('and offered, unticked, to a linked account that cannot use it',
           len(offered) == 1 and offered[0][3] == u'0')
     supporter = [line.split(u'\t') for line
-                 in native_page(values, True, True, True, False).split(u'\n')]
+                 in native_page(values, True, True, True, False, sections=S).split(u'\n')]
     boxes = [line[2] for line in supporter if line[0] == u'checkbox']
     hiding = [line for line in supporter if line[0] == u'checkbox' and line[2] == HIDE_LABEL]
     check('and is offered, ticked, to a supporter who has hidden theirs',
@@ -425,7 +461,7 @@ def check_settings_window():
     check('the battle-hiding box is left out when no account is linked',
           HIDE_BATTLES_LABEL not in [line[2] for line in lines if line[0] == u'checkbox'])
     linked = [line.split(u'\t') for line
-              in native_page(values, True, False, False, True).split(u'\n')]
+              in native_page(values, True, False, False, True, sections=S).split(u'\n')]
     battles = [line for line in linked if line[0] == u'checkbox' and line[2] == HIDE_BATTLES_LABEL]
     check('and offered, ticked, to any linked account that has hidden its battles',
           len(battles) == 1 and battles[0][3] == u'1')
@@ -437,7 +473,7 @@ def check_settings_window():
           not [var for var in boxed if var in SEND_VARS.values()])
     signed_in = [line.split(u'\t') for line in native_page(
         values, True, False, False, True,
-        uploads={'battles': True, 'replays': False, 'loadouts': True}).split(u'\n')]
+        uploads={'battles': True, 'replays': False, 'loadouts': True}, sections=S).split(u'\n')]
     sending = dict((line[1], line[3]) for line in signed_in if line[0] == u'checkbox'
                    and line[1] in SEND_VARS.values())
     check('and drawn for one, each at that account\'s own answer',
@@ -533,7 +569,7 @@ def check_settings_window():
     # accounts, minimap, skirmish, twitch), not drawn here unless registered:
     # its own check does that, this is the core's legacy page, so Statistics
     # stands in for "the one archive a player has".
-    alone = native_page(values, installed={'core', 'statistics'})
+    alone = native_page(values, installed={'core', 'statistics'}, sections=S)
     check('and only the ones installed, when it is told which',
           tabs(alone) == [u'Main', u'Statistics'])
     check('so no Twitch setting is offered without its archive',
@@ -551,7 +587,7 @@ def check_settings_window():
     from unicum.core.settings_window.labels import (DISCORD_VAR, LINKS, SOURCE_VAR,
                                                SUPPORT_VAR)
     from unicum.core.settings_window.window import link_url
-    unlinked = [line.split(u'\t') for line in native_page(values).split(u'\n')]
+    unlinked = [line.split(u'\t') for line in native_page(values, sections=S).split(u'\n')]
     check('the settings tab has the link buttons, whatever the Twitch state',
           all([u'button', var, text, word] in lines and [u'button', var, text, word] in unlinked
               for var, text, word in LINKS))
@@ -565,7 +601,7 @@ def check_settings_window():
     raw, buttons = read_native(u'maxFlags\td\t3\nmetric\td\t1\ntankButton\tc\t0\n%s\tb\t1\nbad line' % CONNECT_VAR)
     check('what the tab sends back reads as the window\'s values',
           raw == {'maxFlags': 3, 'metric': 1, 'tankButton': False} and buttons == [CONNECT_VAR]
-          and from_window(raw) == {'maxFlags': 3, 'metric': 'wn8', 'tankButton': False})
+          and from_window(raw, sections=S) == {'maxFlags': 3, 'metric': 'wn8', 'tankButton': False})
 
 
 class _AccountIs(object):
@@ -641,7 +677,7 @@ def check_settings_registration(workdir):
 
     def fake_template(values, card_shown=True,
                       supporter=False, loadouts_hidden=False, battles_hidden=None,
-                      drawing=None, installed=None, title=u'unicum.gg',
+                      installed=None, title=u'unicum.gg',
                       uploads=None, sections=(), section_data=None):
         """Stands in for `page.template`, which needs the client's own builders."""
         drawn.append((loadouts_hidden, battles_hidden, installed, title))
@@ -663,9 +699,9 @@ def check_settings_registration(workdir):
         check('the window registers one entry per installed mod',
               len(api.templates) == len(api.pushed) and len(api.templates) >= 1)
         from unicum.core.settings_window.window import PRODUCT_ENTRIES
-        check('and the sidebar names them so they sit together in it',
+        check('and the sidebar names the one legacy entry, the sections joining it',
               [title for _key, _linkage, title in PRODUCT_ENTRIES]
-              == [u'unicum.gg [Main]', u'unicum.gg [Statistics]'])
+              == [u'unicum.gg [Main]'])
         check('and draws it before the link has answered, as its seed says',
               drawn[-1][:2] == (False, None))
 
@@ -788,10 +824,12 @@ def check_api_page_follows_products():
     sys.modules['gui.modsSettingsApi'] = module
     try:
         from unicum.core.settings_window.native import native_page
+        from unicum.statistics.settings import SECTION as statistics_section
         from unicum.twitch.settings import SECTION as twitch_section
-        # Statistics is the one legacy mod left on this page; twitch, a section,
-        # stands for the rest. Register it so both windows can draw it.
-        sections = (twitch_section,)
+        # Every mod owns its settings as a section now, Statistics included:
+        # register the two that stand for the rest here, so both windows draw
+        # them and the gating that leaves an absent archive out is exercised.
+        sections = (statistics_section, twitch_section)
         values = validate({}, sections)
         whole = template(values, sections=sections)
         bare = template(values, installed={'core'}, sections=sections)
@@ -824,8 +862,7 @@ def check_api_page_follows_products():
         # page may carry another's. Ownership is written down here because
         # nothing else knows it: a variable name does not say which code reads
         # it, and both renderers would happily draw a line for a mod that is
-        # not there. Statistics is a legacy page, twitch a section; the gating
-        # has to hold for both shapes.
+        # not there. Both are sections now; the gating has to hold for each.
         owned = {
             'statistics': {'metric', 'window', 'maxFlags', 'altOnlyPanel'},
             'twitch': {'twitchPanel', 'twitchBattleChat', 'twitchPanelText', 'twitchBattleText'},

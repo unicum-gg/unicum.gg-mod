@@ -11,6 +11,12 @@ def check_battle_modes(workdir):
     from unicum.core.settings import MODES, Settings, validate
     from unicum.core.settings_window.codec import from_window, to_window
     from unicum.core.settings_window.labels import TEAM_CHOICES
+    # `modes` is a Statistics key now (whose ratings a battle of each kind
+    # shows), so the section is registered and threaded as a client with the
+    # archive has it, and the store is read through the Reader the surfaces get.
+    from unicum.statistics.settings import SECTION as statistics_section
+    from unicum.statistics.reading import Reader
+    S = (statistics_section,)
 
     class Bonus(object):
         REGULAR = 1
@@ -37,28 +43,31 @@ def check_battle_modes(workdir):
           ['random', 'epic', 'stronghold_skirmish', 'stronghold_defense',
            None, None, None, None, None])
 
-    values = validate({})
+    values = validate({}, S)
     check('every mode shows both teams by default',
           all(values['modes'][mode] == {'allies': True, 'enemies': True} for mode in MODES))
 
     store = os.path.join(workdir, 'modes-check', 'settings.json')
-    settings = Settings(Session(generation=0), store=store)
+    store_obj = Settings(Session(generation=0), store=store)
+    store_obj.add_section(statistics_section)
+    settings = Reader(store_obj)
     settings.update({'modes': {'ranked': {'enemies': False}}})
     check('hiding the enemies of one mode keeps its allies and the other modes',
           not settings.shows_team('ranked', False) and settings.shows_team('ranked', True)
           and settings.shows_team('random', False))
     check('a mode it does not know follows "other"', settings.shows_team('seasonal', False))
 
-    window = to_window(settings.values())
+    window = to_window(settings.values(), sections=S)
     check('a mode is one choice of teams in the window',
           TEAM_CHOICES[window['modeRanked']][0] == 'Allies only'
           and TEAM_CHOICES[window['modeOnslaught']][0] == 'Both teams')
     check('every choice of teams reads back to its two switches',
-          [from_window({'modeRandom': index})['modes']['random'] for index in range(len(TEAM_CHOICES))]
+          [from_window({'modeRandom': index}, sections=S)['modes']['random'] for index in range(len(TEAM_CHOICES))]
           == [{'allies': a, 'enemies': e} for _, a, e in TEAM_CHOICES]
-          and 'modes' not in from_window({'modeRandom': 7}) and 'modes' not in from_window({'modeRandom': True}))
+          and 'modes' not in from_window({'modeRandom': 7}, sections=S)
+          and 'modes' not in from_window({'modeRandom': True}, sections=S))
     check('and read back to the same settings',
-          validate(dict(settings.values(), **from_window(window))) == settings.values())
+          validate(dict(settings.values(), **from_window(window, sections=S)), S) == settings.values())
 
 
 def check_reload_settings(workdir):
@@ -472,26 +481,33 @@ def check_alt_only():
     """The battle ratings that wait for the extended info key, per surface."""
     from unicum.core.settings import validate
     from unicum.core.settings_window.codec import from_window, to_window
+    # The `altOnly` keys the battle ratings wait behind are the Statistics
+    # section's now (the minimap owns its own `minimap` key); the core carries
+    # none of them, so the section is registered to drive this.
+    from unicum.statistics.settings import SECTION as statistics_section
+    S = (statistics_section,)
 
-    values = validate({})
+    check('the core alone carries no alt key at all',
+          'altOnly' not in validate({}))
+    values = validate({}, S)
     check('the ratings show without Alt by default',
           values['altOnly'] == {'markers': False, 'panel': False, 'tab': False, 'loading': False,
                                 'results': False, 'skirmishRoom': False, 'stronghold': False})
     # The minimap labels wait for Alt by default too, but their key is the
     # minimap mod's now (checked in check_minimap_settings), deep-merged into
-    # this dict when it registers; the core alone does not carry it.
-    check('the core alone does not carry the minimap key', 'minimap' not in values['altOnly'])
+    # this dict when it registers; Statistics alone does not carry it.
+    check('Statistics alone does not carry the minimap key', 'minimap' not in values['altOnly'])
     check('the skirmish room waits for Alt like a battle screen, the contacts never do',
           'skirmishRoom' in values['altOnly'] and 'stronghold' in values['altOnly']
           and 'contacts' not in values['altOnly'])
-    values = validate({'altOnly': {'markers': True, 'panel': 'yes', 'loading': True}})
+    values = validate({'altOnly': {'markers': True, 'panel': 'yes', 'loading': True}}, S)
     check('waiting for Alt is set per surface, a bad value keeps the default',
           values['altOnly'] == {'markers': True, 'panel': False, 'tab': False, 'loading': True,
                                 'results': False, 'skirmishRoom': False, 'stronghold': False})
-    window = to_window(values)
+    window = to_window(values, sections=S)
     check('the Alt choices go to the window and back',
           window['altOnlyMarkers'] == 1 and window['altOnlyPanel'] == 0 and window['altOnlyLoading'] == 1
-          and validate(dict(values, **from_window(window))) == values)
+          and validate(dict(values, **from_window(window, sections=S)), S) == values)
 
 
 def check_minimap_settings(workdir):
@@ -509,10 +525,14 @@ def check_minimap_settings(workdir):
     from unicum.core.settings_window.codec import from_window, to_window
     from unicum.core.settings_window.native import native_page
     from unicum.minimap.settings import NAME_CHOICES, NAMES_VAR, SECTION, WHEN_VAR
+    # The ratings' own alt keys share the `altOnly` dict with the minimap's one
+    # key, so the Statistics section is registered beside the minimap's to prove
+    # the deep-merge keeps both. The core on its own carries no alt key at all.
+    from unicum.statistics.settings import SECTION as statistics_section
 
     core = validate({})
     check('the core on its own knows neither minimap key',
-          'minimapNames' not in core and 'minimap' not in core['altOnly'])
+          'minimapNames' not in core and 'minimap' not in core.get('altOnly', {}))
     check('the section starts on the player name, behind Alt',
           SECTION.defaults() == {'minimapNames': 'player', 'altOnly': {'minimap': True}})
     check('a bad label keeps the player default, a bad wait keeps True',
@@ -523,6 +543,7 @@ def check_minimap_settings(workdir):
 
     store = os.path.join(workdir, 'minimap-settings', 'settings.json')
     settings = Settings(Session(generation=0), store=store)
+    settings.add_section(statistics_section)
     settings.add_section(SECTION)
     check('registering the section brings its keys in at their defaults',
           settings['minimapNames'] == 'player' and settings['altOnly']['minimap'] is True)

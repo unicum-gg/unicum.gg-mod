@@ -30,14 +30,10 @@ not installed.
 import logging
 
 from unicum.core import account_card, config, first_run, loadouts, measuring, mods_list, motion, replays, reporting, settings_tab, settings_window, tank_button, context_menu, battles, views
-from unicum.core.badges import Badges
 from unicum.core.game_link import GameLink
 from unicum.core.game_link import insist
-from unicum.core.api.resolve import Lookup
-from unicum.core.api.scales import RatingScales
 from unicum.core.runtime.session import Session
 from unicum.core.settings import Settings
-from unicum.core.textures import FlagCache
 
 VERSION = '0.1.0-dev'
 
@@ -60,14 +56,17 @@ _shared = None
 
 
 class _Shared(object):
-    """The one of each that every surface draws on.
+    """The one of each that every mod draws on: the settings store, the game
+    link, and the two settings surfaces.
 
-    Each feature used to build its own lookup, and every one of them loaded
-    languages.json and wrote it back: whichever saved last dropped what the
-    others had learned that session.
+    The ratings data and drawing -- the lookup, the rating scales, the flag
+    cache and the badges -- were here too, built for every player whether or
+    not they had the Statistics archive. They are that mod's own now, built in
+    `products._start_statistics` and held for the life of its session, so a
+    player without it pays for none of it and the core knows nothing of ratings.
     """
 
-    __slots__ = ('settings', 'link', 'window', 'tab', 'lookup', 'scales', 'flags', 'badges')
+    __slots__ = ('settings', 'link', 'window', 'tab')
 
 
 def start(generation=0, mod=None):
@@ -173,14 +172,9 @@ def _start_core(generation):
         shared.tab = settings_tab.install(_core, shared.settings, shared.link)
         mods_list.install(_core)
         _install_probe(_core)
-        shared.lookup = Lookup(_core, config.REGION)
-        shared.scales = RatingScales(_core)
-        shared.flags = FlagCache(_core)
-        shared.badges = Badges(shared.scales)
-        # Both settings windows draw their preview with these: the same badges
-        # and the same flag files the battle itself draws with.
-        shared.window.follow_badges(shared.badges, shared.flags)
-        shared.tab.follow_badges(shared.badges, shared.flags)
+        # The ratings lookup, scales, flag cache and badges used to be built
+        # here and shared; they are the Statistics mod's own now, built when it
+        # installs, and the settings windows' ratings preview went with them.
         # The canvas. Its two views are module constants that register
         # themselves, so this depends on no surface having run: the position
         # it held in the old single sequence, between the battle screens and

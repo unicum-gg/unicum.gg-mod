@@ -15,7 +15,8 @@ from __future__ import absolute_import
 
 import logging
 
-from unicum.core import figures, modes
+from unicum.core import modes
+from unicum.statistics import figures
 from unicum.statistics.battle.markup import absent_word
 
 _logger = logging.getLogger('unicum.statistics.battle_results.rows')

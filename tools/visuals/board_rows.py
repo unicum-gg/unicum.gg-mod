@@ -16,7 +16,7 @@ from __future__ import absolute_import
 
 import board_env  # noqa: F401  (registers the client stand-ins)
 
-from unicum.core import badges as badge_names
+from unicum.statistics import badges as badge_names
 from unicum.core.api.entry import Entry
 from unicum.statistics.battle.markup import (absent_word, ANON, UNKNOWN, WAITING, padded,
                                              row_width)
@@ -374,7 +374,7 @@ def _extra_sections(model):
                              u''.join(u'\t' + figure for figure, _ in parts), False))
         elif 'outgrows' in title:
             from unicum.core import badge_png
-            from unicum.core.badges import MAX_VALUE
+            from unicum.statistics.badges import MAX_VALUE
             for value in LONG:
                 entry = player('x', value)
                 drawn = drawer.image('wnx', value)

@@ -1,139 +1,22 @@
 # -*- coding: utf-8 -*-
-"""Every question a surface asks the settings while it draws.
+"""The one settings reader the core keeps: whether a surface waits for Alt.
 
-The other half of store.py, which holds the file, the products it switches
-on and off, and the listeners. This half answers: which rating this surface
-shows, over which window, whether it waits for Alt, whether it rests on the
-tank, what the column is called. No state of its own -- `self._values` is
-the store's -- which is why it is a mixin and not an object: a reader asks
-one Settings, as it always did.
-
-Split out on 2026-12-21, when store.py went past the line this repo holds a
-module to. The name is the one `tools/checks/extras.py` had already given
-the double it stands in for.
+store.py holds the file, the sections and the listeners; this is the reader half
+mixed into it. It was every question a surface asked while it drew -- which
+rating, over which window, what a row's figure is -- but the ratings left the
+core (which draws none now), and those readers went with them to
+`statistics/reading.py`. What stays is `alt_only`: the battle ratings AND the
+minimap both ask it, so it is the one that is not any single mod's, and it reads
+a dict the sections fill, defaulting to "does not wait" when none has.
 """
 from __future__ import absolute_import
-
-from unicum.core.settings.defaults import CAREER_ONLY, WINDOWS
 
 
 class Reading(object):
     """Mixed into `Settings`; reads `self._values` and nothing else."""
 
     def alt_only(self, surface):
-        """Whether a surface waits for Alt: 'markers' above tanks, the 'panel' of players,
-        the 'tab' screen or the 'loading' screen, team averages included, the battle
-        'results', or the 'skirmishRoom'. A surface that never waits says so."""
-        return self._values['altOnly'].get(surface, False)
-
-    def shows_team(self, mode, ally):
-        """Whether a battle of this kind shows the allies' (or enemies') ratings and flags."""
-        teams = self._values['modes'].get(mode, self._values['modes']['other'])
-        return teams['allies' if ally else 'enemies']
-
-    def shows_flags(self, surface):
-        return self._values['enabled'] and self._values[surface]['flags']
-
-    def metric(self, surface):
-        """The mod's rating when this surface shows it, or None."""
-        if self._values['enabled'] and self._values[surface]['rating']:
-            return self._values['metric']
-        return None
-
-    def extra(self, name, surface):
-        """Which window `name` ('battles' or 'winrate') is shown in here, or None.
-
-        Tied to the surface drawing ANYTHING, not to it drawing a rating.
-        They were tied to the rating at first, on the reasoning that they are
-        read beside it. That was wrong in the one place it mattered: the
-        contacts list and the profile show names and flags by default and no
-        rating, so a player who asked for battle counts in the garage got
-        them everywhere except the two garage screens they actually open.
-
-        A surface turned off entirely still shows nothing, which is what
-        "Nothing" in its dropdown means.
-        """
-        if not self.shows(surface):
-            return None
-        window = self._values.get(name)
-        return window if window in WINDOWS else None
-
-    def winrate_decimal(self):
-        """Whether a win rate is drawn to a tenth of a point."""
-        return self._values['winrateDecimal']
-
-    def shows_average(self, surface):
-        return self.metric(surface) is not None and self._values[surface].get('average', False)
-
-    def shows(self, surface):
-        """Whether the mod draws anything on this surface."""
-        return self.shows_flags(surface) or self.metric(surface) is not None
-
-    def window_of(self, metric):
-        """The window this rating is read over: the career, or what was chosen.
-
-        Wargaming's two are career figures and nothing else (CAREER_ONLY in
-        defaults.py), so the 30-day choice does not reach them. Decided here
-        rather than left to `Entry.rating`'s own fallback: that one is for a
-        30-day value not computed YET, and reads as "this will fill in",
-        while these two are never going to have one.
-        """
-        return 'total' if metric in CAREER_ONLY else self._values['window']
-
-    def figures(self, surface):
-        """What this surface's rows are about: 'career', 'tank' or 'both'.
-
-        'career' for a surface that was never given the choice, so a caller
-        can ask any of them without knowing which ones carry it.
-        """
-        return self._values[surface].get('figures', 'career')
-
-    def rests_on_tank(self, surface):
-        """Whether a row shows the tank when no key is held."""
-        return self.figures(surface) == 'tank'
-
-    def swaps_figures(self, surface):
-        """Whether the extended info key (Alt) shows the other of the two.
-
-        Only where both are wanted. Under 'career' the key has nothing to
-        swap to and must not pretend otherwise -- that choice is also the one
-        that asks the site for nothing.
-        """
-        return self.figures(surface) != 'career'
-
-    def wants_vehicle(self, surface):
-        """Whether this surface needs a per-vehicle record fetched at all.
-
-        The read behind it is the heaviest this mod asks for, so a player who
-        chose the career must never pay for it.
-        """
-        return self.figures(surface) != 'career'
-
-    def vehicle_metric(self, surface):
-        """The rating a per-vehicle figure on this surface uses, or None.
-
-        The chosen one, unless it is one of Wargaming's two: those are career
-        account figures and have no per-vehicle value at all (CAREER_ONLY in
-        defaults.py), so a reader who chose PR would get a blank where the
-        question is loudest. WNX stands in, which is the same fallback the
-        site makes on its own per-vehicle surfaces.
-        """
-        metric = self.metric(surface)
-        if metric is None:
-            return None
-        return 'wnx' if metric in CAREER_ONLY else metric
-
-    def label(self, surface):
-        """The surface's rating as named on screen: "30d WN8", or "WN8" for lifetime."""
-        metric = self.metric(surface)
-        if metric is None:
-            return None
-        prefix = '30d ' if self.window_of(metric) == 'recent' else ''
-        return prefix + metric.upper()
-
-    def rating(self, entry, surface):
-        """A player's or clan's rating as chosen for this surface, or None."""
-        metric = self.metric(surface)
-        if entry is None or metric is None:
-            return None
-        return entry.rating(metric, self.window_of(metric))
+        """Whether a surface waits for the extended info key (Alt): the battle
+        ratings per screen, the skirmish room, the minimap. A surface that
+        never waits, or a client whose mods set none, says so."""
+        return self._values.get('altOnly', {}).get(surface, False)

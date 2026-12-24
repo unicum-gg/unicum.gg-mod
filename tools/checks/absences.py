@@ -175,8 +175,8 @@ def check_a_surface_cannot_quietly_stop_saying_them(workdir):
     `Badges` draws them and the way the Gameface pages ask for them, so the
     two wrappings cannot drift into one working and one not.
     """
-    from unicum.core import figures
-    from unicum.core.badges import Badges
+    from unicum.statistics import figures
+    from unicum.statistics.badges import Badges
     from unicum.statistics.battle.markup import ANON, UNKNOWN, WAITING
 
     badges = Badges(scales=None, directory=os.path.join(workdir, 'badges'),
@@ -255,7 +255,9 @@ def check_the_tab_publishes_every_row(workdir):
     import json
 
     from unicum.core.api.entry import Entry
-    from unicum.core.badges import Badges
+    from unicum.statistics.badges import Badges
+    from unicum.statistics.reading import Reader
+    from unicum.statistics.settings import SECTION as statistics_section
     from unicum.core.settings.store import Settings
     from unicum.statistics.tab_screen import TabScreen
 
@@ -273,8 +275,13 @@ def check_the_tab_publishes_every_row(workdir):
               (['Nameless'], 0, None, False)]
 
     screen = TabScreen.__new__(TabScreen)
-    screen._settings = Settings(_NoSession(),
-                                store=os.path.join(workdir, 'tab-settings.json'))
+    # The ratings readers (shows, metric, figures) are the mod's now, over the
+    # store: register the section so the store carries the ratings keys, then
+    # wrap it in the Reader every ratings surface is handed in place of the
+    # store itself (`products._start_statistics`).
+    _store = Settings(_NoSession(), store=os.path.join(workdir, 'tab-settings.json'))
+    _store.add_section(statistics_section)
+    screen._settings = Reader(_store)
     screen._badges = Badges(scales=None, directory=os.path.join(workdir, 'tab-badges'),
                             res_path='gui/maps/icons/unicum/badges',
                             drawable=lambda path: True)
@@ -365,7 +372,9 @@ def check_a_marker_says_a_word_without_losing_the_flags(workdir):
     holds any, and nothing at all where they asked for nothing.
     """
     from unicum.core.api.entry import Entry
-    from unicum.core.badges import Badges
+    from unicum.statistics.badges import Badges
+    from unicum.statistics.reading import Reader
+    from unicum.statistics.settings import SECTION as statistics_section
     from unicum.core.settings.store import Settings
     from unicum.statistics import marker_text
     from unicum.statistics.battle.markup import ANON, UNKNOWN, WAITING
@@ -383,8 +392,10 @@ def check_a_marker_says_a_word_without_losing_the_flags(workdir):
               ('an answer still on its way', None, WAITING),
               ('a player the server will not name', marker_text.ANONYMOUS, ANON))
 
-    settings = Settings(_NoSession(),
-                        store=os.path.join(workdir, 'marker-settings.json'))
+    store = Settings(_NoSession(),
+                     store=os.path.join(workdir, 'marker-settings.json'))
+    store.add_section(statistics_section)
+    settings = Reader(store)
     badges = Badges(scales=_Scales(),
                     directory=os.path.join(workdir, 'marker-badges'),
                     res_path='gui/maps/icons/unicum/badges',

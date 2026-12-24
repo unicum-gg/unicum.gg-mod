@@ -12,7 +12,7 @@ client's resource index at startup.
 from __future__ import absolute_import
 
 from unicum.core import badge_png
-from unicum.core import badges as badge_lib
+from unicum.statistics import badges as badge_lib
 
 # What a figure with no band of its own is drawn on, when even the scale is
 # missing: the page's own foreground, so it reads as text rather than as a
@@ -205,7 +205,7 @@ def absent_text(word):
     are. The colour is the one the drawn badge is painted with, so the two
     surfaces say the same thing in the same grey.
     """
-    from unicum.core.badges import ABSENT_COLOR
+    from unicum.statistics.badges import ABSENT_COLOR
     return {'value': word, 'color': ABSENT_COLOR} if word else None
 
 

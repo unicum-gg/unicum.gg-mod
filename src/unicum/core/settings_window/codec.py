@@ -9,17 +9,8 @@ from __future__ import absolute_import
 
 import logging
 
-from unicum.core.settings import (AVERAGED, EXTRAS,
-                             METRICS, MODES,
-                             SURFACES,
-                             WINDOWS)
-from unicum.core.settings_window.labels import (_ALT_KEYS, _ALT_SCREENS,
-                                           _MENU_KEYS, _SURFACE_LABELS,
-                                           CARD_VAR, HIDE_BATTLES_VAR,
-                                           HIDE_VAR,
-                                           SEND_VARS, SHOW_CHOICES,
-                                           TEAM_CHOICES, WHEN_CHOICES)
-from unicum.core.settings import FIGURE_CHOICES, FIGURED
+from unicum.core.settings_window.labels import (_MENU_KEYS, CARD_VAR,
+                                           HIDE_BATTLES_VAR, HIDE_VAR, SEND_VARS)
 from unicum.core.settings.validating import _merge
 
 _logger = logging.getLogger('unicum.core.settings_window.codec')
@@ -222,25 +213,17 @@ def to_window(values, card_shown=True, loadouts_hidden=False, battles_hidden=Fal
     """
     window = {CARD_VAR: card_shown, HIDE_VAR: loadouts_hidden,
               HIDE_BATTLES_VAR: bool(battles_hidden),
-              'enabled': values['enabled'], 'maxFlags': values['maxFlags'], 'tankButton': values['tankButton'],
-              'measurePerformance': values['measurePerformance'],
-              'metric': METRICS.index(values['metric']), 'window': WINDOWS.index(values['window']),
-              'winrate': EXTRAS.index(values['winrate']), 'battles': EXTRAS.index(values['battles']),
-              'winrateDecimal': values['winrateDecimal']}
+              'enabled': values['enabled'], 'tankButton': values['tankButton'],
+              'measurePerformance': values['measurePerformance']}
     if uploads is not None:
         for kind, var in SEND_VARS.items():
             window[var] = bool(uploads[kind]) and _still_sent(kind, uploads)
-    for key in _ALT_KEYS:
-        window[_alt_key(key)] = 1 if values['altOnly'][key] else 0
     for key in _MENU_KEYS:
         window[_menu_key(key)] = values['contextMenu'][key]
-    for mode in MODES:
-        teams = values['modes'][mode]
-        window[_mode_key(mode)] = _choice_of(TEAM_CHOICES, teams['allies'], teams['enemies'])
-    for surface in SURFACES:
-        window[_show_key(surface)] = _choice_of(SHOW_CHOICES, values[surface]['rating'], values[surface]['flags'])
-    for surface in FIGURED:
-        window[_figures_key(surface)] = FIGURE_CHOICES.index(values[surface]['figures'])
+    # The ratings window vars -- metric, window, maxFlags, the per-surface
+    # shows, the figures, the modes, the alt keys -- are the Statistics
+    # section's; it writes them through its own `to_window` below. Here only
+    # the core's own switches and the account's send boxes.
     for section in sections:
         section.to_window(values, window, (section_data or {}).get(section.KEY))
     return window
@@ -253,49 +236,16 @@ def from_window(raw, sections=(), section_data=None):
     against the list it was shown, not today's.
     """
     changes = {}
-    for key in ('enabled', 'tankButton',
-                'measurePerformance', 'winrateDecimal'):
+    for key in ('enabled', 'tankButton', 'measurePerformance'):
         if isinstance(raw.get(key), bool):
             changes[key] = raw[key]
     context_menu = dict((key, bool(raw[_menu_key(key)])) for key in _MENU_KEYS
                         if isinstance(raw.get(_menu_key(key)), bool))
     if context_menu:
         changes['contextMenu'] = context_menu
-    alt_only = dict((key, bool(raw[_alt_key(key)])) for key in _ALT_KEYS
-                    if _index(raw.get(_alt_key(key)), WHEN_CHOICES) is not None)
-    if alt_only:
-        changes['altOnly'] = alt_only
-    if _index(raw.get('metric'), METRICS) is not None:
-        changes['metric'] = METRICS[raw['metric']]
-    if _index(raw.get('window'), WINDOWS) is not None:
-        changes['window'] = WINDOWS[raw['window']]
-    for key in ('winrate', 'battles'):
-        if _index(raw.get(key), EXTRAS) is not None:
-            changes[key] = EXTRAS[raw[key]]
-    if isinstance(raw.get('maxFlags'), (int, float)) and not isinstance(raw.get('maxFlags'), bool):
-        changes['maxFlags'] = int(raw['maxFlags'])
-    for surface in SURFACES:
-        index = _index(raw.get(_show_key(surface)), SHOW_CHOICES)
-        if index is not None:
-            _, rating, flags = SHOW_CHOICES[index]
-            changes[surface] = {'rating': rating, 'flags': flags}
-            if surface in AVERAGED:
-                changes[surface]['average'] = rating
-    for surface in FIGURED:
-        index = _index(raw.get(_figures_key(surface)), FIGURE_CHOICES)
-        if index is not None:
-            # Into whatever this surface already has in `changes`, not over
-            # it: the show dropdown above writes its own dict for the same
-            # surface, and the last one to assign would win.
-            changes.setdefault(surface, {})['figures'] = FIGURE_CHOICES[index]
-    modes = {}
-    for mode in MODES:
-        index = _index(raw.get(_mode_key(mode)), TEAM_CHOICES)
-        if index is not None:
-            _, allies, enemies = TEAM_CHOICES[index]
-            modes[mode] = {'allies': allies, 'enemies': enemies}
-    if modes:
-        changes['modes'] = modes
+    # metric, window, winrate, battles, winrateDecimal, maxFlags, the surface
+    # shows, the figures, the modes and the alt keys all read back through the
+    # Statistics section's own `from_window`. Here only the core's switches.
     for section in sections:
         # Deep-merged, not replaced: a section can own one key of a dict the
         # core also writes (minimap's `altOnly['minimap']` beside the ratings'
@@ -303,30 +253,5 @@ def from_window(raw, sections=(), section_data=None):
         _merge(changes, section.from_window(raw, (section_data or {}).get(section.KEY)))
     return changes
 
-def _show_key(surface):
-    return surface + 'Show'
-
-
-def _figures_key(surface):
-    return surface + 'Figures'
-
-def _mode_key(mode):
-    return 'mode%s' % (mode[0].upper() + mode[1:])
-
-def _alt_key(key):
-    return 'altOnly' + key.capitalize()
-
 def _menu_key(key):
     return 'contextMenu' + key.capitalize()
-
-def _choice_of(choices, first, second):
-    """The index of the (label, first, second) option in `choices` matching two switches."""
-    for index, (_, a, b) in enumerate(choices):
-        if a == first and b == second:
-            return index
-    return 0
-
-def _index(value, options):
-    if isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value < len(options):
-        return int(value)
-    return None

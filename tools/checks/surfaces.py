@@ -248,7 +248,7 @@ def check_profile_title():
 def check_badges(workdir):
     """A rating becomes the one image of its badge, or nothing it cannot draw."""
     import os
-    from unicum.core.badges import MAX_VALUE, Badges
+    from unicum.statistics.badges import MAX_VALUE, Badges
 
     class Scales(object):
         def color(self, scale, value, unit=None):
@@ -294,14 +294,20 @@ def check_room_sort(workdir):
     from unicum.core.settings import Settings
 
     from unicum.skirmish.settings import SECTION as skirmish_section
+    from unicum.statistics.settings import SECTION as statistics_section
 
     view = type('LobbyView', (object,), {'sortMode': '', 'sortLabels': ''})()
     real_view, views.lobby_view = views.lobby_view, lambda: view
     store = os.path.join(workdir, 'sort.json')
     settings = Settings(Session(generation=0), store=os.path.join(workdir, 'sort-settings.json'))
     # roomSort is the skirmish mod's own setting now, so the store only carries
-    # it once the section is registered -- which is what the mod does on install.
+    # it once that section is registered -- which is what the mod does on
+    # install. The rating a room is sorted by, and its name, are the Statistics
+    # section's keys (metric, window, the skirmishRoom surface); the room sort
+    # reads them straight off the store, so that section is registered too, as
+    # a client with both archives has both.
     settings.add_section(skirmish_section)
+    settings.add_section(statistics_section)
     try:
         # Closed below: its repeating poll must not outlive the check.
         session = Session(generation=0)
@@ -356,8 +362,9 @@ def check_room_sort(workdir):
         # not asked for.
         settings.update({'skirmishRoom': {'rating': True}, 'metric': 'wn8', 'window': 'total'})
         from unicum.skirmish import room_orders
-        room = sorting.labels(settings.label('skirmishRoom')).split('\n')
-        offered = room_orders.opening_labels(settings.label('skirmishRoom'))
+        label = room_orders.rating_label(settings, installed={'core', 'statistics'})
+        room = sorting.labels(label).split('\n')
+        offered = room_orders.opening_labels(label)
         check('the settings window offers the orders the room names',
               offered[1:] == room)
         check('with the one the room has no name for in front',
