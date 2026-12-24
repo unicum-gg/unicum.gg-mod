@@ -147,6 +147,7 @@ class Presence(object):
         self._sent = None            #: what the pipe currently carries, to skip resends
         self._last_send = 0.0        #: when it last went out, for the heartbeat
         self._named = False          #: logged the app name Discord resolved yet
+        self._pipe = None            #: the live pipe, so stop() can break a blocked read
         self._running = True
         self._thread = threading.Thread(name='unicum-discord-presence', target=self._loop)
         self._thread.daemon = True
@@ -165,8 +166,20 @@ class Presence(object):
             self._wanted = None
 
     def stop(self):
-        """Clear the activity and take the connection down. Safe to call twice."""
+        """Clear the activity and take the connection down. Safe to call twice.
+
+        It closes the pipe as well as clearing the flag. A read waiting on a
+        Discord gone quiet sits blocked in `os.read`, where the flag alone
+        never reaches it; closing the fd under the read breaks it, surfacing as
+        the IOError the loop already unwinds on. Closing from this thread while
+        the worker may also close it is safe -- `_Pipe.close` swallows the
+        second close -- so the worker reaches its cleanup rather than outliving
+        the session.
+        """
         self._running = False
+        pipe = self._pipe
+        if pipe is not None:
+            pipe.close()
 
     # -- the thread ------------------------------------------------------
 
@@ -187,7 +200,7 @@ class Presence(object):
                     # Drop it and let the next turn of the loop reconnect.
                     _logger.info('discord pipe lost, will reconnect')
                     pipe.close()
-                    pipe, self._sent = None, None
+                    pipe, self._sent, self._pipe = None, None, None
                     self._sleep(_RETRY_SECONDS)
                 self._sleep(_IDLE_TICK)
         except Exception:
@@ -215,11 +228,16 @@ class Presence(object):
                     pipe.close()
             except Exception:
                 pass
+            self._pipe = None
 
     def _connect(self):
         pipe = _open_pipe()
         if pipe is None:
             return None
+        # Exposed before the handshake read, so a stop() during it -- Discord
+        # accepted the pipe but has not sent READY -- can close the fd and break
+        # the read rather than leave this thread blocked on it.
+        self._pipe = pipe
         try:
             self._frame(pipe, _OP_HANDSHAKE, {'v': 1, 'client_id': self._client_id})
             self._read_frame(pipe)   # READY (or an error we will see as a bad frame)
@@ -229,6 +247,7 @@ class Presence(object):
             self._named = False
             return pipe
         except IOError:
+            self._pipe = None
             pipe.close()
             return None
 
@@ -283,15 +302,26 @@ class Presence(object):
         pipe.write(struct.pack('<II', opcode, len(body)) + body)
 
     def _read_frame(self, pipe):
-        header = pipe.read(8)
-        opcode, length = struct.unpack('<II', header)
-        body = pipe.read(length) if length else b''
-        if opcode == _OP_CLOSE:
-            raise IOError('discord asked to close')
-        try:
-            return json.loads(body.decode('utf-8'))
-        except Exception:
-            return None
+        # Reads until a command FRAME, answering Discord's keepalive along the
+        # way: a PING must be echoed back as a PONG or Discord drops the
+        # connection, and either control frame, handed to a caller waiting for
+        # READY or for an ack, would be mistaken for it and desync every later
+        # frame by one.
+        while True:
+            header = pipe.read(8)
+            opcode, length = struct.unpack('<II', header)
+            body = pipe.read(length) if length else b''
+            if opcode == _OP_CLOSE:
+                raise IOError('discord asked to close')
+            if opcode == _OP_PING:
+                pipe.write(struct.pack('<II', _OP_PONG, len(body)) + body)
+                continue
+            if opcode == _OP_PONG:
+                continue
+            try:
+                return json.loads(body.decode('utf-8'))
+            except Exception:
+                return None
 
     def _sleep(self, seconds):
         """Sleep, but wake early and often enough to notice stop()."""
