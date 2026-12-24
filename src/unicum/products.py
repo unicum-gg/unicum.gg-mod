@@ -101,7 +101,7 @@ def _start_minimap(session, shared):
 def _start_discord(session, shared):
     """A Discord Rich Presence for what the player is doing."""
     from unicum import discord
-    discord.install(session)
+    discord.install(session, shared.settings)
 
 
 #: Every mod, in the order they are installed. Ratings first, because it is

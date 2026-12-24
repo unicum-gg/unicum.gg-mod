@@ -36,15 +36,21 @@ CLIENT_ID = '1585518741767331914'
 _POLL_SECONDS = 5.0
 
 
-def install(session):
+def install(session, settings):
     """Bring the presence up and keep it following the player's state."""
+    from unicum.discord.settings import SECTION
+    # The mod owns its settings: it hands the core its section and takes it back
+    # when it stops, so the core never carries a word of Discord's switches.
+    settings.add_section(SECTION)
+    session.on_close(lambda: settings.drop_section(SECTION.KEY))
+
     presence = Presence(CLIENT_ID, os.getpid())
     presence.start()
     # The thread is the session's now: close() stops it, so a reload cannot
     # leave a second one talking to Discord beside the first.
     session.on_close(presence.stop)
 
-    activity = Activity()
+    activity = Activity(settings)
 
     def update():
         try:

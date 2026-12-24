@@ -35,7 +35,7 @@ from unicum.core.settings_window.page import (EXTRAS, FIGURE_LABELS, MAX_FLAGS, 
 def native_page(values, channel=u'', linked=False, card_shown=True,
                 supporter=False, loadouts_hidden=False, battles_hidden=None,
                 drawing=None, installed=None, room_orders=None, room_choices=None,
-                uploads=None):
+                uploads=None, sections=()):
     """The same settings for the unicum.gg tab of the game's settings window (settings_tab.py).
 
     The same variables and the same choices as template(), laid out for a
@@ -54,7 +54,7 @@ def native_page(values, channel=u'', linked=False, card_shown=True,
     A dropdown sends back its index plus its offset: maxFlags counts from 1.
     """
     window = to_window(values, card_shown, loadouts_hidden, battles_hidden, room_choices,
-                       uploads=uploads)
+                       uploads=uploads, sections=sections)
     lines = []
 
     def tab(label):
@@ -188,5 +188,10 @@ def native_page(values, channel=u'', linked=False, card_shown=True,
         tab(u'Accounts')
         group(0, u'Login screen')
         checkbox(REMEMBER_LABEL, 'rememberAccounts')
+
+    ctx = {'tab': tab, 'group': group, 'checkbox': checkbox, 'dropdown': dropdown}
+    for section in sections:
+        if has(section.KEY):
+            section.native(ctx)
 
     return u'\n'.join(line.replace(u'\n', u' ') for line in lines)

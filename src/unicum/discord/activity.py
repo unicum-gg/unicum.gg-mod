@@ -206,17 +206,21 @@ def _arena_period():
     return (False, None)
 
 
-def _battle_state(numbers):
-    """The state line for a battle: the live figures, or Destroyed once down."""
+def _battle_state(numbers, show):
+    """The state line for a battle: the live figures, or Destroyed once down.
+
+    `show` is the player's Discord switches; each figure is drawn only while
+    its own switch is on, so one can be kept off the card without the rest.
+    """
     if numbers is None:
         return None
-    combined = u'{:,} dmg'.format(numbers['combined'])
     k = numbers['kills']
-    kills = (u'%d kill%s' % (k, '' if k == 1 else 's')) if k else None
+    kills = (u'%d kill%s' % (k, '' if k == 1 else 's')) if (k and show.get('kills', True)) else None
+    combined = u'{:,} dmg'.format(numbers['combined']) if show.get('damage', True) else None
     if not numbers['alive']:
         return _join(u'Destroyed', kills, combined)
-    score = u'Score %d:%d' % (numbers['allies'], numbers['enemies'])
-    hp = u'{:,} HP'.format(numbers['hp']) if numbers['hp'] else None
+    score = (u'Score %d:%d' % (numbers['allies'], numbers['enemies'])) if show.get('score', True) else None
+    hp = (u'{:,} HP'.format(numbers['hp']) if (numbers['hp'] and show.get('health', True)) else None)
     return _join(score, kills, combined, hp)
 
 
@@ -280,18 +284,31 @@ def _unit_state():
 class Activity(object):
     """Turns the live game state into an activity dict, with a stable clock."""
 
-    def __init__(self):
+    def __init__(self, settings):
+        self._settings = settings
         self._key = None
         self._since = 0
+
+    def _show(self):
+        """The player's Discord switches, every piece on when they cannot be read."""
+        try:
+            return self._settings['discord']
+        except Exception:
+            return {}
 
     def current(self):
         """The activity dict for right now, or None when nothing is known."""
         try:
+            show = self._show()
+            if not show.get('enabled', True):
+                # The master switch: push no activity at all.
+                self._key = None
+                return None
             party = None
             countdown = None
             if in_the_lobby():
-                line = _garage_line()
-                unit = _unit_state()
+                line = _garage_line() if show.get('tank', True) else None
+                unit = _unit_state() if show.get('platoon', True) else None
                 if _searching():
                     # Still the lobby, but the matchmaker is spinning: say so,
                     # and keep the tank so it reads as queuing in this one.
@@ -308,25 +325,29 @@ class Activity(object):
                     key = ('garage', line)
                     details, state = 'In the Garage', line
             else:
-                tank = _battle_tank()
-                map_name = _battle_map()
-                mode = _mode_label()
-                context = _join(tank, map_name, mode)
+                raw_map = _battle_map()
                 in_countdown, countdown = _arena_period()
-                if context is None:
-                    # The arena is not described yet: still loading in.
-                    key, details, state, countdown = ('loading',), 'Loading into battle', None, None
-                elif in_countdown:
-                    # The pre-battle countdown: Discord counts down to the start.
-                    key = ('countdown', tank, map_name, mode)
-                    details, state = context, 'Battle starts soon'
+                if raw_map is None and not in_countdown:
+                    # The arena is not described yet: still loading in, told
+                    # apart from a player who merely hid the map (which leaves
+                    # the arena perfectly readable).
+                    key, details, state = ('loading',), 'Loading into battle', None
                 else:
-                    # The clock's key leaves out the figures on purpose: they
-                    # move every few seconds, the battle does not, and the clock
-                    # should measure the battle, not the last damage tick.
-                    key = ('battle', tank, map_name, mode)
-                    details = context
-                    state = _battle_state(_battle_numbers())
+                    tank = _battle_tank() if show.get('tank', True) else None
+                    map_name = raw_map if show.get('map', True) else None
+                    mode = _mode_label() if show.get('mode', True) else None
+                    context = _join(tank, map_name, mode)
+                    if in_countdown:
+                        # The pre-battle countdown: Discord counts down to the start.
+                        key = ('countdown', tank, map_name, mode)
+                        details, state = context or 'Entering battle', 'Battle starts soon'
+                    else:
+                        # The clock's key leaves out the figures on purpose: they
+                        # move every few seconds, the battle does not, and the
+                        # clock should measure the battle, not the last tick.
+                        key = ('battle', tank, map_name, mode)
+                        details = context or 'In battle'
+                        state = _battle_state(_battle_numbers(), show)
         except Exception:
             _logger.exception('could not read the game state')
             return None
