@@ -16,16 +16,12 @@ from unicum.core.settings.defaults import (_RATED_BY_DEFAULT, _TWITCH_CHANNEL,
                                       DEFAULTS,
                                       EXTRAS, FIGURE_CHOICES, FIGURED,
                                       MAX_FLAGS, MAX_PANEL, METRICS,
-                                      MIN_PANEL, MINIMAP_NAME_CHOICES, MODES,
+                                      MIN_PANEL, MODES,
                                       PANEL_CHOICES, ROOM_SORT_CHOICES,
                                       SURFACES,
                                       TEXT_SIZE_CHOICES, UPLOAD_KINDS, WINDOWS)
 
 _logger = logging.getLogger('unicum.core.settings.validating')
-
-def _minimap_names(raw):
-    """The minimap label choice, falling back to the client's own."""
-    return raw if raw in MINIMAP_NAME_CHOICES else DEFAULTS['minimapNames']
 
 def _room_sort(raw):
     """The order the detachment list opens in, falling back to the player's own."""
@@ -133,7 +129,6 @@ def validate(raw, sections=()):
         'winrateDecimal': _bool(raw.get('winrateDecimal'), DEFAULTS['winrateDecimal']),
         'maxFlags': DEFAULTS['maxFlags'],
         'tankButton': _bool(raw.get('tankButton'), DEFAULTS['tankButton']),
-        'minimapNames': _minimap_names(raw.get('minimapNames')),
         'roomSort': _room_sort(raw.get('roomSort')),
     }
     alt_only = raw.get('altOnly') if isinstance(raw.get('altOnly'), dict) else {}

@@ -64,13 +64,6 @@ TEAM_CHOICES = (
 # When a screen shows them: at once, or while the extended info key is held.
 WHEN_CHOICES = ('Always', 'While Alt is held')
 
-# What the minimap writes beside a vehicle. "Vehicle" is the client untouched.
-MINIMAP_NAME_LABELS = ('Vehicle', 'Player', 'Vehicle and player')
-
-# Its two lines, worded as a pair because they sit together on a page of their
-# own: what is written, and whether it waits for Alt. "Minimap labels: when"
-# rather than the bare "Minimap" the Alt list gave it, which only read as a
-# screen while it stood among four other screens.
 # The orders the detachment member list can open in, in ROOM_SORT_CHOICES
 # order. A FALLBACK, and nothing a player should normally read: the window
 # is handed the room's own names (`core/room_orders.py`), built from the
@@ -82,9 +75,6 @@ ROOM_SORT_LABELS = ('Last one I picked', "The game's own order", 'By vehicle',
                     'By status', 'By name', 'By unicum.gg rating', 'By personal rating')
 
 ROOM_SORT_LABEL = 'Order the member list opens in'
-
-MINIMAP_NAME_LABEL = 'Minimap labels'
-MINIMAP_WHEN_LABEL = 'Minimap labels: when'
 
 # Where the chat panel shows, in the order of PANEL_CHOICES, which says more.
 PANEL_LABELS = ('Off', 'In the garage', 'In battle', 'In both')
@@ -139,15 +129,13 @@ _GARAGE_SURFACES = ('contacts', 'profile', 'skirmishRoom', 'stronghold', 'battle
 
 # The battle's screens that can wait for Alt, and the altOnly key of each.
 #
-# The minimap is NOT among them, though `altOnly` holds its key like the rest:
-# the labels it draws are their own mod (tools/mods.py), and the only reader of
-# that key is unicum/minimap/names.py. A screen listed here is drawn wherever
-# the ratings are, so its line belongs to the ratings; the minimap's two lines
-# belong to the minimap's own page, which is where MINIMAP_WHEN_LABEL is used.
+# The minimap waits too and its key lives in that dict like the rest, but the
+# key is owned by the minimap mod now (minimap/settings.py), which deep-merges
+# it in when it registers; it is not listed here because a screen listed here
+# is drawn wherever the ratings are, and the minimap's lines are the mod's own.
 _ALT_SCREENS = (('markers', 'Above tanks'), ('panel', 'Players list'), ('tab', 'Tab screen'),
                 ('loading', 'Loading screen'))
-_ALT_KEYS = ('markers', 'panel', 'tab', 'loading', 'results', 'skirmishRoom', 'stronghold',
-             'minimap')
+_ALT_KEYS = ('markers', 'panel', 'tab', 'loading', 'results', 'skirmishRoom', 'stronghold')
 
 # The two right-click switches, kept apart because they are wanted apart: the
 # tank menus reach the tech tree and the shop, where a player menu never goes.

@@ -42,6 +42,7 @@ from checks.agent import check_user_agent
 from checks.api import (check_browser_scope, check_entries, check_lookup, check_request_pacing,
                         check_scales)
 from checks.battle_options import (check_alt_only, check_battle_modes, check_battle_results,
+                                   check_minimap_settings,
                                    check_overheated_gun, check_reload_announcer,
                                    check_reload_settings)
 from checks.battles import check_no_upload_carries_a_wargaming_token
@@ -238,6 +239,7 @@ def main():
         check_reload_announcer()
         check_overheated_gun()
         check_alt_only()
+        check_minimap_settings(workdir)
         check_battle_results()
         check_request_pacing()
         check_twitch()

@@ -10,17 +10,18 @@ from __future__ import absolute_import
 import logging
 
 from unicum.core.settings import (AVERAGED, EXTRAS, PANEL_CHOICES,
-                             METRICS, MINIMAP_NAME_CHOICES, MODES, ROOM_SORT_CHOICES,
+                             METRICS, MODES, ROOM_SORT_CHOICES,
                              SURFACES,
                              TEXT_SIZE_CHOICES, WINDOWS)
 from unicum.core.settings_window.labels import (_ALT_KEYS, _ALT_SCREENS,
                                            _MENU_KEYS, _SURFACE_LABELS,
                                            CARD_VAR, HIDE_BATTLES_VAR,
                                            HIDE_VAR,
-                                           MINIMAP_NAME_LABELS, ROOM_SORT_LABELS,
+                                           ROOM_SORT_LABELS,
                                            SEND_VARS, SHOW_CHOICES,
                                            TEAM_CHOICES, WHEN_CHOICES)
 from unicum.core.settings import FIGURE_CHOICES, FIGURED
+from unicum.core.settings.validating import _merge
 
 _logger = logging.getLogger('unicum.core.settings_window.codec')
 
@@ -202,7 +203,6 @@ def to_window(values, card_shown=True, loadouts_hidden=False, battles_hidden=Fal
               HIDE_BATTLES_VAR: bool(battles_hidden),
               'enabled': values['enabled'], 'maxFlags': values['maxFlags'], 'tankButton': values['tankButton'],
               'measurePerformance': values['measurePerformance'],
-              'minimapNames': MINIMAP_NAME_CHOICES.index(values['minimapNames']),
               'roomSort': (room_choices.index(values['roomSort'])
                            if values['roomSort'] in room_choices else 0),
               'twitchChannel': values['twitch']['channel'],
@@ -243,9 +243,6 @@ def from_window(raw, room_choices=None, sections=()):
                 'measurePerformance', 'winrateDecimal'):
         if isinstance(raw.get(key), bool):
             changes[key] = raw[key]
-    labelled = _index(raw.get('minimapNames'), MINIMAP_NAME_CHOICES)
-    if labelled is not None:
-        changes['minimapNames'] = MINIMAP_NAME_CHOICES[labelled]
     ordered = _index(raw.get('roomSort'), room_choices)
     if ordered is not None:
         changes['roomSort'] = room_choices[ordered]
@@ -303,7 +300,10 @@ def from_window(raw, room_choices=None, sections=()):
     if modes:
         changes['modes'] = modes
     for section in sections:
-        changes.update(section.from_window(raw))
+        # Deep-merged, not replaced: a section can own one key of a dict the
+        # core also writes (minimap's `altOnly['minimap']` beside the ratings'
+        # own alt keys), and a plain update would drop the core's half.
+        _merge(changes, section.from_window(raw))
     return changes
 
 def _show_key(surface):

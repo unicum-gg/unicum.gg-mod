@@ -32,7 +32,6 @@ PRODUCT_ENTRIES = (
     ('statistics', LINKAGE + '.statistics', u'unicum.gg [Statistics]'),
     ('twitch', LINKAGE + '.twitch', u'unicum.gg [Twitch]'),
     ('skirmish', LINKAGE + '.skirmish', u'unicum.gg [Skirmish]'),
-    ('minimap', LINKAGE + '.minimap', u'unicum.gg [Minimap]'),
 )
 LINKAGES = frozenset(linkage for _key, linkage, _title in PRODUCT_ENTRIES)
 

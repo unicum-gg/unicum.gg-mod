@@ -176,16 +176,11 @@ DEFAULTS = dict({
     # instead of argued about. Costs a clock read per call while it runs.
     'measurePerformance': False,
     # Ratings shown only while the extended info key (Alt) is held: the battle
-    # ones, and the skirmish room, which is the one outside a battle.
-    #
-    # `minimap` is the one that starts True, because it is the one whose
-    # surface is already full: the minimap is small, it is read in a glance
-    # mid-fight, and a name beside every tank all the time covers the thing
-    # the player is actually looking at. Alt is where a WoT player already
-    # goes for "tell me more about what I am seeing", so the labels live
-    # there and the minimap stays readable the rest of the time.
+    # ones, and the skirmish room, which is the one outside a battle. The
+    # minimap labels wait too, but their key lives with that mod now
+    # (minimap/settings.py), deep-merged into this dict when it registers.
     'altOnly': {'markers': False, 'panel': False, 'tab': False, 'loading': False, 'results': False,
-                'skirmishRoom': False, 'stronghold': False, 'minimap': True},
+                'skirmishRoom': False, 'stronghold': False},
     # `battle` is where the Twitch chat shows in battle, a checkbox before it
     # was a choice: 'chat' is the True it used to be. `battlePosition` is
     # where the player dragged the chat window in battle, which is its own
@@ -199,19 +194,6 @@ DEFAULTS = dict({
                'garagePosition': None, 'garageSize': None, 'battlePosition': None,
                'panelText': 'normal', 'battleText': 'normal'},
     'modes': dict((mode, {'allies': True, 'enemies': True}) for mode in MODES),
-    # What the minimap writes beside a vehicle: the client's own choice (the
-    # vehicle), the player, or both.
-    #
-    # 'player', and not the 'vehicle' this started at, because 'vehicle' IS
-    # the client left alone: a player who installed a mod called "Player
-    # names on Minimap" and saw the vehicle names it already had would have
-    # every reason to think it was broken. A mod's default has to be the
-    # thing the mod is for. Paired with `altOnly['minimap']` above, which
-    # keeps it behind the key rather than on the screen at all times.
-    'minimapNames': 'player',
-    # Whether the accounts signed in on this PC are kept, so the login screen
-    # can offer them back (accounts/).
-    #
     # The order a freshly opened detachment member list starts in.
     #
     # 'last' is the mod as it shipped: whatever the player picked, kept
@@ -221,13 +203,6 @@ DEFAULTS = dict({
     'roomSort': 'last',
 }, **dict((surface, _surface(surface)) for surface in SURFACES))
 
-# What the minimap labels a vehicle with.
-#
-# `vehicle` is the client untouched: it writes the vehicle name, or nothing,
-# according to the game's own minimap setting. The other two replace that label
-# or add to it, and only where the client was already going to write something,
-# so turning the game's labels off still turns ours off.
-MINIMAP_NAME_CHOICES = ('vehicle', 'player', 'both')
 
 # The order the detachment member list opens in: 'last' for the one the
 # player chose, then the six the room's own dropdown offers, in its order
