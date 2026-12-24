@@ -259,11 +259,20 @@ class Presence(object):
         self._frame(pipe, _OP_FRAME, payload)
         try:
             ack = self._read_frame(pipe)   # read so the pipe buffer stays empty
-            if ack and not self._named:
-                name = (ack.get('data') or {}).get('name')
-                if name:
-                    _logger.info('discord shows this app as %r', name)
-                    self._named = True
+            if ack:
+                data = ack.get('data') or {}
+                if ack.get('evt') == 'ERROR' or 'code' in data:
+                    # Discord refused the activity. The usual cause is
+                    # RATE_LIMITED (code 5011), when activities are pushed too
+                    # fast: logged so a card that looks "stuck" can be told
+                    # apart from one Discord simply does not redraw live for the
+                    # owner's own eyes (it does, for anyone else looking).
+                    _logger.warning('discord refused the activity: %s', data)
+                elif not self._named:
+                    name = data.get('name')
+                    if name:
+                        _logger.info('discord shows this app as %r', name)
+                        self._named = True
         except IOError:
             raise
         except Exception:

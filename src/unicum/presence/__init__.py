@@ -29,9 +29,11 @@ _logger = logging.getLogger('unicum.presence')
 #: different thing and is left alone.)
 CLIENT_ID = '1585518741767331914'
 
-#: How often the game state is read. A garage-to-battle change shows within
-#: this, and the read is a couple of attribute lookups, so it costs nothing.
-_POLL_SECONDS = 4.0
+#: How often the game state is read, and so the fastest the activity changes.
+#: Kept at 5s on purpose: Discord rate-limits SET_ACTIVITY (only a few per 20s,
+#: a RATE_LIMITED error past that), and one send per 5s stays comfortably under
+#: it while a garage-to-battle change still shows within a few seconds.
+_POLL_SECONDS = 5.0
 
 
 def install(session):
@@ -50,6 +52,6 @@ def install(session):
         except Exception:
             _logger.exception('could not update the presence')
 
-    update()                               # show something at once, not in 4s
+    update()                               # show something at once, not after a wait
     session.repeat(_POLL_SECONDS, update)
     _logger.info('installed')
