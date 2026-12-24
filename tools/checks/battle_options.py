@@ -476,29 +476,83 @@ def check_alt_only():
     values = validate({})
     check('the ratings show without Alt by default',
           values['altOnly'] == {'markers': False, 'panel': False, 'tab': False, 'loading': False,
-                                'results': False, 'skirmishRoom': False, 'stronghold': False,
-                                'minimap': True})
-    # The one surface that starts behind the key, and the only one here that
-    # is not a rating: a rating sits in a row that was already there, where
-    # the minimap label covers the map the player is reading.
-    check('the minimap labels wait for Alt by default', values['altOnly']['minimap'] is True)
-    # Its pair, and the reason the two are checked together: a mod sold as
-    # "Player names on Minimap" that starts on the vehicle names the client
-    # already drew does nothing at all until the player finds the dropdown.
-    check('the minimap starts on the player name, which is what the mod is for',
-          values['minimapNames'] == 'player')
+                                'results': False, 'skirmishRoom': False, 'stronghold': False})
+    # The minimap labels wait for Alt by default too, but their key is the
+    # minimap mod's now (checked in check_minimap_settings), deep-merged into
+    # this dict when it registers; the core alone does not carry it.
+    check('the core alone does not carry the minimap key', 'minimap' not in values['altOnly'])
     check('the skirmish room waits for Alt like a battle screen, the contacts never do',
           'skirmishRoom' in values['altOnly'] and 'stronghold' in values['altOnly']
           and 'contacts' not in values['altOnly'])
     values = validate({'altOnly': {'markers': True, 'panel': 'yes', 'loading': True}})
     check('waiting for Alt is set per surface, a bad value keeps the default',
           values['altOnly'] == {'markers': True, 'panel': False, 'tab': False, 'loading': True,
-                                'results': False, 'skirmishRoom': False, 'stronghold': False,
-                                'minimap': True})
+                                'results': False, 'skirmishRoom': False, 'stronghold': False})
     window = to_window(values)
     check('the Alt choices go to the window and back',
           window['altOnlyMarkers'] == 1 and window['altOnlyPanel'] == 0 and window['altOnlyLoading'] == 1
           and validate(dict(values, **from_window(window))) == values)
+
+
+def check_minimap_settings(workdir):
+    """The minimap labels' two settings, owned by the mod.
+
+    The core carries no minimap key now. The flat `minimapNames` and the one
+    `altOnly['minimap']` key belong to the section, which deep-merges the
+    latter into the shared alt dict so the ratings' own alt choices survive it
+    and the other way round. The mod reads `minimapNames` straight from the
+    store (names.py), which this proves the section fills.
+    """
+    import os
+    from unicum.core.runtime.session import Session
+    from unicum.core.settings import Settings, validate
+    from unicum.core.settings_window.codec import from_window, to_window
+    from unicum.core.settings_window.native import native_page
+    from unicum.minimap.settings import NAME_CHOICES, NAMES_VAR, SECTION, WHEN_VAR
+
+    core = validate({})
+    check('the core on its own knows neither minimap key',
+          'minimapNames' not in core and 'minimap' not in core['altOnly'])
+    check('the section starts on the player name, behind Alt',
+          SECTION.defaults() == {'minimapNames': 'player', 'altOnly': {'minimap': True}})
+    check('a bad label keeps the player default, a bad wait keeps True',
+          SECTION.validate({'minimapNames': 'nonsense'})['minimapNames'] == 'player'
+          and SECTION.validate({'minimapNames': 'both'})['minimapNames'] == 'both'
+          and SECTION.validate({'altOnly': {'minimap': False}})['altOnly'] == {'minimap': False}
+          and SECTION.validate({})['altOnly'] == {'minimap': True})
+
+    store = os.path.join(workdir, 'minimap-settings', 'settings.json')
+    settings = Settings(Session(generation=0), store=store)
+    settings.add_section(SECTION)
+    check('registering the section brings its keys in at their defaults',
+          settings['minimapNames'] == 'player' and settings['altOnly']['minimap'] is True)
+    check('and it is deep-merged, so the ratings\' own alt keys survive beside it',
+          settings['altOnly']['markers'] is False and settings['altOnly']['skirmishRoom'] is False
+          and 'minimap' in settings['altOnly'])
+    sections = settings.sections()
+
+    settings.update({'minimapNames': 'both', 'altOnly': {'minimap': False}})
+    window = to_window(settings.values(), sections=sections)
+    check('the two choices go to the window as indexes and read back',
+          window[NAMES_VAR] == NAME_CHOICES.index('both') and window[WHEN_VAR] == 0
+          and from_window({NAMES_VAR: 1}, sections=sections) == {'minimapNames': 'player'}
+          and from_window({WHEN_VAR: 1}, sections=sections) == {'altOnly': {'minimap': True}})
+    check('and a full round trip changes nothing, the ratings\' alt keys kept',
+          validate(dict(settings.values(), **from_window(window, sections=sections)), sections)
+          == settings.values())
+
+    def tabs(page):
+        return [line.split(u'\t')[1] for line in page.split(u'\n') if line.startswith(u'tab\t')]
+
+    mine = native_page(settings.values(), installed={'core', 'minimap'}, sections=sections)
+    check('the native tab draws a Minimap sub-tab with the two dropdowns, with that archive',
+          u'Minimap' in tabs(mine)
+          and any(line.startswith(u'dropdown\t%s\t' % NAMES_VAR) for line in mine.split(u'\n'))
+          and any(line.startswith(u'dropdown\t%s\t' % WHEN_VAR) for line in mine.split(u'\n')))
+    without = native_page(settings.values(), installed={'core', 'statistics'}, sections=sections)
+    check('and nothing of it for a player without the archive',
+          u'Minimap' not in tabs(without)
+          and not any(line.startswith(u'dropdown\t%s\t' % NAMES_VAR) for line in without.split(u'\n')))
 
 
 def _asked_badges():

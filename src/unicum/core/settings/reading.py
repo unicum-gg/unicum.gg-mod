@@ -27,10 +27,6 @@ class Reading(object):
         'results', or the 'skirmishRoom'. A surface that never waits says so."""
         return self._values['altOnly'].get(surface, False)
 
-    def minimap_names(self):
-        """What the minimap writes beside a vehicle: one of MINIMAP_NAME_CHOICES."""
-        return self._values['minimapNames']
-
     def room_sort(self):
         """The order a detachment list opens in: 'last', or one of ROOM_SORT_CHOICES."""
         return self._values['roomSort']

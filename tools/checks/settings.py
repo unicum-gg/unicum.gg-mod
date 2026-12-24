@@ -526,12 +526,12 @@ def check_settings_window():
                         if line.startswith(u'tab\t')]
     check('the settings tab draws one sub-tab per mod it knows',
           [line[1] for line in lines if line[0] == u'tab']
-          == [u'Main', u'Statistics', u'Twitch', u'Detachment', u'Minimap'])
+          == [u'Main', u'Statistics', u'Twitch', u'Detachment'])
     # The point of the split, and what a player with one archive sees: the
     # core's own sub-tab and that mod's, and not the others' options. A mod
-    # that owns its settings as a section (reload, discord) is not drawn here
-    # at all unless it is registered: its own check does that, this is the
-    # core's legacy page.
+    # that owns its settings as a section (discord, reload, accounts, minimap)
+    # is not drawn here at all unless it is registered: its own check does
+    # that, this is the core's legacy page.
     alone = native_page(values, installed={'core', 'skirmish'})
     check('and only the ones installed, when it is told which',
           tabs(alone) == [u'Main', u'Detachment'])
@@ -546,7 +546,7 @@ def check_settings_window():
           and any(line.startswith(u'checkbox\taccountCard\t') for line in alone.split(u'\n')))
     flags = [line for line in lines if line[0] == u'dropdown' and line[1] == u'maxFlags'][0]
     check('a dropdown carries its index, its offset and its options',
-          flags[3:] == [u'1', u'1', u'1|2|3'] and len([l for l in lines if l[0] == u'dropdown']) == 33)
+          flags[3:] == [u'1', u'1', u'1|2|3'] and len([l for l in lines if l[0] == u'dropdown']) == 31)
     check('a linked Twitch shows its channel, an unlinked one a Connect button',
           [u'text', u'Channel: license__'] in lines
           and [u'button', CONNECT_VAR, u'Channel: not linked', u'Connect'] in
@@ -668,7 +668,7 @@ def check_settings_registration(workdir):
         check('and the sidebar names them so they sit together in it',
               [title for _key, _linkage, title in PRODUCT_ENTRIES]
               == [u'unicum.gg [Main]', u'unicum.gg [Statistics]', u'unicum.gg [Twitch]',
-                  u'unicum.gg [Skirmish]', u'unicum.gg [Minimap]'])
+                  u'unicum.gg [Skirmish]'])
         check('and draws it before the link has answered, as its seed says',
               drawn[-1][:2] == (False, None))
 
@@ -819,8 +819,6 @@ def check_api_page_follows_products():
                      for key, _linkage, title in PRODUCT_ENTRIES)
         check('the detachment sort is a page of exactly its one setting',
               vars_of(pages['skirmish']) == {'roomSort'})
-        check('and the minimap labels are a page of exactly their two',
-              vars_of(pages['minimap']) == {'minimapNames', 'altOnlyMinimap'})
         # The two windows are written separately and drift: the tab grew
         # sections while this page kept one GARAGE heading over everything,
         # and a setting removed from one survived in the other. What must hold
@@ -860,7 +858,6 @@ def check_api_page_follows_products():
         owned = {
             'statistics': {'metric', 'window', 'maxFlags', 'altOnlyPanel'},
             'twitch': {'twitchPanel', 'twitchBattleChat', 'twitchPanelText', 'twitchBattleText'},
-            'minimap': {'minimapNames', 'altOnlyMinimap'},
         }
         for key in sorted(owned):
             mine, alone = owned[key], native_page(values, installed={'core', key})

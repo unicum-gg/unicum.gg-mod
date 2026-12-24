@@ -94,7 +94,7 @@ class MinimapNames(object):
             try:
                 plugins.add(plugin)
                 if settings['enabled'] and not this._waiting():
-                    found = _label(vInfo, settings.minimap_names())
+                    found = _label(vInfo, settings['minimapNames'])
                     if found:
                         return found
             except Exception:

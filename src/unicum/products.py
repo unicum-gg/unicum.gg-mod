@@ -91,7 +91,10 @@ def _start_accounts(session, shared):
 def _start_minimap(session, shared):
     """The minimap's labels, written with the player as well as the tank."""
     from unicum import minimap
+    from unicum.minimap.settings import SECTION
     from unicum.core.extended_info import ExtendedInfo
+    shared.settings.add_section(SECTION)
+    session.on_close(lambda: shared.settings.drop_section(SECTION.KEY))
     # Its own reader of the extended info key, and not the one Statistics
     # builds, because a mod may not see another mod: this archive installs
     # without that one. The cost is two boolean assignments per key event,
