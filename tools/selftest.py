@@ -77,6 +77,8 @@ from checks.linking import (check_a_finished_link_leaves_no_browser_behind,
                             check_a_link_out_cannot_be_opened_twice_over)
 from checks.probes import check_probes
 from checks.sizes import check_file_sizes
+from checks.discord import (check_discord_clock_stays_put_when_fields_are_hidden,
+                            check_discord_pipe_closes_once_and_refuses_use_after)
 from checks.settings import (check_announcing_starts_on_only_when_the_mod_is_alone,
                              check_api_page_follows_products, check_live_settings,
                              check_res_mods_version, check_section_registration_keeps_saved_values,
@@ -244,6 +246,8 @@ def main():
         check_overheated_gun()
         check_alt_only()
         check_minimap_settings(workdir)
+        check_discord_pipe_closes_once_and_refuses_use_after()
+        check_discord_clock_stays_put_when_fields_are_hidden()
         check_battle_results()
         check_request_pacing()
         check_twitch()

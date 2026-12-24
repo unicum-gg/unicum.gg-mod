@@ -307,22 +307,26 @@ class Activity(object):
             party = None
             countdown = None
             if in_the_lobby():
-                line = _garage_line() if show.get('tank', True) else None
+                # The key is the game's context; the displayed line is that
+                # context filtered by the switches. Keying off the raw line
+                # keeps hiding the tank from restarting the clock.
+                raw_line = _garage_line()
+                line = raw_line if show.get('tank', True) else None
                 unit = _unit_state() if show.get('platoon', True) else None
                 if _searching():
                     # Still the lobby, but the matchmaker is spinning: say so,
                     # and keep the tank so it reads as queuing in this one.
-                    key = ('searching', line)
+                    key = ('searching', raw_line)
                     details, state = 'Finding a battle', line
                 elif unit is not None:
                     # In a platoon, training room or detachment: name it, and
                     # show the group as Discord's own party pill.
                     label, filled, slots = unit
-                    key = ('group', label, line, filled, slots)
+                    key = ('group', label, raw_line, filled, slots)
                     details, state = label, line
                     party = [filled, slots]
                 else:
-                    key = ('garage', line)
+                    key = ('garage', raw_line)
                     details, state = 'In the Garage', line
             else:
                 raw_map = _battle_map()
@@ -333,19 +337,25 @@ class Activity(object):
                     # the arena perfectly readable).
                     key, details, state = ('loading',), 'Loading into battle', None
                 else:
-                    tank = _battle_tank() if show.get('tank', True) else None
+                    # The raw context keys the clock; the displayed fields are
+                    # that context filtered by the switches. Keying off the raw
+                    # values keeps hiding the tank, map or mode from restarting
+                    # the clock on a battle that has not changed.
+                    raw_tank = _battle_tank()
+                    raw_mode = _mode_label()
+                    tank = raw_tank if show.get('tank', True) else None
                     map_name = raw_map if show.get('map', True) else None
-                    mode = _mode_label() if show.get('mode', True) else None
+                    mode = raw_mode if show.get('mode', True) else None
                     context = _join(tank, map_name, mode)
                     if in_countdown:
                         # The pre-battle countdown: Discord counts down to the start.
-                        key = ('countdown', tank, map_name, mode)
+                        key = ('countdown', raw_tank, raw_map, raw_mode)
                         details, state = context or 'Entering battle', 'Battle starts soon'
                     else:
-                        # The clock's key leaves out the figures on purpose: they
+                        # The key also leaves out the figures on purpose: they
                         # move every few seconds, the battle does not, and the
                         # clock should measure the battle, not the last tick.
-                        key = ('battle', tank, map_name, mode)
+                        key = ('battle', raw_tank, raw_map, raw_mode)
                         details = context or 'In battle'
                         state = _battle_state(_battle_numbers(), show)
         except Exception:

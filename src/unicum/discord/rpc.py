@@ -90,10 +90,30 @@ def _open_pipe():
 
 
 class _Pipe(object):
-    """A named pipe as a raw fd: read/write/close, raising IOError on loss."""
+    """A named pipe as a raw fd: read/write/close, raising IOError on loss.
+
+    The fd is closed from more than one thread: the worker reads and writes it,
+    and `Presence.stop()` closes it under the worker's blocked read to break
+    that read. So close() takes the fd and nulls it under a lock, and every read
+    and write takes the fd under that same lock and raises IOError once it is
+    gone. That is what keeps the worker's teardown -- a last clear write, then
+    its own close -- from writing to or closing a descriptor `stop()` has
+    already released and the OS may have handed to the next pipe (a reconnect,
+    or a reload's fresh connection). The one gap left is the instant between
+    taking the fd and the `os.read`/`os.write` on it; a close from the far side
+    then surfaces as the IOError the loop unwinds on, never a wrong-fd access.
+    """
 
     def __init__(self, fd):
         self._fd = fd
+        self._lock = threading.Lock()
+
+    def _take(self):
+        """The live fd, or IOError once it has been closed."""
+        with self._lock:
+            if self._fd is None:
+                raise IOError('the discord pipe is closed')
+            return self._fd
 
     def write(self, data):
         # os.write raises OSError on a broken pipe, and under Python 2.7 that
@@ -103,8 +123,9 @@ class _Pipe(object):
         # to reconnect, not as the unexpected error that would stop the thread.
         sent = 0
         while sent < len(data):
+            fd = self._take()
             try:
-                wrote = os.write(self._fd, data[sent:])
+                wrote = os.write(fd, data[sent:])
             except OSError as exc:
                 raise IOError('write to the discord pipe failed: %s' % exc)
             if wrote <= 0:
@@ -114,8 +135,9 @@ class _Pipe(object):
     def read(self, n):
         out = b''
         while len(out) < n:
+            fd = self._take()
             try:
-                chunk = os.read(self._fd, n - len(out))
+                chunk = os.read(fd, n - len(out))
             except OSError as exc:
                 raise IOError('read from the discord pipe failed: %s' % exc)
             if not chunk:
@@ -124,10 +146,13 @@ class _Pipe(object):
         return out
 
     def close(self):
-        try:
-            os.close(self._fd)
-        except Exception:
-            pass
+        with self._lock:
+            fd, self._fd = self._fd, None
+        if fd is not None:
+            try:
+                os.close(fd)
+            except Exception:
+                pass
 
 
 class Presence(object):
@@ -172,9 +197,10 @@ class Presence(object):
         Discord gone quiet sits blocked in `os.read`, where the flag alone
         never reaches it; closing the fd under the read breaks it, surfacing as
         the IOError the loop already unwinds on. Closing from this thread while
-        the worker may also close it is safe -- `_Pipe.close` swallows the
-        second close -- so the worker reaches its cleanup rather than outliving
-        the session.
+        the worker may also close it is safe -- `_Pipe.close` nulls the fd, so
+        the worker's own close and its last clear write find it gone rather than
+        acting on a descriptor this already released -- so the worker reaches
+        its cleanup rather than outliving the session.
         """
         self._running = False
         pipe = self._pipe
@@ -238,6 +264,15 @@ class Presence(object):
         # accepted the pipe but has not sent READY -- can close the fd and break
         # the read rather than leave this thread blocked on it.
         self._pipe = pipe
+        if not self._running:
+            # stop() sets _running before it reads _pipe, so either it already
+            # saw the pipe and will close it, or it has not and this sees the
+            # cleared flag. Without this a stop() landing in the gap before the
+            # publish leaves the handshake read below to block a thread the
+            # session is waiting to end, until Discord happens to answer.
+            self._pipe = None
+            pipe.close()
+            return None
         try:
             self._frame(pipe, _OP_HANDSHAKE, {'v': 1, 'client_id': self._client_id})
             self._read_frame(pipe)   # READY (or an error we will see as a bad frame)
