@@ -101,6 +101,16 @@ SETTINGS_TWITCH = (0.3439, 0.2780, 0.6604, 0.5420)
 #: retake that drags it elsewhere wants this read again, which is why the one
 #: it was measured on is written down.
 PANEL_ZONE = (0.8539, 0.5643, 0.9914, 0.7311)
+#: The left players panel: the vehicle rows, the WNX/WR/BTL columns with the
+#: rating hugging the icon, and the language flags. Measured on B2 of
+#: 2026-12-24. The frame beside it in `compare` carries the right panel, which
+#: mirrors this one since 0.16.0, so the enlargement reads one side and the
+#: frame proves the pair.
+PANEL_LEFT = (0.0, 0.022, 0.178, 0.303)
+#: The allied vehicles that carry a name marker, name over rating over flags.
+#: Measured on B4 of 2026-12-24, which is the frame this crops: a retake that
+#: puts the tanks elsewhere wants this read again.
+MARKERS = (0.178, 0.100, 0.460, 0.420)
 
 #: Each page's gallery, in the order the hub shows it: the shot id from
 #: `dev/screenshots.md`, the layout, the region, and the caption.
@@ -108,6 +118,13 @@ PANEL_ZONE = (0.8539, 0.5643, 0.9914, 0.7311)
 #: The first two of a row are the ones that have to be right: the hub crops
 #: its thumbnail from the first, and the second is what a reader sees next.
 GALLERY = {
+    # The players panel first: it is the core shot of the whole mod and the
+    # hub crops its thumbnail from it. Then the names above the vehicles, the
+    # same ratings where the player meets them in the world.
+    'statistics': (
+        ('B2', 'compare', PANEL_LEFT, 'The players panel, both sides'),
+        ('B4', 'compare', MARKERS, 'Names above vehicles'),
+    ),
     'skirmish': (
         ('D2', 'single', ROOM, 'The detachment member list, sort dropdown open'),
         ('D1', 'single', ROOM, 'The detachment member list'),
