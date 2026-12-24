@@ -40,11 +40,6 @@ def check_battle_modes(workdir):
     values = validate({})
     check('every mode shows both teams by default',
           all(values['modes'][mode] == {'allies': True, 'enemies': True} for mode in MODES))
-    check('announcing reloads is off by default', values['autoReload'] == 'off')
-    check('a settings.json that said true or false still says what it meant',
-          validate({'autoReload': True})['autoReload'] == 'all'
-          and validate({'autoReload': False})['autoReload'] == 'off'
-          and validate({'autoReload': 'nonsense'})['autoReload'] == 'off')
 
     store = os.path.join(workdir, 'modes-check', 'settings.json')
     settings = Settings(Session(generation=0), store=store)
@@ -64,6 +59,80 @@ def check_battle_modes(workdir):
           and 'modes' not in from_window({'modeRandom': 7}) and 'modes' not in from_window({'modeRandom': True}))
     check('and read back to the same settings',
           validate(dict(settings.values(), **from_window(window))) == settings.values())
+
+
+def check_reload_settings(workdir):
+    """The announcer's settings, owned by the mod and not the core.
+
+    The core carries no reload key now: the section validates them, the two
+    windows draw them only when it is registered, and the announcer reads them
+    through the mod's own reader. What `validate` and `reading.py` used to do
+    for the core is asserted here against the section instead, where it moved.
+    """
+    import os
+    from unicum.core.runtime.session import Session
+    from unicum.core.settings import Settings, validate
+    from unicum.core.settings_window.codec import from_window, to_window
+    from unicum.core.settings_window.native import native_page
+    from unicum.reload.settings import Reader, SECTION
+
+    check('the core on its own knows nothing of the reload keys',
+          'autoReload' not in validate({}) and 'reloadFloor' not in validate({}))
+    check('the section starts off, at a five-second floor',
+          SECTION.defaults() == {'autoReload': 'off', 'reloadFloor': '5'})
+    check('a settings.json that said true or false still says what it meant',
+          SECTION.validate({'autoReload': True})['autoReload'] == 'all'
+          and SECTION.validate({'autoReload': False})['autoReload'] == 'off'
+          and SECTION.validate({'autoReload': 'nonsense'})['autoReload'] == 'off'
+          and SECTION.validate({})['autoReload'] == 'off')
+    check('a reload floor it does not know keeps the default',
+          SECTION.validate({'reloadFloor': '3'})['reloadFloor'] == '3'
+          and SECTION.validate({'reloadFloor': 'nonsense'})['reloadFloor'] == '5')
+
+    store = os.path.join(workdir, 'reload-settings', 'settings.json')
+    settings = Settings(Session(generation=0), store=store)
+    settings.add_section(SECTION)
+    check('registering the section brings its keys into the store at their default',
+          settings['autoReload'] == 'off' and settings['reloadFloor'] == '5')
+    sections = settings.sections()
+
+    window = to_window(settings.values(), sections=sections)
+    check('the choices go to the window as indexes and read back',
+          window['autoReload'] == 0 and window['reloadFloor'] == 0
+          and from_window({'autoReload': 1}, sections=sections) == {'autoReload': 'all'}
+          and from_window({'reloadFloor': 2}, sections=sections) == {'reloadFloor': '0'})
+    check('and a full round trip changes nothing',
+          validate(dict(settings.values(), **from_window(window, sections=sections)), sections)
+          == settings.values())
+
+    def tabs(page):
+        return [line.split(u'\t')[1] for line in page.split(u'\n') if line.startswith(u'tab\t')]
+
+    mine = native_page(settings.values(), installed={'core', 'reload'}, sections=sections)
+    check('the native tab draws a Reload sub-tab with the two dropdowns, with that archive',
+          u'Reload' in tabs(mine)
+          and any(line.startswith(u'dropdown\tautoReload\t') for line in mine.split(u'\n'))
+          and any(line.startswith(u'dropdown\treloadFloor\t') for line in mine.split(u'\n')))
+    without = native_page(settings.values(), installed={'core', 'statistics'}, sections=sections)
+    check('and nothing of the reload for a player without its archive',
+          u'Reload' not in tabs(without)
+          and not any(line.startswith(u'dropdown\tautoReload\t') for line in without.split(u'\n')))
+
+    # The reader the announcer holds, now the core's settings object answers
+    # none of this.
+    reader = Reader(settings)
+    check('the reader says announcing is off at the default', not reader.shows_auto_reload())
+    settings.update({'autoReload': 'all'})
+    check('and on once it is turned on, at the floor the store holds',
+          reader.shows_auto_reload() and reader.reload_floor() == 5.0
+          and reader.announces_reload(False) and reader.announces_reload(True))
+    settings.update({'autoReload': 'magazine'})
+    check('autoloaders only announces a magazine and not a single shot',
+          reader.announces_reload(True) and not reader.announces_reload(False))
+    empty = Reader({'enabled': True})
+    check('a store with the keys missing reads as off, never raising',
+          not empty.shows_auto_reload() and empty.reload_floor() == 5.0
+          and not empty.announces_reload(True))
 
 
 def check_reload_announcer():

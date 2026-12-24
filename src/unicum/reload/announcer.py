@@ -24,9 +24,9 @@ _TICK_SECONDS = 0.1
 class AutoReload(object):
     """Follows the battle's ammo controller and announces through the client."""
 
-    def __init__(self, session, settings):
+    def __init__(self, session, reader):
         self._session = session
-        self._settings = settings
+        self._reader = reader
         self._ammo = None
         self._announcer = None
         # Notices the gun overheating, which arrives nowhere near a reload.
@@ -57,15 +57,15 @@ class AutoReload(object):
         self._said = set()   # a new battle says them again
         self._overheat = overheat.Watch()
         self._announcer = ReloadAnnouncer(BigWorld.time, self._send, self._on_skipped,
-                                          self._settings.announces_reload,
-                                          self._settings.shows_auto_reload,
-                                          self._settings.reload_floor)
+                                          self._reader.announces_reload,
+                                          self._reader.shows_auto_reload,
+                                          self._reader.reload_floor)
         ammo.onShellsUpdated += self._on_shells
         ammo.onGunReloadTimeSet += self._on_reload
         ammo.onAmmoStatesUpdated += self._on_states
         self._watch_presses(ammo)
         _logger.info('following the reloads of this battle, announcing %s',
-                     'on' if self._settings.shows_auto_reload() else 'off')
+                     'on' if self._reader.shows_auto_reload() else 'off')
 
     def _tick(self):
         try:
@@ -188,7 +188,7 @@ class AutoReload(object):
                        'reload not announced: %s' % reason)
 
     def _send(self):
-        if not self._settings.shows_auto_reload():
+        if not self._reader.shows_auto_reload():
             self._say_once('off', 'reload not announced: switched off in the settings')
             return
         import BattleReplay
@@ -231,6 +231,10 @@ def _ammo():
 
 
 def install(session, settings):
-    AutoReload(session, settings).install()
+    from unicum.reload.settings import Reader
+    # The announcer reads its own keys through a reader the mod owns, not the
+    # core's settings object: the core carries nothing of autoReload now. The
+    # raw store still goes to first_default, which asks never_set/update of it.
+    AutoReload(session, Reader(settings)).install()
     from unicum.reload import first_default  # alone or in the pack: see there
     first_default.choose(settings, session.callback)

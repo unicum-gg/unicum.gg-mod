@@ -14,7 +14,7 @@ the double it stands in for.
 """
 from __future__ import absolute_import
 
-from unicum.core.settings.defaults import CAREER_ONLY, DEFAULTS, WINDOWS
+from unicum.core.settings.defaults import CAREER_ONLY, WINDOWS
 from unicum.core.settings.validating import twitch_channel
 
 
@@ -34,30 +34,6 @@ class Reading(object):
     def room_sort(self):
         """The order a detachment list opens in: 'last', or one of ROOM_SORT_CHOICES."""
         return self._values['roomSort']
-
-    def shows_auto_reload(self):
-        """Whether reloads are announced at all."""
-        return self._values['enabled'] and self._values['autoReload'] != 'off'
-
-    def reload_floor(self):
-        """The shortest reload announced in seconds; 0 is every one.
-
-        Spacing them is a separate guard: the chat cooldown."""
-        try:
-            return float(self._values['reloadFloor'])
-        except (TypeError, ValueError):
-            return float(DEFAULTS['reloadFloor'])
-
-    def announces_reload(self, magazine):
-        """Whether this reload is announced: `magazine` for a clip or autoloader.
-
-        A gun that fires one shell at a time reloads after every shot, which
-        is a great deal of announcing; an autoloader only when its magazine
-        runs out. So the two can be chosen apart.
-        """
-        if not self.shows_auto_reload():
-            return False
-        return self._values['autoReload'] == 'all' or bool(magazine)
 
     def twitch_channel(self, linked=''):
         """The Twitch channel to follow, or '' when there is none or the mod is off.

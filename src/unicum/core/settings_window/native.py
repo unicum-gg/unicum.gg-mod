@@ -22,7 +22,7 @@ from unicum.core.settings_window.labels import (BATTLE_CHAT_LABEL, PANEL_LABEL, 
 from unicum.core.settings_window.page import (EXTRAS, FIGURE_LABELS, MAX_FLAGS, METRICS,
                                               MINIMAP_NAME_LABEL, MINIMAP_NAME_LABELS,
                                               ROOM_SORT_LABEL, ROOM_SORT_LABELS,
-                                              MINIMAP_WHEN_LABEL, MODES, RELOAD_FLOOR_LABELS, RELOAD_LABELS,
+                                              MINIMAP_WHEN_LABEL, MODES,
                                               SHOW_CHOICES, TEAM_CHOICES, UPLOAD_KINDS,
                                               WHEN_CHOICES, WINDOWS,
                                               _ALT_SCREENS, _EXTRA_LABELS, _GARAGE_SURFACES,
@@ -156,12 +156,6 @@ def native_page(values, channel=u'', linked=False, card_shown=True,
         dropdown(PANEL_TEXT_LABEL, 'twitchPanelText', TEXT_SIZE_LABELS)
         checkbox(BATTLE_CHAT_LABEL, 'twitchBattleChat')
         dropdown(BATTLE_TEXT_LABEL, 'twitchBattleText', TEXT_SIZE_LABELS)
-
-    if has('reload'):
-        tab(u'Reload')
-        group(0, u'Announce your reload')
-        dropdown(u'Announce reloading', 'autoReload', RELOAD_LABELS)
-        dropdown(u'Shortest reload announced', 'reloadFloor', RELOAD_FLOOR_LABELS)
 
     # Its own sub-tab, and the mod's first setting: until now it had none at
     # all, so a player who installed it alone had a unicum.gg tab with nothing

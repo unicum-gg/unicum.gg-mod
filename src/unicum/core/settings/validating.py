@@ -18,22 +18,10 @@ from unicum.core.settings.defaults import (_RATED_BY_DEFAULT, _TWITCH_CHANNEL,
                                       MAX_FLAGS, MAX_PANEL, METRICS,
                                       MIN_PANEL, MINIMAP_NAME_CHOICES, MODES,
                                       PANEL_CHOICES, ROOM_SORT_CHOICES,
-                                      RELOAD_CHOICES, RELOAD_FLOOR_CHOICES, SURFACES,
+                                      SURFACES,
                                       TEXT_SIZE_CHOICES, UPLOAD_KINDS, WINDOWS)
 
 _logger = logging.getLogger('unicum.core.settings.validating')
-
-def _reload_choice(raw):
-    """The announcing choice; True and False are what it was before it was one."""
-    if raw is True:
-        return 'all'
-    if raw is False or raw is None:
-        return 'off'
-    return raw if raw in RELOAD_CHOICES else DEFAULTS['autoReload']
-
-def _reload_floor(raw):
-    """The shortest reload announced; anything unknown is the default."""
-    return raw if raw in RELOAD_FLOOR_CHOICES else DEFAULTS['reloadFloor']
 
 def _minimap_names(raw):
     """The minimap label choice, falling back to the client's own."""
@@ -145,8 +133,6 @@ def validate(raw, sections=()):
         'winrateDecimal': _bool(raw.get('winrateDecimal'), DEFAULTS['winrateDecimal']),
         'maxFlags': DEFAULTS['maxFlags'],
         'tankButton': _bool(raw.get('tankButton'), DEFAULTS['tankButton']),
-        'autoReload': _reload_choice(raw.get('autoReload')),
-        'reloadFloor': _reload_floor(raw.get('reloadFloor')),
         'minimapNames': _minimap_names(raw.get('minimapNames')),
         'roomSort': _room_sort(raw.get('roomSort')),
     }
@@ -210,7 +196,10 @@ def validate(raw, sections=()):
         values[surface] = dict((key, _SURFACE_READERS.get(key, _bool)(given.get(key), default))
                                for key, default in DEFAULTS[surface].items())
     for section in sections:
-        values.update(section.validate(raw))
+        # Deep-merged, not replaced: two sections can own different keys of one
+        # top-level dict (minimap and statistics both have a key under altOnly),
+        # and a plain update would let the second wipe the first's.
+        _merge(values, section.validate(raw))
     # Preserve a top-level dict a migrated mod owns but has not registered yet,
     # so its saved values are not erased on the first normalising write.
     for key, value in raw.items():

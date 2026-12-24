@@ -7,7 +7,7 @@ required. When izeberg's modsSettingsApi is installed, settings_window/
 also shows these settings in its window, and writes back here.
 
     {"enabled": true, "metric": "wnx", "window": "recent", "maxFlags": 3, "tankButton": true,
-     "autoReload": false, "twitch": {"channel": "", "battle": "chat"},
+     "twitch": {"channel": "", "battle": "chat"},
      "contacts": {"flags": true, "rating": false},
      "battle": {"flags": true, "rating": true, "average": true}, ...,
      "modes": {"random": {"allies": true, "enemies": true}, "ranked": {...}, ...}}
@@ -19,10 +19,14 @@ unicum.gg button in the hangar's vehicle menu.
 
 In battle, `modes` says per kind of battle (see modes.py) whose ratings and
 flags show at all: the allies', the enemies', both or neither, whatever the
-battle surface itself shows. autoReload sends the "Reloading!" chat command
-by itself after a shot (see reload/announcer.py). twitch names the player's Twitch
+battle surface itself shows. twitch names the player's Twitch
 channel, whose chat shows in the battle chat (see twitch.py); left empty, the
 channel linked to their account on unicum.gg is used.
+
+Each installed mod registers its own settings with the store when it comes up
+(see products.py and, for the shape, reload/settings.py): the keys they own,
+such as the reload announcer's autoReload, live in this same file but are
+validated and drawn by the mod, not here.
 
 Every change reaches the surfaces through on_change(), and each surface
 redraws what it has on screen, so nothing needs a restart.
@@ -36,8 +40,7 @@ from unicum.core.settings.defaults import (AVERAGED, BATTLE_CHAT_CHOICES,
                                       MAX_FLAGS, MAX_PANEL, METRICS,
                                       MIN_PANEL, MINIMAP_NAME_CHOICES, PANEL_CHOICES,
                                       ROOM_SORT_CHOICES,
-                                      MODES, RELOAD_CHOICES,
-                                      RELOAD_FLOOR_CHOICES, STORE,
+                                      MODES, STORE,
                                       SURFACES, TEXT_SIZE_CHOICES,
                                       UPLOAD_KINDS, WINDOWS)
 from unicum.core.settings.store import Settings

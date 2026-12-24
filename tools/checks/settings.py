@@ -526,24 +526,27 @@ def check_settings_window():
                         if line.startswith(u'tab\t')]
     check('the settings tab draws one sub-tab per mod it knows',
           [line[1] for line in lines if line[0] == u'tab']
-          == [u'Main', u'Statistics', u'Twitch', u'Reload', u'Detachment', u'Minimap', u'Accounts'])
+          == [u'Main', u'Statistics', u'Twitch', u'Detachment', u'Minimap', u'Accounts'])
     # The point of the split, and what a player with one archive sees: the
-    # core's own sub-tab and that mod's, and not the three others' options.
-    alone = native_page(values, installed={'core', 'reload'})
+    # core's own sub-tab and that mod's, and not the others' options. A mod
+    # that owns its settings as a section (reload, discord) is not drawn here
+    # at all unless it is registered: its own check does that, this is the
+    # core's legacy page.
+    alone = native_page(values, installed={'core', 'skirmish'})
     check('and only the ones installed, when it is told which',
-          tabs(alone) == [u'Main', u'Reload'])
+          tabs(alone) == [u'Main', u'Detachment'])
     check('so no rating or Twitch setting is offered without its archive',
           not any(line.split(u'\t')[1] in (u'metric', u'twitchPanel', u'minimapNames')
                   for line in alone.split(u'\n')
                   if line.startswith((u'dropdown\t', u'checkbox\t'))))
-    check('while the reload announcer it does have is',
-          any(line.startswith(u'dropdown\tautoReload\t') for line in alone.split(u'\n')))
+    check('while the detachment sort it does have is',
+          any(line.startswith(u'dropdown\troomSort\t') for line in alone.split(u'\n')))
     check('and the core keeps what belongs to it, whatever else is installed',
           any(line.startswith(u'checkbox\ttankButton\t') for line in alone.split(u'\n'))
           and any(line.startswith(u'checkbox\taccountCard\t') for line in alone.split(u'\n')))
     flags = [line for line in lines if line[0] == u'dropdown' and line[1] == u'maxFlags'][0]
     check('a dropdown carries its index, its offset and its options',
-          flags[3:] == [u'1', u'1', u'1|2|3'] and len([l for l in lines if l[0] == u'dropdown']) == 35)
+          flags[3:] == [u'1', u'1', u'1|2|3'] and len([l for l in lines if l[0] == u'dropdown']) == 33)
     check('a linked Twitch shows its channel, an unlinked one a Connect button',
           [u'text', u'Channel: license__'] in lines
           and [u'button', CONNECT_VAR, u'Channel: not linked', u'Connect'] in
@@ -665,7 +668,7 @@ def check_settings_registration(workdir):
         check('and the sidebar names them so they sit together in it',
               [title for _key, _linkage, title in PRODUCT_ENTRIES]
               == [u'unicum.gg [Main]', u'unicum.gg [Statistics]', u'unicum.gg [Twitch]',
-                  u'unicum.gg [Reload]', u'unicum.gg [Skirmish]', u'unicum.gg [Minimap]',
+                  u'unicum.gg [Skirmish]', u'unicum.gg [Minimap]',
                   u'unicum.gg [Accounts]'])
         check('and draws it before the link has answered, as its seed says',
               drawn[-1][:2] == (False, None))
@@ -790,7 +793,7 @@ def check_api_page_follows_products():
     try:
         values = validate({})
         whole = template(values)
-        alone = template(values, installed={'core', 'reload'})
+        alone = template(values, installed={'core', 'skirmish'})
 
         def vars_of(page):
             # Headings and spacers carry no varName; only settings do.
@@ -800,9 +803,9 @@ def check_api_page_follows_products():
 
         every, few = vars_of(whole), vars_of(alone)
         check('the third-party page draws everything when it is told nothing',
-              {'metric', 'twitchPanel', 'autoReload', 'tankButton'} <= every)
+              {'metric', 'twitchPanel', 'roomSort', 'tankButton'} <= every)
         check('and only the installed mods when it is told which',
-              'autoReload' in few and 'tankButton' in few and 'accountCard' in few)
+              'roomSort' in few and 'tankButton' in few and 'accountCard' in few)
         check('so no rating setting is offered without that archive',
               not ({'metric', 'window', 'maxFlags', 'minimapNames'} & few))
         check('and no Twitch setting without that one',
@@ -815,8 +818,6 @@ def check_api_page_follows_products():
         from unicum.core.settings_window.window import PRODUCT_ENTRIES
         pages = dict((key, template(values, installed={key}, title=title))
                      for key, _linkage, title in PRODUCT_ENTRIES)
-        check('the reload announcer is a page of exactly its two settings',
-              vars_of(pages['reload']) == {'autoReload', 'reloadFloor'})
         check('the detachment sort is a page of exactly its one setting',
               vars_of(pages['skirmish']) == {'roomSort'})
         check('and the minimap labels are a page of exactly their two',
@@ -862,7 +863,6 @@ def check_api_page_follows_products():
         owned = {
             'statistics': {'metric', 'window', 'maxFlags', 'altOnlyPanel'},
             'twitch': {'twitchPanel', 'twitchBattleChat', 'twitchPanelText', 'twitchBattleText'},
-            'reload': {'autoReload'},
             'minimap': {'minimapNames', 'altOnlyMinimap'},
             'accounts': {'rememberAccounts'},
         }
