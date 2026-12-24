@@ -194,7 +194,20 @@ class Settings(Reading):
         """
         self._sections = [s for s in self._sections if s.KEY != section.KEY]
         self._sections.append(section)
-        self._values = validate(self._raw if isinstance(self._raw, dict) else {}, self._sections)
+        # Validate the CURRENT effective values, not the raw file. The section's
+        # own saved keys were preserved into them unvalidated (validating.py)
+        # for it to read now, and a setting applied through an earlier `update`
+        # whose write failed (IOError, caught) lives only in them -- validating
+        # `_raw` would restore the stale on-disk value over it.
+        self._values = validate(self._values, self._sections)
+        # A file that exists but did not parse is kept, never overwritten with
+        # defaults, and no listener is told: the constructor makes the same
+        # promise (it skips its own write then), and a stale listener from an
+        # earlier session -- the accounts capture among them -- would act on the
+        # notify and delete its file. A missing file (no stamp) is a first run,
+        # which is written.
+        if self._raw is None and self._stamp is not None:
+            return
         self._write()
         self._notify()
 

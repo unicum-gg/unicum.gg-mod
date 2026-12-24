@@ -41,9 +41,15 @@ def _is_ours(linkage):
 def reset_defaults(settings):
     """Every setting back to its default, and a system message saying so."""
     from unicum.core.settings import DEFAULTS
+    from unicum.core.settings.validating import _merge
     reset = json.loads(json.dumps(DEFAULTS))
+    # Deep-merged, not a shallow update: two sections share the `altOnly` dict
+    # (the minimap's one key beside the ratings' seven), and a plain `update`
+    # would let whichever section is applied last replace the whole dict with
+    # its single key -- leaving the others at their current value, not their
+    # default, while Reset reports success.
     for section in settings.sections():
-        reset.update(json.loads(json.dumps(section.defaults())))
+        _merge(reset, json.loads(json.dumps(section.defaults())))
     settings.update(reset)
     _logger.info('the settings were put back to their defaults')
     try:
