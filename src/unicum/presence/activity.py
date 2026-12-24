@@ -29,50 +29,6 @@ _logger = logging.getLogger('unicum.presence.activity')
 
 _MAP_PREFIX = re.compile(r'^\d+_')
 
-#: Tier 1..10 as the numeral a player reads; index 0 is unused.
-_TIERS = (None, 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X')
-
-#: ARENA_BONUS_TYPE names -> the label Discord shows for the mode. Keyed on the
-#: constant's NAME and looked up with hasattr, so a name this client does not
-#: define (an older build, a retired mode) is skipped rather than raising. A
-#: bonus type with no entry shows no mode token at all, which beats a wrong one.
-#: Ordered because nothing here overlaps, but a list keeps the intent plain.
-_MODE_LABELS = (
-    ('REGULAR', 'Random Battle'),
-    ('RANDOM_NP2', 'Random Battle'),
-    ('EPIC_RANDOM', 'Grand Battle'),
-    ('RANKED', 'Ranked Battle'),
-    ('EPIC_BATTLE', 'Frontline'),
-    ('COMP7', 'Onslaught'),
-    ('COMP7_LIGHT', 'Onslaught'),
-    ('BATTLE_ROYALE_SOLO', 'Steel Hunter'),
-    ('BATTLE_ROYALE_SQUAD', 'Steel Hunter'),
-    ('SORTIE_2', 'Skirmish'),
-    ('FORT_BATTLE_2', 'Stronghold'),
-    ('CLAN', 'Clan Wars'),
-    ('GLOBAL_MAP', 'Clan Wars'),
-    ('MAPBOX', 'Mapbox'),
-    ('WEEKEND_BRAWL', 'Brawl'),
-    ('STORY_MODE_REGULAR', 'Story Mode'),
-    ('STORY_MODE_ONBOARDING', 'Story Mode'),
-    ('EVENT_BATTLES', 'Event Battle'),
-    ('EVENT_BATTLES_2', 'Event Battle'),
-    ('EVENT_RANDOM', 'Event Battle'),
-    ('BOB', 'Event Battle'),
-    ('TRAINING', 'Training Room'),
-    ('EPIC_RANDOM_TRAINING', 'Training Room'),
-    ('EPIC_BATTLE_TRAINING', 'Training Room'),
-    ('TRAINING_COMP7', 'Training Room'),
-    ('BATTLE_ROYALE_TRN_SOLO', 'Training Room'),
-    ('BATTLE_ROYALE_TRN_SQUAD', 'Training Room'),
-    ('MAPS_TRAINING', 'Training Room'),
-    ('TOURNAMENT', 'Tournament'),
-    ('TOURNAMENT_REGULAR', 'Tournament'),
-    ('TOURNAMENT_CLAN', 'Tournament'),
-    ('TOURNAMENT_EVENT', 'Tournament'),
-    ('TOURNAMENT_COMP7', 'Tournament'),
-)
-
 
 def _join(*parts):
     """The non-empty parts joined by a middle dot, or None if there are none."""
@@ -81,7 +37,11 @@ def _join(*parts):
 
 
 def _garage_line():
-    """`<tank> · Tier <n>` for the garage vehicle, the tank alone, or None."""
+    """`<tank> · Tier <n>` for the garage vehicle, the tank alone, or None.
+
+    The numeral is the client's own `int2roman`, so XI and anything past it
+    read right with no tier table here to fall out of date.
+    """
     try:
         from CurrentVehicle import g_currentVehicle
         if not g_currentVehicle.isPresent():
@@ -89,8 +49,9 @@ def _garage_line():
         item = g_currentVehicle.item
         name = item.userName
         tier = getattr(item, 'level', None)
-        if tier and 0 < tier < len(_TIERS):
-            return _join(name, u'Tier %s' % _TIERS[tier])
+        if tier and tier > 0:
+            from helpers import int2roman
+            return _join(name, u'Tier %s' % int2roman(tier))
         return name
     except Exception:
         _logger.exception('could not read the garage vehicle')
@@ -98,56 +59,79 @@ def _garage_line():
 
 
 def _battle_map():
-    """A readable name for the current battle's map, or None.
+    """The battle map's name as the player reads it, or None.
 
-    `geometryName` is the client's own id, `04_himmelsdorf`; the leading index
-    and the underscores are stripped so Discord shows `Himmelsdorf`. The real
-    localized title is a later refinement -- this is true and readable.
+    The real localised title -- `Klondike` -- not the geometry codename behind
+    it -- `er_alaska` -- which the two often differ from. `arenaType.name` is
+    the client's own title (a key it resolves, or an already-resolved string;
+    `makeString` handles both). The geometry codename, cleaned, is only the
+    fallback for when the client cannot resolve the title.
     """
     try:
         import BigWorld
-        player = BigWorld.player()
-        arena = getattr(player, 'arena', None)
+        from helpers import i18n
+        arena = getattr(BigWorld.player(), 'arena', None)
         arena_type = getattr(arena, 'arenaType', None)
-        geometry = getattr(arena_type, 'geometryName', None)
-        if not geometry:
+        if arena_type is None:
             return None
-        clean = _MAP_PREFIX.sub('', geometry).replace('_', ' ').strip()
-        return clean.title() if clean else None
+        title = i18n.makeString(getattr(arena_type, 'name', '') or '')
+        if title and not title.startswith('#'):
+            return title
+        geometry = getattr(arena_type, 'geometryName', None)
+        if geometry:
+            clean = _MAP_PREFIX.sub('', geometry).replace('_', ' ').strip()
+            return clean.title() if clean else None
     except Exception:
         _logger.exception('could not read the battle arena')
     return None
 
 
 def _mode_label():
-    """A readable name for the battle's mode, or None outside a battle."""
+    """The battle's mode, in the client's own words, or None outside a battle.
+
+    Taken the way the battle results take it: a random battle reads as its
+    gameplay (Standard Battle, Encounter, Assault), everything else as the
+    name the loading screen gives its GUI type. Both are the client's own
+    localised strings, so there is no mode table here to drift from the game
+    or to miss a mode the client gained after it was written. The name follows
+    the client's language, which is the one the player already reads in game.
+    """
     try:
         import BigWorld
-        bonus_type = getattr(BigWorld.player(), 'arenaBonusType', None)
-        if bonus_type is None:
+        from helpers import i18n
+        from constants import ARENA_GUI_TYPE
+        arena = getattr(BigWorld.player(), 'arena', None)
+        gui_type = getattr(arena, 'guiType', None)
+        if gui_type is None:
             return None
-        from constants import ARENA_BONUS_TYPE
-        for name, label in _MODE_LABELS:
-            if hasattr(ARENA_BONUS_TYPE, name) and bonus_type == getattr(ARENA_BONUS_TYPE, name):
-                return label
+        arena_type = getattr(arena, 'arenaType', None)
+        if gui_type in ARENA_GUI_TYPE.RANDOM_RANGE and arena_type is not None:
+            key = '#arenas:type/%s/name' % arena_type.gameplayName
+        else:
+            key = '#menu:loading/battleTypes/%d' % gui_type
+        name = i18n.makeString(key)
+        # A key the client cannot resolve comes back unchanged (a leading '#'):
+        # show no mode rather than a raw resource path.
+        if name and not name.startswith('#'):
+            return name
     except Exception:
         _logger.exception('could not read the battle mode')
     return None
 
 
 def _battle_numbers():
-    """(allies_frags, enemy_frags, own_damage, alive) in a battle, or None.
+    """A dict of the live battle figures, or None outside a battle.
 
-    The frags are the top-bar score: how many vehicles on each side are down,
-    counted the way the battle itself counts them -- a vehicle the enemy lost
-    is a point for the allies. `own_damage` is the running total the efficiency
-    panel shows the player, and `alive` is whether the player's own tank still
-    stands, which turns the live score into a quiet `Destroyed` when it falls.
+    Keys: `allies`/`enemies` (the top-bar frag score, counted the way the
+    battle counts it -- a downed enemy is a point for us), `kills` (the
+    player's own frags), `combined` (damage dealt plus assisted, the number
+    players actually chase), `hp` (health left, or None until it is known) and
+    `alive`. Only the player's own figures and the frags everyone can see.
     """
     try:
         from helpers import dependency
         from skeletons.gui.battle_session import IBattleSessionProvider
-        from gui.battle_control.battle_constants import PERSONAL_EFFICIENCY_TYPE
+        from gui.battle_control.battle_constants import PERSONAL_EFFICIENCY_TYPE, VEHICLE_VIEW_STATE
         from gui.battle_control.arena_info import vos_collections
         from gui.battle_control import avatar_getter
         session = dependency.instance(IBattleSessionProvider)
@@ -163,22 +147,134 @@ def _battle_numbers():
             else:
                 enemies += down
         eff = session.shared.personalEfficiencyCtrl
-        damage = eff.getTotalEfficiency(PERSONAL_EFFICIENCY_TYPE.DAMAGE) if eff is not None else 0
-        return (allies, enemies, int(damage or 0), bool(avatar_getter.isVehicleAlive()))
+        combined = 0
+        if eff is not None:
+            combined = (int(eff.getTotalEfficiency(PERSONAL_EFFICIENCY_TYPE.DAMAGE) or 0)
+                        + int(eff.getTotalEfficiency(PERSONAL_EFFICIENCY_TYPE.ASSIST_DAMAGE) or 0))
+        kills = int(getattr(arena_dp.getVehicleStats(), 'frags', 0) or 0)
+        hp = None
+        vstate = session.shared.vehicleState
+        if vstate is not None:
+            value = vstate.getStateValue(VEHICLE_VIEW_STATE.HEALTH)
+            if value is not None and value > 0:
+                hp = int(value)
+        return {'allies': allies, 'enemies': enemies, 'combined': combined,
+                'kills': kills, 'hp': hp, 'alive': bool(avatar_getter.isVehicleAlive())}
     except Exception:
-        _logger.exception('could not read the battle score')
+        _logger.exception('could not read the battle figures')
     return None
 
 
+def _battle_tank():
+    """The short name of the tank the player is in this battle, or None."""
+    try:
+        from helpers import dependency
+        from skeletons.gui.battle_session import IBattleSessionProvider
+        arena_dp = dependency.instance(IBattleSessionProvider).getArenaDP()
+        if arena_dp is None:
+            return None
+        vtype = getattr(arena_dp.getVehicleInfo(), 'vehicleType', None)
+        name = getattr(vtype, 'shortName', None) or getattr(vtype, 'name', None)
+        return name or None
+    except Exception:
+        _logger.exception('could not read the battle vehicle')
+    return None
+
+
+def _arena_period():
+    """`(in_countdown, countdown_end)`: whether the arena is in its pre-battle
+    countdown, and the Unix time the battle begins (for a Discord countdown) or
+    None. `(False, None)` outside a countdown or when there is no arena.
+    """
+    try:
+        import BigWorld
+        from constants import ARENA_PERIOD
+        arena = getattr(BigWorld.player(), 'arena', None)
+        if getattr(arena, 'period', None) != ARENA_PERIOD.PREBATTLE:
+            return (False, None)
+        end = None
+        period_end = getattr(arena, 'periodEndTime', 0)
+        if period_end:
+            remaining = period_end - BigWorld.serverTime()
+            if remaining > 0:
+                # periodEndTime is in the server's time base; turn it into the
+                # Unix time Discord counts down to.
+                end = int(time.time() + remaining)
+        return (True, end)
+    except Exception:
+        _logger.exception('could not read the arena period')
+    return (False, None)
+
+
 def _battle_state(numbers):
-    """The state line for a battle: the live score and own damage, or Destroyed."""
+    """The state line for a battle: the live figures, or Destroyed once down."""
     if numbers is None:
         return None
-    allies, enemies, damage, alive = numbers
-    dmg = u'{:,} dmg'.format(damage)
-    if not alive:
-        return _join(u'Destroyed', dmg)
-    return _join(u'Score %d:%d' % (allies, enemies), dmg)
+    combined = u'{:,} dmg'.format(numbers['combined'])
+    k = numbers['kills']
+    kills = (u'%d kill%s' % (k, '' if k == 1 else 's')) if k else None
+    if not numbers['alive']:
+        return _join(u'Destroyed', kills, combined)
+    score = u'Score %d:%d' % (numbers['allies'], numbers['enemies'])
+    hp = u'{:,} HP'.format(numbers['hp']) if numbers['hp'] else None
+    return _join(score, kills, combined, hp)
+
+
+def _searching():
+    """True when the player has pressed Battle and waits in the matchmaker.
+
+    The lobby is still the lobby while the queue spins, so this is what tells a
+    search apart from sitting in the garage. It asks the client's own prebattle
+    dispatcher -- the object the Battle button itself drives -- rather than
+    reading any one queue's own flag.
+    """
+    try:
+        from gui.prb_control.dispatcher import g_prbLoader
+        dispatcher = g_prbLoader.getDispatcher()
+        if dispatcher is None:
+            return False
+        entity = dispatcher.getEntity()
+        return bool(entity is not None and entity.isInQueue())
+    except Exception:
+        _logger.exception('could not read the matchmaker state')
+    return False
+
+
+def _unit_state():
+    """`(label, filled, slots)` when the player is in a lobby group -- a
+    platoon, a training room, a detachment -- or None when flying solo.
+
+    The count is the client's own: the players in the unit over its roster's
+    slots. The label leans on the prebattle type, of which there is only a
+    short, fixed list; an unlisted one still reads as a platoon rather than
+    breaking, and the count -- the part that matters -- is always exact.
+    """
+    try:
+        from gui.prb_control.dispatcher import g_prbLoader
+        from constants import PREBATTLE_TYPE
+        dispatcher = g_prbLoader.getDispatcher()
+        if dispatcher is None:
+            return None
+        state = dispatcher.getFunctionalState()
+        if not state.isInUnit():
+            return None
+        entity = dispatcher.getEntity()
+        filled = len(entity.getPlayers())
+        slots = entity.getRosterSettings().getMaxSlots()
+        if filled <= 0 or slots <= 0:
+            return None
+        training = (PREBATTLE_TYPE.TRAINING, PREBATTLE_TYPE.EPIC_TRAINING,
+                    PREBATTLE_TYPE.MAPS_TRAINING, PREBATTLE_TYPE.RTS_TRAINING)
+        if state.entityTypeID in training:
+            label = 'In a Training Room'
+        elif state.entityTypeID == PREBATTLE_TYPE.STRONGHOLD:
+            label = 'In a Stronghold detachment'
+        else:
+            label = 'In a Platoon'
+        return (label, filled, slots)
+    except Exception:
+        _logger.exception('could not read the lobby group')
+    return None
 
 
 class Activity(object):
@@ -191,19 +287,46 @@ class Activity(object):
     def current(self):
         """The activity dict for right now, or None when nothing is known."""
         try:
+            party = None
+            countdown = None
             if in_the_lobby():
                 line = _garage_line()
-                key = ('garage', line)
-                details, state = 'In the Garage', line
+                unit = _unit_state()
+                if _searching():
+                    # Still the lobby, but the matchmaker is spinning: say so,
+                    # and keep the tank so it reads as queuing in this one.
+                    key = ('searching', line)
+                    details, state = 'Finding a battle', line
+                elif unit is not None:
+                    # In a platoon, training room or detachment: name it, and
+                    # show the group as Discord's own party pill.
+                    label, filled, slots = unit
+                    key = ('group', label, line, filled, slots)
+                    details, state = label, line
+                    party = [filled, slots]
+                else:
+                    key = ('garage', line)
+                    details, state = 'In the Garage', line
             else:
+                tank = _battle_tank()
                 map_name = _battle_map()
                 mode = _mode_label()
-                # The clock's key leaves out the score on purpose: the numbers
-                # move every few seconds, the battle does not, and the elapsed
-                # clock should measure the battle, not the last damage tick.
-                key = ('battle', map_name, mode)
-                details = _join(map_name, mode) or 'In battle'
-                state = _battle_state(_battle_numbers())
+                context = _join(tank, map_name, mode)
+                in_countdown, countdown = _arena_period()
+                if context is None:
+                    # The arena is not described yet: still loading in.
+                    key, details, state, countdown = ('loading',), 'Loading into battle', None, None
+                elif in_countdown:
+                    # The pre-battle countdown: Discord counts down to the start.
+                    key = ('countdown', tank, map_name, mode)
+                    details, state = context, 'Battle starts soon'
+                else:
+                    # The clock's key leaves out the figures on purpose: they
+                    # move every few seconds, the battle does not, and the clock
+                    # should measure the battle, not the last damage tick.
+                    key = ('battle', tank, map_name, mode)
+                    details = context
+                    state = _battle_state(_battle_numbers())
         except Exception:
             _logger.exception('could not read the game state')
             return None
@@ -213,9 +336,16 @@ class Activity(object):
             self._key = key
             self._since = int(time.time())
 
-        activity = {'details': details, 'timestamps': {'start': self._since}}
+        activity = {'details': details}
+        # A countdown shows Discord's own "starts in M:SS"; everything else
+        # shows the time elapsed in the current context.
+        activity['timestamps'] = {'end': countdown} if countdown is not None else {'start': self._since}
         if state:
             activity['state'] = state
+        if party:
+            # Discord's group pill, "<filled> of <slots>". The id only has to be
+            # stable within the activity; we are not wiring up join invites.
+            activity['party'] = {'id': 'unicum-unit', 'size': party}
         # The brand, beside the game's name rather than in its place: a button
         # a reader can click through to the site.
         activity['buttons'] = [{'label': 'View on unicum.gg', 'url': 'https://unicum.gg'}]
