@@ -88,6 +88,8 @@ MODS = collections.OrderedDict((mod.key, mod) for mod in (
         owns=(
             # The seam: it brings the core up and installs each mod.
             'unicum/__init__.py',
+            # The list of installers, lifted out of the seam when it grew.
+            'unicum/products.py',
             # Everything the client only gives once, code and assets together.
             'unicum/core',
             # A developer's own overrides, never shipped.
@@ -136,6 +138,17 @@ MODS = collections.OrderedDict((mod.key, mod) for mod in (
         owns=('unicum/minimap',),
     ),
     Mod(
+        key='presence',
+        # WORKING TITLE, like the two below: it is the name a player reads on
+        # the hub, so it is not mine to settle.
+        title='unicum.gg Discord Presence',
+        mod_id='gg.unicum.presence',
+        entry='mod_unicum_presence',
+        # No page yet, and none until the title and the text are decided.
+        hub=None,
+        owns=('unicum/presence',),
+    ),
+    Mod(
         key='accounts',
         # WORKING TITLE, for the reason the two below are: it is the name a
         # player reads on the hub, so it is not mine to settle.
@@ -179,7 +192,7 @@ MODS = collections.OrderedDict((mod.key, mod) for mod in (
 #: because a mod in development is real code that wants testing exactly as a
 #: player would receive it; they still answer to `checks/boundaries.py`; and
 #: the developer install reads `src/` whole, so one keeps running here.
-IN_DEVELOPMENT = frozenset(['restyle'])
+IN_DEVELOPMENT = frozenset(['presence', 'restyle'])
 
 #: The developer-side half of a mod: folders outside `src/` that are its work
 #: and that ship nothing.
@@ -251,7 +264,7 @@ UNSHIPPED = ('unicum/maneuvers_probe.py', 'unicum/local_settings.py')
 #: install and for a one-archive build, and the core is the only thing that
 #: sees them all.
 SEAMS = {
-    'unicum/__init__.py': 'the core names the mods and imports each inside its own installer',
+    'unicum/products.py': 'the core names the mods and imports each inside its own installer',
 }
 
 #: Crossings that are a debt, each with why it is still there.
@@ -349,6 +362,9 @@ SHIPS = {
     'reload': (),
     'skirmish': (),
     'minimap': (),
+    # Pure Python that talks to the local Discord. No SWF, no assets, no
+    # Gameface layout: it draws nothing in the client.
+    'presence': (),
     # Nothing of its own. The selector it draws is the client's own dropdown,
     # added to the client's own login form by `unicum.lobby.swf`, which is the
     # core's canvas -- the same bargain the skirmish room's sort dropdown
