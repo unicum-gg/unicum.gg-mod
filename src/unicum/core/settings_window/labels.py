@@ -64,18 +64,6 @@ TEAM_CHOICES = (
 # When a screen shows them: at once, or while the extended info key is held.
 WHEN_CHOICES = ('Always', 'While Alt is held')
 
-# The orders the detachment member list can open in, in ROOM_SORT_CHOICES
-# order. A FALLBACK, and nothing a player should normally read: the window
-# is handed the room's own names (`core/room_orders.py`), built from the
-# client's strings in the player's language and after the rating they chose,
-# so that one list is not called two different things in two places. This is
-# what is drawn when a caller passes none, which is the checks and nothing
-# else: every live caller has the settings to build them from.
-ROOM_SORT_LABELS = ('Last one I picked', "The game's own order", 'By vehicle',
-                    'By status', 'By name', 'By unicum.gg rating', 'By personal rating')
-
-ROOM_SORT_LABEL = 'Order the member list opens in'
-
 # Where the chat panel shows, in the order of PANEL_CHOICES, which says more.
 PANEL_LABELS = ('Off', 'In the garage', 'In battle', 'In both')
 

@@ -49,10 +49,10 @@ class SettingsTab(object):
         # The page as last described, and when. See `_cached_page`.
         self._page_cache = None
         self._page_at = 0.0
-        # The room choices the cached page was drawn from. A reply names a
-        # choice by its position in that list, so it has to be read against
-        # the same one: see `_take`.
-        self._page_choices = None
+        # The per-section data the cached page was drawn from. A reply names a
+        # choice by its position in that section's list, so it has to be read
+        # against the same one: see `_take`.
+        self._page_section_data = None
 
     def install(self):
         self._session.repeat(_TICK_SECONDS, self._tick)
@@ -98,32 +98,15 @@ class SettingsTab(object):
         """Show the channel `chat` follows on the Twitch sub-tab."""
         self._chat = chat
 
-    def _room_choices(self):
-        """The keys behind `_room_orders`, which the window answers by index."""
-        try:
-            from unicum.core import room_orders
-            return room_orders.opening_choices(room_orders.rating_label(self._settings))
-        except Exception:
-            _logger.exception('could not read the detachment order keys')
-            return None
+    def _section_data(self):
+        """Each registered section's per-render data, keyed by mod.
 
-    def _room_orders(self):
-        """The detachment orders as the ROOM names them, for the pin dropdown.
-
-        Asked for here rather than left to the window, so that one list is
-        not called two different things in two places: the room builds these
-        from the client's own strings and the rating the player chose, and
-        this is the same call (`core/room_orders.py`).
-
-        None on a client that cannot answer, which leaves the window its own
-        English fallback rather than no dropdown at all.
+        Only the one dynamic section (skirmish) has any; `codec.render_data`
+        builds it from the store. It is where the detachment order names that
+        used to be `_room_orders`/`_room_choices` went, so that one list is
+        still named the same here and in the room (core/room_orders.py).
         """
-        try:
-            from unicum.core import room_orders
-            return room_orders.opening_labels(room_orders.rating_label(self._settings))
-        except Exception:
-            _logger.exception('could not read the detachment order names')
-            return None
+        return codec.render_data(self._settings)
 
     def _previewing(self):
         """What the preview draws with: the store, or a shadow of it.
@@ -138,8 +121,8 @@ class SettingsTab(object):
             return self._drawing
         try:
             merged = self._settings.values()
-            _merge(merged, codec.from_window(self._peek, self._room_choices(),
-                                             self._settings.sections()))
+            _merge(merged, codec.from_window(self._peek, sections=self._settings.sections(),
+                                             section_data=self._section_data()))
             shadow = Settings.__new__(Settings)
             shadow._values = validate(merged, self._settings.sections())
             badges, textures, _ = self._drawing
@@ -159,7 +142,7 @@ class SettingsTab(object):
             return None
 
     def _page(self):
-        self._page_choices = self._room_choices()
+        self._page_section_data = self._section_data()
         link = self._link
         linked = bool(link is not None and link.secret)
         channel = self._chat.channel if self._chat is not None else u''
@@ -171,8 +154,7 @@ class SettingsTab(object):
             battles_hidden=link.battles_hidden if linked else None,
             uploads=self._settings.uploads() if linked else None,
             drawing=self._previewing(), installed=self._installed(),
-            room_orders=self._room_orders(), room_choices=self._page_choices,
-            sections=self._settings.sections())
+            sections=self._settings.sections(), section_data=self._page_section_data)
 
     def _tick(self):
         showing = (('lobby', views.lobby_view()), ('battle', views.battle_view()))
@@ -244,9 +226,9 @@ class SettingsTab(object):
             # click on the entry the player actually saw saves the one that
             # moved up into its place.
             codec.apply_window(raw, self._settings, self._link,
-                               self._page_choices
-                               if self._page_choices is not None
-                               else self._room_choices())
+                               self._page_section_data
+                               if self._page_section_data is not None
+                               else self._section_data())
         # Each button once, however many times the message names it.
         for var in dict.fromkeys(buttons):
             window.handle_button(var, self._settings, 'settings-tab')

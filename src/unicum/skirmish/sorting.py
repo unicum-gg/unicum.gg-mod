@@ -94,7 +94,7 @@ class RoomSort(object):
         is not in the dropdown then (`labels`), and selecting an index that
         is not there would leave the list in no order at all.
         """
-        wanted = self._settings.room_sort()
+        wanted = self._settings['roomSort']
         if wanted == 'last' or wanted not in MODES:
             return self._mode
         if wanted == 'score' and not room_orders.rating_label(self._settings):

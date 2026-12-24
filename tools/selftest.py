@@ -70,7 +70,8 @@ from checks.surfaces import (
     check_contacts_redraw,
     check_profile_title,
     check_room_sort,
-    check_skirmish_room)
+    check_skirmish_room,
+    check_skirmish_settings)
 from checks.imports import check_imports
 from checks.linking import (check_a_finished_link_leaves_no_browser_behind,
                             check_a_link_out_cannot_be_opened_twice_over)
@@ -201,6 +202,7 @@ def main():
         check_team_order()
         check_badges(workdir)
         check_room_sort(workdir)
+        check_skirmish_settings(workdir)
         check_account_store(workdir)
         check_account_settings(workdir)
         check_accounts_without_crypt(workdir)

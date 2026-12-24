@@ -24,7 +24,6 @@ from unicum.core.settings_window.labels import (_ALT_SCREENS, _CHOICE_WIDTH,
                                            HIDE_VAR, LINKS,
                                            SEND_LABELS, SEND_TOOLTIPS, SEND_VARS,
                                            MEASURE_LABEL,
-                                           ROOM_SORT_LABEL, ROOM_SORT_LABELS,
                                            RESET_BUTTON, RESET_LABEL,
                                            FIGURE_LABELS, FIGURES_LABEL,
                                            RESULTS_FIGURES_LABEL,
@@ -123,8 +122,8 @@ def _button_line(templates, text, var, button, tooltip=None):
 
 def template(values, channel=u'', linked=False, card_shown=True,
              supporter=False, loadouts_hidden=False, battles_hidden=None,
-             drawing=None, installed=None, title=u'unicum.gg', room_orders=None,
-             room_choices=None, uploads=None, sections=()):
+             drawing=None, installed=None, title=u'unicum.gg',
+             uploads=None, sections=(), section_data=None):
     """The API's page for these settings, showing `values` and the Twitch channel followed.
 
     `linked` is whether the Twitch chat can be written to, `card_shown` whether
@@ -135,10 +134,12 @@ def template(values, channel=u'', linked=False, card_shown=True,
     `uploads` is that account's three send answers, or None for a page that
     draws no such row: a client with no account signed in sends none of the
     three anyway, so a box there would answer a question nobody could act on.
+    `section_data` is each registered section's per-render data, keyed by mod
+    (`codec.render_data`), for the one dynamic section's dropdown.
     """
     from gui.modsSettingsApi import templates
-    window = to_window(values, card_shown, loadouts_hidden, battles_hidden, room_choices,
-                       uploads=uploads, sections=sections)
+    window = to_window(values, card_shown, loadouts_hidden, battles_hidden,
+                       uploads=uploads, sections=sections, section_data=section_data)
 
     def checkbox(label, var, tooltip=None):
         return templates.createCheckbox(label, var, window[var], tooltip=tooltip)
@@ -340,16 +341,6 @@ def template(values, channel=u'', linked=False, card_shown=True,
                            "it. The Glitch and the viewer badges are images and keep their own size."
                            "{/BODY}"),
         ])
-    if has('skirmish'):
-        garage.append(_heading(templates, 'Detachment'))
-        garage.append(
-            choice(ROOM_SORT_LABEL, 'roomSort', room_orders or ROOM_SORT_LABELS,
-                   tooltip='{HEADER}' + ROOM_SORT_LABEL + '{/HEADER}{BODY}Which order a detachment member '
-                           'list is in when it opens. Last one I picked is the mod as it was: your choice is '
-                           'remembered and put back every time the client rebuilds the list. Pin an order '
-                           'instead and every room starts there. By unicum.gg rating reads after the rating '
-                           'you chose, and is skipped when the room shows no rating.{/BODY}'))
-
     # No heading for the column itself: every chunk names its own section, as
     # the sub-tabs do in the game's own window, and one GARAGE rule over the
     # account boxes and the links alike was wrong the moment the tab grew
@@ -357,6 +348,6 @@ def template(values, channel=u'', linked=False, card_shown=True,
     ctx = {'heading': lambda t: _heading(templates, t), 'checkbox': checkbox, 'choice': choice}
     for section in sections:
         if has(section.KEY):
-            garage.extend(section.page(ctx))
+            garage.extend(section.page(ctx, (section_data or {}).get(section.KEY)))
     return {'modDisplayName': title, 'enabled': values['enabled'],
             'column1': garage, 'column2': battle}

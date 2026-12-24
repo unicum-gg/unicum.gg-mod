@@ -27,10 +27,6 @@ class Reading(object):
         'results', or the 'skirmishRoom'. A surface that never waits says so."""
         return self._values['altOnly'].get(surface, False)
 
-    def room_sort(self):
-        """The order a detachment list opens in: 'last', or one of ROOM_SORT_CHOICES."""
-        return self._values['roomSort']
-
     def twitch_channel(self, linked=''):
         """The Twitch channel to follow, or '' when there is none or the mod is off.
 

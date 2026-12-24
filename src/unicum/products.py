@@ -71,6 +71,9 @@ def _start_restyle(session, shared):
 def _start_skirmish(session, shared):
     """The detachment member list's own sort, kept across its refreshes."""
     from unicum.skirmish import sorting
+    from unicum.skirmish.settings import SECTION
+    shared.settings.add_section(SECTION)
+    session.on_close(lambda: shared.settings.drop_section(SECTION.KEY))
     sorting.install(session, shared.settings)
 
 

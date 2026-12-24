@@ -46,15 +46,15 @@ class _Accounts(object):
         got = raw.get('accounts') if isinstance(raw.get('accounts'), dict) else {}
         return {'accounts': {'remember': _bool(got.get('remember'), False)}}
 
-    def to_window(self, values, window):
+    def to_window(self, values, window, data=None):
         window[VAR] = values['accounts']['remember']
 
-    def from_window(self, raw):
+    def from_window(self, raw, data=None):
         if isinstance(raw.get(VAR), bool):
             return {'accounts': {'remember': raw[VAR]}}
         return {}
 
-    def page(self, ctx):
+    def page(self, ctx, data=None):
         # Its own section rather than a line under General, because what it
         # turns on is the keeping of a credential and that deserves to be read,
         # not skimmed past. The login form itself is the client's and no place
@@ -62,7 +62,7 @@ class _Accounts(object):
         return [ctx['heading'](u'Login screen'),
                 ctx['checkbox'](LABEL, VAR, _TOOLTIP)]
 
-    def native(self, ctx):
+    def native(self, ctx, data=None):
         ctx['tab'](u'Accounts')
         ctx['group'](0, u'Login screen')
         ctx['checkbox'](LABEL, VAR)
