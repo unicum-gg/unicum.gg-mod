@@ -25,7 +25,7 @@ import time
 
 from unicum.core.runtime.lobby import in_the_lobby
 
-_logger = logging.getLogger('unicum.presence.activity')
+_logger = logging.getLogger('unicum.discord.activity')
 
 _MAP_PREFIX = re.compile(r'^\d+_')
 

@@ -6,7 +6,7 @@ thread (rpc.py), reads the garage-or-battle state every few seconds
 (activity.py), and hands Discord whatever changed. Nothing is drawn in the
 client and nothing is sent to unicum.gg; this talks only to the local Discord.
 
-Installed by `unicum.start(mod='presence')`, in a session of its own, on top of
+Installed by `unicum.start(mod='discord')`, in a session of its own, on top of
 a core that is already up. Like every mod here, it holds nothing directly: the
 Discord thread and the poll are given to the Session, so a hot reload takes
 them both back and the next load starts clean.
@@ -16,10 +16,10 @@ from __future__ import absolute_import
 import logging
 import os
 
-from unicum.presence.activity import Activity
-from unicum.presence.rpc import Presence
+from unicum.discord.activity import Activity
+from unicum.discord.rpc import Presence
 
-_logger = logging.getLogger('unicum.presence')
+_logger = logging.getLogger('unicum.discord')
 
 #: The "World of Tanks" Discord application, which is what the title reads --
 #: the "Playing X" line is the app's name, not anything the activity can set,

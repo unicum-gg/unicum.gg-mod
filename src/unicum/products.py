@@ -98,10 +98,10 @@ def _start_minimap(session, shared):
     minimap.install(session, shared.settings, alt)
 
 
-def _start_presence(session, shared):
+def _start_discord(session, shared):
     """A Discord Rich Presence for what the player is doing."""
-    from unicum import presence
-    presence.install(session)
+    from unicum import discord
+    discord.install(session)
 
 
 #: Every mod, in the order they are installed. Ratings first, because it is
@@ -114,7 +114,7 @@ ORDERED = (
     ('minimap', _start_minimap),
     # Draws nothing and speaks only to the local Discord, so its order is
     # free; here it simply follows the other garage-and-battle readers.
-    ('presence', _start_presence),
+    ('discord', _start_discord),
     # Before restyle and after the rest: it is the only mod whose surface is
     # the LOGIN screen, so it is the first thing a player sees of the pack and
     # the one most worth having up before the form is drawn.

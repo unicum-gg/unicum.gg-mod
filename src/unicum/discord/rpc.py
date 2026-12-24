@@ -37,7 +37,7 @@ import struct
 import threading
 import time
 
-_logger = logging.getLogger('unicum.presence.rpc')
+_logger = logging.getLogger('unicum.discord.rpc')
 
 #: The opcodes this uses. HANDSHAKE opens the connection, FRAME carries every
 #: command and every reply, CLOSE is Discord saying it is going away.

@@ -138,15 +138,15 @@ MODS = collections.OrderedDict((mod.key, mod) for mod in (
         owns=('unicum/minimap',),
     ),
     Mod(
-        key='presence',
+        key='discord',
         # WORKING TITLE, like the two below: it is the name a player reads on
         # the hub, so it is not mine to settle.
-        title='unicum.gg Discord Presence',
-        mod_id='gg.unicum.presence',
-        entry='mod_unicum_presence',
+        title='unicum.gg Discord',
+        mod_id='gg.unicum.discord',
+        entry='mod_unicum_discord',
         # No page yet, and none until the title and the text are decided.
         hub=None,
-        owns=('unicum/presence',),
+        owns=('unicum/discord',),
     ),
     Mod(
         key='accounts',
@@ -192,7 +192,7 @@ MODS = collections.OrderedDict((mod.key, mod) for mod in (
 #: because a mod in development is real code that wants testing exactly as a
 #: player would receive it; they still answer to `checks/boundaries.py`; and
 #: the developer install reads `src/` whole, so one keeps running here.
-IN_DEVELOPMENT = frozenset(['presence', 'restyle'])
+IN_DEVELOPMENT = frozenset(['discord', 'restyle'])
 
 #: The developer-side half of a mod: folders outside `src/` that are its work
 #: and that ship nothing.
@@ -364,7 +364,7 @@ SHIPS = {
     'minimap': (),
     # Pure Python that talks to the local Discord. No SWF, no assets, no
     # Gameface layout: it draws nothing in the client.
-    'presence': (),
+    'discord': (),
     # Nothing of its own. The selector it draws is the client's own dropdown,
     # added to the client's own login form by `unicum.lobby.swf`, which is the
     # core's canvas -- the same bargain the skirmish room's sort dropdown
