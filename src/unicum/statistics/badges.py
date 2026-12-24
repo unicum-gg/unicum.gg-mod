@@ -33,7 +33,7 @@ from unicum.core.badge_text import (BATTLES, MARKER as _MARKER, ON_TANK, WIN_RAT
                                _drawable, _slug, badge_width, caption, count,
                                winrate)
 
-_logger = logging.getLogger('unicum.core.badges')
+_logger = logging.getLogger('unicum.statistics.badges')
 
 
 def _column(widths, name):

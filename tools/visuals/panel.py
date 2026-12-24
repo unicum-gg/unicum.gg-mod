@@ -52,7 +52,7 @@ import board
 import board_page
 import board_rows
 
-from unicum.core import badges as badge_names
+from unicum.statistics import badges as badge_names
 from unicum.statistics.battle.markup import (absent_word, ANON, markup_width,
                                              padded, row_width)
 

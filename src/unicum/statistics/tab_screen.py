@@ -46,7 +46,8 @@ import zlib
 from frameworks.wulf import ViewModel
 from gui.impl.pub.view_component import ViewComponent
 
-from unicum.core import badges, figures, modes, resources
+from unicum.core import modes, resources
+from unicum.statistics import badges, figures
 
 from unicum.core import extended_info
 from unicum.core.api.entry import PLAYERS

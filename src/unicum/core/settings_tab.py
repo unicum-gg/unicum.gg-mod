@@ -40,7 +40,6 @@ class SettingsTab(object):
         self._settings = settings
         self._link = link
         self._published = {}  # view name -> page it was last handed
-        self._drawing = None  # (badges, flag textures, settings), once built
         # Window values changed but not yet applied, so the preview can show
         # them. Never saved: `_take` keeps them apart from what it applies.
         self._peek = {}
@@ -85,14 +84,6 @@ class SettingsTab(object):
             self._page_at = now
         return self._page_cache
 
-    def follow_badges(self, badges, textures):
-        """Hand over what the preview draws with. See the API window's own.
-
-        Nothing else to do: the tab republishes whenever the page text
-        changes, and a preview that appears makes it change.
-        """
-        self._drawing = (badges, textures, self._settings)
-
     def _section_data(self):
         """Each registered section's per-render data, keyed by mod.
 
@@ -103,28 +94,35 @@ class SettingsTab(object):
         """
         return codec.render_data(self._settings)
 
-    def _previewing(self):
-        """What the preview draws with: the store, or a shadow of it.
+    def _previewing_store(self):
+        """The store the page is drawn from: the real one, or a shadow of it.
 
-        A shadow while something is pending. It is a Settings with another
-        values dict and nothing else -- no file, no session, no listeners --
-        because every question the preview asks is answered out of that
-        dict. It is never saved and never notifies: the moment Apply or
-        Cancel settles the choice, `_peek` empties and this goes away.
+        A shadow while something is pending (`_peek`). It is a Settings with
+        another values dict and the same sections and nothing else -- no file,
+        no session, no listeners -- so the ratings preview, which rides in the
+        Statistics section's render data, redraws the pending choice before it
+        is applied. Never saved, never notifies: the moment Apply or Cancel
+        settles it, `_peek` empties and this returns the real store again.
+
+        The preview used to draw from a (badges, textures, settings) tuple the
+        tab held; the badges are the section's own now, so the shadow carries
+        only the values, and `codec.render_data` draws the preview from it.
         """
-        if not self._peek or not self._drawing:
-            return self._drawing
+        if not self._peek:
+            return self._settings
         try:
             merged = self._settings.values()
             _merge(merged, codec.from_window(self._peek, sections=self._settings.sections(),
                                              section_data=self._section_data()))
             shadow = Settings.__new__(Settings)
             shadow._values = validate(merged, self._settings.sections())
-            badges, textures, _ = self._drawing
-            return (badges, textures, shadow)
+            # The same sections as the real store, so `render_data` asks each
+            # of them for its data (the preview among it) off the shadow.
+            shadow._sections = list(self._settings.sections())
+            return shadow
         except Exception:
             _logger.exception('could not preview the pending settings')
-            return self._drawing
+            return self._settings
 
     def _installed(self):
         """The mods that are up. Asked of the package root, late and in a
@@ -137,7 +135,13 @@ class SettingsTab(object):
             return None
 
     def _page(self):
-        self._page_section_data = self._section_data()
+        # Drawn from the previewing store, so a pending choice redraws the
+        # ratings preview that rides in the Statistics section's render data.
+        # The control positions stay the SAVED values (the first argument): the
+        # tab's AS3 holds the player's pending selection itself, so republishing
+        # with the saved index does not reset a dropdown mid-drag, and Cancel
+        # returns it to what is on disk.
+        self._page_section_data = codec.render_data(self._previewing_store())
         link = self._link
         linked = bool(link is not None and link.secret)
         card_shown = not (link is not None and link.card_hidden)
@@ -147,7 +151,7 @@ class SettingsTab(object):
             loadouts_hidden=bool(link is not None and link.loadouts_hidden),
             battles_hidden=link.battles_hidden if linked else None,
             uploads=self._settings.uploads() if linked else None,
-            drawing=self._previewing(), installed=self._installed(),
+            installed=self._installed(),
             sections=self._settings.sections(), section_data=self._page_section_data)
 
     def _tick(self):

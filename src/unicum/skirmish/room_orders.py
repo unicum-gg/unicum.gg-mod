@@ -41,14 +41,20 @@ LAST_PICKED = 'Last one I picked'
 
 
 def rating_label(settings, installed=None):
-    """The rating the room shows, or None when nothing is there to fetch one.
+    """The rating the room shows, as "30d WNX", or None when nothing fetches one.
 
-    `Settings.label('skirmishRoom')` answers from the settings alone, and
-    the settings say what a player ASKED for, not what they installed. The
-    ratings in that room come from the Statistics archive, so without it no
-    member ever gets a rating and the order that sorts by one can never do
-    anything. It is left out rather than offered and named, in the room and
-    in the settings window alike.
+    The ratings in that room come from the Statistics archive, and the figure a
+    member is sorted by is the one it draws. Without it installed no member ever
+    gets a rating and the order that sorts by one can never do anything, so it
+    is left out rather than named -- in the room and in the settings window
+    alike -- and the settings say what a player ASKED for, not what they have.
+
+    Built here from the metric and period the settings carry, not asked of a
+    ratings reader: those readers are the Statistics archive's now (its store is
+    the half of the old core store that drew), and a mod may not import another.
+    The settings carry the keys once Statistics has registered them, which the
+    `installed` gate is what promises. The same format the badges go by: a
+    30-day WN rating reads "30d WNX", a career-only one (PR, WTR) its bare name.
 
     `installed` is `unicum.installed()` unless a caller names it, which is
     the checks: they drive this without starting the mods.
@@ -58,7 +64,16 @@ def rating_label(settings, installed=None):
         installed = what_is_up()
     if 'statistics' not in installed:
         return None
-    return settings.label('skirmishRoom')
+    try:
+        # Nothing when the room shows no rating: flags only, or the mod is off.
+        if not (settings['enabled'] and settings['skirmishRoom']['rating']):
+            return None
+        metric, window = settings['metric'], settings['window']
+    except KeyError:
+        return None
+    from unicum.core.settings import CAREER_ONLY
+    prefix = u'30d ' if (metric not in CAREER_ONLY and window == 'recent') else u''
+    return prefix + metric.upper()
 
 
 def room_labels(rating_label):

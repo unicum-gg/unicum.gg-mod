@@ -11,14 +11,7 @@ from __future__ import absolute_import
 
 import logging
 
-from unicum.core.settings.defaults import (_RATED_BY_DEFAULT,
-                                      AVERAGED,
-                                      DEFAULTS,
-                                      EXTRAS, FIGURE_CHOICES, FIGURED,
-                                      MAX_FLAGS, METRICS,
-                                      MODES,
-                                      SURFACES,
-                                      UPLOAD_KINDS, WINDOWS)
+from unicum.core.settings.defaults import DEFAULTS, UPLOAD_KINDS
 
 _logger = logging.getLogger('unicum.core.settings.validating')
 
@@ -75,20 +68,10 @@ def validate(raw, sections=()):
     """
     if not isinstance(raw, dict):
         raw = {}
-    raw = _migrate(raw)
     values = {
         'enabled': _bool(raw.get('enabled'), DEFAULTS['enabled']),
-        'metric': raw.get('metric') if raw.get('metric') in METRICS else DEFAULTS['metric'],
-        'window': raw.get('window') if raw.get('window') in WINDOWS else DEFAULTS['window'],
-        'battles': raw.get('battles') if raw.get('battles') in EXTRAS else DEFAULTS['battles'],
-        'winrate': raw.get('winrate') if raw.get('winrate') in EXTRAS else DEFAULTS['winrate'],
-        'winrateDecimal': _bool(raw.get('winrateDecimal'), DEFAULTS['winrateDecimal']),
-        'maxFlags': DEFAULTS['maxFlags'],
         'tankButton': _bool(raw.get('tankButton'), DEFAULTS['tankButton']),
     }
-    alt_only = raw.get('altOnly') if isinstance(raw.get('altOnly'), dict) else {}
-    values['altOnly'] = dict((key, _bool(alt_only.get(key), default))
-                             for key, default in DEFAULTS['altOnly'].items())
     context_menu = raw.get('contextMenu') if isinstance(raw.get('contextMenu'), dict) else {}
     values['contextMenu'] = dict((key, _bool(context_menu.get(key), default))
                                  for key, default in DEFAULTS['contextMenu'].items())
@@ -114,27 +97,14 @@ def validate(raw, sections=()):
         if answered:
             values['uploads'][account] = answered
     values['uploadsBefore'] = _uploads_before(raw)
-    modes = raw.get('modes') if isinstance(raw.get('modes'), dict) else {}
-    values['modes'] = {}
-    for mode in MODES:
-        given = modes.get(mode) if isinstance(modes.get(mode), dict) else {}
-        values['modes'][mode] = dict((team, _bool(given.get(team), default))
-                                     for team, default in DEFAULTS['modes'][mode].items())
-    max_flags = raw.get('maxFlags')
-    if isinstance(max_flags, int) and not isinstance(max_flags, bool):
-        values['maxFlags'] = min(max(max_flags, 1), MAX_FLAGS)
-    for surface in SURFACES:
-        given = raw.get(surface) if isinstance(raw.get(surface), dict) else {}
-        # Not every key on a surface is a switch any more. One table rather
-        # than a branch per key: a new choice declares its reader here and
-        # the loop stays one line, and a key with no reader keeps the switch
-        # behaviour that every other one has.
-        values[surface] = dict((key, _SURFACE_READERS.get(key, _bool)(given.get(key), default))
-                               for key, default in DEFAULTS[surface].items())
     for section in sections:
         # Deep-merged, not replaced: two sections can own different keys of one
         # top-level dict (minimap and statistics both have a key under altOnly),
-        # and a plain update would let the second wipe the first's.
+        # and a plain update would let the second wipe the first's. The ratings
+        # keys that used to be validated here -- metric, window, maxFlags, the
+        # surfaces, the modes, altOnly -- are the Statistics section's, and the
+        # legacy migration of a file written before they were choices went with
+        # them (`statistics/settings.py`).
         _merge(values, section.validate(raw))
     # Preserve a top-level dict a migrated mod owns but has not registered yet,
     # so its saved values are not erased on the first normalising write.
@@ -142,51 +112,6 @@ def validate(raw, sections=()):
         if key not in values and isinstance(value, dict):
             values[key] = value
     return values
-
-def _figures_legacy(raw, migrated):
-    """`onTank`, the switch this choice grew out of, read as a choice.
-
-    It shipped for a day with no window of its own and no way to set it but
-    a hand edit, which is exactly who is owed the migration: the file says
-    `onTank: true` and means "the tank", and nothing else can mean that.
-    """
-    for surface in FIGURED:
-        given = raw.get(surface)
-        if not isinstance(given, dict) or 'figures' in given:
-            continue
-        if given.get('onTank') is True:
-            section = dict(migrated.get(surface) or given)
-            section['figures'] = 'tank'
-            migrated[surface] = section
-    return migrated
-
-
-def _migrate(raw):
-    """Read settings.json as earlier versions wrote it.
-
-    First one switch per surface with global flags and ratings switches, then
-    a rating per surface ("none", "wn8", ...). The one rating kept is the
-    first a surface showed.
-    """
-    migrated = dict(raw)
-    if any(isinstance(raw.get(s), bool) for s in SURFACES):
-        for surface in SURFACES:
-            shown = raw.get(surface) is not False
-            rated = shown and raw.get('ratings') is not False and surface in _RATED_BY_DEFAULT
-            migrated[surface] = {'flags': shown and raw.get('flags') is not False, 'rating': rated,
-                                 'average': rated and raw.get('averages') is not False}
-    chosen = [raw[s].get('rating') for s in SURFACES
-              if isinstance(raw.get(s), dict) and raw[s].get('rating') in METRICS + ('none',)]
-    if chosen:
-        rated = [rating for rating in chosen if rating != 'none']
-        if 'metric' not in raw and rated:
-            migrated['metric'] = rated[0]
-        for surface in SURFACES:
-            section = dict(migrated[surface]) if isinstance(migrated.get(surface), dict) else {}
-            if isinstance(section.get('rating'), basestring):
-                section['rating'] = section['rating'] != 'none'
-                migrated[surface] = section
-    return _figures_legacy(raw, migrated)
 
 def _merge(target, changes):
     for key, value in changes.items():
@@ -197,11 +122,3 @@ def _merge(target, changes):
 
 def _bool(value, default):
     return value if isinstance(value, bool) else default
-
-
-def _figures(value, default):
-    return value if value in FIGURE_CHOICES else default
-
-
-# Keys of a surface dict that are not switches, and how each is read.
-_SURFACE_READERS = {'figures': _figures}

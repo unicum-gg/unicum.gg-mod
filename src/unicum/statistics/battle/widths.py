@@ -16,7 +16,7 @@ from __future__ import absolute_import
 
 import logging
 
-from unicum.core import badges
+from unicum.statistics import badges
 from unicum.core.api.entry import PLAYERS
 from unicum.statistics.battle.markup import absent_word
 from unicum.statistics.battle.teams import tank_of

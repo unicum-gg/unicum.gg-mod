@@ -6,7 +6,7 @@ from checks.common import check
 
 def check_battle_count():
     """The label a battle count badge carries, and why it is rounded."""
-    from unicum.core.badges import count
+    from unicum.statistics.badges import count
 
     check('a small count is written out', count(844) == '844')
     check('and grouped below ten thousand', count(9999) == '9 999')
@@ -29,7 +29,7 @@ def check_battle_count():
 
 
 def check_winrate_label():
-    from unicum.core.badges import winrate
+    from unicum.statistics.badges import winrate
 
     check('a win rate is a whole percent by default', winrate(58.7) == '59%')
     check('rounded, not truncated', winrate(58.4) == '58%' and winrate(58.5) == '59%')
@@ -84,7 +84,7 @@ class _Scales(object):
 
 def _badges(tmp, scales=None):
     """A Badges that really draws, into a throwaway folder."""
-    from unicum.core.badges import Badges
+    from unicum.statistics.badges import Badges
     return Badges(scales=scales, directory=tmp, res_path='gui/maps/icons/unicum/badges',
                   drawable=lambda path: True)
 
@@ -211,7 +211,7 @@ def check_page_figures():
     this is the second one.
     """
     import tempfile
-    from unicum.core import figures
+    from unicum.statistics import figures
 
     badges = _badges(tempfile.mkdtemp(), _VehicleScales())
 
@@ -516,7 +516,11 @@ def check_alt_swaps_to_the_tank():
     drawing.alt = Alt(False)
     check('and it rests on the career too', not drawing._on_tank())
 
-    from unicum.core.settings.defaults import DEFAULTS, FIGURE_CHOICES, FIGURED
+    # FIGURE_CHOICES and FIGURED stay the core's shared vocabulary, but the
+    # per-surface DEFAULTS that carry `figures` are the Statistics section's.
+    from unicum.core.settings.defaults import FIGURE_CHOICES, FIGURED
+    from unicum.statistics.settings import SECTION as statistics_section
+    DEFAULTS = statistics_section.defaults()
     check('the choice lives on the surfaces that know which tank a row is about',
           FIGURED == ('battle', 'battleResults'))
     # The battle keeps what it shipped with. A surface that gains the choice
@@ -690,7 +694,7 @@ def check_a_tank_is_asked_for_before_alt():
 
 def check_extras_fallbacks():
     import tempfile
-    from unicum.core.badges import Badges
+    from unicum.statistics.badges import Badges
 
     entry = _Entry({'total': {'battles': 161762, 'winrate': 58.7}})
     plain = _badges(tempfile.mkdtemp(), _Scales())
@@ -889,18 +893,26 @@ def check_extras_setting():
     import tempfile
     from unicum.core.runtime.session import Session
     from unicum.core.settings import Settings, validate
+    # The win rate and battle-count settings, and the reader that answers which
+    # window each is shown over, are the Statistics mod's now: driven with its
+    # section registered and read through the Reader the surfaces get.
+    from unicum.statistics.settings import SECTION as statistics_section
+    from unicum.statistics.reading import Reader
+    S = (statistics_section,)
 
-    check('battles are shown over a whole career by default', validate({})['battles'] == 'total')
-    check('so is the win rate', validate({})['winrate'] == 'total')
-    check('and the win rate is a whole percent', validate({})['winrateDecimal'] is False)
+    check('battles are shown over a whole career by default', validate({}, S)['battles'] == 'total')
+    check('so is the win rate', validate({}, S)['winrate'] == 'total')
+    check('and the win rate is a whole percent', validate({}, S)['winrateDecimal'] is False)
     check('a nonsense value falls back to the default',
-          validate({'battles': 'yesterday'})['battles'] == 'total')
-    check('and a real one survives', validate({'battles': 'recent'})['battles'] == 'recent')
+          validate({'battles': 'yesterday'}, S)['battles'] == 'total')
+    check('and a real one survives', validate({'battles': 'recent'}, S)['battles'] == 'recent')
     check('the decimal survives a round trip',
-          validate({'winrateDecimal': True})['winrateDecimal'] is True)
+          validate({'winrateDecimal': True}, S)['winrateDecimal'] is True)
 
-    settings = Settings(Session(generation=0),
-                        store=os.path.join(tempfile.mkdtemp(), 'settings.json'))
+    store_obj = Settings(Session(generation=0),
+                         store=os.path.join(tempfile.mkdtemp(), 'settings.json'))
+    store_obj.add_section(statistics_section)
+    settings = Reader(store_obj)
     check('a fresh install draws both over the career',
           settings.extra('battles', 'battle') == 'total'
           and settings.extra('winrate', 'battle') == 'total')
@@ -944,7 +956,9 @@ def check_a_side_average_keeps_its_columns(workdir):
     import os
 
     from unicum.core import views
-    from unicum.core.badges import Badges
+    from unicum.statistics.badges import Badges
+    from unicum.statistics.reading import Reader
+    from unicum.statistics.settings import SECTION as statistics_section
     from unicum.core.settings.store import Settings
     from unicum.statistics.battle import averages
     from unicum.statistics.battle.markup import markup_width
@@ -978,8 +992,10 @@ def check_a_side_average_keeps_its_columns(workdir):
             return self._mode
 
     widths = {'rating': 32, 'winrate': 25, 'battles': 32}
-    settings = Settings(_NoSession(),
-                        store=os.path.join(workdir, 'average-settings.json'))
+    store = Settings(_NoSession(),
+                     store=os.path.join(workdir, 'average-settings.json'))
+    store.add_section(statistics_section)
+    settings = Reader(store)
     badges = Badges(scales=_Scales(),
                     directory=os.path.join(workdir, 'average-badges'),
                     res_path='gui/maps/icons/unicum/badges',
@@ -1043,7 +1059,7 @@ def check_the_columns_hold_the_average_too():
     standing over it, and the badge -- which is drawn to its own figure when
     the column it is given is smaller -- pushed the next column along.
     """
-    from unicum.core import badges as badge_names
+    from unicum.statistics import badges as badge_names
     from unicum.core.badge_png import width_of
     from unicum.statistics.battle import widths as widths_of
 

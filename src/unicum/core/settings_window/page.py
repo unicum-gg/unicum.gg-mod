@@ -9,97 +9,18 @@ from __future__ import absolute_import
 
 import logging
 
-from unicum.core.settings import EXTRAS, MAX_FLAGS, METRICS, MODES, UPLOAD_KINDS, WINDOWS
-from unicum.core.settings_window.labels import (_ALT_SCREENS, _CHOICE_WIDTH,
-                                           _EXTRA_LABELS,
-                                           _LINK_TOOLTIPS, _MENU_KEYS,
-                                           _MODES_TOOLTIP, _RESET_TOOLTIP,
-                                           _RULE, _SURFACE_LABELS,
-                                           _TAB_TOOLTIP, _WINDOW_LABELS,
-                                           HIDE_BATTLES_LABEL, CARD_LABEL,
-                                           CARD_VAR,
-                                           DISCORD_VAR, HIDE_BATTLES_VAR,
-                                           HIDE_VAR, LINKS,
-                                           SEND_LABELS, SEND_TOOLTIPS, SEND_VARS,
-                                           MEASURE_LABEL,
-                                           RESET_BUTTON, RESET_LABEL,
-                                           FIGURE_LABELS, FIGURES_LABEL,
-                                           RESULTS_FIGURES_LABEL,
-                                           _FIGURES_TOOLTIP,
-                                           _RESULTS_FIGURES_TOOLTIP,
-                                           RESET_VAR, SHOW_CHOICES,
-                                           SOURCE_VAR, SUPPORT_VAR,
-                                           TEAM_CHOICES, WHEN_CHOICES,
-                                           _GARAGE_SURFACES, _MODE_LABELS,
-                                           _SPACER, HIDE_BATTLES_TOOLTIP,
-                                           HIDE_LABEL)
-from unicum.core.settings_window.codec import (_alt_key, _figures_key, _menu_key,
-                                          _mode_key, _show_key, to_window)
-from unicum.core.settings_window import preview
-
-# Whether the modsSettingsApi page carries the preview too. Its label is
-# izeberg's component, not ours, and whether it draws markup or prints the
-# tags is not written down anywhere: this says so out loud instead of
-# pretending it was checked. The client's own settings tab draws it either
-# way, because that one is ours.
-_API_PREVIEW = True
+from unicum.core.settings import UPLOAD_KINDS
+from unicum.core.settings_window.labels import (_CHOICE_WIDTH, _LINK_TOOLTIPS,
+                                           _RESET_TOOLTIP, _RULE, _SPACER,
+                                           CARD_LABEL, CARD_VAR,
+                                           HIDE_BATTLES_LABEL, HIDE_BATTLES_TOOLTIP,
+                                           HIDE_BATTLES_VAR, HIDE_LABEL, HIDE_VAR,
+                                           LINKS, MEASURE_LABEL,
+                                           RESET_BUTTON, RESET_LABEL, RESET_VAR,
+                                           SEND_LABELS, SEND_TOOLTIPS, SEND_VARS)
+from unicum.core.settings_window.codec import _menu_key, to_window
 
 _logger = logging.getLogger('unicum.core.settings_window.page')
-
-def _joined(rows, prefix=u''):
-    """(drawn row, ...): each row as one field, its caption in front of it.
-
-    A tab character would be read as the end of a field in the native page,
-    so it never appears in one. Captions are this module's own words and a
-    surface's own label, so there is nothing to escape, and the badges that
-    follow are the mod's own markup.
-    """
-    out = []
-    for caption, markup in rows:
-        if not markup:
-            continue
-        said = u', '.join(part for part in (prefix, caption) if part)
-        out.append(u'%s   %s' % (said, markup) if said else markup)
-    return tuple(out)
-
-
-def surface_preview_lines(drawing, surface):
-    """The sample row for one screen, drawn as that screen will draw it.
-
-    One per screen, each under its own dropdown. A single row for the
-    group said what the figures look like but not where: five screens that
-    can each be set to ratings, to flags alone or to nothing are five
-    different rows, and a reader setting one of them wants to see that one.
-
-    No name on it, unlike the single row it replaces: the dropdown directly
-    above says which screen this is. Nothing at all when the screen draws
-    nothing, which the dropdown above also says.
-    """
-    if not drawing:
-        return ()
-    badges, textures, settings = drawing
-    return _joined(preview.lines(badges, textures, settings, surface))
-
-
-def preview_lines(drawing):
-    """The sample battle rows as markup, captions included; () without the badges.
-
-    `drawing` is (badges, textures, settings) or None. None until the mod has
-    built them, which is the first moment of a session and any session where
-    the badge files could not be drawn: the window opens with one line fewer
-    rather than not at all.
-
-    The settings come through here rather than from the `values` the rest of
-    the page is built from because the preview asks them questions -- what is
-    shown, which figures, which metric -- that only the store answers. They
-    are the same values either way: the page is built from `store.values()`.
-
-    A tab character would be read as the end of the field, so the caption is
-    joined to its row with spaces. Captions are this module's own words, so
-    there is nothing to escape.
-    """
-    return surface_preview_lines(drawing, 'battle')
-
 
 def _heading(templates, text):
     return templates.createLabel(u'%s  %s' % (text.upper(), _RULE))
@@ -112,7 +33,7 @@ def _button_line(templates, text, var, button, tooltip=None):
 
 def template(values, card_shown=True,
              supporter=False, loadouts_hidden=False, battles_hidden=None,
-             drawing=None, installed=None, title=u'unicum.gg',
+             installed=None, title=u'unicum.gg',
              uploads=None, sections=(), section_data=None):
     """The API's page for these settings, showing `values`.
 
@@ -137,8 +58,8 @@ def template(values, card_shown=True,
     def choice(label, var, options, tooltip=None):
         return templates.createDropdown(label, var, list(options), window[var], tooltip=tooltip, width=_CHOICE_WIDTH)
 
-    def show(surface):
-        return choice(_SURFACE_LABELS[surface], _show_key(surface), [c[0] for c in SHOW_CHOICES])
+    def stepper(label, var, low, high):
+        return templates.createNumericStepper(label, var, window[var], low, high, 1)
 
     # One page per mod, because the window's own sidebar lists a line per
     # registered mod: five archives are five lines there, not one page holding
@@ -151,51 +72,10 @@ def template(values, card_shown=True,
 
     garage = []
     # The core's own items, collected apart so the column can take them at the
-    # place they already held, whether or not this page is the core's.
+    # place they already held, whether or not this page is the core's. The
+    # ratings block that used to open this column is the Statistics section's
+    # now, laid in through the section loop below like every other mod's.
     core_garage = []
-    if has('statistics'):
-        garage.extend([
-            choice('Rating', 'metric', [metric.upper() for metric in METRICS],
-                   tooltip='{HEADER}Rating{/HEADER}{BODY}WN7, WN8 and WNX are unicum.gg\'s own, computed '
-                           'from a player\'s per-vehicle records. PR and WTR are Wargaming\'s own: one '
-                           'figure for a whole career, the second being the rating the client itself '
-                           'shows.{/BODY}'),
-            choice('Period', 'window', [_WINDOW_LABELS[w] for w in WINDOWS],
-                   tooltip='{HEADER}Rating period{/HEADER}{BODY}Last 30 days falls back to overall while the '
-                           '30-day value is not computed yet. PR and WTR have no 30-day value at all, so '
-                           'they stay career figures whatever is chosen here.{/BODY}'),
-            choice('Win rate', 'winrate', [_EXTRA_LABELS[e] for e in EXTRAS],
-                   tooltip='{HEADER}Win rate{/HEADER}{BODY}Drawn beside the rating, wherever the rating is '
-                           'drawn, in grey so the badge stays what you read first. Its period is its own: a '
-                           'rating reads as form, a win rate is usually wanted over a whole career.{/BODY}'),
-            checkbox('Win rate to a tenth', 'winrateDecimal',
-                     tooltip='{HEADER}Win rate to a tenth{/HEADER}{BODY}Draws 58.7% instead of 59%. Off by '
-                             'default: the rating badge beside it is a whole number too, and a tenth of a '
-                             'point is not something you read at a glance.{/BODY}'),
-            choice('Battles', 'battles', [_EXTRA_LABELS[e] for e in EXTRAS],
-                   tooltip='{HEADER}Battles{/HEADER}{BODY}How many battles the player has, beside the rating. '
-                           'Shortened past ten thousand everywhere it is drawn: 23k rather than 23 184. The '
-                           'badge is an image and each distinct number is a file, so counting to the unit '
-                           'past ten thousand would write thousands of them into your game folder.{/BODY}'),
-            templates.createNumericStepper('Flags per player or clan', 'maxFlags', window['maxFlags'], 1, MAX_FLAGS, 1),
-            templates.createEmpty(_SPACER),
-        ])
-        for surface in _GARAGE_SURFACES:
-            garage.append(show(surface))
-            if _API_PREVIEW:
-                garage.extend(templates.createLabel(row)
-                              for row in surface_preview_lines(drawing, surface))
-        garage.append(choice(RESULTS_FIGURES_LABEL, _figures_key('battleResults'),
-                             list(FIGURE_LABELS), tooltip=_RESULTS_FIGURES_TOOLTIP))
-        garage.extend([
-            choice('Skirmish room: when', _alt_key('skirmishRoom'), WHEN_CHOICES,
-                   tooltip='{HEADER}Skirmish room{/HEADER}{BODY}While Alt is held, the members ratings and '
-                           'flags show, and the average of the detachment with them. The order they are '
-                           'sorted in stays whatever you chose.{/BODY}'),
-            choice('Stronghold: when', _alt_key('stronghold'), WHEN_CHOICES),
-            choice('Battle results: when', _alt_key('results'), WHEN_CHOICES),
-            templates.createEmpty(_SPACER),
-        ])
     # General, not Garage: the right-click entries on a PLAYER are drawn in
     # battle and in the battle results too, so a garage heading lies about
     # them. The meter joins them because it is a setting, where what follows
@@ -278,30 +158,30 @@ def template(values, card_shown=True,
         garage.append(_button_line(templates, RESET_LABEL, RESET_VAR, RESET_BUTTON, _RESET_TOOLTIP))
 
 
-    battle = []
-    if has('statistics'):
-        battle.extend([
-            show('battle'),
-            choice(FIGURES_LABEL, _figures_key('battle'), list(FIGURE_LABELS),
-                   tooltip=_FIGURES_TOOLTIP),
-        ])
-        if _API_PREVIEW:
-            battle.extend(templates.createLabel(row) for row in preview_lines(drawing))
-        battle.append(templates.createEmpty(_SPACER))
-        battle.extend(choice(_MODE_LABELS[mode], _mode_key(mode), [c[0] for c in TEAM_CHOICES],
-                             tooltip=_MODES_TOOLTIP if mode == MODES[0] else None) for mode in MODES)
-        battle.append(templates.createEmpty(_SPACER))
-        battle.extend(choice(label, _alt_key(key), WHEN_CHOICES, tooltip=_TAB_TOOLTIP if key == 'tab' else None)
-                      for key, label in _ALT_SCREENS)
     # No heading for the column itself: every chunk names its own section, as
     # the sub-tabs do in the game's own window, and one GARAGE rule over the
     # account boxes and the links alike was wrong the moment the tab grew
     # sections and this page did not.
+    battle = []
+    # `preview` draws a sample row as the mod's own badge markup; `stepper` a
+    # number with a floor and a ceiling; `spacer` the gap between groups. The
+    # three were used inline by the ratings block and are primitives now, so a
+    # section draws them without reaching into this module.
     ctx = {'heading': lambda t: _heading(templates, t), 'checkbox': checkbox, 'choice': choice,
            'label': lambda text, tooltip=None: templates.createLabel(text, tooltip=tooltip),
-           'button': lambda text, var, word, tooltip=None: _button_line(templates, text, var, word, tooltip)}
+           'button': lambda text, var, word, tooltip=None: _button_line(templates, text, var, word, tooltip),
+           'preview': lambda row: templates.createLabel(row),
+           'stepper': stepper, 'spacer': lambda: templates.createEmpty(_SPACER)}
+    # A section lays its rows into the two columns: a dict says which column
+    # each goes to (the ratings page fills both, garage and battle); a plain
+    # list is the garage, the one column a single-column section ever needed.
     for section in sections:
         if has(section.KEY):
-            garage.extend(section.page(ctx, (section_data or {}).get(section.KEY)))
+            rows = section.page(ctx, (section_data or {}).get(section.KEY))
+            if isinstance(rows, dict):
+                garage.extend(rows.get('garage', ()))
+                battle.extend(rows.get('battle', ()))
+            else:
+                garage.extend(rows)
     return {'modDisplayName': title, 'enabled': values['enabled'],
             'column1': garage, 'column2': battle}

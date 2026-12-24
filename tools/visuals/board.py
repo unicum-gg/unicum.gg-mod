@@ -45,7 +45,7 @@ import board_rows
 
 from unicum.core import badge_png, badges as badge_names
 from unicum.core.api.scales import RatingScales
-from unicum.core.badges import Badges
+from unicum.statistics.badges import Badges
 from unicum.core.settings.store import Settings
 from unicum.statistics.battle.markup import ANON, UNKNOWN, WAITING, row_width
 
@@ -108,13 +108,21 @@ def scales(store):
 
 
 def settings(store):
-    """The real `Settings`, on this repo's shipped defaults.
+    """The real `Settings`, on this repo's shipped defaults, wrapped in the
+    ratings Reader the surfaces are handed.
 
     Written to a scratch file rather than read from the player's: the page is
     a statement about what the mod ships, and reading one developer's store
-    would make it a statement about their machine.
+    would make it a statement about their machine. The ratings keys and the
+    readers that answer them (metric, rating, win rate) are the Statistics
+    mod's now, so the section is registered and the store is wrapped, exactly
+    as `products._start_statistics` does it for the battle.
     """
-    return Settings(_NoSession(), store=store)
+    from unicum.statistics.reading import Reader
+    from unicum.statistics.settings import SECTION as statistics_section
+    store_obj = Settings(_NoSession(), store=store)
+    store_obj.add_section(statistics_section)
+    return Reader(store_obj)
 
 
 def badges(scale_set, directory, res_path='gui/maps/icons/unicum/badges'):

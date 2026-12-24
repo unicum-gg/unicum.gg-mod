@@ -15,7 +15,8 @@ from __future__ import absolute_import
 
 import logging
 
-from unicum.core import badges, modes, views
+from unicum.core import modes, views
+from unicum.statistics import badges
 from unicum.core.api.entry import PLAYERS
 
 _logger = logging.getLogger('unicum.statistics.battle.teams')

@@ -69,41 +69,22 @@ FIGURE_CHOICES = ('career', 'tank', 'both')
 # be worse than no dropdown.
 FIGURED = ('battle', 'battleResults')
 
-# Where each starts. The value that leaves every screen as it is today, which
-# for the battle is the career at rest with Alt showing the tank, and which
-# everywhere else is the career alone: nothing new is asked of the site until
-# somebody asks for it.
-_FIGURES_DEFAULT = {'battle': 'both'}
-
 # Kinds of battle, as modes.py tells them apart from the arena's bonus type.
 MODES = ('random', 'ranked', 'onslaught', 'stronghold', 'frontline', 'training', 'other')
 
-# Where a rating shows unless the player says otherwise: contact rows and the
-# profile title are names first.
-_RATED_BY_DEFAULT = ('skirmishRoom', 'battle', 'stronghold', 'battleResults')
-
-def _surface(surface):
-    values = {'flags': True, 'rating': surface in _RATED_BY_DEFAULT}
-    if surface in AVERAGED:
-        values['average'] = True
-    if surface in FIGURED:
-        values['figures'] = _FIGURES_DEFAULT.get(surface, 'career')
-    return values
-
-DEFAULTS = dict({
+# THE RATINGS DEFAULTS ARE NOT HERE ANY MORE.
+#
+# The metric, the window, the win rate and battle counts, how many flags, what
+# each surface shows, whose stats per mode, which screens wait for Alt: all of
+# it was in this dict, built for every player whether or not they had the
+# Statistics archive. It is that mod's own now, in `statistics/settings.py`,
+# declared by the section it registers with the store and deep-merged in when
+# it comes up. A player without the archive has a store that carries none of
+# it, and the core, which draws no rating, asks for none. The bare vocabulary
+# above (`METRICS`, `SURFACES`, `MODES`, ...) stays shared data the window and
+# the checks read; what left is the DEFAULTS, the choices made against it.
+DEFAULTS = {
     'enabled': True,
-    'metric': 'wnx',
-    'window': 'recent',
-    # Shown wherever a rating is shown, in the order rating, win rate,
-    # battles. Deliberately not a per-surface switch: every surface already
-    # chooses among four combinations of rating and flags, and folding two
-    # more things in would make sixteen.
-    'battles': 'total',
-    'winrate': 'total',
-    # A tenth of a point on a win rate is noise at a glance, and the badge is
-    # two characters wider for it. Off, and there for whoever disagrees.
-    'winrateDecimal': False,
-    'maxFlags': MAX_FLAGS,
     'tankButton': True,
     # The entries added to the game's own right-click menus, one switch for the
     # menus about a player and one for those about a tank. Separate because
@@ -171,14 +152,14 @@ DEFAULTS = dict({
     # log every few seconds, so "the mod costs me frames" can be measured
     # instead of argued about. Costs a clock read per call while it runs.
     'measurePerformance': False,
-    # Ratings shown only while the extended info key (Alt) is held: the battle
-    # ones, and the skirmish room, which is the one outside a battle. The
-    # minimap labels wait too, but their key lives with that mod now
-    # (minimap/settings.py), deep-merged into this dict when it registers.
-    'altOnly': {'markers': False, 'panel': False, 'tab': False, 'loading': False, 'results': False,
-                'skirmishRoom': False, 'stronghold': False},
-    'modes': dict((mode, {'allies': True, 'enemies': True}) for mode in MODES),
-}, **dict((surface, _surface(surface)) for surface in SURFACES))
+    # `altOnly`, `modes` and the per-surface dicts were here, built into every
+    # player's store. They wait for Alt and name whose stats show, which is
+    # ratings: the Statistics section declares them now, and the minimap owns
+    # its own `altOnly['minimap']`. Both deep-merge into this dict at register
+    # time, so a client that has neither archive carries neither key, and the
+    # core's one reader of it (`settings.alt_only`) answers "does not wait"
+    # when none is there.
+}
 
 
 # The order the detachment member list opens in: 'last' for the one the
