@@ -442,6 +442,7 @@ def check_a_rejected_upload_entry_stays_rejected(workdir):
     inside (`altOnly`) keeps the nested carry-over.
     """
     from unicum.core.settings.validating import validate
+    from unicum.statistics.settings import SECTION as statistics
 
     values = validate({'uploads': {'7': 1}, 'altOnly': {'minimap': False}})
     check('a non-dict uploads answer the validator dropped is not restored',
@@ -450,8 +451,16 @@ def check_a_rejected_upload_entry_stays_rejected(workdir):
     # so what survives here must be a mapping, never the bare scalar that broke it.
     check('and nothing the uploads reader would choke on is left behind',
           all(isinstance(answer, dict) for answer in values['uploads'].values()))
-    check('while a shared dict still carries a not-yet-registered key across',
+    check('while a shared dict carried whole keeps a not-yet-registered key',
           values['altOnly'] == {'minimap': False})
+    # And the nested carry-over this fix kept for `altOnly` is what holds when a
+    # section is registered: with Statistics in, `altOnly` is already in `values`
+    # with its own keys, so the minimap's key -- whose section is NOT registered
+    # here -- can only survive through the `_SHARED_DICTS` branch, not the whole-
+    # key one. A regression that drops that branch fails here, not above.
+    beside = validate({'altOnly': {'minimap': False}}, (statistics,))
+    check('a shared dict keeps a not-yet-registered key beside a registered section',
+          beside['altOnly'].get('minimap') is False and 'markers' in beside['altOnly'])
 
 
 def check_res_mods_version():
