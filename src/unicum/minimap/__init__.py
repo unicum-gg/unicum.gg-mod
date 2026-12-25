@@ -24,3 +24,17 @@ def install(session, settings, alt):
     """Relabel the minimap's blips, and nothing else."""
     from unicum.minimap import names
     names.install(session, settings, alt)
+
+
+def setup(session, shared):
+    """The minimap's labels, written with the player as well as the tank."""
+    from unicum.minimap.settings import SECTION
+    from unicum.core.extended_info import ExtendedInfo
+    shared.settings.add_section(SECTION)
+    session.on_close(lambda: shared.settings.drop_section(SECTION.KEY))
+    # Its own reader of the extended info key, and not the one Statistics
+    # builds, because a mod may not see another mod: this archive installs
+    # without that one.
+    alt = ExtendedInfo(session)
+    alt.install()
+    install(session, shared.settings, alt)

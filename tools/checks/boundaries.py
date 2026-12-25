@@ -208,7 +208,8 @@ def check_one_product(bigworld):
 
     # Back to the whole mod: every check after this one expects it installed.
     unicum.start()
-    check('every mod is installed again', len(unicum._products) == len(unicum._PRODUCTS))
+    check('every mod is installed again',
+          len(unicum._products) == len(unicum.products.discovered()))
 
 
 #: What the core-alone child prints when it has done each thing asked of it.
@@ -377,30 +378,25 @@ def check_a_stale_archive_is_named_not_dropped_in_silence():
         def emit(self, record):
             records.append(record)
 
-    def stale(session, shared):
-        # A present archive whose install fails on an import of one of its
-        # own modules: the out-of-date case.
-        raise ImportError('No module named discord.something_this_core_calls')
-
-    def absent(session, shared):
-        raise ImportError('No module named ghost')
+    def fails(key, session, shared):
+        # The install raises ImportError whatever the mod: the two cases are
+        # told apart by `_archive_present`, not by this.
+        raise ImportError('No module named %s.something_this_core_calls' % key)
 
     handler = _Capture()
     logger = logging.getLogger('unicum')
     logger.addHandler(handler)
-    # On their OWN installer map and products dict: `_start_product` stops a mod
+    # On their OWN install hook and products dict: `_start_product` stops a mod
     # already in `_products` before it reinstalls, so probing `discord` against
     # the real dict would close the live session the self-test started before
     # this check (its callbacks, its settings section, its presence client).
-    saved_installers = unicum._INSTALLERS
+    saved_install = unicum.products.install
     saved_products = unicum._products
-    unicum._INSTALLERS = dict(saved_installers)
-    unicum._INSTALLERS['discord'] = stale
-    unicum._INSTALLERS['ghost'] = absent
+    unicum.products.install = fails
     unicum._products = {}
     try:
         # A present archive: `unicum.discord` imports with nothing of the client
-        # to hand, and its install then fails on an import.
+        # to hand, and its install (stubbed to fail here) then raises.
         check('a mod whose package imports is seen as installed',
               unicum._archive_present('discord') is True)
         del records[:]
@@ -421,5 +417,5 @@ def check_a_stale_archive_is_named_not_dropped_in_silence():
               not [record for record in records if record.levelno >= logging.WARNING])
     finally:
         logger.removeHandler(handler)
-        unicum._INSTALLERS = saved_installers
+        unicum.products.install = saved_install
         unicum._products = saved_products

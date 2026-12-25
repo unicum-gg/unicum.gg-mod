@@ -26,3 +26,13 @@ def install(session, settings):
     """
     from unicum.restyle import blur
     blur.install(session, settings)
+
+
+def setup(session, shared):
+    """The old screens, redrawn in the material of the new ones.
+
+    The art is mounted by the client, so there is nothing for this to install
+    beyond the backdrop blur. It is a mod of its own because every mod is
+    discovered and installed from its own package now.
+    """
+    install(session, shared.settings)

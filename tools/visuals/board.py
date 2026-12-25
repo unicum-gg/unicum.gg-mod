@@ -116,7 +116,7 @@ def settings(store):
     would make it a statement about their machine. The ratings keys and the
     readers that answer them (metric, rating, win rate) are the Statistics
     mod's now, so the section is registered and the store is wrapped, exactly
-    as `products._start_statistics` does it for the battle.
+    as the statistics mod's `setup` does for the battle.
     """
     from unicum.statistics.reading import Reader
     from unicum.statistics.settings import SECTION as statistics_section

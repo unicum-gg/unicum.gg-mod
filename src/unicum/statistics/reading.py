@@ -3,7 +3,7 @@
 
 This was the bulk of `core/settings/reading.py` until the ratings left the core
 (which draws none now). Every surface that draws a rating is handed one of these
-in place of the store itself (`products._start_statistics`): it answers the
+in place of the store itself (the statistics mod's `setup`): it answers the
 ratings questions -- which metric, over which window, what a row's figure is,
 what it is called -- and delegates everything else (the master switch, the
 uploads, the listeners, the extended-info key) straight to the store it wraps.

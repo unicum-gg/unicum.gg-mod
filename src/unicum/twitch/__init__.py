@@ -33,3 +33,25 @@ def install(session, settings, link=None):
     chat = TwitchChat(session, settings, link)
     chat.install()
     return chat
+
+
+def setup(session, shared):
+    """The Twitch chat, in the garage panel and over the battle.
+
+    This wires itself INTO the core's two settings surfaces rather than the
+    core reaching for it: the core must not name a mod, and a player can
+    have the core without this archive, in which case neither window is ever
+    told about a chat.
+    """
+    from unicum.twitch import garage, sending, window
+    from unicum.twitch.settings import SECTION
+    chat = install(session, shared.settings, shared.link)
+    # The section holds the live chat and link so its channel line reads off
+    # them; the window and tab learn the channel through the section's render
+    # data now, not a follow_twitch of their own.
+    SECTION.follow(chat, shared.link)
+    shared.settings.add_section(SECTION)
+    session.on_close(lambda: shared.settings.drop_section(SECTION.KEY))
+    sender = sending.install(session, shared.link, chat)
+    garage.install(session, shared.settings, chat, shared.link, sender)
+    window.install(session, shared.settings, chat, shared.link)
