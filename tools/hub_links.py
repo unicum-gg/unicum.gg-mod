@@ -72,6 +72,7 @@ BLURB = {
     'reload': ('Reload Announcer', 'tells your team you are reloading, as F8 does'),
     'skirmish': ('Detachment Sort', 'order the skirmish room member list'),
     'minimap': ('Player names on Minimap', 'who is on that flank, not just what they drive'),
+    'discord': ('Discord Presence', 'what you are playing, on your Discord profile'),
 }
 
 HEADING = '**More from unicum.gg**'
