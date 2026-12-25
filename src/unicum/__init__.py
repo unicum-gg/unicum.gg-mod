@@ -268,14 +268,16 @@ _INSTALLERS = dict(ORDERED)
 
 
 def _archive_present(key):
-    """Whether a mod's archive is installed at all, told from its stale state.
+    """Whether a mod's archive is installed at all.
 
     `_start_<key>` imports the mod's own modules; an ImportError out of it is
-    either a missing archive or a present-but-stale one, and only the second
-    is a fault to surface. A mod's package shares its name with its key
-    (`products.ORDERED`), and that package imports with nothing of the client
-    to hand, so if `unicum.<key>` imports the archive is installed and it is
-    one of its deeper modules -- the one the core now calls -- that is missing.
+    either a missing archive or an archive whose install fails on an import,
+    and only the second is worth surfacing. A mod's package shares its name
+    with its key (`products.ORDERED`), and that package imports with nothing of
+    the client to hand, so if `unicum.<key>` imports the archive is installed.
+    What then failed -- one of its own modules, which an out-of-date archive
+    would lack, or a dependency of one of them -- the traceback names; this
+    only answers whether the archive is there to blame at all.
     """
     try:
         __import__('unicum.' + key)
@@ -293,21 +295,24 @@ def _start_product(key, generation):
         _INSTALLERS[key](session, _shared)
     except ImportError:
         session.close()
-        # An ImportError here is one of two things, and they are told apart by
-        # whether the mod's own package imports at all. If it does not, the
-        # archive is simply not installed beside the core -- the normal case
-        # for a player who unzipped one mod and not another -- and that is an
-        # info line. If it DOES, the archive is present but one of its modules
-        # is missing: an older archive beside a newer core, which happens when
-        # a mod's zip carries a core newer than that mod's own files (every zip
-        # ships a core at the same path, so the last one unpacked wins, and the
-        # entry gate cannot catch it because the core's API only went up). That
-        # is a version mismatch the player can fix, so it is said once at error
-        # level and names the core, rather than dropping the mod in silence.
+        # An ImportError here is one of two things, told apart by whether the
+        # mod's own package imports at all. If it does not, the archive is
+        # simply not installed beside the core -- the normal case for a player
+        # who unzipped one mod and not another -- and that is an info line. If
+        # it DOES, the archive is installed but its install failed on an import,
+        # which is worth an error with the traceback. The traceback names what
+        # was missing: one of the mod's own modules, which an out-of-date
+        # archive lacks (every zip ships a core at the same path, so the last
+        # one unpacked wins and can be newer than a mod's own files), or a
+        # dependency of one of them, which is not the archive's fault. So this
+        # does not assert the archive is stale -- it says the install failed,
+        # names the core to match against, and leaves the traceback to say which.
         if _archive_present(key):
-            _logger.error('%s is installed but out of date beside this core '
-                          '(core %s, API %s): reinstall the matching release so '
-                          'its archive carries the modules this core now calls',
+            _logger.error('%s is installed but its install failed on an import '
+                          'under this core (core %s, API %s); the traceback names '
+                          'what was missing. If that names one of its own modules '
+                          'the archive is out of date for this core -- reinstall '
+                          'the matching release; otherwise a dependency failed.',
                           key, VERSION, API, exc_info=True)
         else:
             _logger.info('%s not started: its archive is not installed beside the core',
