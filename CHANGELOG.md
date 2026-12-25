@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.17.0
+
+### Added
+
+- A discord rich presence mod
+- Queue, platoon, loading and a richer battle to the presence
+
+### Improved
+
+- Pace the discord presence under the update rate limit
+
+### Fixed
+
+- Answer discord's keepalive and let stop break a blocked read
+- Keep a mod's saved settings across its section registration
+- Hold the discord pipe fd and clock steady under teardown and display
+- Gate the discord presence on the pack-wide master switch
+- Stop the preserve pass from reviving a rejected uploads answer
+- Name an out-of-date mod archive instead of dropping it in silence
+- Keep the failed-install log honest and its check off the live session
+
+<!-- 10 commit(s) not shown, being invisible to a player:
+     the discord mod from presence to discord
+     register mod settings as sections, discord first
+     move reload's settings onto its own section
+     move the account selector's setting onto its own section
+     move the minimap labels' settings onto their own section
+     give sections a data channel and move the detachment sort onto one
+     move twitch's settings onto its own section
+     room_orders into the skirmish mod that owns it
+     move the ratings off the core onto the statistics mod
+     cover the nested altOnly carry-over with a section registered
+-->
+
+<!-- 1 commit(s) held back, touching only a mod this release does not
+     ship (in development: discord, restyle):
+     repoint the visual board at the moved badge and preview modules
+-->
+
 ## 0.16.4
 
 ### Fixed
