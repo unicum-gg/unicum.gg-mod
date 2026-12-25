@@ -29,6 +29,17 @@ _BEFORE_KEYS = (('battles', 'sendBattles'),
 #: good and undo the one thing the migration is there to do.
 _CONSUMED_KEYS = frozenset(key for _, key in _BEFORE_KEYS)
 
+#: Top-level dicts whose sub-keys a not-yet-registered section may own, so the
+#: preserve-unknowns pass carries the unclaimed ones across the first write.
+#: Only `altOnly` qualifies: the minimap section owns `altOnly['minimap']`
+#: beside the ratings' own alt keys, and it registers after the core's first
+#: write. A dict the core owns and validates in full (`uploads`, `contextMenu`)
+#: is NOT here: its sub-keys are already final, and reviving one the validator
+#: dropped -- a hand-edited `uploads` scalar it refused -- would undo that
+#: validation and make `Settings.uploads()` raise `TypeError` on `kind in
+#: answered`, taking the native page and the uploads down with it.
+_SHARED_DICTS = frozenset(('altOnly',))
+
 def _uploads_before(raw):
     """The uploads an earlier build was told to stop, which no account owns.
 
@@ -121,11 +132,13 @@ def validate(raw, sections=()):
     # Scalars as well as dicts: a section's setting is often a scalar
     # (`roomSort`, `autoReload`, `reloadFloor`, `minimapNames`), and the
     # dict-only rule this replaced silently reset every one of them at the next
-    # start. And one level down, the extra keys of a dict a REGISTERED section
-    # only partly fills -- the minimap's `altOnly['minimap']` beside the
-    # ratings' own alt keys -- which a top-level check alone would drop once
-    # Statistics has claimed `altOnly`. A key a section did set wins (its
-    # validation stands); only the ones no section touched are carried over.
+    # start. And one level down, but ONLY for the shared dicts (`_SHARED_DICTS`),
+    # the extra keys of a dict a REGISTERED section only partly fills -- the
+    # minimap's `altOnly['minimap']` beside the ratings' own alt keys -- which a
+    # top-level check alone would drop once Statistics has claimed `altOnly`. A
+    # key a section did set wins (its validation stands); only the ones no
+    # section touched are carried over. A dict the core owns in full is left as
+    # the validator left it: reviving a sub-key it dropped would undo its work.
     for key, value in raw.items():
         if key in _CONSUMED_KEYS:
             # A legacy flat upload key, already read into `uploadsBefore`: the
@@ -133,7 +146,7 @@ def validate(raw, sections=()):
             continue
         if key not in values:
             values[key] = value
-        elif isinstance(value, dict) and isinstance(values.get(key), dict):
+        elif key in _SHARED_DICTS and isinstance(value, dict) and isinstance(values.get(key), dict):
             for sub, sub_value in value.items():
                 values[key].setdefault(sub, sub_value)
     return values
