@@ -46,7 +46,8 @@ from checks.battle_options import (check_alt_only, check_battle_modes, check_bat
                                    check_overheated_gun, check_reload_announcer,
                                    check_reload_settings)
 from checks.battles import check_no_upload_carries_a_wargaming_token
-from checks.boundaries import (check_core_alone, check_one_product, check_package_assets,
+from checks.boundaries import (check_a_stale_archive_is_named_not_dropped_in_silence,
+                               check_core_alone, check_one_product, check_package_assets,
                                check_product_entry, check_products)
 from checks.client import install_fake_client
 from checks.common import FLAG_CODES, REPO, check, render_stub
@@ -307,6 +308,7 @@ def main():
         check_products()
         check_package_assets()
         check_product_entry()
+        check_a_stale_archive_is_named_not_dropped_in_silence()
         check_core_alone()
         check_replays_follow_the_battles()
         check_replay_stops_mid_upload()
