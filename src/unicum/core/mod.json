@@ -1,0 +1,22 @@
+{
+  "title": "unicum.gg",
+  "mod_id": "gg.unicum",
+  "entry": "mod_unicum",
+  "hub": 7928,
+  "in_development": false,
+  "owns": [
+    "unicum/__init__.py",
+    "unicum/products.py",
+    "unicum/core"
+  ],
+  "ships": [
+    "build/as3/unicum.lobby.swf",
+    "build/as3/unicum.battle.swf",
+    "build/as3/unicum.settings.swf",
+    "res/gui/gen_resources/unicum.json",
+    "res/gui/gameface/mods/unicum/TankButton",
+    "res/gui/gameface/mods/unicum/LinkWindow",
+    "build/icon/unicum.png",
+    "build/icon/tankButton"
+  ]
+}

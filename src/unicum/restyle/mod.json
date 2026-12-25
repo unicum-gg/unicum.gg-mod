@@ -1,3 +1,14 @@
 {
-  "order": 80
+  "title": "unicum.gg Restyle",
+  "mod_id": "gg.unicum.restyle",
+  "entry": "mod_unicum_restyle",
+  "hub": null,
+  "order": 80,
+  "in_development": true,
+  "ships": [
+    "build/restyle"
+  ],
+  "workshop": [
+    "dev/redesign"
+  ]
 }

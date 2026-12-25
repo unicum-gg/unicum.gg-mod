@@ -64,113 +64,66 @@ SRC = 'src'
 
 Mod = collections.namedtuple('Mod', 'key title mod_id entry owns hub')
 
-#: The core, then the mods, in the order they are meant to ship.
-#:
-#: `owns` is a tuple of paths relative to `src`, each matching itself and
-#: everything under it. `entry` is the module the client imports out of
-#: `scripts/client/gui/mods/`, and the loader lowercases and de-duplicates
-#: those names, so two mods may never share one.
-#:
-#: `hub` is the mod id of the mod's page on wgmods, or None while it has
-#: none. It is here rather than in the publisher so that one file answers both
-#: "what is this mod" and "where is it published": the page's own text
-#: lives beside its code as README.md and README.ru.md, and `tools/hub_pages.py`
-#: needs the pairing to know which README belongs to which page. 7928 is the
-#: pack, which is the core's page: it ships every mod, so the core has no
-#: separate page of its own.
-MODS = collections.OrderedDict((mod.key, mod) for mod in (
-    Mod(
-        key='core',
-        title='unicum.gg',
-        mod_id='gg.unicum',
-        entry='mod_unicum',
-        hub=7928,
-        owns=(
-            # The seam: it brings the core up and installs each mod.
-            'unicum/__init__.py',
-            # The list of installers, lifted out of the seam when it grew.
-            'unicum/products.py',
-            # Everything the client only gives once, code and assets together.
-            'unicum/core',
-            # A developer's own overrides, never shipped.
-        ),
-    ),
-    Mod(
-        key='statistics',
-        title='unicum.gg Statistics',
-        mod_id='gg.unicum.statistics',
-        entry='mod_unicum_ratings',
-        hub=8265,
-        # One directory, code and assets together, which is what the move
-        # bought: the folder says who owns what, so this does not have to.
-        owns=('unicum/statistics',),
-    ),
-    Mod(
-        key='twitch',
-        title='unicum.gg Twitch',
-        mod_id='gg.unicum.twitch',
-        entry='mod_unicum_twitch',
-        hub=8266,
-        owns=('unicum/twitch',),
-    ),
-    Mod(
-        key='reload',
-        title='unicum.gg Reload Announcer',
-        mod_id='gg.unicum.reload',
-        entry='mod_unicum_reload',
-        hub=8264,
-        owns=('unicum/reload',),
-    ),
-    Mod(
-        key='skirmish',
-        title='unicum.gg Detachment Sort',
-        mod_id='gg.unicum.skirmish',
-        entry='mod_unicum_skirmish',
-        hub=8267,
-        owns=('unicum/skirmish',),
-    ),
-    Mod(
-        key='minimap',
-        title='unicum.gg Player names on Minimap',
-        mod_id='gg.unicum.minimap',
-        entry='mod_unicum_minimap',
-        hub=8311,
-        owns=('unicum/minimap',),
-    ),
-    Mod(
-        key='discord',
-        # WORKING TITLE, like the two below: it is the name a player reads on
-        # the hub, so it is not mine to settle.
-        title='unicum.gg Discord',
-        mod_id='gg.unicum.discord',
-        entry='mod_unicum_discord',
-        # No page yet, and none until the title and the text are decided.
-        hub=None,
-        owns=('unicum/discord',),
-    ),
-    Mod(
-        key='accounts',
-        # WORKING TITLE, for the reason the two below are: it is the name a
-        # player reads on the hub, so it is not mine to settle.
-        title='unicum.gg Account Selector',
-        mod_id='gg.unicum.accounts',
-        entry='mod_unicum_accounts',
-        # No page yet, and none until the title and the text are decided.
-        hub=None,
-        owns=('unicum/accounts',),
-    ),
-    Mod(
-        key='restyle',
-        # WORKING TITLE. It is the name a player reads on the hub, so it is
-        # not mine to settle.
-        title='unicum.gg Restyle',
-        mod_id='gg.unicum.restyle',
-        entry='mod_unicum_restyle',
-        # No page yet, and none until the title and the text are decided.
-        hub=None,
-        owns=('unicum/restyle',),
-    ),
-))
+#: Where the repo root is, for reading the manifests off disk.
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _manifest(key):
+    """One package's manifest, read from `src/unicum/<key>/mod.json`.
+
+    JSON, not a Python module, so the Python 2.7 client and this Python 3 build
+    both read it without importing the package (which imports the game). It is
+    the one place a mod's identity lives: the title the hub shows, its mod_id
+    and entry for the build, its hub page id, its install order, whether it is
+    still in development, and what it ships from outside `src/`. `owns` is there
+    only for the core, which owns the seam files beside its folder; every other
+    mod owns its own package and says nothing.
+    """
+    import json
+    with open(os.path.join(REPO, SRC, 'unicum', key, 'mod.json')) as handle:
+        return json.load(handle)
+
+
+#: Every package under `src/unicum` that carries a `mod.json`: the core and
+#: each mod. Nothing is hand-listed -- adding a mod is dropping its package with
+#: a manifest, and this finds it. `MODS`, the ship list, the workshop map and
+#: the development set are all read from here, so there is one source of truth.
+_MANIFESTS = dict(
+    (name, _manifest(name))
+    for name in os.listdir(os.path.join(REPO, SRC, 'unicum'))
+    if os.path.isfile(os.path.join(REPO, SRC, 'unicum', name, 'mod.json')))
+
+
+def _owns(key):
+    """What a mod owns: its own package, unless its manifest says otherwise.
+
+    Only the core owns more than one path -- the seam (`unicum/__init__.py`,
+    `unicum/products.py`) beside its folder -- so only the core's manifest
+    carries an explicit `owns`.
+    """
+    return tuple(_MANIFESTS[key].get('owns', ('unicum/' + key,)))
+
+
+#: The core first (it comes up before any mod), then the mods in install order:
+#: ratings first, the one a player is most likely to be looking at while the
+#: rest come up; restyle last, its art already mounted by the time code runs.
+#: `entry` is the module the client imports out of `scripts/client/gui/mods/`,
+#: and the loader lowercases and de-duplicates those names, so two mods may
+#: never share one. `hub` is the mod's page on wgmods, or None while it has
+#: none; 7928 is the pack, which is the core's page, so the core has no separate
+#: page of its own. The page's own text lives beside the code as README.md and
+#: README.ru.md, which `tools/hub_pages.py` pairs to the page by key.
+_IN_ORDER = sorted(
+    _MANIFESTS, key=lambda key: -1 if key == 'core' else _MANIFESTS[key].get('order', 0))
+
+MODS = collections.OrderedDict(
+    (key, Mod(key=key,
+              title=_MANIFESTS[key]['title'],
+              mod_id=_MANIFESTS[key]['mod_id'],
+              entry=_MANIFESTS[key]['entry'],
+              owns=_owns(key),
+              hub=_MANIFESTS[key]['hub']))
+    for key in _IN_ORDER)
 
 #: Mods that are not finished, and so reach no player.
 #:
@@ -180,19 +133,19 @@ MODS = collections.OrderedDict((mod.key, mod) for mod in (
 #: `local_settings.py`, says one machine is not loading it today. Neither says
 #: "not ready for players", and that is the one a release has to obey.
 #:
-#: It is a set here rather than a field on `Mod` because it says the same kind
-#: of thing as `NOT_SHIPPED` and `UNSHIPPED` just below -- what does not go out
-#: -- and because it is read in one glance. The build of the pack leaves these
-#: out, the release check fails if one is in a release, and the hub tools skip
-#: them; `tools/release.py` keeps a commit that only touches one of them out of
-#: the player notes, since announcing work nobody receives is worse than
+#: Read from each manifest's `in_development` flag rather than hand-listed, so a
+#: mod declares its own status beside its code. The build of the pack leaves
+#: these out, the release check fails if one is in a release, and the hub tools
+#: skip them; `tools/release.py` keeps a commit that only touches one of them
+#: out of the player notes, since announcing work nobody receives is worse than
 #: announcing nothing.
 #:
 #: Nothing else changes for them. They are still built one archive at a time,
 #: because a mod in development is real code that wants testing exactly as a
 #: player would receive it; they still answer to `checks/boundaries.py`; and
 #: the developer install reads `src/` whole, so one keeps running here.
-IN_DEVELOPMENT = frozenset(['discord', 'restyle'])
+IN_DEVELOPMENT = frozenset(
+    key for key, m in _MANIFESTS.items() if m.get('in_development'))
 
 #: The developer-side half of a mod: folders outside `src/` that are its work
 #: and that ship nothing.
@@ -206,7 +159,8 @@ IN_DEVELOPMENT = frozenset(['discord', 'restyle'])
 #: the work: reading `src/` alone recognises 13 of its commits, and 33 more
 #: would have been announced to players as changes to a mod they cannot
 #: install. With this, 46.
-WORKSHOP = {'restyle': ('dev/redesign',)}
+WORKSHOP = dict(
+    (key, tuple(m['workshop'])) for key, m in _MANIFESTS.items() if m.get('workshop'))
 
 #: A developer's workbench: paths that belong to no mod and reach no player.
 #:
@@ -309,79 +263,30 @@ def bench(path):
     return any(path == entry or path.startswith(entry + '/') for entry in BENCH)
 
 
-#: What each mod ships from OUTSIDE src/, by repo-relative path prefix.
+#: What each mod ships from OUTSIDE src/, read from each manifest's `ships`.
 #:
 #: Kept apart from `owns` because these are a different question: `owns` says
 #: who may import what, and this says which archive a built file goes into.
-#: The paths under `build/` are generated (`tools/build_as3.py`, the npm steps
-#: in `tools/flags` and `tools/badges`), so a missing one is a build that has
-#: not run rather than a file nobody claims.
-SHIPS = {
-    'core': (
-        # The canvas. `unicum.lobby.swf` carries six features in one movie
-        # and `unicum.battle.swf` two, because an app's service layer holds a
-        # single view, so both belong to whoever owns the canvas. The login
-        # screen's account selector is one of the six: the form is a view of
-        # the same `scaleform/lobby` app.
-        'build/as3/unicum.lobby.swf',
-        'build/as3/unicum.battle.swf',
-        'build/as3/unicum.settings.swf',
-        # The Gameface declaration, the Twitch window's layout included. It is
-        # one file and a file may never ship from two archives, so the core
-        # declares every layout; the Twitch entry simply resolves to nothing
-        # until that archive is installed, and the core is mandatory, so a
-        # player never pays for the entries they do not use.
-        'res/gui/gen_resources/unicum.json',
-        'res/gui/gameface/mods/unicum/TankButton',
-        # The screen a player reads before the link opens, which is a
-        # window of the game's own UI because the client's browser
-        # takes nothing of ours (core/game_link/entry_window.py).
-        'res/gui/gameface/mods/unicum/LinkWindow',
-        'build/icon/unicum.png',
-        'build/icon/tankButton',
-    ),
-    'statistics': (
-        # The markers are a patched copy of the CLIENT's own app plus the
-        # mod's classes, and shipping it replaces the client's. It belongs to
-        # the mod that draws markers: without this archive the client
-        # draws its own, which is the right fallback.
-        'build/as3/battleVehicleMarkersApp.swf',
-        'build/as3/unicum.markers.swf',
-        'build/as3/unicum.markers.classes.swf',
-        # 252 flags, drawn only by ratings surfaces. The core's FlagCache is
-        # the service that reads them; the files are this mod's data, and
-        # keeping them out of the core keeps the archive everybody downloads
-        # smaller.
-        'build/flags',
-    ),
-    'twitch': (
-        'res/gui/gameface/mods/unicum/TwitchWindow',
-        'build/icon/twitch.png',
-    ),
-    'reload': (),
-    'skirmish': (),
-    'minimap': (),
-    # Pure Python that talks to the local Discord. No SWF, no assets, no
-    # Gameface layout: it draws nothing in the client.
-    'discord': (),
-    # Nothing of its own. The selector it draws is the client's own dropdown,
-    # added to the client's own login form by `unicum.lobby.swf`, which is the
-    # core's canvas -- the same bargain the skirmish room's sort dropdown
-    # makes.
-    'accounts': (),
-    'restyle': (
-        # Three of the client's OWN shared libraries, rebuilt from the copies
-        # the installed client ships: the window frame and title bar, the tab
-        # strip and group boxes, the buttons, checkbox and scrollbar. They go
-        # in at the paths the client reads them from, so every old screen
-        # picks them up without a line of game code being patched.
-        #
-        # This is the one shipped thing in the repo that is built against the
-        # client on the machine rather than from sources here, which is why
-        # the build extracts them fresh every run.
-        'build/restyle',
-    ),
-}
+#: Paths under `build/` are generated (`tools/build_as3.py`, the npm steps in
+#: `tools/flags` and `tools/badges`), so a missing one is a build that has not
+#: run rather than a file nobody claims.
+#:
+#: What the notable ones carry, for the record the JSON cannot hold:
+#:   core        the canvas -- `unicum.lobby.swf` (six features in one movie,
+#:               the login account selector among them), `unicum.battle.swf`
+#:               and `unicum.settings.swf` -- the Gameface declaration and
+#:               layouts, and the icons. One file may never ship from two
+#:               archives, so the core declares every layout and a mod's entry
+#:               resolves to nothing until its archive is installed.
+#:   statistics  a patched copy of the client's own markers app (replacing the
+#:               client's, the right fallback without this archive) and 252
+#:               language flags, kept out of the core so the archive everybody
+#:               downloads stays smaller.
+#:   restyle     three of the client's OWN shared libraries, rebuilt from the
+#:               copies the installed client ships and put back at the paths it
+#:               reads them from. The one shipped thing built against the client
+#:               on the machine, so the build extracts them fresh every run.
+SHIPS = dict((key, tuple(m.get('ships', ()))) for key, m in _MANIFESTS.items())
 
 #: Build outputs that are inputs to another build step, never shipped.
 #:

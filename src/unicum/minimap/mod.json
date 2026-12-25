@@ -1,3 +1,9 @@
 {
-  "order": 50
+  "title": "unicum.gg Player names on Minimap",
+  "mod_id": "gg.unicum.minimap",
+  "entry": "mod_unicum_minimap",
+  "hub": 8311,
+  "order": 50,
+  "in_development": false,
+  "ships": []
 }

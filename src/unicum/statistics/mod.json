@@ -1,3 +1,14 @@
 {
-  "order": 10
+  "title": "unicum.gg Statistics",
+  "mod_id": "gg.unicum.statistics",
+  "entry": "mod_unicum_ratings",
+  "hub": 8265,
+  "order": 10,
+  "in_development": false,
+  "ships": [
+    "build/as3/battleVehicleMarkersApp.swf",
+    "build/as3/unicum.markers.swf",
+    "build/as3/unicum.markers.classes.swf",
+    "build/flags"
+  ]
 }
