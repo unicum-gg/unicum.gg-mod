@@ -137,7 +137,9 @@ const ASSURANCES = [
         "What goes the other way is your own play, and it starts as soon as " +
         "you link: each battle's result and its replay file, sent once the " +
         "battle is over and you are back in the garage, and how your " +
-        "vehicles are set up, read in the garage: which tanks it holds, how each is equipped, and your marks of excellence. Nothing is sent while you " +
+        "vehicles are set up, read in the garage: which tanks it holds, how each is equipped, and your marks of excellence. A replay is the game's own " +
+        "recording of the battle, so it carries that battle's chat, what other " +
+        "players typed in it included. Nothing is sent while you " +
         "are in a battle. Each of the three has its own box in the mod's " +
         "settings, kept per account: unticking one stops everything of that " +
         "kind that has not left yet, including the rest of a replay already " +
