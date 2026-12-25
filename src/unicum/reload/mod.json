@@ -1,3 +1,9 @@
 {
-  "order": 30
+  "title": "unicum.gg Reload Announcer",
+  "mod_id": "gg.unicum.reload",
+  "entry": "mod_unicum_reload",
+  "hub": 8264,
+  "order": 30,
+  "in_development": false,
+  "ships": []
 }

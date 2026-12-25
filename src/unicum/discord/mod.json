@@ -1,3 +1,9 @@
 {
-  "order": 60
+  "title": "unicum.gg Discord",
+  "mod_id": "gg.unicum.discord",
+  "entry": "mod_unicum_discord",
+  "hub": null,
+  "order": 60,
+  "in_development": true,
+  "ships": []
 }

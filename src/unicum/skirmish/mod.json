@@ -1,3 +1,9 @@
 {
-  "order": 40
+  "title": "unicum.gg Detachment Sort",
+  "mod_id": "gg.unicum.skirmish",
+  "entry": "mod_unicum_skirmish",
+  "hub": 8267,
+  "order": 40,
+  "in_development": false,
+  "ships": []
 }

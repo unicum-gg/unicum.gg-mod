@@ -1,3 +1,9 @@
 {
-  "order": 70
+  "title": "unicum.gg Account Selector",
+  "mod_id": "gg.unicum.accounts",
+  "entry": "mod_unicum_accounts",
+  "hub": null,
+  "order": 70,
+  "in_development": false,
+  "ships": []
 }
