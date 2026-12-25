@@ -57,6 +57,7 @@ because a package's availability does not depend on which entry point ran, so
 lazy initialisation is both necessary and sufficient.
 """
 import collections
+import io
 import os
 
 #: Where the package lives, relative to the repo root.
@@ -80,7 +81,10 @@ def _manifest(key):
     mod owns its own package and says nothing.
     """
     import json
-    with open(os.path.join(REPO, SRC, 'unicum', key, 'mod.json'), encoding='utf-8') as handle:
+    # io.open, not the builtin: this module is imported by the Python 2.7
+    # selftest as well as the Python 3 build, and 2.7's open() takes no
+    # `encoding`. io.open is the same call in both and decodes as utf-8.
+    with io.open(os.path.join(REPO, SRC, 'unicum', key, 'mod.json'), encoding='utf-8') as handle:
         return json.load(handle)
 
 
