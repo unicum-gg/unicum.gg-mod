@@ -4,6 +4,6 @@
   "entry": "mod_unicum_accounts",
   "hub": null,
   "order": 70,
-  "in_development": false,
+  "in_development": true,
   "ships": []
 }
