@@ -431,7 +431,7 @@ def check_shipped_mods_have_a_russian_listing():
     The build already requires a mod's English `README.md` -- it is the hub page
     and the meta.xml text. The Russian hub listing is `README.ru.md` beside it,
     and nothing enforces it yet because the Russian listings are still being
-    backfilled (statistics and twitch have none). So this does not fail: it names
+    backfilled (not every shipped mod has one). So this does not fail: it names
     the shipped mods still missing one, so a release stops forgetting the Russian
     page the way this once was. See `RELEASING.md`.
     """

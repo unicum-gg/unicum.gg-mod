@@ -21,8 +21,8 @@ Before the build will let a mod out, it needs:
 1. **`README.md`** — its hub page and `meta.xml` description. The build fails
    without it (`description()` in `tools/build_mods.py`); its first paragraph is
    the portal summary.
-2. **`README.ru.md`** — the Russian hub listing. Not yet a hard gate (statistics
-   and twitch still lack one), but expected: `selftest` prints a note listing
+2. **`README.ru.md`** — the Russian hub listing. Not yet a hard gate (not every
+   shipped mod has one yet), but expected: `selftest` prints a note listing
    every shipped mod missing it. Write it to match the **final** English, and do
    not forget it.
 3. **A settled hub title** — `Mod.title` in `tools/mods.py`. A working title is
