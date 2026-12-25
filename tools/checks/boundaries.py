@@ -423,3 +423,25 @@ def check_a_stale_archive_is_named_not_dropped_in_silence():
         logger.removeHandler(handler)
         unicum._INSTALLERS = saved_installers
         unicum._products = saved_products
+
+
+def check_shipped_mods_have_a_russian_listing():
+    """A reminder, not a gate: a shipped mod carries its Russian hub listing.
+
+    The build already requires a mod's English `README.md` -- it is the hub page
+    and the meta.xml text. The Russian hub listing is `README.ru.md` beside it,
+    and nothing enforces it yet because the Russian listings are still being
+    backfilled (statistics and twitch have none). So this does not fail: it names
+    the shipped mods still missing one, so a release stops forgetting the Russian
+    page the way this once was. See `RELEASING.md`.
+    """
+    missing = sorted(
+        key for key in mods.MODS
+        if mods.ships(key)
+        and not os.path.exists(os.path.join(REPO, mods.SRC, 'unicum', key, 'README.ru.md'))
+    )
+    if missing:
+        print('note shipped mods still without a README.ru.md (Russian hub '
+              'listing): %s' % ', '.join(missing))
+    else:
+        check('every shipped mod carries its Russian hub listing', True)
