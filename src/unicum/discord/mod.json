@@ -2,7 +2,7 @@
   "title": "unicum.gg Discord Presence",
   "mod_id": "gg.unicum.discord",
   "entry": "mod_unicum_discord",
-  "hub": null,
+  "hub": 8427,
   "order": 60,
   "in_development": false,
   "ships": []
