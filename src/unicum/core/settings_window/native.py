@@ -108,7 +108,7 @@ def native_page(values, card_shown=True,
 
     # The Statistics sub-tab that stood here is the Statistics section's now,
     # drawn through the section loop below like every other mod's, right after
-    # Main because the section registers first (`products.ORDERED`).
+    # Main because the statistics section registers first (ordered by its mod.json).
     def text(label):
         lines.append(u'text\t' + label)
 

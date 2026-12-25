@@ -72,8 +72,9 @@ class _Shared(object):
     The ratings data and drawing -- the lookup, the rating scales, the flag
     cache and the badges -- were here too, built for every player whether or
     not they had the Statistics archive. They are that mod's own now, built in
-    `products._start_statistics` and held for the life of its session, so a
-    player without it pays for none of it and the core knows nothing of ratings.
+    its own `setup` (like every mod's wiring) and held for the life of its
+    session, so a player without it pays for none of it and the core knows
+    nothing of ratings.
     """
 
     __slots__ = ('settings', 'link', 'window', 'tab')
@@ -89,7 +90,7 @@ def start(generation=0, mod=None):
         stop()
         _start_core(generation)
         try:
-            for key in _PRODUCTS:
+            for key in products.discovered():
                 if key in config.DISABLED_MODS:
                     _logger.info('%s disabled in local_settings, not installed', key)
                     continue
@@ -109,8 +110,9 @@ def start(generation=0, mod=None):
         if _core is None:
             _start_core(generation)
         return
-    if mod not in _PRODUCTS:
-        raise ValueError('no such mod: %s' % mod)
+    # No list to check the name against any more: an unknown or uninstalled mod
+    # raises ImportError inside `_start_product`, which is where that already
+    # means "that archive is not installed" and is logged rather than raised.
     if _core is None:
         _start_core(generation)
     _start_product(mod, generation)
@@ -258,23 +260,17 @@ def _install_probe(session):
             _logger.exception('probe %s failed to install', name)
 
 
-from unicum.products import ORDERED
-
-
-#: Every mod and its installer, in install order, lives in `products.py`
-#: now that the list outgrew this seam.
-_PRODUCTS = tuple(key for key, _ in ORDERED)
-_INSTALLERS = dict(ORDERED)
+from unicum import products
 
 
 def _archive_present(key):
     """Whether a mod's archive is installed at all.
 
-    `_start_<key>` imports the mod's own modules; an ImportError out of it is
+    A mod's `setup` imports its own modules; an ImportError out of it is
     either a missing archive or an archive whose install fails on an import,
     and only the second is worth surfacing. A mod's package shares its name
-    with its key (`products.ORDERED`), and that package imports with nothing of
-    the client to hand, so if `unicum.<key>` imports the archive is installed.
+    with its key, and that package imports with nothing of the client to hand,
+    so if `unicum.<key>` imports the archive is installed.
     What then failed -- one of its own modules, which an out-of-date archive
     would lack, or a dependency of one of them -- the traceback names; this
     only answers whether the archive is there to blame at all.
@@ -292,7 +288,7 @@ def _start_product(key, generation):
         stop(key)
     session = Session(generation)
     try:
-        _INSTALLERS[key](session, _shared)
+        products.install(key, session, _shared)
     except ImportError:
         session.close()
         # An ImportError here is one of two things, told apart by whether the

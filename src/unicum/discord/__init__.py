@@ -61,3 +61,12 @@ def install(session, settings):
     update()                               # show something at once, not after a wait
     session.repeat(_POLL_SECONDS, update)
     _logger.info('installed')
+
+
+def setup(session, shared):
+    """A Discord Rich Presence for what the player is doing.
+
+    The mod's entry point, discovered by the seam beside this package's
+    `mod.json`; `install` above holds the whole of its wiring.
+    """
+    install(session, shared.settings)

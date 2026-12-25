@@ -256,16 +256,15 @@ UNSHIPPED = ('unicum/maneuvers_probe.py', 'unicum/local_settings.py')
 
 #: Crossings that are DELIBERATE and must not be "fixed" away.
 #:
-#: There is exactly one, and it is the seam the whole split turns on: the core
-#: enumerates the mods and imports each one INSIDE its own installer, so a
-#: module that is not in this install raises ImportError exactly where that
-#: means "that archive is not installed" rather than taking the core down.
-#: Something has to enumerate the mods for the single-tree developer
-#: install and for a one-archive build, and the core is the only thing that
-#: sees them all.
-SEAMS = {
-    'unicum/products.py': 'the core names the mods and imports each inside its own installer',
-}
+#: Empty now, and that is the point of the self-registering seam: the core
+#: enumerates and installs mods WITHOUT naming one. `products.py` discovers a
+#: mod by its `mod.json` and imports its package by key with
+#: `__import__('unicum.' + key)`, so a module that is not installed raises
+#: ImportError exactly where that means "that archive is not installed" rather
+#: than taking the core down. That dynamic import is a crossing in spirit, but
+#: what this check reads is a `from unicum.<mod>` statement, and there is none:
+#: nothing here names a mod, so there is nothing to declare.
+SEAMS = {}
 
 #: Crossings that are a debt, each with why it is still there.
 #:

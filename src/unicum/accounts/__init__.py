@@ -77,3 +77,16 @@ def install(session, settings):
     game_center.GameCenterButton(session, settings, form).install()
     use_gc.UseGameCenterButton(session, settings, form, switcher).install()
     return form
+
+
+def setup(session, shared):
+    """List the stored accounts on the login screen, and keep the list.
+
+    It asks the site for nothing, so it takes neither the lookup nor the
+    link: the settings are the whole of what it needs from the core, plus
+    the Gameface canvas, which it reaches through the core's own layouts.
+    """
+    from unicum.accounts.settings import SECTION
+    shared.settings.add_section(SECTION)
+    session.on_close(lambda: shared.settings.drop_section(SECTION.KEY))
+    install(session, shared.settings)

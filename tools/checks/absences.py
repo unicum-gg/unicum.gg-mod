@@ -278,7 +278,7 @@ def check_the_tab_publishes_every_row(workdir):
     # The ratings readers (shows, metric, figures) are the mod's now, over the
     # store: register the section so the store carries the ratings keys, then
     # wrap it in the Reader every ratings surface is handed in place of the
-    # store itself (`products._start_statistics`).
+    # store itself (the statistics mod's `setup`).
     _store = Settings(_NoSession(), store=os.path.join(workdir, 'tab-settings.json'))
     _store.add_section(statistics_section)
     screen._settings = Reader(_store)
