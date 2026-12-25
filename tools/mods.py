@@ -80,7 +80,7 @@ def _manifest(key):
     mod owns its own package and says nothing.
     """
     import json
-    with open(os.path.join(REPO, SRC, 'unicum', key, 'mod.json')) as handle:
+    with open(os.path.join(REPO, SRC, 'unicum', key, 'mod.json'), encoding='utf-8') as handle:
         return json.load(handle)
 
 
@@ -114,7 +114,8 @@ def _owns(key):
 #: page of its own. The page's own text lives beside the code as README.md and
 #: README.ru.md, which `tools/hub_pages.py` pairs to the page by key.
 _IN_ORDER = sorted(
-    _MANIFESTS, key=lambda key: -1 if key == 'core' else _MANIFESTS[key].get('order', 0))
+    _MANIFESTS,
+    key=lambda key: (-1 if key == 'core' else _MANIFESTS[key].get('order', 0), key))
 
 MODS = collections.OrderedDict(
     (key, Mod(key=key,
