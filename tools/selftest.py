@@ -80,7 +80,8 @@ from checks.sizes import check_file_sizes
 from checks.discord import (check_discord_clock_stays_put_when_fields_are_hidden,
                             check_discord_master_switch_also_silences_the_card,
                             check_discord_pipe_closes_once_and_refuses_use_after)
-from checks.settings import (check_announcing_starts_on_only_when_the_mod_is_alone,
+from checks.settings import (check_a_rejected_upload_entry_stays_rejected,
+                             check_announcing_starts_on_only_when_the_mod_is_alone,
                              check_api_page_follows_products, check_live_settings,
                              check_res_mods_version, check_section_registration_keeps_saved_values,
                              check_settings,
@@ -237,6 +238,7 @@ def main():
         check_a_marker_says_a_word_without_losing_the_flags(workdir)
         check_settings(workdir)
         check_section_registration_keeps_saved_values(workdir)
+        check_a_rejected_upload_entry_stays_rejected(workdir)
         check_settings_window()
         check_api_page_follows_products()
         check_settings_registration(workdir)

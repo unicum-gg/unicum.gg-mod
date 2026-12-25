@@ -429,6 +429,31 @@ def check_section_registration_keeps_saved_values(workdir):
           applied['enabled'] is False)
 
 
+def check_a_rejected_upload_entry_stays_rejected(workdir):
+    """The preserve-unknowns pass must not revive a value the validator dropped.
+
+    `uploads` is a dict the core owns and validates in full: an account whose
+    answer is not a dict is dropped -- a hand edit, or a shape no build wrote.
+    The pass that carries a not-yet-registered section's own keys across the
+    first write runs over every top-level dict; it must leave a core-owned one
+    as the validator left it. If it instead restored the rejected scalar,
+    `Settings.uploads()` would raise `TypeError` on `kind in answered` and take
+    the native page and the uploads with it. Only a dict a section may own a key
+    inside (`altOnly`) keeps the nested carry-over.
+    """
+    from unicum.core.settings.validating import validate
+
+    values = validate({'uploads': {'7': 1}, 'altOnly': {'minimap': False}})
+    check('a non-dict uploads answer the validator dropped is not restored',
+          values['uploads'] == {})
+    # `kind in answered` is how `Settings.uploads()` reads an account's answer,
+    # so what survives here must be a mapping, never the bare scalar that broke it.
+    check('and nothing the uploads reader would choke on is left behind',
+          all(isinstance(answer, dict) for answer in values['uploads'].values()))
+    check('while a shared dict still carries a not-yet-registered key across',
+          values['altOnly'] == {'minimap': False})
+
+
 def check_res_mods_version():
     """The newest res_mods folder is picked by version, not by spelling."""
     from unicum.core.config import _version_key
