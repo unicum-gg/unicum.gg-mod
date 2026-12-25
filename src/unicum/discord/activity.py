@@ -296,12 +296,26 @@ class Activity(object):
         except Exception:
             return {}
 
+    def _master(self):
+        """The pack-wide master switch -- the header toggle every unicum.gg page
+        shows, which Twitch, the minimap, reload and the rest all honour -- on
+        when it cannot be read."""
+        try:
+            return bool(self._settings['enabled'])
+        except Exception:
+            return True
+
     def current(self):
         """The activity dict for right now, or None when nothing is known."""
         try:
             show = self._show()
-            if not show.get('enabled', True):
-                # The master switch: push no activity at all.
+            if not self._master() or not show.get('enabled', True):
+                # Two switches gate the card: the pack-wide master (the header
+                # toggle every unicum.gg page shows, honoured by Twitch, the
+                # minimap, reload and the rest) and Discord's own "Discord
+                # presence". Off either, push nothing -- a player who silenced
+                # the whole suite does not expect the one off-client surface to
+                # keep broadcasting their battle.
                 self._key = None
                 return None
             party = None
