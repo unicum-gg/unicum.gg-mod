@@ -96,9 +96,12 @@ the crop to blur them.
 
 - [ ] **S1. The unicum.gg tab, Main sub-tab**, showing the sub-tab row with
       every mod installed.
-- [ ] **S2. The Statistics sub-tab**, with the **live preview row** visible
-      under a dropdown. That preview is the single most convincing shot in the
-      whole mod: it shows the player exactly what they will get.
+- [x] **S2. The Statistics sub-tab**, with the **live preview rows** visible.
+      That preview is the single most convincing shot in the whole mod: it
+      shows the player exactly what they will get. Taken 2026-12-25 on 0.16.4,
+      with only core + statistics installed, so the sub-tab row reads "Main /
+      Statistics" alone. The preview rows (at rest, with Alt, and per mode)
+      read at rest here; no dropdown is open.
 - [x] **S3. The Twitch sub-tab**, with the channel line and Connect. Retaken on
       2026-12-16, because the first one showed two settings that no longer
       exist: the panel's places and the battle chat were re-cut into a line
