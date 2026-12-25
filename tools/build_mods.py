@@ -130,8 +130,11 @@ VERSION = re.compile(r'^\d+\.\d+\.\d+$')
 #: What the core offers its mods, raised only when something is taken away
 #: or changes meaning, never for an addition. The entry points compare against
 #: it so an older zip overwriting a newer core is a refusal with a reason
-#: rather than a loop of caught exceptions.
-CORE_API = 1
+#: rather than a loop of caught exceptions. It moves in step with the core's
+#: own `unicum.API` (release_check pins `CORE_API <= unicum.API`): 2 since the
+#: ratings drawing left the core for the Statistics archive, so a core at 2 no
+#: longer offers what an archive built against 1 expected of it.
+CORE_API = 2
 
 #: build/icon's files, and where they land inside an archive.
 ICONS = {

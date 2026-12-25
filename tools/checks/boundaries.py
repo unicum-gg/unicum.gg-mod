@@ -351,3 +351,69 @@ def check_product_entry():
           and 'unicum.start(MOD)' not in text)
     check('and stops it by name, which stop() takes first',
           'unicum.stop(MOD)' in text)
+
+
+def check_a_stale_archive_is_named_not_dropped_in_silence():
+    """An archive too old for the core is told apart from a missing one.
+
+    Every mod's zip ships a core at the same path, so a player can end up with
+    a core newer than one mod's own files (the last zip unpacked wins). The
+    core then calls a module that archive does not carry, `_start_product`
+    catches the ImportError, and the two cases look alike from there. A missing
+    archive is the ordinary case and stays an info line; a present-but-stale
+    one is a version mismatch the player can fix, so it is said once at error
+    level and names the core. They are told apart by whether the mod's own
+    package imports (`_archive_present`), which is what this pins -- the silent
+    loss of ratings on a mixed-version install is the regression it guards.
+    """
+    import logging
+    import unicum
+
+    records = []
+
+    class _Capture(logging.Handler):
+        def emit(self, record):
+            records.append(record)
+
+    handler = _Capture()
+    logger = logging.getLogger('unicum')
+    logger.addHandler(handler)
+    saved_installers = dict(unicum._INSTALLERS)
+    saved_products = dict(unicum._products)
+    try:
+        # A present archive -- `unicum.discord` imports with nothing of the
+        # client to hand -- whose installer cannot reach one of its own deeper
+        # modules: the stale case.
+        def stale(session, shared):
+            raise ImportError('No module named discord.something_this_core_calls')
+
+        unicum._INSTALLERS['discord'] = stale
+        check('a mod whose package imports is seen as installed',
+              unicum._archive_present('discord') is True)
+        del records[:]
+        unicum._start_product('discord', 0)
+        errors = [record for record in records if record.levelno >= logging.ERROR]
+        check('a present-but-stale archive is named once at error level',
+              len(errors) == 1)
+        check('and the error names the core, so the player knows what to match',
+              errors and 'core' in errors[0].getMessage())
+        check('and the stale mod is not left half-installed',
+              'discord' not in unicum._products)
+
+        # An archive that is not installed at all: its package does not import.
+        def absent(session, shared):
+            raise ImportError('No module named ghost')
+
+        unicum._INSTALLERS['ghost'] = absent
+        check('a mod whose package does not import is seen as absent',
+              unicum._archive_present('ghost') is False)
+        del records[:]
+        unicum._start_product('ghost', 0)
+        check('a missing archive says nothing above info',
+              not [record for record in records if record.levelno >= logging.WARNING])
+    finally:
+        logger.removeHandler(handler)
+        unicum._INSTALLERS.clear()
+        unicum._INSTALLERS.update(saved_installers)
+        unicum._products.clear()
+        unicum._products.update(saved_products)

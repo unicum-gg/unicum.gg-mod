@@ -44,7 +44,17 @@ VERSION = '0.1.0-dev'
 #: mod's entry point refuses politely when its own minimum is higher,
 #: because the core arrives in every mod's zip at the same path and the
 #: last zip a player unpacked is the core they have.
-API = 1
+#:
+#: 2 since the ratings drawing left the core for the Statistics archive
+#: (`badges`, `figures`, `settings_window/preview`, the reading readers): a
+#: core at 1 offered them, a core at 2 does not. So an archive built against
+#: 1 that still expects them in the core is refused on a newer core by the
+#: entry gate above, which is why `tools/build_mods.CORE_API` moves in step.
+#: The mirror case -- a newer core beside an OLDER archive that no longer
+#: carries a module the core now calls -- the gate cannot see (the core's API
+#: only went up, which satisfies the older archive's lower minimum), so
+#: `_start_product` tells it apart from a missing archive and names it.
+API = 2
 
 _logger = logging.getLogger('unicum')
 
@@ -257,6 +267,23 @@ _PRODUCTS = tuple(key for key, _ in ORDERED)
 _INSTALLERS = dict(ORDERED)
 
 
+def _archive_present(key):
+    """Whether a mod's archive is installed at all, told from its stale state.
+
+    `_start_<key>` imports the mod's own modules; an ImportError out of it is
+    either a missing archive or a present-but-stale one, and only the second
+    is a fault to surface. A mod's package shares its name with its key
+    (`products.ORDERED`), and that package imports with nothing of the client
+    to hand, so if `unicum.<key>` imports the archive is installed and it is
+    one of its deeper modules -- the one the core now calls -- that is missing.
+    """
+    try:
+        __import__('unicum.' + key)
+        return True
+    except ImportError:
+        return False
+
+
 def _start_product(key, generation):
     """Install one mod in a session of its own, or say why it did not."""
     if key in _products:
@@ -266,11 +293,25 @@ def _start_product(key, generation):
         _INSTALLERS[key](session, _shared)
     except ImportError:
         session.close()
-        # Either the archive is not installed beside the core, which is the
-        # normal case for a player who unzipped one mod and not another,
-        # or one of its modules does not import, which is a bug. The two look
-        # identical from here, so the traceback is logged rather than dropped.
-        _logger.info('%s not started: its modules are not importable', key, exc_info=True)
+        # An ImportError here is one of two things, and they are told apart by
+        # whether the mod's own package imports at all. If it does not, the
+        # archive is simply not installed beside the core -- the normal case
+        # for a player who unzipped one mod and not another -- and that is an
+        # info line. If it DOES, the archive is present but one of its modules
+        # is missing: an older archive beside a newer core, which happens when
+        # a mod's zip carries a core newer than that mod's own files (every zip
+        # ships a core at the same path, so the last one unpacked wins, and the
+        # entry gate cannot catch it because the core's API only went up). That
+        # is a version mismatch the player can fix, so it is said once at error
+        # level and names the core, rather than dropping the mod in silence.
+        if _archive_present(key):
+            _logger.error('%s is installed but out of date beside this core '
+                          '(core %s, API %s): reinstall the matching release so '
+                          'its archive carries the modules this core now calls',
+                          key, VERSION, API, exc_info=True)
+        else:
+            _logger.info('%s not started: its archive is not installed beside the core',
+                         key, exc_info=True)
         return
     except Exception:
         session.close()
