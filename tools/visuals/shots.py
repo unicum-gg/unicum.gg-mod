@@ -124,6 +124,7 @@ GALLERY = {
     'statistics': (
         ('B2', 'compare', PANEL_LEFT, 'The players panel, both sides'),
         ('B4', 'compare', MARKERS, 'Names above vehicles'),
+        ('S2', 'single', SETTINGS, 'unicum.gg settings, Statistics'),
     ),
     'skirmish': (
         ('D2', 'single', ROOM, 'The detachment member list, sort dropdown open'),
