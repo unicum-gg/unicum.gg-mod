@@ -43,7 +43,7 @@ import board_env  # noqa: F401  (registers the client stand-ins)
 import board_page
 import board_rows
 
-from unicum.core import badge_png, badges as badge_names
+from unicum.core import badge_png, badge_text as badge_names
 from unicum.core.api.scales import RatingScales
 from unicum.statistics.badges import Badges
 from unicum.core.settings.store import Settings

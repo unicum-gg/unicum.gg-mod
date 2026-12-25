@@ -54,9 +54,9 @@ EXTRA_SURFACES = (
      'nothing checks against it.'),
     ('team averages', 'battle/teams.py', 'scaleform',
      'badge and chip pairs, tab separated, at the columns the rows use.'),
-    ('the settings preview', 'settings_window/preview.py', 'scaleform',
+    ('the settings preview', 'statistics/preview.py', 'scaleform',
      'the only badges in the mod that wear their own name.'),
-    ('a rating that outgrows its badge', 'core/badges.py', 'scaleform',
+    ('a rating that outgrows its badge', 'statistics/badges.py', 'scaleform',
      'the battle row again, for a rating long enough to change what is '
      'drawn. A badge is 6 px a digit plus 2 px between thousands, so a '
      'fifth digit widens the column for the whole roster; past MAX_VALUE '
