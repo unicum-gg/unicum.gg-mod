@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.20.0
+
+### Added
+
+- The russian statistics listing
+
+### Improved
+
+- The hub listings to opt-in, sharing off until the player turns it on
+- The listings to say the replays ride with the battles
+
+### Fixed
+
+- The hub-page write being refused without a Referer
+
 ## 0.19.0
 
 ### Added
