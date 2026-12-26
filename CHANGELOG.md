@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.18.0
+
+### Added
+
+- A release runbook for shipping and publishing a mod
+- The discord russian hub listing
+- The discord mod's hub page id
+- Discord to the hub-links blurb
+- A replay-chat disclosure to the account link screen
+
+### Fixed
+
+- Make the russian-listing reminder not read as an exhaustive list
+- Make the build mod order deterministic and read manifests as utf-8
+- Read the manifest with io.open so Python 2.7 imports mods too
+- Hold the account selector in development and release discord presence
+
+<!-- 3 commit(s) not shown, being invisible to a player:
+     a selftest reminder for shipped mods missing a russian listing
+     let mods self-register, so adding one touches no seam
+     build the mod manifest from each mod.json, not a hand-written list
+-->
+
+<!-- 2 commit(s) held back, touching only a mod this release does not
+     ship (in development: accounts, restyle):
+     statistics gallery with players-panel and names-above shots
+     the statistics settings shot and cover proof
+-->
+
 ## 0.17.0
 
 ### Added
