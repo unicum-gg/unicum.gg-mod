@@ -1436,20 +1436,16 @@ def check_link_window_way_out():
           and 'and it comes back next time you are in the garage.' in page)
     check('and it is "Leave this for now" that closes the window',
           'leaveLink.addEventListener("click", () => send("cancel"));' in page)
-    # Why leaving is safe, which is the half Wargaming asked for, without
-    # naming a single other mod of the pack: whoever installed one of them
-    # and nothing else does not know what the others draw, and a list of
-    # things they do not have reads as a warning.
-    # Wargaming's review asked on 2026-12-11 for the prompt to say plainly
-    # that linking can be skipped and the mod still works, so the note says
-    # what keeps working rather than what does not wait.
-    check('the note says what is installed keeps working without the link',
-          'everything you have ' in page and 'installed keeps working without it.' in page)
-    # The two lines themselves, without the comment above them, which is
-    # free to explain exactly what they must not say.
-    said = page[page.index('div("note", column).textContent ='):
-                page.index('leaveLink.addEventListener')]
-    for other in ('minimap', 'flag', 'rating'):
+    # The prompt is one general line and names no single feature of the pack:
+    # whoever installed one archive and nothing else is not sold something
+    # another archive draws, and a list of things they do not have reads as a
+    # warning.
+    check('the prompt is one general line, and the button creates the session',
+          'Create a session to unlock your full stats on unicum.gg.' in page
+          and 'cta.textContent = "Create session";' in page)
+    said = page[page.index('const lead = document.createElement("p");'):
+                page.index('column.appendChild(lead);')]
+    for other in ('minimap', 'flag', 'rating', 'battles', 'replays', 'loadouts'):
         check('and does not name the %s, which most readers do not have' % other,
               other not in said)
     rule = style[style.index('.leave-link {'):]
@@ -1458,17 +1454,19 @@ def check_link_window_way_out():
           'cursor: pointer' in rule and 'text-decoration' not in rule)
     check('and it brightens on hover',
           '.leave-link:hover { color: #f5f5f5; }' in style)
-    # The opt-in (2026-12-26): one box, unticked, that gates Continue, and the
-    # consent it records is the three uploads turned on for the account linked.
-    check('the link asks one consent, unticked, above the button',
-          'const consent = div("consent", column);' in page
-          and 'Share my battles, their replays and my vehicle setups with unicum.gg' in page
-          and 'let sharing = false;' in page)
-    check('and Continue does nothing until it is ticked',
-          'cta.classList.add("off");' in page and 'if (sharing) {' in page)
+    # The session model (2026-12-27): no consent box and no gate. Creating the
+    # session IS the opt-in; the button links straight away, and the three
+    # uploads are turned on only once the link lands (entry_window's `ended`),
+    # never before.
+    check('there is no consent box and the button is not gated',
+          'div("consent"' not in page
+          and 'let sharing' not in page
+          and 'cta.classList.add("off")' not in page)
+    check('the button creates the session the moment it is pressed',
+          'cta.addEventListener("click", () => send("continue"));' in page)
     consent = io.open(os.path.join(REPO, 'src', 'unicum', 'core', 'game_link',
                                    'consent.py'), encoding='utf-8').read()
-    check('ticking it turns the three uploads on for the account being linked',
+    check('a successful link turns the three uploads on for that account',
           'dict((kind, True) for kind in UPLOAD_KINDS)' in consent
           and 'link.signed_in' in consent)
     # The ending belongs to the window, not to whoever opened it. The
@@ -1484,6 +1482,15 @@ def check_link_window_way_out():
     check('and draws the last screen before the caller hears about it',
           'window.finished(name)' in source
           and source.index('window.finished(name)') < source.index('done(name, twitch_state)'))
+    # The consent is recorded only on a successful link, inside `ended`, and
+    # never in `go()` before the sign-in opens: a cancelled or failed sign-in
+    # must leave the account's settings untouched (Wargaming's review,
+    # 2026-12-26).
+    check('the consent is recorded, and only on a successful link',
+          'if name and not twitch:' in source and 'consent.record(link)' in source)
+    go_body = source[source.index('def go():'):source.index('for open_window in _OPEN:')]
+    check('and never in go(), before the sign-in even opens',
+          'consent' not in go_body)
 
     check('and the bar keeps its one job, the page it is drawn over',
           '.panel.reading .back { display: block; }' in style

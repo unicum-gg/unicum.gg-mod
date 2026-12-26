@@ -311,6 +311,9 @@ def ask(link, done=None, twitch=False):
         site's own `/connect/done` inside our window, under our header, with
         its own header and Back to the garage (client shot, 2026-12-09).
         """
+        if name and not twitch:  # record the opt-in only on a landed link
+            from unicum.core.game_link import consent
+            consent.record(link)
         drawn = True
         try:
             if name:
@@ -325,10 +328,8 @@ def ask(link, done=None, twitch=False):
         return drawn
 
     def go():
-        from unicum.core.game_link import in_game, consent
-        # Continue is gated on the consent box, so this is a yes: record it, then
-        # open the browser, drawn here at the moment they say yes, not at import.
-        consent.record(link)
+        from unicum.core.game_link import in_game
+        # "Create session" opens the browser here; uploads wait for `ended`.
         in_game.host(window.draw_browser, tuple(web_box(screen())),
                      failed=window.failed)
         link.connect(ended, twitch=twitch)

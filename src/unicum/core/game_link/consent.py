@@ -1,14 +1,14 @@
 # -*- coding: utf-8 -*-
-"""The one consent the link screen records.
+"""Turning an account's uploads on when it links.
 
 The three uploads -- the battles this client plays, their replay files, and
-how the player sets their vehicles up -- are off for every account until the
-player ticks the box on the link screen and links. That tick is the whole of
-the opt-in Wargaming's review asked for on 2026-12-26: linking by itself starts
-nothing, and a client linked only for Twitch sends none of its play.
+how the player sets their vehicles up -- are off for every account until that
+account links, and linking is what turns them on. A client linked only for
+Twitch never comes through here, so it sends none of its play. The switch in
+the settings turns sharing back off, per account.
 
 Kept out of `entry_window.py` so that file stays within the line limit, and
-because it is one idea: the screen says yes, this writes it down, and
+because it is one idea: the link lands, this writes it down, and
 `settings/store.py` reads it back off the account id.
 """
 from __future__ import absolute_import
@@ -28,11 +28,11 @@ def set_settings(settings):
 
 
 def record(link):
-    """Turn the three uploads on for the account being linked.
+    """Turn the three uploads on for the account that has just linked.
 
-    Called from the link screen's Continue, which the box above it gates: the
-    box is unticked and the button does nothing until it is set, so a player who
-    reaches here has said yes. The three boxes in the settings adjust it after.
+    Called from `entry_window` the moment a link lands, never before: linking
+    is what turns sharing on, so a sign-in the player cancels or that fails
+    records nothing. The switch in the settings turns it back off.
     """
     if _settings is None:
         return
