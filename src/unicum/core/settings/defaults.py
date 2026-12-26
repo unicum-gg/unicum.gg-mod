@@ -95,10 +95,11 @@ DEFAULTS = {
     # EACH OF THE THREE UPLOADS IS A KEY HERE, AND IT STOPS THE SENDING.
     #
     # The battles this client played, the `.wotreplay` the client already
-    # wrote, and how the player has set their vehicles up. On, so an install
-    # that is never touched keeps feeding the site; off, and nothing of that
-    # kind leaves this client, including the buffering that would send it
-    # later ("stops" has to mean nothing is kept, or the box is a lie).
+    # wrote, and how the player has set their vehicles up. Off until the player
+    # turns it on, so an install that is never touched sends nothing; on, that
+    # one kind leaves this client, and off again nothing of it does, the
+    # buffering that would send it later included ("stops" has to mean nothing
+    # is kept, or the box is a lie).
     #
     # They were not keys until 2026-12-09, and the reason they are now is not
     # a change of mind about what the site needs: Wargaming's review of the
@@ -106,9 +107,11 @@ DEFAULTS = {
     # a mod without them is not published. What it costs is real and was the
     # old comment's whole argument -- a battle exists on unicum.gg only
     # because somebody who was in it sent it, and a tank's loadouts are only
-    # as complete as the clients that shared them -- so the boxes are on by
-    # default, sit at the bottom of the page rather than in front of the
-    # player, and the description says what each upload is for.
+    # as complete as the clients that shared them -- and Wargaming's review
+    # asked on 2026-12-26 that they stay off until players explicitly enable
+    # them, so the one consent box on the link screen, unticked and turning all
+    # three on at once, is where a player opts in, and the three boxes in the
+    # settings fine-tune it after. The description says what each upload is for.
     #
     # They are NOT the same thing as the site's two boxes, Hide my battles
     # from my page and Hide my loadouts from my page: those keep both
@@ -121,9 +124,9 @@ DEFAULTS = {
     # not three booleans. One client is used by more than one account -- a
     # second account on the same machine, a shared computer -- and what
     # leaves this client about a player's battles is that player's answer to
-    # give. An account with no entry sends all three, so an install that
-    # nobody has touched behaves as it always did, and a new account on a
-    # client where somebody else said no is not silently muted either.
+    # give. An account with no entry sends nothing, so linking alone starts no
+    # upload and an install nobody has opted in stays silent; each account opts
+    # its own client in, and one that never does is never sending.
     'uploads': {},
     # THE SAME ANSWER, GIVEN BEFORE IT COULD NAME AN ACCOUNT.
     #

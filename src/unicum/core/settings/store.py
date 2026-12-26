@@ -66,27 +66,30 @@ class Settings(Reading):
     def uploads(self, account=None):
         """What one account has answered about the three uploads: {kind: bool}.
 
-        Every kind is present. A kind the account never answered is on, which
-        is what every install did before the boxes existed and what a new
-        account on a client where somebody else said no gets -- UNLESS an
-        earlier build of this mod was told to stop that kind on this install,
-        which `uploadsBefore` carries and `defaults.py` explains. That answer
-        names no account, so it cannot be honoured for one account and
-        ignored for the rest: it holds the kind off for everybody who has not
-        answered for themselves.
+        Every kind is present, and every kind is OFF until the account turns it
+        on. Linking does not start any upload by itself: an account that has
+        answered nothing sends nothing, so a client linked only for Twitch, or
+        linked and left alone, uploads none of its play. A kind goes on from the
+        one consent box on the link screen, which turns all three on at once, or
+        from the three boxes in the settings. This is the whole of the opt-in:
+        the site receives a kind only because the player chose to send it.
+
+        It used to be the other way -- a kind the account never answered was on,
+        and linking was enough to start it -- until Wargaming's review asked, on
+        2026-12-26, for the uploads to stay off until players explicitly enable
+        them. `uploadsBefore` is left in the defaults for the files that still
+        carry it, but it says nothing a plain off does not say now.
         """
         answered = self._values['uploads'].get(str(account or self.account() or '')) or {}
-        before = self._values['uploadsBefore']
-        return dict((kind, bool(answered[kind]) if kind in answered
-                     else before.get(kind, True) is not False)
-                    for kind in UPLOAD_KINDS)
+        return dict((kind, bool(answered.get(kind, False))) for kind in UPLOAD_KINDS)
 
     def sends_loadouts(self):
         """Whether this client sends how the player has set its vehicles up.
 
-        A box again since 2026-12-09, on by default, for the reason the
-        defaults give: Wargaming's review asked for a control that stops this
-        upload. Not gated on `enabled`, which turns off what the mod draws,
+        A box again since 2026-12-09, off until the player turns it on, for the
+        reason the defaults give: Wargaming's review asked that the uploads stay
+        off until players enable them. Not gated on `enabled`, which turns off
+        what the mod draws,
         and not the same thing as the site's Hide my loadouts from my page,
         which keeps them counting towards what the site can say about a tank
         while taking them off the page that names the player. This one means
@@ -100,8 +103,8 @@ class Settings(Reading):
     def sends_battles(self):
         """Whether this client sends the battles it played.
 
-        On by default, and the box that turns it off is the player's answer
-        to "nothing of my play leaves this client". Not gated on `enabled`:
+        Off until the player turns it on, the box being their answer to "send
+        my play to the site". Not gated on `enabled`:
         that switch turns off what the mod draws, and an upload is not
         something it draws. The site's `hideBattles` is a different question
         and stays where it is: it takes them off the page, this stops them
@@ -125,8 +128,8 @@ class Settings(Reading):
         unticks this one, and ticking this one ticks the battles back on.
         This guard is what is left for a settings.json edited by hand.
 
-        On by default. What the file carries is said in the mod's description
-        and on the link screen rather than only here: everything this client
+        Off until the player turns it on. What the file carries is said in the
+        mod's description and on the link screen rather than only here: everything this client
         saw, the battle chat included, which is what the other twenty-nine
         typed as well as what this player typed. Turning it off costs the 3D
         view of the battle, which needs shell paths and hit geometry that

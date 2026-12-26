@@ -847,17 +847,22 @@ def check_loadout_setting():
           and validate({'sendLoadouts': False})['uploadsBefore'] == {'loadouts': False})
     settings = Settings(Session(generation=0),
                         store=os.path.join(tempfile.mkdtemp(), 'settings.json'))
-    check('a fresh install sends them', settings.sends_loadouts())
+    check('a fresh install sends nothing until the player turns it on',
+          not settings.sends_loadouts())
+    settings.account = lambda: '7'
+    settings.update({'uploads': {'7': {'loadouts': True}}})
+    check('an account that turned the loadouts on sends them',
+          settings.sends_loadouts())
     settings.update({'enabled': False})
-    check('and the mod turned off still does, because that switch is about '
-          'what it draws', settings.sends_loadouts())
+    check('and the mod turned off still sends them, because that switch is '
+          'about what it draws', settings.sends_loadouts())
     settings.update({'uploads': {'7': {'loadouts': False}}})
-    check('the account that said no does not send them',
+    check('turning the loadouts back off stops them',
           not settings.uploads('7')['loadouts'])
-    check('and says nothing about that account\s battles or replay files',
-          settings.uploads('7')['battles'] and settings.uploads('7')['replays'])
-    check('nor about any other account on the same client',
-          settings.uploads('8')['loadouts'])
+    check('and the battles and replays it never turned on stay off',
+          not settings.uploads('7')['battles'] and not settings.uploads('7')['replays'])
+    check('and another account that has not opted in sends none',
+          not settings.uploads('8')['loadouts'])
 
 
 class _Vehicle(object):

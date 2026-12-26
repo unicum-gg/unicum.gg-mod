@@ -134,16 +134,18 @@ const ASSURANCES = [
         "tells us is whether one is linked to your account, never the " +
         "number itself, whatever their wording suggests."],
     [UPLOAD_ICON,
-        "What goes the other way is your own play, and it starts as soon as " +
-        "you link: each battle's result and its replay file, sent once the " +
-        "battle is over and you are back in the garage, and how your " +
-        "vehicles are set up, read in the garage: which tanks it holds, how each is equipped, and your marks of excellence. A replay is the game's own " +
-        "recording of the battle, so it carries that battle's chat, what other " +
-        "players typed in it included. Nothing is sent while you " +
-        "are in a battle. Each of the three has its own box in the mod's " +
-        "settings, kept per account: unticking one stops everything of that " +
-        "kind that has not left yet, including the rest of a replay already " +
-        "going out, but it cannot recall what the site already has."],
+        "What goes the other way is your own play, and only once you turn it " +
+        "on: each battle's result and its replay file, sent after the battle " +
+        "when you are back in the garage, and how your vehicles are set up, " +
+        "read in the garage: which tanks it holds, how each is equipped, and " +
+        "your marks of excellence. A replay is the game's own recording of the " +
+        "battle, so it carries that battle's chat, what other players typed in " +
+        "it included. Linking alone sends none of this: nothing leaves until " +
+        "you tick the box below, and nothing is ever sent while you are in a " +
+        "battle. Each then has its own box in the settings, kept per account, " +
+        "so you can turn any back off, which stops everything of that kind not " +
+        "yet gone, the rest of a replay already going out included, though it " +
+        "cannot recall what the site already has."],
     [GITHUB_ICON,
         "unicum.gg is open source, and the code that does this is the first " +
         "thing to read before trusting it."],
@@ -211,8 +213,25 @@ backToGarage.addEventListener("click", () => send(doneOk ? "close" : "retry"));
 
 const doneNote = div("note", done);
 
+// The one consent the link asks for, and Continue does nothing without it.
+// Unticked: linking no longer starts any upload by itself, so the player turns
+// sharing on here or not at all, which is the opt-in Wargaming's review asked
+// for. entry_window records the tick against the account being linked.
+const consent = div("consent", column);
+const consentBox = div("consent-box", consent);
+div("consent-text", consent).textContent =
+    "Share my battles, their replays and my vehicle setups with unicum.gg";
+let sharing = false;
+consent.addEventListener("click", () => {
+    sharing = !sharing;
+    consentBox.classList.toggle("on", sharing);
+    cta.classList.toggle("off", !sharing);
+});
+
 const cta = div("cta", div("cta-row", column));
 cta.textContent = "Continue with Wargaming";
+// Off until the box above is ticked.
+cta.classList.add("off");
 // What happens next, which is the thing to know with a finger on the
 // button, and the way out of the screen, which is a few words of that same
 // sentence rather than a control at the edge of the bar.
@@ -241,8 +260,19 @@ div("note", column).textContent =
     "Nothing is linked until you come back here, and everything you have "
     + "installed keeps working without it.";
 const leave = div("leave", column);
-leave.textContent = "Leave this for now and the offer comes back at your "
-    + "next sign-in.";
+// Only "Leave this for now" is the way out; the rest is plain text beside it,
+// in one flex row so the two keep a single line (a clickable run inside a
+// paragraph could not be drawn here -- see the note above the button).
+const leaveLink = document.createElement("span");
+leaveLink.className = "leave-link";
+leaveLink.textContent = "Leave this for now";
+leave.appendChild(leaveLink);
+const leaveRest = document.createElement("span");
+leaveRest.className = "leave-rest";
+// No leading space: Gameface collapses one at the start of a flex item, so the
+// gap from the link is a margin on `.leave-rest` instead.
+leaveRest.textContent = "and it comes back next time you are in the garage.";
+leave.appendChild(leaveRest);
 
 // The way back from Wargaming's pages, where we control nothing and a page
 // that fails to load leaves no button at all. It does not end the link: it
@@ -265,11 +295,16 @@ function say(text) {
     send("log", text);
 }
 
-cta.addEventListener("click", () => send("continue"));
+cta.addEventListener("click", () => {
+    // Does nothing until the player has ticked the consent above.
+    if (sharing) {
+        send("continue");
+    }
+});
 back.addEventListener("click", () => send("cancel"));
 // The same item as the bar's: with no attempt open, `cancel` closes the
 // window, which is exactly what this says it does.
-leave.addEventListener("click", () => send("cancel"));
+leaveLink.addEventListener("click", () => send("cancel"));
 
 const DESIGNED_FOR = 1440;
 const BIGGEST = 1.6;

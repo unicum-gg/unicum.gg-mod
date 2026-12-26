@@ -916,8 +916,8 @@ def check_battle_setting():
           'sendBattles' not in held
           and held['uploadsBefore'] == {'battles': False}
           and _sends(held) is False)
-    check('and it holds nothing it was not asked about',
-          _uploads(held, '9') == {'battles': False, 'replays': True, 'loadouts': True})
+    check('and an account it was never asked about sends nothing either',
+          _uploads(held, '9') == {'battles': False, 'replays': False, 'loadouts': False})
     answered = validate({'sendBattles': False, 'uploads': {'7': {'battles': True}}})
     check('an account that answers for itself is what wins, and only for itself',
           _uploads(answered, '7')['battles'] is True
@@ -930,8 +930,8 @@ def check_battle_setting():
                                                'loadouts': True})['sendBattles'] is False)
     check('and it is not a flat setting on the way back either',
           'sendBattles' not in from_window({'sendBattles': False}))
-    check('the mod being off still sends them',
-          _sends(validate({'enabled': False})) is True and _sends(validate({})) is True)
+    check('the mod being off starts no upload a fresh install would not',
+          _sends(validate({'enabled': False})) is False and _sends(validate({})) is False)
 
     # What a player gets instead: their own list out of sight, owned by the
     # site, so it never lands in settings.json.
@@ -940,15 +940,17 @@ def check_battle_setting():
           to_window(values)[HIDE_BATTLES_VAR] is False
           and to_window(values, True, False, True)[HIDE_BATTLES_VAR] is True
           and HIDE_BATTLES_VAR not in from_window({HIDE_BATTLES_VAR: True}))
-    check('hiding the battles leaves them being sent',
-          _sends(validate({})) is True)
+    check('and hiding the battles, the site\'s own box, does not stop a send',
+          _sends(validate({'uploads': {'7': {'battles': True}}}), '7') is True)
 
 
-def _sends(values):
+def _sends(values, account=None):
     """`sends_battles` read off a validated dictionary, without a session."""
     from unicum.core.settings import Settings
     settings = Settings.__new__(Settings)
     settings._values = values
+    if account is not None:
+        settings.account = lambda: account
     return settings.sends_battles()
 
 

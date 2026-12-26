@@ -1430,11 +1430,12 @@ def check_link_window_way_out():
     style = io.open(os.path.join(where, 'LinkWindow.html'), encoding='utf-8').read()
     page = io.open(os.path.join(where, 'LinkWindow.js'), encoding='utf-8').read()
 
-    check('the way out is the line under the note, whole',
+    check('the way out is under the note, and only its first words the click',
           'const leave = div("leave", column);' in page
-          and 'Leave this for now and the offer comes back at your ' in page)
-    check('and it closes the window, through the item that already did',
-          'leave.addEventListener("click", () => send("cancel"));' in page)
+          and 'leaveLink.textContent = "Leave this for now";' in page
+          and 'and it comes back next time you are in the garage.' in page)
+    check('and it is "Leave this for now" that closes the window',
+          'leaveLink.addEventListener("click", () => send("cancel"));' in page)
     # Why leaving is safe, which is the half Wargaming asked for, without
     # naming a single other mod of the pack: whoever installed one of them
     # and nothing else does not know what the others draw, and a list of
@@ -1447,17 +1448,29 @@ def check_link_window_way_out():
     # The two lines themselves, without the comment above them, which is
     # free to explain exactly what they must not say.
     said = page[page.index('div("note", column).textContent ='):
-                page.index('leave.addEventListener')]
+                page.index('leaveLink.addEventListener')]
     for other in ('minimap', 'flag', 'rating'):
         check('and does not name the %s, which most readers do not have' % other,
               other not in said)
-    rule = style[style.index('.leave {'):]
+    rule = style[style.index('.leave-link {'):]
     rule = rule[:rule.index('}')]
-    check('it is the note continued until the pointer is on it',
-          'color: #5f5f5f' in rule and 'cursor: pointer' in rule
-          and 'text-decoration' not in rule)
-    check('and then it is only the colour that moves',
-          '.leave:hover { color: #f5f5f5; }' in style)
+    check('only "Leave this for now" is the click, revealed by the pointer',
+          'cursor: pointer' in rule and 'text-decoration' not in rule)
+    check('and it brightens on hover',
+          '.leave-link:hover { color: #f5f5f5; }' in style)
+    # The opt-in (2026-12-26): one box, unticked, that gates Continue, and the
+    # consent it records is the three uploads turned on for the account linked.
+    check('the link asks one consent, unticked, above the button',
+          'const consent = div("consent", column);' in page
+          and 'Share my battles, their replays and my vehicle setups with unicum.gg' in page
+          and 'let sharing = false;' in page)
+    check('and Continue does nothing until it is ticked',
+          'cta.classList.add("off");' in page and 'if (sharing) {' in page)
+    consent = io.open(os.path.join(REPO, 'src', 'unicum', 'core', 'game_link',
+                                   'consent.py'), encoding='utf-8').read()
+    check('ticking it turns the three uploads on for the account being linked',
+          'dict((kind, True) for kind in UPLOAD_KINDS)' in consent
+          and 'link.signed_in' in consent)
     # The ending belongs to the window, not to whoever opened it. The
     # automatic offer drew it and the account card's Connect did not, so
     # linking from the card left the site's own /connect/done page showing
