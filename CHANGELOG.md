@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.19.0
+
+### Added
+
+- The sharing opt-in so nothing uploads until the player turns it on
+
+### Fixed
+
+- The sharing-off drop so it spares another account's unsent battles
+
 ## 0.18.0
 
 ### Added
