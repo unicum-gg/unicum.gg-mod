@@ -172,7 +172,15 @@ class Reporter(Sending, Claiming):
         battles played before it was unticked would sit in the queue on disk
         and go out the moment somebody ticked it again -- battles from the
         time the player had said no, sent because they later said yes to
-        something else. A box that says stop has to mean nothing is kept.
+        something else. A box that says stop has to mean nothing of this
+        account's is kept.
+
+        Only this account's own battles, though, not the whole queue. The
+        queue holds rows for whoever played them -- a shared client fills it
+        under more than one account, and `battles/sending` sends each row only
+        to the account that played it. The box belongs to the account signed
+        in now, so its no drops that account's rows and leaves another's where
+        they are: that account never said stop, and only it can send them.
 
         What was already SENT is not touched: those battles are a record of
         thirty players and the site's Hide my battles from my page is the
@@ -183,13 +191,17 @@ class Reporter(Sending, Claiming):
         """
         sending = self._sends()
         if self._sending and not sending and self._queue:
-            _logger.info('the battle results were turned off; dropping %d battle(s) '
-                         'that had not been sent', len(self._queue))
-            self._queue = []
-            try:
-                save_queue(self._queue)
-            except Exception:
-                _logger.exception('the dropped battles would not be written away')
+            account = self._link.signed_in if self._link is not None else None
+            kept = [row for row in self._queue if row.get('account') != account]
+            dropped = len(self._queue) - len(kept)
+            if dropped:
+                _logger.info('the battle results were turned off; dropping %d battle(s) '
+                             'this account had not sent', dropped)
+                self._queue = kept
+                try:
+                    save_queue(self._queue)
+                except Exception:
+                    _logger.exception('the dropped battles would not be written away')
         self._sending = sending
 
     def _record(self, results):
