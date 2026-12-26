@@ -128,8 +128,8 @@ def check_replays_follow_the_battles():
         settings.account = lambda: '7'
         return settings
 
-    check('an account that answered nothing sends both',
-          answering({}).sends_replays() and answering({}).sends_battles())
+    check('an account that answered nothing sends neither',
+          not answering({}).sends_replays() and not answering({}).sends_battles())
     check('the replays alone are not sent with the battles off',
           not answering({'battles': False, 'replays': True}).sends_replays())
     check('and the battles do not drag a refused replay back',

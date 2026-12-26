@@ -1,4 +1,4 @@
-"""Offering the link once per connection, and only once.
+"""Offering the link on every return to the garage.
 
 An unlinked client is half a mod. The ratings, the flags and the markers all
 work without an account and always have, so what is missing is the other
@@ -8,16 +8,18 @@ A button they may ignore leaves them with that and no way to know it, and
 the support question that follows is always the same one.
 
 So the window opens on its own when the garage comes up with no account
-behind it -- ONCE. A player who closes it is done being asked until they
-sign in again, and everything they installed the mod for keeps working
-meanwhile: the garage, the minimap labels, the ratings, the flags.
+behind it, and again each time the player comes back to it from a battle: the
+offer is one per garage visit, not one per sign-in. A player who closes it
+keeps everything they installed the mod for -- the garage, the minimap labels,
+the ratings, the flags -- and meets the offer again the next time the garage
+comes up.
 
-It used to come back every two minutes, and the client that could not draw
-the window was sent to Wargaming's page with nothing read at all. Wargaming's
-review of the mods asked for neither, in those words ("let players dismiss
-the first prompt and keep using the garage and minimap without being prompted
-again", 2026-12-09), and both are gone: the offer is made once, and nothing
-opens a browser that has not shown the screen first.
+A browser is never opened on a screen the player has not read first; that half
+of the 2026-12-09 review stands, and nothing sends them to Wargaming's page
+with nothing read. The cadence is the other half: it went from once per
+sign-in back to a standing offer on 2026-12-26, a deliberate choice to put the
+link in front of more players now that linking no longer starts any upload by
+itself.
 """
 from __future__ import absolute_import
 
@@ -66,13 +68,18 @@ class Insist(object):
                 from unicum.core.game_link import entry_window
                 entry_window.forget()
                 self._waiting_since = None
+                # Spent for this garage visit only: leaving the garage -- a
+                # battle, or the login screen -- arms the offer again, so it
+                # comes back on the next return to it.
+                self._offered = False
                 return
             if self._link.secret or self._link.linking:
                 return
             if self._offered:
-                # Asked already, this connection. Whether the player read it,
+                # Asked already, this garage visit. Whether the player read it,
                 # closed it or left it open is not this clock's business: the
-                # next offer is at the next sign-in.
+                # next offer is the next time the garage comes up, which leaving
+                # it arms above.
                 return
         except Exception:
             _logger.exception('the link could not be offered')

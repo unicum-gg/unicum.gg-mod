@@ -51,9 +51,12 @@ def check_settings(workdir):
     with open(older, 'w') as handle:
         handle.write('{"sendReplays": false, "sendLoadouts": true, "metric": "wn8"}')
     before = Settings(Session(generation=0), store=older)
-    check('a file that said no to the replays is still saying no',
-          not before.sends_replays() and before.sends_loadouts()
-          and before.sends_battles())
+    # The opt-in (2026-12-26) reads an old file into "nothing until you turn
+    # it on": its no to the replays survives, its yes to the loadouts does not,
+    # and an account that answered battles nowhere sends none.
+    check('an old file sends nothing now, its yes no more preserved than its no',
+          not before.sends_replays() and not before.sends_loadouts()
+          and not before.sends_battles())
     with open(older) as handle:
         written = json.load(handle)
     check('and the answer is on disk once the flat key has gone',
@@ -637,9 +640,12 @@ def check_settings_window():
           applying(both, {'battles': True, 'replays': True, 'loadouts': True}) is None)
     from unicum.core.settings import Settings
     forced = Settings.__new__(Settings)
-    forced._values = validate({'enabled': False})
-    check('the mod turned off still sends all three, because that switch is '
-          'about what it draws',
+    forced._values = validate({'enabled': False,
+                               'uploads': {'7': {'battles': True, 'replays': True,
+                                                 'loadouts': True}}})
+    forced.account = lambda: '7'
+    check('an opted-in account sends all three with the mod turned off, because '
+          'that switch is about what it draws',
           forced.sends_loadouts() and forced.sends_replays() and forced.sends_battles())
     # It was not always about that. Up to 0.11.1 the same switch stopped the
     # loadout and the replay upload as well, so a file from those builds that
@@ -650,11 +656,11 @@ def check_settings_window():
     # assertion just above.
     older = Settings.__new__(Settings)
     older._values = validate({'enabled': False, 'sendReplays': True})
-    check('but a file from a build where it also stopped them holds those two',
-          not older.sends_loadouts() and not older.sends_replays())
-    check('and leaves the battles alone, which that switch never stopped',
-          older.sends_battles()
-          and older._values['uploadsBefore'] == {'replays': False, 'loadouts': False})
+    check('a file from a build where it also stopped them records that no',
+          older._values['uploadsBefore'] == {'replays': False, 'loadouts': False})
+    check('and the opt-in holds all three off until the player turns them on',
+          not older.sends_battles() and not older.sends_replays()
+          and not older.sends_loadouts())
     said_no = Settings.__new__(Settings)
     said_no._values = validate({'uploads': {'7': {'battles': False, 'replays': False,
                                                   'loadouts': False}}})
@@ -662,10 +668,10 @@ def check_settings_window():
           not any([said_no.sends_battles.__func__(_AccountIs(said_no, '7')),
                    said_no.sends_replays.__func__(_AccountIs(said_no, '7')),
                    said_no.sends_loadouts.__func__(_AccountIs(said_no, '7'))]))
-    check('and another account on the same client still sends all three',
-          all([said_no.sends_battles.__func__(_AccountIs(said_no, '8')),
-               said_no.sends_replays.__func__(_AccountIs(said_no, '8')),
-               said_no.sends_loadouts.__func__(_AccountIs(said_no, '8'))]))
+    check('and another account that has not opted in sends none either',
+          not any([said_no.sends_battles.__func__(_AccountIs(said_no, '8')),
+                   said_no.sends_replays.__func__(_AccountIs(said_no, '8')),
+                   said_no.sends_loadouts.__func__(_AccountIs(said_no, '8'))]))
     tabs = lambda page: [line.split(u'\t')[1] for line in page.split(u'\n')
                         if line.startswith(u'tab\t')]
     check('the settings tab draws one sub-tab per mod it knows',

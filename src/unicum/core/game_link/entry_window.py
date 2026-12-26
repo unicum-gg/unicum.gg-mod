@@ -8,9 +8,8 @@ once more to a `data:` page carrying no domain at all. The whitelist filters
 every navigation and takes nothing but Wargaming's own addresses, so nothing
 of ours can be the first thing that window shows.
 
-A full-screen drawing over the garage was tried first and could not do the
-job either: the hangar's HTML sits UNDER the client's Scaleform top bar, so
-the BATTLE button stayed clickable through it.
+A full-screen drawing over the garage was tried first and failed: the hangar's
+HTML sits UNDER the client's Scaleform top bar, so BATTLE stayed clickable.
 
 What is left is this: a window, on the window layer, above both. The same
 machinery as the Twitch window (`unicum/twitch/window/`), which is where the
@@ -326,10 +325,10 @@ def ask(link, done=None, twitch=False):
         return drawn
 
     def go():
-        from unicum.core.game_link import in_game
-        # Drawn here from now on. Set at the moment the player says yes
-        # rather than at import, so nothing else in the client that opens a
-        # browser is caught by it.
+        from unicum.core.game_link import in_game, consent
+        # Continue is gated on the consent box, so this is a yes: record it, then
+        # open the browser, drawn here at the moment they say yes, not at import.
+        consent.record(link)
         in_game.host(window.draw_browser, tuple(web_box(screen())),
                      failed=window.failed)
         link.connect(ended, twitch=twitch)

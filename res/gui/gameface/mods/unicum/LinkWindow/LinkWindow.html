@@ -139,7 +139,7 @@
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                padding: 44px 59px;
+                padding: 34px 59px;
             }
 
             .column { width: 640px; }
@@ -168,7 +168,7 @@
             .hr {
                 height: 1px;
                 background-color: rgba(255, 255, 255, 0.06);
-                margin: 26px 0;
+                margin: 18px 0;
             }
 
             /* Row then pill, for the reason the button has one: Gameface
@@ -254,7 +254,7 @@
                shape the site has anywhere. */
             .cta-row {
                 display: flex;
-                margin-top: 24px;
+                margin-top: 18px;
             }
 
             .cta {
@@ -272,6 +272,49 @@
 
             .cta:hover { background-color: rgba(242, 83, 34, 0.8); }
 
+            /* Off until the consent box is ticked: the dimmed grey a disabled
+               primary takes, and no hover lift. */
+            .cta.off {
+                background-color: #3a3a3a;
+                color: #7f7f7f;
+                cursor: default;
+            }
+
+            .cta.off:hover { background-color: #3a3a3a; }
+
+            /* The one consent the link asks for, between the assurances and the
+               button. The square fills with the brand and a check when ticked;
+               clicking anywhere on the row toggles it. */
+            .consent {
+                display: flex;
+                align-items: center;
+                margin-top: 12px;
+                cursor: pointer;
+                font-size: 13px;
+                color: #c9c9c9;
+            }
+
+            .consent-box {
+                width: 16px;
+                height: 16px;
+                flex: none;
+                border: 1px solid rgba(255, 255, 255, 0.3);
+                border-radius: 3px;
+                margin-right: 10px;
+                background-size: 100% 100%;
+                background-repeat: no-repeat;
+            }
+
+            .consent-box.on {
+                background-color: #f25322;
+                border-color: #f25322;
+                background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI+PHBhdGggZD0iTTMuNSA4LjUgTDYuNSAxMS41IEwxMi41IDQuNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg==");
+            }
+
+            .consent:hover .consent-box { border-color: rgba(255, 255, 255, 0.5); }
+
+            .consent-text { flex: 1; min-width: 0; }
+
             .note {
                 font-size: 13px;
                 line-height: 19px;
@@ -279,21 +322,28 @@
                 margin-top: 12px;
             }
 
-            /* The way out of the window: the line under the note, whole,
-               because a few clickable words inside a paragraph cannot be
-               drawn here (see the comment beside it in the page). At rest it
-               is the note continued -- same size, same weight, the same
-               colour, nothing underlined -- and the pointer is the only
-               thing that reveals it. */
+            /* The way out of the window: the line under the note. Only "Leave
+               this for now" is the click now -- quiet, the pointer the one
+               thing that reveals it -- and the rest is plain beside it. A flex
+               row keeps the two on one line, where a clickable run inside a
+               paragraph could not be drawn (the note above the button says why). */
             .leave {
+                display: flex;
+                flex-wrap: wrap;
                 font-size: 13px;
                 line-height: 19px;
                 color: #5f5f5f;
                 margin-top: 4px;
+            }
+
+            .leave-link {
+                color: #5f5f5f;
                 cursor: pointer;
             }
 
-            .leave:hover { color: #f5f5f5; }
+            .leave-link:hover { color: #f5f5f5; }
+
+            .leave-rest { color: #5f5f5f; margin-left: 4px; }
 
             /* The two states of the panel. Reading the page, the column
                goes and the web view takes its place at the panel's own
