@@ -620,22 +620,29 @@ def check_announced_battles():
         # And unticking the box drops what was waiting rather than parking
         # it: `flush` already refuses to send it, so left on disk it would
         # go out the moment somebody ticked the box again -- battles played
-        # while the player had said no.
-        from unicum.core.battles.store import load_queue
+        # while the player had said no. But only THIS account's battles: the
+        # queue holds rows for whoever played them on a shared client, and
+        # another account's unsent battles are theirs to drop by their own no,
+        # not this one's. `sending` already sends each row only to the account
+        # that played it; the drop honours the same ownership.
+        from unicum.core.battles.store import load_queue, save_queue
         settings = _Settings()
-        turning = Reporter(_FakeSession(), settings, link=None)
-        turning._queue = [{'arenaUniqueId': '777', 'account': '7'}]
-        from unicum.core.battles.store import save_queue
+        turning = Reporter(_FakeSession(), settings, link=_Link('7'))
+        turning._queue = [{'arenaUniqueId': '777', 'account': '7'},
+                          {'arenaUniqueId': '888', 'account': '9'}]
         save_queue(turning._queue)
         settings.tell(True)
         check('a change that is not the box leaves the queue alone',
-              len(turning._queue) == 1 and len(load_queue()) == 1)
+              len(turning._queue) == 2 and len(load_queue()) == 2)
         settings.tell(False)
-        check('unticking the battles box drops what had not been sent',
-              turning._queue == [] and load_queue() == [])
+        check('unticking the battles box drops this account\'s unsent battles',
+              [row['arenaUniqueId'] for row in turning._queue] == ['888']
+              and [row['arenaUniqueId'] for row in load_queue()] == ['888'])
+        check('and leaves another account\'s for it to send under its own link',
+              turning._queue == [{'arenaUniqueId': '888', 'account': '9'}])
         settings.tell(True)
-        check('and ticking it back brings nothing of it back',
-              turning._queue == [] and load_queue() == [])
+        check('and ticking it back brings nothing of this account\'s back',
+              [row['arenaUniqueId'] for row in turning._queue] == ['888'])
     finally:
         os.chdir(original)
         shutil.rmtree(workdir, ignore_errors=True)
