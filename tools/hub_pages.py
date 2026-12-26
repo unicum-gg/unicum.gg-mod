@@ -52,7 +52,7 @@ BASE = 'https://wgmods.net'
 FIELDS = ('title', 'description', 'installation_guide')
 
 
-def call(url, method='GET', body=None, session=None, csrf=None):
+def call(url, method='GET', body=None, session=None, csrf=None, referer=None):
     """One hub call. Reads need only the header; writes need the cookies."""
     request = urllib.request.Request(url, data=body, method=method)
     # Without this the hub answers 404 to every /api/ path, which is how its
@@ -63,6 +63,12 @@ def call(url, method='GET', body=None, session=None, csrf=None):
     if session:
         request.add_header('Cookie', 'sessionid=%s; csrftoken=%s' % (session, csrf))
         request.add_header('X-CSRFToken', csrf)
+    # A write without it is refused "CSRF Failed: Referer checking failed", the
+    # same check `publish_hub.py` already feeds: the hub reads the Referer to
+    # confirm the write came from one of its own pages, so it names the mod's
+    # own edit page. A read does not carry it and does not need it.
+    if referer:
+        request.add_header('Referer', referer)
     try:
         with urllib.request.urlopen(request, timeout=30) as answer:
             return answer.status, answer.read()
@@ -203,7 +209,9 @@ def send(mod, page, session, csrf):
     """
     _folder, files = readmes(mod)
     client = client_of(page)
-    status, raw = call('%s/api/mods/%s/owner/' % (BASE, mod.hub), session=session, csrf=csrf)
+    referer = '%s/%s/edit/' % (BASE, mod.hub)
+    status, raw = call('%s/api/mods/%s/owner/' % (BASE, mod.hub), session=session, csrf=csrf,
+                       referer=referer)
     if status != 200:
         raise SystemExit('owner view: HTTP %d. Log in again on wgmods.net.' % status)
     owner = json.loads(raw)
@@ -231,7 +239,8 @@ def send(mod, page, session, csrf):
     if not touched:
         return []
     body = json.dumps({'localizations': payload}).encode('utf-8')
-    status, raw = call('%s/api/mods/%s/' % (BASE, mod.hub), 'PATCH', body, session, csrf)
+    status, raw = call('%s/api/mods/%s/' % (BASE, mod.hub), 'PATCH', body, session, csrf,
+                       referer=referer)
     if status not in (200, 202):
         raise SystemExit('PATCH: HTTP %d\n%s' % (status, raw[:500].decode('utf-8', 'replace')))
     # Checked rather than trusted: this hub has form for accepting a write and
