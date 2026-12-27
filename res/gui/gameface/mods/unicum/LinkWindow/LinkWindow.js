@@ -272,10 +272,10 @@ function showDone(json) {
         : refusal[1].replace("%s", name || "another player");
     backToGarage.textContent = doneOk ? "Back to the garage" : "Try again";
     doneNote.textContent = doneOk
-        ? "The two links above open in your own browser."
+        ? "The link above opens in your own browser."
         : "";
     // A class, not `hidden`: setting the property does nothing here, and
-    // the badge and the two links stayed on a screen saying it had failed.
+    // the badge and the link stayed on a screen saying it had failed.
     if (doneOk) {
         panel.classList.remove("refused");
         panel.classList.add("linked");
