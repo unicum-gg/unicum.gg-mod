@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.20.0
+
+### Added
+
+- The russian statistics listing
+
+### Improved
+
+- The hub listings to opt-in, sharing off until the player turns it on
+- The listings to say the replays ride with the battles
+- The account-link screen into a one-click session flow
+- The opt-in comments to the session link flow
+- The listings to the one-click session flow
+
+### Fixed
+
+- The hub-page write being refused without a Referer
+- The completion screen note that still said two links
+- Record the opt-in for the linked account, not the one signed in now
+
+<!-- 2 commit(s) not shown, being invisible to a player:
+     split the link window's scaling into its own module
+     the size check to also cover the mod's gameface js
+-->
+
 ## 0.19.0
 
 ### Added
