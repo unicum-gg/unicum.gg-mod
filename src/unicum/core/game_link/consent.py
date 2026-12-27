@@ -27,23 +27,27 @@ def set_settings(settings):
     _settings = settings
 
 
-def record(account):
-    """Turn the three uploads on for the account that has just linked.
+def record(account, share=True):
+    """Write the account's sharing choice for the three uploads.
 
     Called from the link attempt the moment a non-Twitch link lands, with the
     attempt's OWN account -- never the one merely signed in now, which a switch
-    mid-sign-in could make a different account (CodeRabbit, PR #66). The switch
-    in the settings turns it back off.
+    mid-sign-in could make a different account (CodeRabbit, PR #66). `share`
+    True is "Continue with Wargaming" and turns the three on; False is
+    "Continue without sharing" and writes them OFF. False has to WRITE, not
+    merely skip: an account that shared before keeps that saved choice across
+    an unlink, so linking without sharing must overwrite it (CodeRabbit, PR
+    #67). The settings boxes change it afterwards.
     """
     if _settings is None:
         return
     if not account:
-        _logger.info('no account to record the upload consent for')
+        _logger.info('no account to record the sharing choice for')
         return
     try:
         from unicum.core.settings.defaults import UPLOAD_KINDS
         _settings.update({'uploads': {
-            str(account): dict((kind, True) for kind in UPLOAD_KINDS)}})
-        _logger.info('account %s opted in to the three uploads', account)
+            str(account): dict((kind, bool(share)) for kind in UPLOAD_KINDS)}})
+        _logger.info('account %s sharing choice recorded: %s', account, bool(share))
     except Exception:
-        _logger.exception('could not record the upload consent')
+        _logger.exception('could not record the sharing choice')
