@@ -107,11 +107,10 @@ DEFAULTS = {
     # a mod without them is not published. What it costs is real and was the
     # old comment's whole argument -- a battle exists on unicum.gg only
     # because somebody who was in it sent it, and a tank's loadouts are only
-    # as complete as the clients that shared them -- and Wargaming's review
-    # asked on 2026-12-26 that they stay off until players explicitly enable
-    # them, so the one consent box on the link screen, unticked and turning all
-    # three on at once, is where a player opts in, and the three boxes in the
-    # settings fine-tune it after. The description says what each upload is for.
+    # as complete as the clients that shared them -- and each of the three is
+    # off for an account until it links: linking turns all three on at once,
+    # and the three boxes in the settings turn each back off. The description
+    # says what each upload is for.
     #
     # They are NOT the same thing as the site's two boxes, Hide my battles
     # from my page and Hide my loadouts from my page: those keep both
