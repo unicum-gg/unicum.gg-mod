@@ -290,7 +290,6 @@ class GameLink(object):
 
         With `twitch`, it goes on to Twitch when the chat scope is missing, and
         ends once the chat can be written to; without, once the account is linked.
-        `share` is the sharing choice carried to the attempt (True shares, False links only).
         """
         from helpers import isPlayerAccount
         if config.PREVIEW_SIGNED_OUT or not config.LINKABLE:
@@ -301,20 +300,21 @@ class GameLink(object):
             _logger.warning('linking needs the garage')
             return
         if self._attempt is not None:
-            # Clicking again starts over: the player closed the page, or it
-            # got stuck.
+            # Clicking again starts over: the page was closed, or got stuck.
             self._attempt.cancel()
         account = self._account
+        # Read when the link lands, not captured per call, so a second click
+        # that changes the choice before the token arrives still wins.
+        self._pending_share = share
 
         # TWO BROWSERS, TWO SHAPES OF ONE CHAIN.
         #
         # The GAME's own window, which the garage card uses and which is the
         # reason most players link at all. It is `sign_in` from here on: the
-        # address it opens is Wargaming's, the game's web token is a
-        # parameter of theirs, and where that address comes from is a
-        # question only the site can answer. The token reaches no address of
-        # ours and no server of ours, and `blank_first` keeps it out of
-        # game.log.
+        # address it opens is Wargaming's, the game's web token a parameter of
+        # theirs, and where that address comes from is a question only the site
+        # can answer. The token reaches no address or server of ours, and
+        # `blank_first` keeps it out of game.log.
         #
         # The PLAYER's own browser: our page first, Wargaming's ordinary
         # sign-in after it, nothing of theirs in the address. It is the only
@@ -322,7 +322,7 @@ class GameLink(object):
         # be made or sent on.
         def begin(account_id, token):
             secret = new_secret()
-            attempt = Attempt(self, secret, done, twitch, account, share=share)
+            attempt = Attempt(self, secret, done, twitch, account, share=self._pending_share)
             self._attempt = attempt
             outside = connect_url(config.API_BASE, config.REGION, secret,
                                   account_id, twitch)

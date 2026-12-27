@@ -134,14 +134,15 @@ class Attempt(object):
         if not self._linked:
             self._linked = True
             self._link._linked(self._account, self._secret, name, twitch, twitch_login)
-            if not self._twitch and self._share:
-                # The player pressed "Continue with Wargaming", so this turns
-                # the account's uploads on. Done here, with the attempt's OWN
-                # account, so a switch mid-sign-in can never enable them for
-                # whoever is signed in now instead. "Continue without sharing"
-                # is `share=False` and links the account with them left off.
+            if not self._twitch:
+                # Write the player's sharing choice for this account: "Continue
+                # with Wargaming" (share=True) turns the three uploads on,
+                # "Continue without sharing" (share=False) writes them off,
+                # overwriting a choice the account kept from before an unlink.
+                # The attempt's OWN account, so a switch mid-sign-in cannot
+                # apply it to whoever is signed in now instead.
                 from unicum.core.game_link import consent
-                consent.record(self._account)
+                consent.record(self._account, self._share)
             _logger.info('linking: linked to %s', name)
         elif self._account == self._link.account:
             self._link._set(name, twitch, twitch_login)

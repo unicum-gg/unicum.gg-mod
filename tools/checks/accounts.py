@@ -1487,9 +1487,9 @@ def check_link_window_way_out():
           and '"Join the Discord"' in page)
     consent = io.open(os.path.join(REPO, 'src', 'unicum', 'core', 'game_link',
                                    'consent.py'), encoding='utf-8').read()
-    check('a successful link turns the three uploads on for the given account',
-          'dict((kind, True) for kind in UPLOAD_KINDS)' in consent
-          and 'def record(account)' in consent)
+    check('a non-Twitch link writes the sharing choice for the given account',
+          'dict((kind, bool(share)) for kind in UPLOAD_KINDS)' in consent
+          and 'def record(account, share' in consent)
     # The ending belongs to the window, not to whoever opened it. The
     # automatic offer drew it and the account card's Connect did not, so
     # linking from the card left the site's own /connect/done page showing
@@ -1511,9 +1511,9 @@ def check_link_window_way_out():
     # (CodeRabbit, PR #66), and never in the entry window before the sign-in.
     attempt = io.open(os.path.join(REPO, 'src', 'unicum', 'core', 'game_link',
                                    'attempt.py'), encoding='utf-8').read()
-    check('the attempt records the sharing choice for its own account, only when sharing',
-          'if not self._twitch and self._share:' in attempt
-          and 'consent.record(self._account)' in attempt)
+    check('the attempt writes the sharing choice for its own account on a non-Twitch link',
+          'if not self._twitch:' in attempt
+          and 'consent.record(self._account, self._share)' in attempt)
     check('and the entry window never records it from the signed-in account',
           'consent.record' not in source)
 
