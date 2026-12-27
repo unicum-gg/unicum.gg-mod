@@ -200,7 +200,7 @@ class EntryWindow(object):
         _logger.info('the link window is showing %r', state)
 
     def _out(self, where):
-        """Open one of the last screen's two links in the player's browser.
+        """Open the last screen's link in the player's browser.
 
         Through `/connect/out` rather than at the destination: the site owns
         where those go, this only has to say which one was pressed. The
