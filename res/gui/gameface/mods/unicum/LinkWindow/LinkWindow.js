@@ -221,9 +221,9 @@ function render(state) {
     who.className = "who";
     who.textContent = state.name || "this account";
     line.appendChild(who);
-    // A no-break space, because an ordinary one at the START of a text node is
-    // dropped here: with it the title read "Easilyto unicum.gg".
-    line.appendChild(document.createTextNode(" to unicum.gg"));
+    // A no-break space ( ), because an ordinary one at the START of a text
+    // node is dropped here: with a plain space the title read "Easilyto unicum.gg".
+    line.appendChild(document.createTextNode(" to unicum.gg"));
     title.appendChild(line);
 
     hostText.innerHTML = "";
@@ -277,7 +277,9 @@ function showDone(json) {
         if (name) {
             const who = document.createElement("span");
             who.className = "who";
-            who.textContent = " " + name;
+            // No-break space ( ): a plain leading space is dropped here, so
+            // the success title read "This client isEasily".
+            who.textContent = " " + name;
             line.appendChild(who);
         }
     } else {
