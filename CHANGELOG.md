@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.21.2
+
+### Fixed
+
+- Hold a link's sign-in token to the request that asked for it
+
 ## 0.21.1
 
 ### Fixed
