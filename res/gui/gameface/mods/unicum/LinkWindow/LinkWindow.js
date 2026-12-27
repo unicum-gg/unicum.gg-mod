@@ -20,11 +20,11 @@
 // in this view's model (`state`, `browser`) and answers its buttons.
 
 import { ModelObserver } from "../../libs/model.js";
+import { fit, hold, panelScale } from "./scaling.js";
 
 const model = ModelObserver();
 
 let shown = "";
-let sized = "";
 
 function div(className, parent) {
     const node = document.createElement("div");
@@ -179,69 +179,14 @@ back.addEventListener("click", () => send("cancel"));
 // window, which is exactly what this says it does.
 leaveLink.addEventListener("click", () => send("cancel"));
 
-const DESIGNED_FOR = 1440;
-const BIGGEST = 1.6;
-
-// The same sum as `_scale` in entry_window.py, and it has to stay the same.
-function panelScale(screen) {
-    const height = screen && screen[1] ? screen[1] : DESIGNED_FOR;
-    return Math.min(BIGGEST, Math.max(1, height / DESIGNED_FOR));
-}
-
-// 1:1 up to 1440p, and larger only above it, where 1006 plain pixels would
-// be a postage stamp. The same sum as `_scale` in entry_window.py.
-function fit(screen) {
-    if (!screen || screen.length !== 2) {
-        return;
-    }
-    const [width, height] = screen;
-    if (!width || !height) {
-        return;
-    }
-    document.body.style.width = `${width}px`;
-    document.body.style.height = `${height}px`;
-    // Only when it actually scales. A transform, even an identity one,
-    // gives the element its own coordinate space, and the engine works out
-    // where a click lands in the web view's texture from that: with it the
-    // press reached the page but never the browser.
-    const scale = panelScale(screen);
-    if (scale === 1) {
-        panel.style.transform = "";
-    } else {
-        panel.style.transform = `scale(${scale})`;
-    }
-    const text = `${width},${height}`;
-    if (text !== sized) {
-        sized = text;
-        if (typeof viewEnv !== "undefined" && viewEnv.resizeViewPx) {
-            viewEnv.resizeViewPx(width, height);
-        }
-    }
-}
-
-// The one height the panel keeps on all three screens, in its own units:
-// the header, the web page, the hatch. Taken from the page's size because
-// that is the screen that cannot be made to fit anything else.
-function hold(state) {
-    if (!state.webBox) {
-        return;
-    }
-    const scale = panelScale(state.screen);
-    const tall = Math.round(state.webBox[1] / scale);
-    panel.style.height = `${BAR + tall + HATCH}px`;
-}
-
-const BAR = 56;
-const HATCH = 32;
-
 function render(state) {
     if (state.logo) {
         mark.style.backgroundImage = `url(${state.logo})`;
     }
     title.textContent = "Create session";
 
-    fit(state.screen);
-    hold(state);
+    fit(state.screen, panel);
+    hold(state, panel);
 }
 
 // The web box comes from Python (`web_box` in entry_window.py) in SCREEN
