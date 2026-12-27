@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.21.3
+
+### Fixed
+
+- Say signing in at the login screen, not loading into battle
+
 ## 0.21.2
 
 ### Fixed
