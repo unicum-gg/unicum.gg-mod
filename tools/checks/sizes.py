@@ -38,16 +38,28 @@ ALLOWED = {'restyle/blur.py': 762}
 
 
 def _modules():
-    """(path relative to src/unicum, line count) for every module in the mod."""
-    root = os.path.join(REPO, 'src', 'unicum')
-    for folder, _, names in os.walk(root):
-        for name in names:
-            if not name.endswith('.py'):
-                continue
-            full = os.path.join(folder, name)
-            with open(full) as handle:
-                lines = sum(1 for _ in handle)
-            yield os.path.relpath(full, root).replace(os.sep, '/'), lines
+    """(label, line count) for every source module in the mod.
+
+    The Python under src/unicum, keyed by its path there, and the mod's own
+    Gameface JavaScript under res/, keyed from the repo root. The JS is held to
+    the same limit: LinkWindow.js grew past it unwatched because this check
+    only ever looked at Python (2026-12-27).
+    """
+    roots = [
+        (os.path.join(REPO, 'src', 'unicum'), '.py',
+         os.path.join(REPO, 'src', 'unicum')),
+        (os.path.join(REPO, 'res', 'gui', 'gameface', 'mods', 'unicum'), '.js',
+         REPO),
+    ]
+    for root, ext, base in roots:
+        for folder, _, names in os.walk(root):
+            for name in names:
+                if not name.endswith(ext):
+                    continue
+                full = os.path.join(folder, name)
+                with open(full) as handle:
+                    lines = sum(1 for _ in handle)
+                yield os.path.relpath(full, base).replace(os.sep, '/'), lines
 
 
 def check_file_sizes():
