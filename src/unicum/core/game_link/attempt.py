@@ -130,6 +130,13 @@ class Attempt(object):
         if not self._linked:
             self._linked = True
             self._link._linked(self._account, self._secret, name, twitch, twitch_login)
+            if not self._twitch:
+                # A non-Twitch link is the garage's "Create session": turning
+                # this account's uploads on is its opt-in. Done here, with the
+                # attempt's OWN account, so a switch mid-sign-in can never
+                # enable them for whoever is signed in now instead.
+                from unicum.core.game_link import consent
+                consent.record(self._account)
             _logger.info('linking: linked to %s', name)
         elif self._account == self._link.account:
             self._link._set(name, twitch, twitch_login)

@@ -1466,9 +1466,9 @@ def check_link_window_way_out():
           'cta.addEventListener("click", () => send("continue"));' in page)
     consent = io.open(os.path.join(REPO, 'src', 'unicum', 'core', 'game_link',
                                    'consent.py'), encoding='utf-8').read()
-    check('a successful link turns the three uploads on for that account',
+    check('a successful link turns the three uploads on for the given account',
           'dict((kind, True) for kind in UPLOAD_KINDS)' in consent
-          and 'link.signed_in' in consent)
+          and 'def record(account)' in consent)
     # The ending belongs to the window, not to whoever opened it. The
     # automatic offer drew it and the account card's Connect did not, so
     # linking from the card left the site's own /connect/done page showing
@@ -1482,15 +1482,17 @@ def check_link_window_way_out():
     check('and draws the last screen before the caller hears about it',
           'window.finished(name)' in source
           and source.index('window.finished(name)') < source.index('done(name, twitch_state)'))
-    # The consent is recorded only on a successful link, inside `ended`, and
-    # never in `go()` before the sign-in opens: a cancelled or failed sign-in
-    # must leave the account's settings untouched (Wargaming's review,
-    # 2026-12-26).
-    check('the consent is recorded, and only on a successful link',
-          'if name and not twitch:' in source and 'consent.record(link)' in source)
-    go_body = source[source.index('def go():'):source.index('for open_window in _OPEN:')]
-    check('and never in go(), before the sign-in even opens',
-          'consent' not in go_body)
+    # The opt-in is recorded by the link attempt, with ITS OWN account, only on
+    # a non-Twitch link that actually landed -- never the account merely signed
+    # in now, which a switch mid-sign-in could change (CodeRabbit, PR #66), and
+    # never in the entry window before the sign-in opens.
+    attempt = io.open(os.path.join(REPO, 'src', 'unicum', 'core', 'game_link',
+                                   'attempt.py'), encoding='utf-8').read()
+    check('the attempt records the opt-in for its own account, on a non-Twitch link',
+          'if not self._twitch:' in attempt
+          and 'consent.record(self._account)' in attempt)
+    check('and the entry window never records it from the signed-in account',
+          'consent.record' not in source)
 
     check('and the bar keeps its one job, the page it is drawn over',
           '.panel.reading .back { display: block; }' in style
