@@ -44,6 +44,7 @@ class EntryWindow(object):
         self._window = None
         self._model = None
         self._showing = 0
+        self._linked_name = None
 
     def open(self):
         """Draw it, and say whether it could be drawn: ASKED, NOT_YET or NEVER."""
@@ -144,17 +145,16 @@ class EntryWindow(object):
             _logger.debug('the browser would not take the focus', exc_info=True)
 
     def finished(self, name):
-        """The account is linked: show the last screen, here, like the first. True if drawn.
+        """The account is linked: show the last screen, like the first. True if drawn.
 
-        The site has a page for this (`/connect/done`) and it is what every
-        browser but this one sees. Inside the window it would arrive wearing
-        its own header, under ours, saying the same two words -- so the
-        ending is drawn where the beginning was instead, from the same page,
-        in the same face.
+        `/connect/done` is what other browsers see; here it would wear its own
+        header under ours, so the ending is drawn where the beginning was.
         """
         model = self._model
         if model is None:
             return False
+        # The linked account, for the profile link; not whoever is signed in now.
+        self._linked_name = name or None
         # Nothing of the browser is on screen from here, so the pointer item
         # must stop handing it the focus (`_on_item`): the first click on this
         # screen used to reach the page underneath as well and open two tabs.
@@ -200,15 +200,15 @@ class EntryWindow(object):
         _logger.info('the link window is showing %r', state)
 
     def _out(self, where):
-        """Open the last screen's link (discord/support via the site's
-        `/connect/out` redirector; site/profile are our own addresses)."""
+        """Open the last screen's link (site/profile our own; discord/support via /connect/out)."""
         from unicum.core import config
         from unicum.core.game_link import addresses, outside
         if where == 'site':
             opened = outside.open_link(addresses.home_url(config.API_BASE))
         elif where == 'profile':
             opened = outside.open_link(addresses.profile_url(
-                config.API_BASE, config.REGION, account_name()))
+                config.API_BASE, config.REGION,
+                self._linked_name or account_name()))
         else:
             opened = outside.open_destination(where)
         if opened:
