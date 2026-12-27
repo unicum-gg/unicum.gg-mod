@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.21.1
+
+### Fixed
+
+- Point the profile link at the linked account, not the live nickname
+
 ## 0.21.0
 
 ### Added
