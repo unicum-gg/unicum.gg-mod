@@ -247,19 +247,19 @@ class EntryWindow(object):
                 except Exception:
                     _logger.exception('the link window would not go back')
         elif item == 'cancel':
-            # Out of the page and back to the first screen, which is the
-            # only exit this flow has while the browser is on Wargaming's
-            # pages. Sealing it with no way back trapped the one person who
-            # had the log open, twice, within ten minutes of being written.
-            attempt = getattr(self._link, '_attempt', None)
-            if attempt is not None:
+            # Out of the page and back to the first screen (the only exit while
+            # the browser is on Wargaming's pages), and stop a sign-in token
+            # still being fetched so leaving cannot open a sign-in after.
+            had = getattr(self._link, '_attempt', None) is not None
+            self._link.cancel_connect()
+            if had:
                 _logger.info('the player left the page and is back at the start')
-                attempt.cancel()
             else:
                 _logger.info('the player backed out of the link window')
                 self.close()
 
     def close(self):
+        self._link.cancel_connect()
         try:
             from unicum.core.game_link import in_game
             in_game.host(None)

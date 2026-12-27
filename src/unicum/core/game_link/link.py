@@ -40,6 +40,8 @@ class GameLink(object):
         self._account_id = account_id
         self._links, self._hidden = self._load()
         self._attempt = None
+        self._requesting = False
+        self._request_gen = 0
         # The account last seen logged in, kept through a battle, where the
         # avatar carries no database id.
         self._account = None
@@ -63,8 +65,9 @@ class GameLink(object):
 
     @property
     def linking(self):
-        """Whether a trip through the browser is on, so nobody starts another."""
-        return self._attempt is not None
+        """Whether a trip is on, so nobody starts another -- true from when the
+        token is first asked for, not only once the attempt exists."""
+        return self._attempt is not None or self._requesting
 
     @property
     def secret(self):
@@ -97,9 +100,7 @@ class GameLink(object):
     def credential(self):
         """(account, secret), either half possibly None, read in one breath.
 
-        What an upload asks before sending: the two cannot disagree, since the
-        secret is looked up under that very account. Check the work against
-        that account too and the review's demand is met whole.
+        The two cannot disagree: the secret is looked up under that account.
         """
         account = self.signed_in
         if not account or config.PREVIEW_SIGNED_OUT:
@@ -286,10 +287,9 @@ class GameLink(object):
                 _logger.exception('an account link listener failed')
 
     def connect(self, done=None, twitch=True, share=True):
-        """Open the linking page in the player's browser. done(name, twitch) or done(None, None).
+        """Open the linking page in the player's browser. done(name, twitch).
 
-        With `twitch`, it goes on to Twitch when the chat scope is missing, and
-        ends once the chat can be written to; without, once the account is linked.
+        With `twitch`, goes on to Twitch when the chat scope is missing.
         """
         from helpers import isPlayerAccount
         if config.PREVIEW_SIGNED_OUT or not config.LINKABLE:
@@ -299,30 +299,22 @@ class GameLink(object):
         if not isPlayerAccount() or not self._account:
             _logger.warning('linking needs the garage')
             return
-        if self._attempt is not None:
-            # Clicking again starts over: the page was closed, or got stuck.
-            self._attempt.cancel()
+        if self.linking:
+            # Clicking again starts over cleanly: cancel the trip in flight,
+            # a sign-in token still being fetched included, so it cannot land
+            # and change the choice of, or run beside, the new one.
+            self.cancel_connect()
         account = self._account
-        # Read when the link lands, not captured per call, so a second click
-        # that changes the choice before the token arrives still wins.
-        self._pending_share = share
 
-        # TWO BROWSERS, TWO SHAPES OF ONE CHAIN.
-        #
-        # The GAME's own window, which the garage card uses and which is the
-        # reason most players link at all. It is `sign_in` from here on: the
-        # address it opens is Wargaming's, the game's web token a parameter of
-        # theirs, and where that address comes from is a question only the site
-        # can answer. The token reaches no address or server of ours, and
-        # `blank_first` keeps it out of game.log.
-        #
-        # The PLAYER's own browser: our page first, Wargaming's ordinary
-        # sign-in after it, nothing of theirs in the address. It is the only
-        # chain that can go on to Twitch, and the way out when no window can
-        # be made or sent on.
+        # Two browsers, one chain. The GAME's own window (the garage card's
+        # path, `sign_in`): opens Wargaming's address, the web token a
+        # parameter of theirs, kept out of game.log by `blank_first`. The
+        # PLAYER's own browser: our page first, the only chain that reaches
+        # Twitch, and the fallback when no window can be made or sent on.
         def begin(account_id, token):
             secret = new_secret()
-            attempt = Attempt(self, secret, done, twitch, account, share=self._pending_share)
+            # `share` is THIS request's choice, fixed when it started.
+            attempt = Attempt(self, secret, done, twitch, account, share=share)
             self._attempt = attempt
             outside = connect_url(config.API_BASE, config.REGION, secret,
                                   account_id, twitch)
@@ -343,9 +335,7 @@ class GameLink(object):
             sign_in.resolve(self._session, secret, account_id, token, ready)
 
         if twitch:
-            # A chain that goes on to Twitch never opens the game's window
-            # (twitch.tv is not an address that browser will load), so there
-            # is nothing to sign in and no reason to ask for a token at all.
+            # Twitch never opens the game's window, so no token is needed.
             begin(account, None)
             return
         from constants import TOKEN_TYPE
@@ -353,8 +343,13 @@ class GameLink(object):
         requester = getTokenRequester(TOKEN_TYPE.WGNI)
         if requester.isInProcess():
             return
+        self._requesting = True
+        gen = self._request_gen
 
         def received(response):
+            if gen != self._request_gen:
+                return  # cancelled mid-fetch: do not open a sign-in afterwards
+            self._requesting = False
             if not (response and response.isValid()):
                 _logger.warning('Wargaming did not hand out a web token')
                 if done:
@@ -377,6 +372,13 @@ class GameLink(object):
     def _ended(self):
         self._attempt = None
 
+    def cancel_connect(self):
+        """Stop a sign-in being set up; a late token then opens nothing."""
+        self._request_gen += 1
+        self._requesting = False
+        if self._attempt is not None:
+            self._attempt.cancel()
+
     def _load(self):
         try:
             with open(self._store) as handle:
@@ -391,9 +393,7 @@ class GameLink(object):
             if directory and not os.path.isdir(directory):
                 os.makedirs(directory)
             links = dict((account, secret) for account, secret in self._links.items() if account)
-            # No `proofs` any more. They were secrets the site minted in
-            # exchange for a Wargaming token, which is the exchange that had
-            # to go; an old file keeps the key and nothing reads it.
+            # No `proofs` any more; an old file keeps the key, nothing reads it.
             with open(self._store, 'w') as handle:
                 json.dump({'links': links, 'cardHidden': self._hidden}, handle)
         except (IOError, OSError):
