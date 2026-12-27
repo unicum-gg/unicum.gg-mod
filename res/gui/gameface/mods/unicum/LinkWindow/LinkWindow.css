@@ -210,8 +210,8 @@ p { margin: 0; }
 
 .line:last-child { margin-bottom: 0; }
 
-/* The site's own icons, one per line and the same four it shows in its login
-   modal: Phosphor, bold weight, 14px, in the muted colour the line is set in.
+/* The site's own icons, one per assurance line (five of them), the set its
+   login modal draws from: Phosphor, bold weight, 14px, in the muted colour.
    They are background images rather than inline <svg>, because Gameface
    rasterises an image and only partly understands inline SVG markup. */
 .icon {
