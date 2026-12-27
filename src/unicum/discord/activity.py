@@ -23,7 +23,7 @@ import logging
 import re
 import time
 
-from unicum.core.runtime.lobby import in_the_lobby
+from unicum.core.runtime.lobby import in_a_battle, in_the_lobby
 
 _logger = logging.getLogger('unicum.discord.activity')
 
@@ -342,7 +342,7 @@ class Activity(object):
                 else:
                     key = ('garage', raw_line)
                     details, state = 'In the Garage', line
-            else:
+            elif in_a_battle():
                 raw_map = _battle_map()
                 in_countdown, countdown = _arena_period()
                 if raw_map is None and not in_countdown:
@@ -372,6 +372,9 @@ class Activity(object):
                         key = ('battle', raw_tank, raw_map, raw_mode)
                         details = context or 'In battle'
                         state = _battle_state(_battle_numbers(), show)
+            else:
+                # Neither the garage nor an avatar in an arena: the login screen.
+                key, details, state = ('signing-in',), 'Signing in', None
         except Exception:
             _logger.exception('could not read the game state')
             return None

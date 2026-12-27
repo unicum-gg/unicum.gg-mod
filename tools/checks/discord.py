@@ -75,6 +75,7 @@ def check_discord_clock_stays_put_when_fields_are_hidden():
     clock = [1000]
     patches = {
         'in_the_lobby': lambda: False,
+        'in_a_battle': lambda: True,
         '_battle_map': lambda: 'Prokhorovka',
         '_arena_period': lambda: (False, None),
         '_battle_tank': lambda: 'IS-7',
@@ -114,6 +115,33 @@ def check_discord_clock_stays_put_when_fields_are_hidden():
         for name, fn in saved.items():
             setattr(act, name, fn)
         act.time = saved_time
+
+
+def check_discord_login_screen_says_signing_in():
+    """At the login screen the player is neither in the garage nor an avatar in
+    an arena. The card must say so rather than read as loading into a battle
+    that is not happening (Discord showed "Loading into battle" at login)."""
+    from unicum.discord import activity as act
+
+    show = {'enabled': True, 'tank': True, 'map': True, 'mode': True, 'platoon': True}
+
+    class _Settings(object):
+        def __getitem__(self, key):
+            if key == 'discord':
+                return show
+            raise KeyError(key)
+
+    patches = {'in_the_lobby': lambda: False, 'in_a_battle': lambda: False}
+    saved = dict((name, getattr(act, name)) for name in patches)
+    for name, fn in patches.items():
+        setattr(act, name, fn)
+    try:
+        card = act.Activity(_Settings()).current()
+        check('the login screen says signing in, not loading into battle',
+              card['details'] == 'Signing in')
+    finally:
+        for name, fn in saved.items():
+            setattr(act, name, fn)
 
 
 def check_discord_master_switch_also_silences_the_card():

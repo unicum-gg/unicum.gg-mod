@@ -41,3 +41,21 @@ def in_the_lobby():
     except Exception:
         _logger.exception('could not read whether the client is in the garage')
         return True
+
+
+def in_a_battle():
+    """Whether the player is an avatar in an arena.
+
+    False at the login screen and in the space between, where the player is
+    neither a garage account nor an avatar -- which is where a battle-only
+    reading would otherwise read as "loading into battle".
+    """
+    try:
+        from helpers import isPlayerAvatar
+    except ImportError:
+        return False
+    try:
+        return bool(isPlayerAvatar())
+    except Exception:
+        _logger.exception('could not read whether the client is in a battle')
+        return False
