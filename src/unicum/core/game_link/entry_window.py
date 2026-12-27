@@ -200,37 +200,38 @@ class EntryWindow(object):
         _logger.info('the link window is showing %r', state)
 
     def _out(self, where):
-        """Open the last screen's link in the player's browser.
-
-        Through `/connect/out` rather than at the destination: the site owns
-        where those go, this only has to say which one was pressed. The
-        address is built in `outside`, which is also where the in-game
-        browser's filter sends the very same one, so the two agree and a
-        click that reaches both of them counts once.
-        """
-        from unicum.core.game_link import outside
-        if outside.open_destination(where):
+        """Open the last screen's link (discord/support via the site's
+        `/connect/out` redirector; site/profile are our own addresses)."""
+        from unicum.core import config
+        from unicum.core.game_link import addresses, outside
+        if where == 'site':
+            opened = outside.open_link(addresses.home_url(config.API_BASE))
+        elif where == 'profile':
+            opened = outside.open_link(addresses.profile_url(
+                config.API_BASE, config.REGION, account_name()))
+        else:
+            opened = outside.open_destination(where)
+        if opened:
             _logger.info('the last screen opened %s outside the game', where)
 
     def _on_item(self, args):
         item = args.get('item')
         if item == 'focus':
-            # The page says the pointer is over the web view. Without this
-            # the view never takes the focus and ignores every click.
+            # Pointer over the web view; without this it ignores every click.
             if self._showing:
                 self._focus(self._showing)
             return
         if item == 'log':
-            # The page's only way to say anything. Gameface swallows its own
-            # console, so without this a page that cannot draw says nothing
-            # at all and looks like a page that drew nothing.
+            # The page's only way to say anything (Gameface swallows console).
             _logger.info('link window: %s', args.get('text'))
             return
+        # Continue shares; the quiet line links without. The window STAYS.
         if item == 'continue':
-            _logger.info('the player read the link window and went on')
-            # The window STAYS. It is the container for what comes next.
-            self._go()
-        elif item in ('discord', 'support'):
+            self._go(True)
+        elif item == 'continue_noshare':
+            _logger.info('the player linked without sharing')
+            self._go(False)
+        elif item in ('discord', 'profile', 'site', 'support'):
             self._out(item)
         elif item == 'close':
             _logger.info('the player is done and back in the garage')
@@ -324,12 +325,14 @@ def ask(link, done=None, twitch=False):
         # own ending, it is visible, and it is the only one left.
         return drawn
 
-    def go():
+    def go(share=True):
         from unicum.core.game_link import in_game
-        # "Create session" opens the browser here; uploads wait for `ended`.
+        # Either button opens the browser here; `share` says whether the
+        # landing turns the uploads on (Continue) or leaves them off (the
+        # quiet line), and the uploads wait for `ended` either way.
         in_game.host(window.draw_browser, tuple(web_box(screen())),
                      failed=window.failed)
-        link.connect(ended, twitch=twitch)
+        link.connect(ended, twitch=twitch, share=share)
 
     for open_window in _OPEN:
         if open_window.alive():
@@ -381,7 +384,7 @@ def finished(name, link=None):
         _logger.info('the link landed with no window of ours to say so on')
         return
     from unicum.core import config
-    window = EntryWindow(link, config.REGION, lambda: None)
+    window = EntryWindow(link, config.REGION, lambda *a: None)
     if window.open() != ASKED:
         _logger.info('the link landed and the ending could not be drawn')
         return

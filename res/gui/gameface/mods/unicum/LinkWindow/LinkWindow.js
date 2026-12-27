@@ -2,25 +2,23 @@
 // one container it happens in.
 //
 // It is a window of ours rather than a page of the site's, and that is forced
-// rather than chosen. Measured on 2026-12-09: the client's own browser
-// answers 418 to unicum.gg, to unicum.gg on a window it has already opened,
-// and to a `data:` page with no domain at all. Nothing of ours can be the
-// first thing that window shows. So the first screen is this one, drawn by
-// the game's own UI engine.
+// rather than chosen. Measured on 2026-12-09: the client's own browser answers
+// 418 to unicum.gg, to unicum.gg on a window it has already opened, and to a
+// `data:` page with no domain at all. Nothing of ours can be the first thing
+// that window shows, so the first screen is this one, drawn by the game's own
+// UI engine. The page that comes next is drawn HERE too: the client hands its
+// browser's texture to this surface (`data-browser-id`), so the screen before
+// Wargaming and the page on Wargaming share one header and one backdrop.
 //
-// And the page that comes next is drawn HERE too, rather than in a window of
-// the client's. The client can make a browser without making a window for it
-// (`useBrowserWindow=False`), hand the page its texture, and route the mouse
-// into it from `data-browser-id`; its own browser page does exactly this and
-// nothing more. So the screen the player reads before Wargaming and the page
-// they read on Wargaming are the same surface, with the same header and the
-// same backdrop, instead of two containers with two different frames.
-//
-// Opened by src/unicum/core/game_link/entry_window.py, which puts the state
-// in this view's model (`state`, `browser`) and answers its buttons.
+// Opened by src/unicum/core/game_link/entry_window.py, which puts the state in
+// this view's model (`state`, `browser`) and answers its buttons. The static
+// content (icons, the assurances, the crest, the refusal wording) is in
+// content.js, and the scaling in scaling.js, so this file stays the one that
+// builds the screens and stays under the line limit the checks hold it to.
 
 import { ModelObserver } from "../../libs/model.js";
 import { fit, hold, panelScale } from "./scaling.js";
+import { ASSURANCES, CREST, REFUSALS } from "./content.js";
 
 const model = ModelObserver();
 
@@ -55,44 +53,91 @@ const column = div("column", main);
 const web = div("web", main);
 web.setAttribute("data-browser-scroll-speed", "20");
 
-// The client's own browser page focuses the web view when the pointer
-// enters it, and it has to: measured 2026-12-09, without this the wheel
-// reaches the page but a CLICK does not, so Wargaming's CONFIRM did
-// nothing at all and the whole link was dead with no error anywhere.
-// The web view ignores clicks unless it holds the focus, and it does not
-// keep it by itself. Entering and moving cover the ordinary case; the tick
-// below covers the one that bit: a pointer ALREADY inside the box when the
-// page appears enters nothing and moves not at all, so the first press --
-// Wargaming's CONFIRM, as often as not -- was simply dropped.
+// The client's own browser page focuses the web view when the pointer enters
+// it, and it has to: measured 2026-12-09, without this the wheel reaches the
+// page but a CLICK does not, so Wargaming's CONFIRM did nothing at all and the
+// whole link was dead with no error anywhere. Entering and moving cover the
+// ordinary case; the tick below covers a pointer ALREADY inside the box when
+// the page appears, which enters nothing and whose first press was dropped.
 web.addEventListener("mouseenter", () => send("focus"));
 web.addEventListener("mousemove", () => send("focus"));
-
 
 const title = document.createElement("h1");
 column.appendChild(title);
 
-// General on purpose: the mods ship as separate archives, so the screen says
-// the one thing true of all of them rather than selling any single feature.
+// General on purpose, and a decision rather than a shortcut. The mods ship as
+// separate archives with separate pages, and somebody who downloaded the
+// reload announcer never asked for anything to do with statistics. So the lead
+// says the one thing true of all of them rather than selling a single feature.
 const lead = document.createElement("p");
 lead.textContent =
-    "Create a session to unlock your full stats on unicum.gg.";
+    "unicum.gg's mods are used with a unicum.gg account. It is one click on " +
+    "Wargaming's own page, and you type nothing on it.";
 column.appendChild(lead);
+
+div("hr", column);
+
+const host = div("host", div("host-row", column));
+div("dot", host);
+const hostText = document.createElement("span");
+host.appendChild(hostText);
+
+// What the mod shares, laid out one line at a time, from content.js.
+const card = div("card", column);
+for (const [icon, text] of ASSURANCES) {
+    const line = div("line", card);
+    div("icon", line).style.backgroundImage = `url("${icon}")`;
+    const span = document.createElement("span");
+    span.textContent = text;
+    line.appendChild(span);
+}
+
+// The primary: links the account AND shares the three uploads. The quiet line
+// below it (`.decline`) links without sharing; each upload then has its own
+// box in the settings, per account.
+const cta = div("cta", div("cta-row", column));
+cta.textContent = "Continue with Wargaming";
+
+// Create the session without sharing, in the muted grey of a sentence rather
+// than a second button. Only the first words are the click; the rest is plain
+// beside them, in one flex row (a clickable run inside a paragraph cannot be
+// drawn here -- a text node beside an element takes its own block box in
+// Gameface, and the sentence came out stacked, measured 2026-12-09).
+const decline = div("decline", column);
+const declineLink = document.createElement("span");
+declineLink.className = "decline-link";
+declineLink.textContent = "Continue without sharing";
+decline.appendChild(declineLink);
+const declineRest = document.createElement("span");
+declineRest.className = "decline-rest";
+declineRest.textContent =
+    "and you can turn each kind on later in the mod's settings.";
+decline.appendChild(declineRest);
+
+// The way out of the window itself, a few words of the sentence that says why
+// leaving costs nothing. A cross would read as "close the mod", and this
+// window is the container for the whole trip.
+div("note", column).textContent =
+    "Nothing is linked until you come back here, and everything you have "
+    + "installed keeps working without it.";
+const leave = div("leave", column);
+const leaveLink = document.createElement("span");
+leaveLink.className = "leave-link";
+leaveLink.textContent = "Leave this for now";
+leave.appendChild(leaveLink);
+const leaveRest = document.createElement("span");
+leaveRest.className = "leave-rest";
+// No leading space: Gameface collapses one at the start of a flex item, so the
+// gap from the link is a margin on `.leave-rest` instead.
+leaveRest.textContent = "and it comes back next time you are in the garage.";
+leave.appendChild(leaveRest);
 
 // --- the last screen ------------------------------------------------------
 //
 // The site has a page for this (`/connect/done`) and that is what every
-// browser but this one sees. Inside the window it would arrive wearing its
-// own header, underneath ours, saying the same two words. So the ending is
-// drawn where the beginning was, from the same page, in the same face, with
-// the site's own words and its own verified crest.
-
-// The crest the site paints beside a verified account: its flat-top hexagon,
-// its blue, its white check. Rebuilt here from the same numbers rather than
-// approximated, because it is an identity mark and a near-miss reads as a
-// different badge.
-const CREST =
-    "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgODYuNiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJjIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjM2I5ZWZmIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMWY2ZmQ2Ii8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHBhdGggZD0iTTI1IDEuNSBMNzUgMS41IEw5OSA0My4zIEw3NSA4NS4xIEwyNSA4NS4xIEwxIDQzLjMgWiIgZmlsbD0idXJsKCNjKSIgc3Ryb2tlPSIjMWY2ZmQ2IiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMjYgMyBINzQiIHN0cm9rZT0icmdiYSgyNTUsMjU1LDI1NSwuMzUpIiBzdHJva2Utd2lkdGg9IjMiIGZpbGw9Im5vbmUiLz48cGF0aCBkPSJNMzEgNDQgTDQ0IDU4IEw3MCAyOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjkiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg==";
-
+// browser but this one sees. Inside the window it would arrive wearing its own
+// header, under ours, so the ending is drawn where the beginning was, from the
+// same page, in the same face, with the site's own verified crest.
 const done = div("done", main);
 
 const stamp = div("stamp", done);
@@ -107,11 +152,16 @@ done.appendChild(doneTitle);
 const doneLead = document.createElement("p");
 done.appendChild(doneLead);
 
-// Opens in the player's OWN browser: discord.gg is not on the list the game's
-// browser will load, so the mod hands the address over rather than navigating
-// here.
+// Each opens in the player's OWN browser: unicum.gg answers 418 to the game's
+// browser and discord.gg is not on its list, so the mod hands the address over
+// rather than navigating here. entry_window._out builds each one.
 const OUT = [
-    ["discord", "Join the Discord", "where this gets built, and where to ask"],
+    ["profile", "Open your unicum.gg page",
+        "your battles, ratings and the tanks you play"],
+    ["site", "Explore unicum.gg",
+        "maps, leaderboards and the latest replays"],
+    ["discord", "Join the Discord",
+        "where this gets built, and where to ask"],
 ];
 
 const outCard = div("out", done);
@@ -129,33 +179,8 @@ backToGarage.addEventListener("click", () => send(doneOk ? "close" : "retry"));
 
 const doneNote = div("note", done);
 
-const cta = div("cta", div("cta-row", column));
-cta.textContent = "Create session";
-// The way out of this screen is the quiet line below the button (`.leave`),
-// not a control at the edge of the bar: a cross would read as "close the
-// mod", and this window is the container for the whole trip. It is a line of
-// its own rather than a clickable run inside a paragraph, which cannot be
-// drawn here -- a text node beside an element takes its own block box in
-// Gameface, and the sentence came out stacked (measured 2026-12-09).
-const leave = div("leave", column);
-// Only "Leave this for now" is the way out; the rest is plain text beside it,
-// in one flex row so the two keep a single line (a clickable run inside a
-// paragraph could not be drawn here -- see the note above the button).
-const leaveLink = document.createElement("span");
-leaveLink.className = "leave-link";
-leaveLink.textContent = "Leave this for now";
-leave.appendChild(leaveLink);
-const leaveRest = document.createElement("span");
-leaveRest.className = "leave-rest";
-// No leading space: Gameface collapses one at the start of a flex item, so the
-// gap from the link is a margin on `.leave-rest` instead.
-leaveRest.textContent = "and it comes back next time you are in the garage.";
-leave.appendChild(leaveRest);
-
-// The way back from Wargaming's pages, where we control nothing and a page
-// that fails to load leaves no button at all. It does not end the link: it
-// puts the player back on the screen above, where the sentence under the
-// button is the way out of the window itself.
+// The way back from Wargaming's pages, where we control nothing. It does not
+// end the link: it puts the player back on the screen above.
 const back = div("back", bar);
 back.textContent = "Cancel";
 
@@ -167,13 +192,16 @@ function send(item, text) {
     }
 }
 
-// Gameface swallows its own console, so without this a page that cannot
-// draw says nothing at all and reads as a page that drew nothing.
+// Gameface swallows its own console, so without this a page that cannot draw
+// says nothing at all and reads as a page that drew nothing.
 function say(text) {
     send("log", text);
 }
 
+// Continue shares; the quiet line links without sharing. Both open the same
+// sign-in; entry_window records the sharing choice only on the first.
 cta.addEventListener("click", () => send("continue"));
+declineLink.addEventListener("click", () => send("continue_noshare"));
 back.addEventListener("click", () => send("cancel"));
 // The same item as the bar's: with no attempt open, `cancel` closes the
 // window, which is exactly what this says it does.
@@ -183,7 +211,26 @@ function render(state) {
     if (state.logo) {
         mark.style.backgroundImage = `url(${state.logo})`;
     }
-    title.textContent = "Create session";
+    // All of it inside ONE inline child. A text node that is a direct sibling
+    // of an element gets a block box of its own in Gameface, which put each of
+    // the three pieces on a line of its own.
+    title.innerHTML = "";
+    const line = document.createElement("span");
+    line.appendChild(document.createTextNode("Link "));
+    const who = document.createElement("span");
+    who.className = "who";
+    who.textContent = state.name || "this account";
+    line.appendChild(who);
+    // A no-break space, because an ordinary one at the START of a text node is
+    // dropped here: with it the title read "Easilyto unicum.gg".
+    line.appendChild(document.createTextNode(" to unicum.gg"));
+    title.appendChild(line);
+
+    hostText.innerHTML = "";
+    hostText.appendChild(document.createTextNode("You sign in on "));
+    const bold = document.createElement("b");
+    bold.textContent = state.portal || "wargaming.net";
+    hostText.appendChild(bold);
 
     fit(state.screen, panel);
     hold(state, panel);
@@ -191,38 +238,13 @@ function render(state) {
 
 // The web box comes from Python (`web_box` in entry_window.py) in SCREEN
 // pixels, because the client lays the page out at the size it renders it and
-// the texture has to be asked for at exactly that size. Measured 2026-12-09:
-// asked for with a scale factor instead, Gameface answered a texture of
-// nothing at all, silently, through a perfectly valid-looking path.
+// the texture has to be asked for at exactly that size.
 let drawn = 0;
 let tries = 0;
 const GIVE_UP = 40;
 
 let ended = "";
 let doneOk = true;
-
-// The site's own words for each ending that is not a link, taken from
-// /connect/done so the two cannot drift. The page still answers all of them
-// for the player's own browser, and for every version already published;
-// these are the ones that can reach THIS window.
-const REFUSALS = {
-    "error": [
-        "That did not go through",
-        "Wargaming did not finish the sign-in, so there is nothing to link " +
-            "yet. Nothing was sent and nothing was changed.",
-    ],
-    "wrong-account": [
-        "That is not the account you are playing",
-        "Wargaming answered for %s, and this game is signed in as someone " +
-            "else. Sign out on wargaming.net, or link from the account the " +
-            "game is on.",
-    ],
-    "taken": [
-        "This client is already linked",
-        "Another unicum.gg account already holds this client. Unlink it " +
-            "there first, then link this one.",
-    ],
-};
 
 function showDone(json) {
     if (json === ended) {
@@ -255,7 +277,7 @@ function showDone(json) {
         if (name) {
             const who = document.createElement("span");
             who.className = "who";
-            who.textContent = " " + name;
+            who.textContent = " " + name;
             line.appendChild(who);
         }
     } else {
@@ -264,18 +286,17 @@ function showDone(json) {
     doneTitle.appendChild(line);
 
     // A success says that it worked and stops. Every sentence that could go
-    // here is about what the mod will now read, and the screen that ASKS is
-    // where that belongs: said again on the screen that confirms, it reopens
-    // a question the player has just closed.
+    // here is about what the mod will now read, and the screen that ASKED is
+    // where that belongs.
     doneLead.textContent = doneOk
         ? ""
         : refusal[1].replace("%s", name || "another player");
     backToGarage.textContent = doneOk ? "Back to the garage" : "Try again";
     doneNote.textContent = doneOk
-        ? "The link above opens in your own browser."
+        ? "The links above open in your own browser."
         : "";
-    // A class, not `hidden`: setting the property does nothing here, and
-    // the badge and the link stayed on a screen saying it had failed.
+    // A class, not `hidden`: setting the property does nothing here, and the
+    // badge and the links stayed on a screen saying it had failed.
     if (doneOk) {
         panel.classList.remove("refused");
         panel.classList.add("linked");
@@ -299,8 +320,7 @@ function showBrowser(id, state) {
         const [wide, tall] = state.webBox;
         const scale = panelScale(state.screen);
         // The box is written in the panel's units; the panel's own transform
-        // puts it back on the screen at the texture's exact pixel size, so
-        // the page is drawn sharp rather than stretched.
+        // puts it back on the screen at the texture's exact pixel size.
         web.style.width = `${Math.round(wide / scale)}px`;
         web.style.height = `${Math.round(tall / scale)}px`;
         web.setAttribute("data-browser-id", `${id}`);
@@ -310,10 +330,9 @@ function showBrowser(id, state) {
         return;
     }
     tries += 1;
-    // The texture does not exist the instant the browser does: the client
-    // logs `onTextureStateChanged` about seventy milliseconds later, and a
-    // path asked for before that paints nothing. So it is asked for again
-    // for a few seconds, and then left alone.
+    // The texture does not exist the instant the browser does: the client logs
+    // `onTextureStateChanged` about seventy milliseconds later, so it is asked
+    // for again for a few seconds, and then left alone.
     if (typeof viewEnv === "undefined" || !viewEnv.getWebBrowserTexturePath) {
         return;
     }

@@ -26,9 +26,13 @@ GIVE_UP_SECONDS = 600.0
 class Attempt(object):
     """One linking: from opening the player's browser to the account answering."""
 
-    def __init__(self, link, secret, done, twitch=True, account=None):
+    def __init__(self, link, secret, done, twitch=True, account=None, share=True):
         self._twitch = twitch
         self._account = account
+        # Whether this link shares: "Continue with Wargaming" is True and turns
+        # the three uploads on when it lands; "Continue without sharing" is
+        # False and links the account with them left off.
+        self._share = share
         self._link = link
         self._session = link._session
         self._secret = secret
@@ -130,11 +134,12 @@ class Attempt(object):
         if not self._linked:
             self._linked = True
             self._link._linked(self._account, self._secret, name, twitch, twitch_login)
-            if not self._twitch:
-                # A non-Twitch link is the garage's "Create session": turning
-                # this account's uploads on is its opt-in. Done here, with the
-                # attempt's OWN account, so a switch mid-sign-in can never
-                # enable them for whoever is signed in now instead.
+            if not self._twitch and self._share:
+                # The player pressed "Continue with Wargaming", so this turns
+                # the account's uploads on. Done here, with the attempt's OWN
+                # account, so a switch mid-sign-in can never enable them for
+                # whoever is signed in now instead. "Continue without sharing"
+                # is `share=False` and links the account with them left off.
                 from unicum.core.game_link import consent
                 consent.record(self._account)
             _logger.info('linking: linked to %s', name)
