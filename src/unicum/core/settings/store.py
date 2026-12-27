@@ -66,19 +66,16 @@ class Settings(Reading):
     def uploads(self, account=None):
         """What one account has answered about the three uploads: {kind: bool}.
 
-        Every kind is present, and every kind is OFF until the account turns it
-        on. Linking does not start any upload by itself: an account that has
-        answered nothing sends nothing, so a client linked only for Twitch, or
-        linked and left alone, uploads none of its play. A kind goes on from the
-        one consent box on the link screen, which turns all three on at once, or
-        from the three boxes in the settings. This is the whole of the opt-in:
-        the site receives a kind only because the player chose to send it.
+        Every kind is present, and every kind is OFF for an account that has
+        not linked: an account that has answered nothing sends nothing, so a
+        client linked only for Twitch, or not linked at all, uploads none of
+        its play. Linking the account turns all three on at once; the three
+        boxes in the settings turn each one back off. The site receives a kind
+        only while the player has it on.
 
-        It used to be the other way -- a kind the account never answered was on,
-        and linking was enough to start it -- until Wargaming's review asked, on
-        2026-12-26, for the uploads to stay off until players explicitly enable
-        them. `uploadsBefore` is left in the defaults for the files that still
-        carry it, but it says nothing a plain off does not say now.
+        `uploadsBefore` is left in the defaults for the files that still carry
+        it, from a build that held one flat per-install switch; it says nothing
+        a plain off does not say now.
         """
         answered = self._values['uploads'].get(str(account or self.account() or '')) or {}
         return dict((kind, bool(answered.get(kind, False))) for kind in UPLOAD_KINDS)
@@ -129,7 +126,7 @@ class Settings(Reading):
         This guard is what is left for a settings.json edited by hand.
 
         Off until the player turns it on. What the file carries is said in the
-        mod's description and on the link screen rather than only here: everything this client
+        mod's description rather than only here: everything this client
         saw, the battle chat included, which is what the other twenty-nine
         typed as well as what this player typed. Turning it off costs the 3D
         view of the battle, which needs shell paths and hit geometry that

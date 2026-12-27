@@ -176,9 +176,9 @@ def _start_core(generation):
         measuring.install(_core, shared.settings)
         shared.link = GameLink(_core)
         shared.link.install()
-        # The link screen records its one consent -- the three uploads, off for
-        # every account until the player ticks the box and links -- so hand it
-        # the settings before any path can open it.
+        # A successful link records its one opt-in -- the three uploads, off
+        # for every account until it links -- so hand the settings over before
+        # any path can open the link.
         from unicum.core.game_link import consent
         consent.set_settings(shared.settings)
         account_card.install(_core, shared.link)
