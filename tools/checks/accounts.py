@@ -1242,7 +1242,7 @@ def check_no_wargaming_credential_in_our_addresses(workdir):
     class FakeAttempt(object):
         """Stands in for `Attempt`, which would open a browser."""
 
-        def __init__(self, link, secret, done, twitch, account):
+        def __init__(self, link, secret, done, twitch, account, share=True):
             opened['secret'] = secret
 
         def start(self, inside, outside):
@@ -1427,8 +1427,9 @@ def check_link_window_way_out():
     from checks.common import check, REPO
 
     where = os.path.join(REPO, 'res', 'gui', 'gameface', 'mods', 'unicum', 'LinkWindow')
-    style = io.open(os.path.join(where, 'LinkWindow.html'), encoding='utf-8').read()
+    style = io.open(os.path.join(where, 'LinkWindow.css'), encoding='utf-8').read()
     page = io.open(os.path.join(where, 'LinkWindow.js'), encoding='utf-8').read()
+    content = io.open(os.path.join(where, 'content.js'), encoding='utf-8').read()
 
     check('the way out is under the note, and only its first words the click',
           'const leave = div("leave", column);' in page
@@ -1440,9 +1441,9 @@ def check_link_window_way_out():
     # whoever installed one archive and nothing else is not sold something
     # another archive draws, and a list of things they do not have reads as a
     # warning.
-    check('the prompt is one general line, and the button creates the session',
-          'Create a session to unlock your full stats on unicum.gg.' in page
-          and 'cta.textContent = "Create session";' in page)
+    check('the prompt is one general line, and the button shares as it links',
+          "unicum.gg's mods are used with a unicum.gg account." in page
+          and 'cta.textContent = "Continue with Wargaming";' in page)
     said = page[page.index('const lead = document.createElement("p");'):
                 page.index('column.appendChild(lead);')]
     for other in ('minimap', 'flag', 'rating', 'battles', 'replays', 'loadouts'):
@@ -1454,16 +1455,36 @@ def check_link_window_way_out():
           'cursor: pointer' in rule and 'text-decoration' not in rule)
     check('and it brightens on hover',
           '.leave-link:hover { color: #f5f5f5; }' in style)
-    # The session model (2026-12-27): no consent box and no gate. Creating the
-    # session IS the opt-in; the button links straight away, and the three
-    # uploads are turned on only once the link lands (entry_window's `ended`),
-    # never before.
-    check('there is no consent box and the button is not gated',
+    # The link screen (2026-12-27): no consent box. It details what is shared
+    # right above the button; the primary links AND shares, and a quiet line
+    # below it links without sharing. Each upload has its own box in the
+    # settings afterwards.
+    check('there is no consent box and the primary is not gated',
           'div("consent"' not in page
           and 'let sharing' not in page
           and 'cta.classList.add("off")' not in page)
-    check('the button creates the session the moment it is pressed',
+    check('the primary links and shares the moment it is pressed',
           'cta.addEventListener("click", () => send("continue"));' in page)
+    check('and a quiet line links without sharing',
+          'const decline = div("decline", column);' in page
+          and 'declineLink.textContent = "Continue without sharing";' in page
+          and 'declineLink.addEventListener("click", () => send("continue_noshare"));'
+          in page)
+    drule = style[style.index('.decline-link {'):]
+    drule = drule[:drule.index('}')]
+    check('the quiet line is the muted grey of the rest, the pointer apart',
+          'color: #5f5f5f' in drule and 'cursor: pointer' in drule)
+    # The disclosure Wargaming's review asked for lives on the card (content.js):
+    # what sharing sends, including that a replay carries the battle's chat.
+    check('the card says what sharing sends, chat included',
+          'battle' in content and 'replay' in content
+          and 'chat' in content and 'vehicles are set up' in content)
+    # The last screen leads to the site: the player's own page and the site,
+    # beside the Discord, each opened in the player's own browser.
+    check('the last screen offers the unicum.gg links and the Discord',
+          '"Open your unicum.gg page"' in page
+          and '"Explore unicum.gg"' in page
+          and '"Join the Discord"' in page)
     consent = io.open(os.path.join(REPO, 'src', 'unicum', 'core', 'game_link',
                                    'consent.py'), encoding='utf-8').read()
     check('a successful link turns the three uploads on for the given account',
@@ -1477,19 +1498,21 @@ def check_link_window_way_out():
     source = io.open(os.path.join(REPO, 'src', 'unicum', 'core', 'game_link',
                                   'entry_window.py'), encoding='utf-8').read()
     check("the window hands the link ITS OWN ending, not the caller's",
-          'link.connect(ended, twitch=twitch)' in source
+          'link.connect(ended, twitch=twitch, share=share)' in source
           and 'link.connect(done' not in source)
+    check('and the site links are built as our own addresses',
+          'addresses.profile_url(' in source and 'addresses.home_url(' in source)
     check('and draws the last screen before the caller hears about it',
           'window.finished(name)' in source
           and source.index('window.finished(name)') < source.index('done(name, twitch_state)'))
-    # The opt-in is recorded by the link attempt, with ITS OWN account, only on
-    # a non-Twitch link that actually landed -- never the account merely signed
-    # in now, which a switch mid-sign-in could change (CodeRabbit, PR #66), and
-    # never in the entry window before the sign-in opens.
+    # The sharing choice is recorded by the link attempt, with ITS OWN account,
+    # only on a non-Twitch link that actually landed and chose to share -- never
+    # the account merely signed in now, which a switch mid-sign-in could change
+    # (CodeRabbit, PR #66), and never in the entry window before the sign-in.
     attempt = io.open(os.path.join(REPO, 'src', 'unicum', 'core', 'game_link',
                                    'attempt.py'), encoding='utf-8').read()
-    check('the attempt records the opt-in for its own account, on a non-Twitch link',
-          'if not self._twitch:' in attempt
+    check('the attempt records the sharing choice for its own account, only when sharing',
+          'if not self._twitch and self._share:' in attempt
           and 'consent.record(self._account)' in attempt)
     check('and the entry window never records it from the signed-in account',
           'consent.record' not in source)

@@ -103,3 +103,27 @@ def _without_token(url):
 #: this one to a browser would open unicum.gg's home page on the player's
 #: second screen for no reason at all.
 CLOSE = OUT_PATH + '?to=close'
+
+
+def home_url(base):
+    """unicum.gg's home page, for the last screen's Explore link."""
+    return base.rstrip('/') + '/'
+
+
+def profile_url(base, region, name):
+    """The linked player's own page: `<base>/<region>/players/<name>`.
+
+    These two are our OWN addresses, not the site's `/connect/out` redirector:
+    the last screen opens them directly in the player's browser. Falls back to
+    the players index when there is no name, so the link always leads somewhere
+    rather than to a half-formed path.
+    """
+    base = base.rstrip('/')
+    if not name:
+        return '%s/%s/players' % (base, region)
+    try:
+        from urllib import quote
+        slug = quote(name.encode('utf-8'), safe='')
+    except Exception:
+        slug = name
+    return '%s/%s/players/%s' % (base, region, slug)

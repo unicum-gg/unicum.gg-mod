@@ -9,7 +9,6 @@ from __future__ import absolute_import
 import json
 import logging
 import os
-import time
 
 from unicum.core import config
 from unicum.core.game_link import sign_in
@@ -286,11 +285,12 @@ class GameLink(object):
             except Exception:
                 _logger.exception('an account link listener failed')
 
-    def connect(self, done=None, twitch=True):
+    def connect(self, done=None, twitch=True, share=True):
         """Open the linking page in the player's browser. done(name, twitch) or done(None, None).
 
         With `twitch`, it goes on to Twitch when the chat scope is missing, and
         ends once the chat can be written to; without, once the account is linked.
+        `share` is the sharing choice carried to the attempt (True shares, False links only).
         """
         from helpers import isPlayerAccount
         if config.PREVIEW_SIGNED_OUT or not config.LINKABLE:
@@ -322,7 +322,7 @@ class GameLink(object):
         # be made or sent on.
         def begin(account_id, token):
             secret = new_secret()
-            attempt = Attempt(self, secret, done, twitch, account)
+            attempt = Attempt(self, secret, done, twitch, account, share=share)
             self._attempt = attempt
             outside = connect_url(config.API_BASE, config.REGION, secret,
                                   account_id, twitch)
