@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.21.0
+
+### Added
+
+- A link-without-sharing choice and site links to the account link screen
+
+### Fixed
+
+- The account link title losing the space before the nickname
+- The account's sharing choice not being honored on link
+
 ## 0.20.0
 
 ### Added
