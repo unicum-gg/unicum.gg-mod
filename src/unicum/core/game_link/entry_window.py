@@ -311,9 +311,6 @@ def ask(link, done=None, twitch=False):
         site's own `/connect/done` inside our window, under our header, with
         its own header and Back to the garage (client shot, 2026-12-09).
         """
-        if name and not twitch:  # record the opt-in only on a landed link
-            from unicum.core.game_link import consent
-            consent.record(link)
         drawn = True
         try:
             if name:

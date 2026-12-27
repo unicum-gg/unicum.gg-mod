@@ -27,18 +27,18 @@ def set_settings(settings):
     _settings = settings
 
 
-def record(link):
+def record(account):
     """Turn the three uploads on for the account that has just linked.
 
-    Called from `entry_window` the moment a link lands, never before: linking
-    is what turns sharing on, so a sign-in the player cancels or that fails
-    records nothing. The switch in the settings turns it back off.
+    Called from the link attempt the moment a non-Twitch link lands, with the
+    attempt's OWN account -- never the one merely signed in now, which a switch
+    mid-sign-in could make a different account (CodeRabbit, PR #66). The switch
+    in the settings turns it back off.
     """
     if _settings is None:
         return
-    account = link.signed_in
     if not account:
-        _logger.info('no account signed in to record the upload consent for')
+        _logger.info('no account to record the upload consent for')
         return
     try:
         from unicum.core.settings.defaults import UPLOAD_KINDS
