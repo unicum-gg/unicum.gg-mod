@@ -89,6 +89,14 @@ jobs:
 
       - name: Check the package
         run: |
+          # Many checks deliberately drive the mod's error paths, and the mod
+          # logs those with a traceback. The Python problem matcher that
+          # setup-python registers turns every such traceback into an "error"
+          # annotation, so a GREEN run came out plastered with scary X marks
+          # ("boom", "a client patch moved this", ...) that mean nothing. Drop
+          # the matcher: a real failure still exits non-zero, fails the step
+          # and reddens the build -- only the cosmetic annotations go away.
+          echo "::remove-matcher owner=python::"
           tools/ci/python27 tools/selftest.py
           tools/ci/python27 tools/release_check.py 'dist/mods/*.wotmod'
 
