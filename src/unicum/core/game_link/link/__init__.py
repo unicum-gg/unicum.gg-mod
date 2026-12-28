@@ -248,11 +248,26 @@ class GameLink(_SitePrivacy, object):
         if requester.isInProcess():
             return
         self._requesting = True
+        # A generation of this fetch's own, so the deadline below acts on THIS
+        # request and no other. Bumped here, at the start of every token fetch,
+        # not only in cancel_connect -- because a request can end without going
+        # through cancel_connect at all: a token that comes back invalid clears
+        # `_requesting` in `received` and bumps nothing. Were the generation
+        # shared across requests, that first request's 15s deadline would still
+        # be pending when the player retried, would find the retry's
+        # `_requesting` True under the very same generation, and would cancel the
+        # retry -- leaving account linking stalled. Wargaming's review refused
+        # the link for exactly that on 0.21.4 and again on 0.21.5. A per-request
+        # generation retires each deadline with the request that armed it.
+        self._request_gen += 1
         gen = self._request_gen
 
         def received(response):
             if gen != self._request_gen:
-                return  # cancelled mid-fetch: do not open a sign-in afterwards
+                # Superseded or cancelled: a newer request, or Back, bumped the
+                # generation, so this answer belongs to a request no longer live
+                # and must not open a sign-in.
+                return
             self._requesting = False
             if not (response and response.isValid()):
                 _logger.warning('Wargaming did not hand out a web token')
@@ -262,9 +277,12 @@ class GameLink(_SitePrivacy, object):
             begin(str(response.getDatabaseID()), str(response.getToken()))
 
         def expire():
-            # The shared callback slot dropped `received` (see _TOKEN_DEADLINE):
-            # free the link so Continue can retry, the bumped generation
-            # retiring this request so a late token opens nothing.
+            # The shared callback slot can drop `received` (see _TOKEN_DEADLINE),
+            # leaving `_requesting` set with no token ever delivered; the deadline
+            # is the only release then, freeing the link so Continue can retry.
+            # The generation guard keeps that to THIS request: a later request has
+            # bumped `_request_gen`, so a stale deadline finds a mismatch and does
+            # nothing, and only a request still genuinely in flight is freed.
             if gen == self._request_gen and self._requesting:
                 self.cancel_connect()
 
