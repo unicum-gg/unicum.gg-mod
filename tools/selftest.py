@@ -33,6 +33,7 @@ from checks.accounts import (check_account_capture, check_account_default,
                             check_account_secrecy, check_account_settings, check_account_store,
                             check_account_wgc, check_accounts_without_crypt,
                             check_no_sign_in_token_is_ever_opened, check_link_opens_itself,
+                            check_a_repeat_continue_while_signing_in_is_ignored,
                             check_no_wargaming_credential_in_our_addresses,
                             check_link_window_door,
                             check_link_window_fits,
@@ -227,6 +228,7 @@ def main():
         check_account_selector()
         check_no_sign_in_token_is_ever_opened()
         check_no_wargaming_credential_in_our_addresses(workdir)
+        check_a_repeat_continue_while_signing_in_is_ignored(workdir)
         check_link_window_fits()
         check_link_window_way_out()
         check_link_window_door()
