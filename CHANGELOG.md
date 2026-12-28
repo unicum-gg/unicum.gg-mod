@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.21.6
+
+### Fixed
+
+- [Core] A timed-out sign-in cancelling the retry when linking an account
+
 ## 0.21.5
 
 ### Improved
