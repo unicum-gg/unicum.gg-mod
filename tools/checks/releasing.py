@@ -27,6 +27,9 @@ import re
 from checks.common import check, REPO
 
 PUBLISH = os.path.join(REPO, 'tools', 'publish_hub.py')
+# The publisher's self-contained builders were lifted here to keep each file
+# under 400 lines; a definition the checks look for may live in either.
+PUBLISH_LIB = os.path.join(REPO, 'tools', 'publish_hub_lib.py')
 BUILD = os.path.join(REPO, 'tools', 'build_release.py')
 RELEASE = os.path.join(REPO, '.github', 'workflows', 'release.yml')
 PROPOSE = os.path.join(REPO, '.github', 'workflows', 'release-pr.yml')
@@ -68,13 +71,16 @@ def check_the_page_changelog_is_written_and_read_back():
     touches it. That second one is the one that kept being forgotten.
     """
     source = _read(PUBLISH)
+    # A DEFINITION may sit in either half of the publisher; the CALLS that
+    # matter stay in the main flow, so those are still read off publish_hub.py.
+    whole = source + _read(PUBLISH_LIB)
 
     check('the publisher knows the page has a changelog of its own',
-          'def page_changelog(' in source)
+          'def page_changelog(' in whole)
     check('it puts this version at the top, replacing any entry for it',
-          'def with_entry(' in source and "e.get('version')" in source)
+          'def with_entry(' in whole and "e.get('version')" in whole)
     check('it writes it back with a PATCH on the mod itself',
-          'def put_page_changelog(' in source and "'PATCH'" in source)
+          'def put_page_changelog(' in whole and "'PATCH'" in whole)
     check('and the publisher calls that, rather than only defining it',
           'put_page_changelog(mod_id' in source)
 
@@ -83,7 +89,7 @@ def check_the_page_changelog_is_written_and_read_back():
           'raise SystemExit' in tail and 'page changelog still does not list' in tail)
 
     check('the body sent is prose, not the markdown of CHANGELOG.md',
-          'def as_prose(' in source and 'prose = as_prose(notes)' in source)
+          'def as_prose(' in whole and 'prose = as_prose(notes)' in source)
 
 
 def check_every_page_gets_its_own_download():
