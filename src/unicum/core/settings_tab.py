@@ -228,9 +228,10 @@ class SettingsTab(object):
                                if self._page_section_data is not None
                                else self._section_data())
         # Each button once, however many times the message names it. Connect
-        # and the rest are routed by handle_button, section buttons included.
+        # and the rest are routed by handle_button, section buttons included;
+        # the link rides along for the developer-only Unlink button.
         for var in dict.fromkeys(buttons):
-            window.handle_button(var, self._settings, 'settings-tab')
+            window.handle_button(var, self._settings, 'settings-tab', self._link)
 
 
 #: The tab in this load, for `repaint`. A list for the reason every other

@@ -9,6 +9,7 @@ from __future__ import absolute_import
 
 import logging
 
+from unicum.core import config
 from unicum.core.settings import UPLOAD_KINDS
 from unicum.core.settings_window.labels import (_CHOICE_WIDTH, _LINK_TOOLTIPS,
                                            _RESET_TOOLTIP, _RULE, _SPACER,
@@ -17,7 +18,8 @@ from unicum.core.settings_window.labels import (_CHOICE_WIDTH, _LINK_TOOLTIPS,
                                            HIDE_BATTLES_VAR, HIDE_LABEL, HIDE_VAR,
                                            LINKS, MEASURE_LABEL,
                                            RESET_BUTTON, RESET_LABEL, RESET_VAR,
-                                           SEND_LABELS, SEND_TOOLTIPS, SEND_VARS)
+                                           SEND_LABELS, SEND_TOOLTIPS, SEND_VARS,
+                                           UNLINK_BUTTON, UNLINK_LABEL, UNLINK_VAR)
 from unicum.core.settings_window.codec import _menu_key, to_window
 
 _logger = logging.getLogger('unicum.core.settings_window.page')
@@ -127,6 +129,11 @@ def template(values, card_shown=True,
                          'links this game to your unicum.gg account, or says which one it is linked to. Its '
                          'cross hides it for the account logged in; tick this to bring it back.{/BODY}'),
     ])
+    # Development only: unlink this account to run the sign-in flow again.
+    # Stripped from every built archive with the dev VERSION (config.is_dev()),
+    # and drawn only when an account is linked. Kept in step with native.py.
+    if config.is_dev() and battles_hidden is not None:
+        core_account.append(_button_line(templates, UNLINK_LABEL, UNLINK_VAR, UNLINK_BUTTON))
     core_garage.append(
         checkbox(MEASURE_LABEL, 'measurePerformance',
                  tooltip='{HEADER}' + MEASURE_LABEL + '{/HEADER}{BODY}Times everything this mod does on the '

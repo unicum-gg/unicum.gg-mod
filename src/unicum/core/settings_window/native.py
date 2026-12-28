@@ -10,12 +10,14 @@ The AS3 side reads this without a JSON parser, a line an item, its fields
 apart by tabs. `page.py` holds everything both renderers share: the encoding
 of the values, the keys, the previews and the labels.
 """
+from unicum.core import config
 from unicum.core.settings import UPLOAD_KINDS
 from unicum.core.settings_window.labels import (CARD_LABEL, CARD_VAR,
                                                 HIDE_BATTLES_LABEL, HIDE_BATTLES_VAR, HIDE_LABEL,
                                                 HIDE_VAR, LINKS, MEASURE_LABEL,
                                                 RESET_BUTTON, RESET_LABEL,
-                                                RESET_VAR, SEND_LABELS, SEND_VARS)
+                                                RESET_VAR, SEND_LABELS, SEND_VARS,
+                                                UNLINK_BUTTON, UNLINK_LABEL, UNLINK_VAR)
 from unicum.core.settings_window.codec import _menu_key, to_window
 
 
@@ -86,6 +88,13 @@ def native_page(values, card_shown=True,
         checkbox(HIDE_LABEL, HIDE_VAR)
         checkbox(HIDE_BATTLES_LABEL, HIDE_BATTLES_VAR)
     checkbox(CARD_LABEL, CARD_VAR)
+    # Development only: a button to unlink this account, so the sign-in flow
+    # can be tested from scratch. `config.is_dev()` is false in every built
+    # archive, so this reaches no player; drawn only when an account is linked
+    # (`battles_hidden is not None`, the file's own gate for that), since there
+    # is otherwise nothing to unlink. Kept in step with page.py's own line.
+    if config.is_dev() and battles_hidden is not None:
+        lines.append(u'button\t%s\t%s\t%s' % (UNLINK_VAR, UNLINK_LABEL, UNLINK_BUTTON))
     # General, not Garage: the right-click entries on a PLAYER are drawn in
     # battle and in the battle results as well as in the contacts list and a
     # skirmish room, so a heading that says garage is wrong about them.

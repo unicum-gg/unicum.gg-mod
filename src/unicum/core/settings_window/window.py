@@ -12,7 +12,7 @@ import logging
 from unicum.core.settings_window.codec import apply_window, render_data, to_window
 from unicum.core.settings_window.labels import (DISCORD_URL, DISCORD_VAR, LINKAGE,
                                            RESET_VAR, SOURCE_URL,
-                                           SOURCE_VAR, SUPPORT_VAR)
+                                           SOURCE_VAR, SUPPORT_VAR, UNLINK_VAR)
 from unicum.core.settings_window.page import template
 
 _logger = logging.getLogger('unicum.core.settings_window.window')
@@ -61,15 +61,24 @@ def reset_defaults(settings):
     except Exception:
         _logger.debug('could not say that the settings were reset', exc_info=True)
 
-def handle_button(var, settings, content):
+def handle_button(var, settings, content, link=None):
     """What a button of either page does: the core's own, then a section's.
 
     A mod's section declares the vars it acts on rather than stores (`buttons`)
     and does the action (`on_button`): the Twitch Connect is the one such
     button, and this is why neither window names it any more.
+
+    `link` is the account link, passed so the developer-only Unlink button can
+    act on it. Both renderers draw that button only in a dev checkout
+    (page.py / native.py gate it on `config.is_dev()`), so a released client
+    never sends `UNLINK_VAR` and a None link here is simply nothing to unlink.
     """
     if var == RESET_VAR:
         reset_defaults(settings)
+        return True
+    if var == UNLINK_VAR:
+        if link is not None:
+            link.unlink()
         return True
     for section in settings.sections():
         if var in getattr(section, 'buttons', lambda: ())():
@@ -270,7 +279,7 @@ class SettingsWindow(object):
     def _on_button(self, linkage, var_name, value=None):
         if not self._alive or not _is_ours(linkage):
             return
-        handle_button(var_name, self._settings, 'mods-list')
+        handle_button(var_name, self._settings, 'mods-list', self._link)
 
     def _on_settings(self):
         """Keep the window in step with a hand edit of settings.json."""
