@@ -170,7 +170,11 @@ def check_text_size():
         with open(os.path.join(REPO, 'src', 'unicum', 'twitch', 'web', 'hangar', name)) as handle:
             return handle.read()
 
-    panel_css, panel_js = read('twitch_panel.css'), read('twitch_panel.js')
+    # The panel sheet is two files now (twitch_panel.css + its .list half,
+    # split for the 400-line limit); the hangar reads both in order, so the
+    # checks below read them as the one sheet they compose into.
+    panel_css = read('twitch_panel.css') + read('twitch_panel.list.css')
+    panel_js = read('twitch_panel.js')
     # A class composed in the render, not a property set on the node:
     # renderFrame rewrites className outright, and the panel has already lost
     # a layer that way (check_borrowed_decor).
