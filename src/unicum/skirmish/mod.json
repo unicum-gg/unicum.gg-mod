@@ -1,5 +1,6 @@
 {
   "title": "unicum.gg Detachment Sort",
+  "label": "Skirmish",
   "mod_id": "gg.unicum.skirmish",
   "entry": "mod_unicum_skirmish",
   "hub": 8267,

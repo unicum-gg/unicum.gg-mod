@@ -16,9 +16,12 @@ dropdowns, so it maps each value to and from the index the window speaks in.
 """
 from __future__ import absolute_import
 
-KEY = 'minimap'
-LINKAGE = 'gg.unicum.minimap'
-TITLE = u'unicum.gg [Minimap]'
+from unicum.core import manifest
+
+_MANIFEST = manifest.beside(__file__)
+KEY = _MANIFEST['key']
+LINKAGE = _MANIFEST['mod_id']
+TITLE = u'unicum.gg [%s]' % _MANIFEST['label']
 
 #: What the minimap writes beside a vehicle, and the words the dropdown shows.
 #: 'player' is the default, not the 'vehicle' the client already draws: a mod

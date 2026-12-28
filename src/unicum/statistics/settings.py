@@ -18,13 +18,16 @@ flag files the mod hands over at install (`follow`), through the data channel.
 """
 from __future__ import absolute_import
 
+from unicum.core import manifest
+
 from unicum.core.settings import (AVERAGED, EXTRAS, FIGURE_CHOICES, FIGURED,
                                    MAX_FLAGS, METRICS, MODES, SURFACES, WINDOWS)
 from unicum.core.settings_window.labels import SHOW_CHOICES, TEAM_CHOICES, _ALT_KEYS
 
-KEY = 'statistics'
-LINKAGE = 'gg.unicum.statistics'
-TITLE = u'unicum.gg [Statistics]'
+_MANIFEST = manifest.beside(__file__)
+KEY = _MANIFEST['key']
+LINKAGE = _MANIFEST['mod_id']
+TITLE = u'unicum.gg [%s]' % _MANIFEST['label']
 
 #: Where a rating shows unless the player says otherwise: contact rows and the
 #: profile title are names first.

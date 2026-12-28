@@ -1,5 +1,6 @@
 {
   "title": "unicum.gg Statistics",
+  "label": "Statistics",
   "mod_id": "gg.unicum.statistics",
   "entry": "mod_unicum_ratings",
   "hub": 8265,

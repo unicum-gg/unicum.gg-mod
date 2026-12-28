@@ -8,9 +8,12 @@ and from the index the window speaks in.
 """
 from __future__ import absolute_import
 
-KEY = 'reload'
-LINKAGE = 'gg.unicum.reload'
-TITLE = u'unicum.gg [Reload]'
+from unicum.core import manifest
+
+_MANIFEST = manifest.beside(__file__)
+KEY = _MANIFEST['key']
+LINKAGE = _MANIFEST['mod_id']
+TITLE = u'unicum.gg [%s]' % _MANIFEST['label']
 
 #: What is announced, in the order the dropdown lists them, and the words it
 #: shows for each. `off` is the pack default; `first_default.py` lifts it to
