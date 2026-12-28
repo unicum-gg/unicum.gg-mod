@@ -54,8 +54,13 @@ def follow_assets(name, script, style, icons=None):
     Paths are package-relative, as `resources.py` takes them, so each mod
     names files inside its own folder. Registering the same name twice
     replaces it, which is what a reload does.
+
+    `style` is one stylesheet path, or several in a tuple when one file would
+    run past the 400-line limit: they are read and concatenated in the order
+    given, so splitting a sheet in two and listing the halves changes nothing.
     """
-    entry = (name, script, style, icons)
+    sheets = (style,) if isinstance(style, basestring) else tuple(style)
+    entry = (name, script, sheets, icons)
     for i, (known, _s, _t, _i) in enumerate(_assets):
         if known == name:
             _assets[i] = entry
@@ -66,10 +71,10 @@ def follow_assets(name, script, style, icons=None):
 def asset_sources(only=None):
     """Every file the hangar's code is made of, to tell when one changed."""
     paths = []
-    for name, script, style, icons in _assets:
+    for name, script, sheets, icons in _assets:
         if only is not None and name != only:
             continue
-        paths += [script, style] + (_pngs(icons) if icons else [])
+        paths += [script] + list(sheets) + (_pngs(icons) if icons else [])
     return paths
 
 
@@ -82,7 +87,7 @@ def _icon_uris():
     lose the one it shares.
     """
     paths = []
-    for _name, _script, _style, icons in _assets:
+    for _name, _script, _sheets, icons in _assets:
         if icons:
             paths += _pngs(icons)
     return json.dumps(_data_uris(paths))
@@ -92,15 +97,16 @@ def asset_code(only=None):
     """(script, style) for the hangar, or for one mod alone."""
     uris = _icon_uris()
     parts, styles = [], []
-    for name, script, style, icons in _assets:
+    for name, script, sheets, icons in _assets:
         if only is not None and name != only:
             continue
         text = _read(script)
         if text:
             parts.append((name, text.replace(_ICONS_MARK, uris).replace(_PANEL_ICONS_MARK, uris)))
-        sheet = _read(style)
-        if sheet:
-            styles.append(sheet)
+        for path in sheets:
+            sheet = _read(path)
+            if sheet:
+                styles.append(sheet)
     return compose(parts), u'\n'.join(styles)
 
 # Where live button models are kept across reloads of this package.
