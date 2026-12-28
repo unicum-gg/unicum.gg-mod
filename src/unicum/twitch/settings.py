@@ -24,13 +24,16 @@ twitch/garage.py and twitch/window/.
 """
 from __future__ import absolute_import
 
+from unicum.core import manifest
+
 import re
 
 from unicum.core import config
 
-KEY = 'twitch'
-LINKAGE = 'gg.unicum.twitch'
-TITLE = u'unicum.gg [Twitch]'
+_MANIFEST = manifest.beside(__file__)
+KEY = _MANIFEST['key']
+LINKAGE = _MANIFEST['mod_id']
+TITLE = u'unicum.gg [%s]' % _MANIFEST['label']
 HEADING = u'Twitch'
 
 #: Where the chat panel shows, and the words the dropdown shows for each.

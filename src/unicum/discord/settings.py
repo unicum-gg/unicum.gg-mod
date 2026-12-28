@@ -13,9 +13,12 @@ switch or adding one is a one-line change here and nothing in the core.
 """
 from __future__ import absolute_import
 
-KEY = 'discord'
-LINKAGE = 'gg.unicum.discord'
-TITLE = u'unicum.gg [Discord]'
+from unicum.core import manifest
+
+_MANIFEST = manifest.beside(__file__)
+KEY = _MANIFEST['key']
+LINKAGE = _MANIFEST['mod_id']
+TITLE = u'unicum.gg [%s]' % _MANIFEST['label']
 HEADING = u'Discord'
 
 #: Draw order: the master first, then one per piece of the activity.

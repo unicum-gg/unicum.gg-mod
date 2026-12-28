@@ -1,5 +1,6 @@
 {
   "title": "unicum.gg Account Selector",
+  "label": "Accounts",
   "mod_id": "gg.unicum.accounts",
   "entry": "mod_unicum_accounts",
   "hub": null,

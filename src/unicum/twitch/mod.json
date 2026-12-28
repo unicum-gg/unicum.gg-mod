@@ -1,5 +1,6 @@
 {
   "title": "unicum.gg Twitch",
+  "label": "Twitch",
   "mod_id": "gg.unicum.twitch",
   "entry": "mod_unicum_twitch",
   "hub": 8266,

@@ -16,11 +16,14 @@ The mod reads `roomSort` straight from the store (sorting.py).
 """
 from __future__ import absolute_import
 
+from unicum.core import manifest
+
 from unicum.core.settings import ROOM_SORT_CHOICES
 
-KEY = 'skirmish'
-LINKAGE = 'gg.unicum.skirmish'
-TITLE = u'unicum.gg [Skirmish]'
+_MANIFEST = manifest.beside(__file__)
+KEY = _MANIFEST['key']
+LINKAGE = _MANIFEST['mod_id']
+TITLE = u'unicum.gg [%s]' % _MANIFEST['label']
 
 VAR = 'roomSort'
 LABEL = 'Order the member list opens in'

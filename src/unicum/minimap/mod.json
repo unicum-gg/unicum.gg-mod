@@ -1,5 +1,6 @@
 {
   "title": "unicum.gg Player names on Minimap",
+  "label": "Minimap",
   "mod_id": "gg.unicum.minimap",
   "entry": "mod_unicum_minimap",
   "hub": 8311,

@@ -65,6 +65,7 @@ from checks.settings import (check_a_rejected_upload_entry_stays_rejected,
                              check_settings,
                              check_settings_preview, check_settings_registration,
                              check_settings_window)
+from checks.manifest import check_settings_identity_comes_from_the_manifest
 from checks.loadouts import (check_withdrawal_survives_a_switch_mid_delay,
                              check_withdrawal_is_cancelled_by_ticking_back,
                              check_a_stripped_vehicle_keeps_the_build_it_was_played_with,
@@ -165,6 +166,7 @@ def run_checks(workdir, bigworld):
     check_settings_window()
     check_api_page_follows_products()
     check_settings_registration(workdir)
+    check_settings_identity_comes_from_the_manifest()
     check_settings_preview(workdir)
     check_battle_modes(workdir)
     check_reload_settings(workdir)

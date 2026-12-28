@@ -10,9 +10,12 @@ reads. The mod reads the value itself, through `settings['accounts']`
 """
 from __future__ import absolute_import
 
-KEY = 'accounts'
-LINKAGE = 'gg.unicum.accounts'
-TITLE = u'unicum.gg [Accounts]'
+from unicum.core import manifest
+
+_MANIFEST = manifest.beside(__file__)
+KEY = _MANIFEST['key']
+LINKAGE = _MANIFEST['mod_id']
+TITLE = u'unicum.gg [%s]' % _MANIFEST['label']
 
 #: The window variable, and the label beside it.
 VAR = 'rememberAccounts'
