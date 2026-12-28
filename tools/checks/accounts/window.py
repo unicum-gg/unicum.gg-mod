@@ -84,7 +84,7 @@ def check_link_window_way_out():
           and 'leaveLink.textContent = "Leave this for now";' in page
           and 'and it comes back next time you are in the garage.' in page)
     check('and it is "Leave this for now" that closes the window',
-          'leaveLink.addEventListener("click", () => send("cancel"));' in page)
+          'leaveLink.addEventListener("click", () => { panel.classList.remove("opening"); send("cancel"); });' in page)
     # The prompt is one general line and names no single feature of the pack:
     # whoever installed one archive and nothing else is not sold something
     # another archive draws, and a list of things they do not have reads as a
@@ -112,11 +112,11 @@ def check_link_window_way_out():
           and 'let sharing' not in page
           and 'cta.classList.add("off")' not in page)
     check('the primary links and shares the moment it is pressed',
-          'cta.addEventListener("click", () => send("continue"));' in page)
+          'cta.addEventListener("click", () => { panel.classList.add("opening"); send("continue"); });' in page)
     check('and a quiet line links without sharing',
           'const decline = div("decline", column);' in page
           and 'declineLink.textContent = "Continue without sharing";' in page
-          and 'declineLink.addEventListener("click", () => send("continue_noshare"));'
+          and 'declineLink.addEventListener("click", () => { panel.classList.add("opening"); send("continue_noshare"); });'
           in page)
     drule = style[style.index('.decline-link {'):]
     drule = drule[:drule.index('}')]
@@ -188,8 +188,12 @@ def check_link_window_door():
 
     from checks.common import check, REPO
 
-    source = io.open(os.path.join(REPO, 'src', 'unicum', 'core', 'game_link',
-                                  'in_game.py'), encoding='utf-8').read()
+    # `in_game` is a package now (hosting + window), so read all of it; the
+    # filter that answers the addresses lives in `window`, with the window it
+    # closes.
+    in_game_dir = os.path.join(REPO, 'src', 'unicum', 'core', 'game_link', 'in_game')
+    source = ''.join(io.open(os.path.join(in_game_dir, name), encoding='utf-8').read()
+                     for name in sorted(os.listdir(in_game_dir)) if name.endswith('.py'))
     # The addresses moved out of `in_game` when it outgrew the line limit;
     # the filter that answers them did not, because it closes the window.
     where = io.open(os.path.join(REPO, 'src', 'unicum', 'core', 'game_link',

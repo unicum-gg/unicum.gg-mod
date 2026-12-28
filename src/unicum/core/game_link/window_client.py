@@ -11,6 +11,7 @@ which it did, on 2026-12-09, as a texture of nothing at all.
 """
 from __future__ import absolute_import
 
+import json
 import logging
 
 from unicum.core import resources
@@ -32,6 +33,23 @@ PORTALS = {
 _STATE = 0
 _BROWSER = 1
 _DONE = 2
+
+
+def cover(model):
+    """Put the finishing bridge up on the window's model.
+
+    A neutral screen of ours over the browser's trip home (`in_game` calls
+    this through the host the instant the browser heads back), so the site's
+    own `/connect/done` is not read while the account is asked who it is;
+    `finished`/`failed` replaces it with the real ending. Here rather than on
+    the window so that file stays under its line limit.
+    """
+    if model is None:
+        return
+    try:
+        model._setString(_DONE, json.dumps({'pending': True}))
+    except Exception:
+        _logger.exception('the link window would not cover the finish')
 
 #: The panel's own units: what the page is written in, before the screen.
 PANEL_WIDE = 1006

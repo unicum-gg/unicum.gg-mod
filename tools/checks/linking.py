@@ -140,6 +140,45 @@ def check_a_finished_link_leaves_no_browser_behind():
         in_game.host(None)
 
 
+def check_the_finish_is_covered_before_the_site_s_own_page_shows():
+    """The browser's trip home is covered, so /connect/done never shows raw.
+
+    After CONFIRM the browser comes back through the site's own
+    `/connect/done`, and the last screen cannot be drawn until the account has
+    answered its name (`attempt._answered`). Left uncovered, that page -- its
+    own header under ours, for the second the answer takes -- is what the
+    player reads. So the window covers the web the first time the browser heads
+    to OUR domain (`onLoadStart`), and for none of Wargaming's own pages before
+    it: the whole trip out is on their domains, and only the way back is on
+    ours (`in_game.Window._watch`).
+    """
+    from unicum.core.game_link import blank_first, in_game
+
+    controller = in_game._controller()
+    covers = []
+    held = blank_first.send
+    try:
+        blank_first.send = lambda controller, browser_id, url, failed=None: True
+        in_game.host(lambda browser_id: None, (800, 600),
+                     returning=lambda: covers.append(1))
+        window = in_game.open_window('https://unicum.gg/connect/go',
+                                     home='https://unicum.gg',
+                                     arrived=lambda: None)
+        browser = controller.getBrowser(window._id)
+        browser.onLoadStart('https://logout.wargaming.net/id/confirm/')
+        check('a Wargaming page on the way in is not a finish to cover',
+              covers == [])
+        browser.onLoadStart('https://unicum.gg/connect/done?region=eu')
+        check('the first load back to our own domain covers the finish',
+              covers == [1])
+        browser.onLoadStart('https://unicum.gg/eu/players/Someone')
+        check('and the cover is laid once, not again on every load that follows',
+              covers == [1])
+    finally:
+        blank_first.send = held
+        in_game.host(None)
+
+
 def check_a_link_out_cannot_be_opened_twice_over(bigworld):
     """One destination, one tab, however many times it is asked for.
 

@@ -1,12 +1,10 @@
 # -*- coding: utf-8 -*-
-"""The linking page in the game's own browser, so the player never leaves.
+"""One in-game browser window: opening it, watching it, and its link filter.
 
-The client's browser refuses unicum.gg (a native CEF whitelist of nine
-Wargaming domains) and journals every address it is asked to OPEN. So the
-window opens blank, navigates to the real address (`blank_first`), and
-reaches our site only as the destination of Wargaming's own redirect.
-
-`dev/in-game-browser.md` has the measurements behind every sentence here.
+Split out of `in_game` (the controller and host registry are in `hosting`),
+re-exported by the package's `__init__` as `in_game.Window` and
+`in_game.open_window`. It reaches `hosting` for the controller and the two
+shared lists, and nothing in `hosting` reaches back, so there is no cycle.
 """
 from __future__ import absolute_import
 
@@ -15,89 +13,14 @@ import logging
 from unicum.core.game_link import blank_first, no_exit, outside
 from unicum.core.game_link.addresses import (  # noqa: F401
     CLOSE, DONE_PATH, OUT_PATH, REFUSALS, _named, _refusal, _without_token)
-from unicum.core.game_link.window_size import SHORT, TALL, WIDTH, size  # noqa: F401
+from unicum.core.game_link.in_game.hosting import _DRAWN, _HOST, _controller
+from unicum.core.game_link.window_size import size
 
 _logger = logging.getLogger('unicum.core.game_link.in_game')
 
 #: What the window is called before the page names itself. The client replaces
 #: it with the page's own <title> as soon as there is one.
 TITLE = 'unicum.gg'
-
-def _controller():
-    """The client's browser controller, or None when there is no client."""
-    try:
-        from helpers import dependency
-        from skeletons.gui.game_control import IBrowserController
-    except ImportError:
-        # Not in a client: the tests, and the tools.
-        return None
-    try:
-        return dependency.instance(IBrowserController)
-    except Exception:
-        _logger.exception('the browser controller would not answer')
-        return None
-
-
-def available():
-    """Whether the game can show a browser window right now."""
-    return _controller() is not None
-
-
-#: Who draws the browser, when it is not the client.
-#:
-#: A list, holding at most one callable, for the reason every other shared
-#: handle in this package is one: the hot reload empties a dead module's
-#: globals, so a name bound at import time points at the old load for good.
-#:
-#: It is module state rather than an argument because the caller that knows
-#: about the host (the entry window) and the caller that opens the browser
-#: (`attempt`) are three calls apart, and threading a drawing surface through
-#: `link.connect` and `Attempt.start` would put it in the signature of every
-#: one of them for the sake of the one that uses it.
-_HOST = []
-
-
-#: The hosted window that is open, if any: at most one, there being one entry
-#: window and one attempt at a time. A list for the reason `_HOST` is one.
-#:
-#: The safety net under `attempt._finish`, not a second way of doing its job.
-#: A browser nobody draws is invisible, and an invisible browser still holds
-#: the navigation filter and still has the mouse, so it answers clicks meant
-#: for the garage (`outside` tells what that cost). This closes it whenever
-#: the page drawing it stops: a logout, a hot reload, Back to the garage.
-_DRAWN = []
-
-
-def _close_drawn():
-    """Take away a browser our own window was drawing and is not any more."""
-    while _DRAWN:
-        window = _DRAWN.pop()
-        _logger.info('linking: the window that drew the browser is gone, '
-                     'so the browser goes too')
-        try:
-            window.close()
-        except Exception:
-            _logger.exception('linking: the drawn browser would not close')
-
-
-def host(draw, box=None, failed=None):
-    """Say who draws the browser from here, or None for the client's window.
-
-    `draw` is called with the browser's id once the client has made it. The
-    client then draws NOTHING: no window, no caption, no close cross. What
-    the player sees is whatever the host puts that id into, which is the
-    whole point -- the screen they read before this one and the page they
-    read on it are then the same surface rather than two.
-
-    `box` is the host's own (width, height) in SCREEN pixels, and it has to
-    be: the page is laid out at the size the client renders it, the host asks
-    for a texture of exactly that size, and a measurement taken twice is a
-    measurement that will disagree with itself.
-    """
-    del _HOST[:]
-    if draw is not None:
-        _HOST.append((draw, box, failed))
-    _close_drawn()
 
 
 class Window(object):
@@ -109,11 +32,14 @@ class Window(object):
     """
 
     def __init__(self, arrived=None, home=None, drawn_by=None, failed=None,
-                 go_to=None, instead=None):
+                 go_to=None, instead=None, returning=None):
         self._id = None
         self._closed = False
         self._arrived = arrived
         self._home = home
+        # The host's cover for the trip home, run once (see `host`).
+        self._returning = returning
+        self._returned = False
         # The address the window is really for. `load()` is never given it
         # (`blank_first`), so this is navigated to once the browser exists.
         self._go_to = go_to
@@ -202,6 +128,20 @@ class Window(object):
         if browser is None:
             return
 
+        def started(url, *rest):
+            # Heading to OUR domain is the trip ending: after CONFIRM the
+            # browser goes to the site callback and on to /connect/done, all on
+            # `home`; every Wargaming page before it is not. onLoadSTART, so the
+            # cover is up before /connect/done paints. Once, across the chain.
+            try:
+                if (not self._returned and self._returning is not None
+                        and isinstance(url, basestring) and url.startswith(self._home)):
+                    self._returned = True
+                    _logger.info('linking: the browser is heading back; covering the finish')
+                    self._returning()
+            except Exception:
+                _logger.exception('linking: the return could not be covered')
+
         def ended(url, is_loaded=None, http_code=None):
             try:
                 if isinstance(url, basestring) and url.startswith(self._home):
@@ -214,11 +154,12 @@ class Window(object):
                 _logger.exception('linking: the arrival could not be read')
 
         try:
+            browser.onLoadStart += started
             browser.onLoadEnd += ended
         except Exception:
             _logger.exception('linking: the browser would not be watched')
             return
-        self._watched = (browser, ended)
+        self._watched = (browser, started, ended)
 
     def close(self):
         self._closed = True
@@ -256,11 +197,13 @@ class Window(object):
         watched, self._watched = self._watched, None
         if watched is None:
             return
-        browser, ended = watched
-        try:
-            browser.onLoadEnd -= ended
-        except Exception:
-            _logger.debug('linking: the browser had already let go')
+        browser, started, ended = watched
+        for name, handler in (('onLoadStart', started), ('onLoadEnd', ended)):
+            try:
+                event = getattr(browser, name)
+                event -= handler
+            except Exception:
+                _logger.debug('linking: the browser had already let go')
 
     def _catch_links(self):
         """Answer the page's links: open them outside, or close the window.
@@ -371,9 +314,9 @@ def open_window(url, title=TITLE, arrived=None, home=None, instead=None):
     controller = _controller()
     if controller is None:
         return None
-    drawn_by, box, failed = _HOST[0] if _HOST else (None, None, None)
+    drawn_by, box, failed, returning = _HOST[0] if _HOST else (None, None, None, None)
     window = Window(arrived=arrived, home=home, drawn_by=drawn_by, failed=failed,
-                    go_to=url, instead=instead)
+                    go_to=url, instead=instead, returning=returning)
     if drawn_by is None:
         no_exit.opening(True)
     try:

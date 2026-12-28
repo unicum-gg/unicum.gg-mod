@@ -64,7 +64,8 @@ from checks.settings import (check_a_rejected_upload_entry_stays_rejected,
                              check_res_mods_version, check_section_registration_keeps_saved_values,
                              check_settings,
                              check_settings_preview, check_settings_registration,
-                             check_settings_window)
+                             check_settings_window,
+                             check_the_dev_unlink_button_is_stripped_from_a_release)
 from checks.manifest import check_settings_identity_comes_from_the_manifest
 from checks.loadouts import (check_withdrawal_survives_a_switch_mid_delay,
                              check_withdrawal_is_cancelled_by_ticking_back,
@@ -164,6 +165,7 @@ def run_checks(workdir, bigworld):
     check_section_registration_keeps_saved_values(workdir)
     check_a_rejected_upload_entry_stays_rejected(workdir)
     check_settings_window()
+    check_the_dev_unlink_button_is_stripped_from_a_release()
     check_api_page_follows_products()
     check_settings_registration(workdir)
     check_settings_identity_comes_from_the_manifest()
