@@ -153,13 +153,15 @@ class Window(object):
             except Exception:
                 _logger.exception('linking: the arrival could not be read')
 
+        # Recorded before the attach, so a failure partway (onLoadStart on,
+        # onLoadEnd raising) still leaves `_unwatch` able to take the handler
+        # back off; detaching one that never attached is a no-op there.
+        self._watched = (browser, started, ended)
         try:
             browser.onLoadStart += started
             browser.onLoadEnd += ended
         except Exception:
             _logger.exception('linking: the browser would not be watched')
-            return
-        self._watched = (browser, started, ended)
 
     def close(self):
         self._closed = True

@@ -50,6 +50,10 @@ class Attempt(object):
         self._linked = False
         self._left = GIVE_UP_SECONDS / POLL_SECONDS
         self._over = False
+        # The quick-retry burst is armed once, on the first return home: the
+        # trip can land on our domain more than once (/connect/done, then the
+        # player's own page), and each landing must not fire its own burst.
+        self._burst_armed = False
 
     def start(self, inside, outside):
         """The game's own browser for the account, the player's for Twitch.
@@ -126,6 +130,9 @@ class Attempt(object):
         if self._over:
             return
         self._ask()
+        if self._burst_armed:
+            return
+        self._burst_armed = True
         for n in range(1, _QUICK_TRIES + 1):
             self._session.callback(n * _QUICK_SECONDS, self._ask_if_waiting)
 
