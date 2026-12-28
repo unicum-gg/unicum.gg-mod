@@ -40,26 +40,31 @@ ALLOWED = {'restyle/blur.py': 762}
 def _modules():
     """(label, line count) for every source module in the mod.
 
-    The Python under src/unicum, keyed by its path there; the mod's own
-    Gameface JavaScript under res/, keyed from the repo root (the JS is held to
-    the same limit: LinkWindow.js grew past it unwatched because this check
-    only ever looked at Python, 2026-12-27); and the Python under tools/, the
-    test suite and the build and release scripts, keyed from the repo root. The
-    rule is for all of it: the checks and tooling grew past the limit while this
-    only watched src/unicum, until the suite modules were split into packages
-    and the scripts behind thin entries (2026-12-28).
+    The Python under src/unicum, keyed by its path there; the mod's own web and
+    Gameface code under src/unicum and res/, both the JavaScript and the CSS
+    (the JS grew past the limit unwatched because this only looked at Python,
+    2026-12-27, and the CSS the same way, 2026-12-28); and the Python under
+    tools/, the test suite and the build and release scripts, keyed from the
+    repo root. The rule is for all of it: the checks and tooling grew past the
+    limit while this only watched src/unicum, until the suite modules were split
+    into packages and the scripts behind thin entries (2026-12-28). Vendored
+    trees (node_modules, bytecode caches) are pruned: they are not ours.
     """
     roots = [
-        (os.path.join(REPO, 'src', 'unicum'), '.py',
+        (os.path.join(REPO, 'src', 'unicum'), ('.py', '.css'),
          os.path.join(REPO, 'src', 'unicum')),
-        (os.path.join(REPO, 'res', 'gui', 'gameface', 'mods', 'unicum'), '.js',
-         REPO),
-        (os.path.join(REPO, 'tools'), '.py', REPO),
+        (os.path.join(REPO, 'res', 'gui', 'gameface', 'mods', 'unicum'),
+         ('.js', '.css'), REPO),
+        (os.path.join(REPO, 'tools'), ('.py',), REPO),
     ]
-    for root, ext, base in roots:
-        for folder, _, names in os.walk(root):
+    for root, exts, base in roots:
+        for folder, subdirs, names in os.walk(root):
+            # Vendored trees are not ours to hold to the limit: the npm deps
+            # under tools/badges, and any bytecode cache or VCS dir.
+            subdirs[:] = [d for d in subdirs
+                          if d not in ('node_modules', '__pycache__', '.git')]
             for name in names:
-                if not name.endswith(ext):
+                if not name.endswith(exts):
                     continue
                 full = os.path.join(folder, name)
                 with open(full) as handle:
