@@ -320,6 +320,61 @@ p { margin: 0; }
 .panel.reading .web { display: block; background-size: 100% 100%; position: relative; }
 .panel.reading .back { display: block; }
 
+/* The bridge home. Once the browser heads back from Wargaming (after CONFIRM),
+   the site's own `/connect/done` would show here for the second it takes the
+   account to answer who it is -- its header under ours, its own Back to the
+   garage. Instead the web box is darkened to the panel's own ground, the same
+   element at the same size so nothing jumps, until the last screen replaces
+   it. `!important` beats the inline texture the JS paints (LinkWindow.js). The
+   Cancel goes with it: the trip is finishing, there is nothing left to cancel
+   back to. entry_window.cover() turns this on; finished/failed turns it off. */
+.panel.reading.pending .web {
+    background-image: none !important;
+    background-color: #161616;
+}
+.panel.pending .back { display: none; }
+
+/* The same dark box and spinner at the OTHER end: clicking Continue cannot open
+   the browser at once -- Wargaming hands out a token and the page then loads in
+   CEF -- so the box darkens with the spinner the instant it is clicked, until
+   the page draws (showBrowser clears `opening`) or the player backs out. The
+   click is answered now, not by a first screen that just sits there. Cancel
+   stays: the one way out while the browser is on its way. */
+.panel.opening .column { display: none; }
+.panel.opening .web {
+    display: block;
+    position: relative;
+    background-color: #161616;
+}
+.panel.opening .back { display: block; }
+
+/* The finishing bridge's spinner, a REAL element (`.spinner`, built in
+   LinkWindow.js): Gameface draws no ::before/::after here -- that needs
+   complex-CSS styling, which this client leaves off, so the first version drew
+   nothing (measured 2026-12-28). A ring in the brand colour that turns and
+   fades in, centred on the darkened box, shown only while `.pending`.
+   @keyframes are evaluated in C++ here and hold no CSS variable or calc(),
+   which is the one restriction Gameface puts on them. */
+@keyframes unicum-spin { to { transform: rotate(360deg); } }
+@keyframes unicum-rise { from { opacity: 0; } to { opacity: 1; } }
+
+.spinner { display: none; }
+
+.panel.reading.pending .spinner,
+.panel.opening .spinner {
+    display: block;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 30px;
+    height: 30px;
+    margin: -15px 0 0 -15px;
+    border: 2px solid rgba(255, 255, 255, 0.12);
+    border-top-color: #f25322;
+    border-radius: 50%;
+    animation: unicum-spin 0.8s linear infinite, unicum-rise 0.25s ease both;
+}
+
 /* Out of the page and back to the screen above it. Quiet, at the far edge, and
    never a cross: a cross reads as "close the mod", and this one always leads
    somewhere. The way out of the window itself is in the note under the button

@@ -9,6 +9,10 @@ class FakeWebBrowser(object):
     """One of the controller's browsers, as the linking flow touches it."""
 
     def __init__(self):
+        # Both the client's own: the flow covers the finish on the first load
+        # back to our domain (onLoadStart) and asks the site who the account is
+        # once it is there (onLoadEnd).
+        self.onLoadStart = FakeEvent()
         self.onLoadEnd = FakeEvent()
         self.focused = 0
 

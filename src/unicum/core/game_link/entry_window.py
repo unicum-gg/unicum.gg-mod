@@ -21,7 +21,7 @@ import json
 import logging
 
 from unicum.core.game_link.window_client import (  # noqa: F401
-    _BROWSER, _DONE, _STATE, PORTALS, _main_window, _model_class,
+    _BROWSER, _DONE, _STATE, PORTALS, cover, _main_window, _model_class,
     _window_class, account_name, logo, screen, web_box)
 from unicum.core.layouts import layout_id
 
@@ -331,7 +331,7 @@ def ask(link, done=None, twitch=False):
         # landing turns the uploads on (Continue) or leaves them off (the
         # quiet line), and the uploads wait for `ended` either way.
         in_game.host(window.draw_browser, tuple(web_box(screen())),
-                     failed=window.failed)
+                     failed=window.failed, returning=lambda: cover(window._model))
         link.connect(ended, twitch=twitch, share=share)
 
     for open_window in _OPEN:

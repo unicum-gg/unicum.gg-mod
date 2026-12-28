@@ -53,6 +53,9 @@ const column = div("column", main);
 const web = div("web", main);
 web.setAttribute("data-browser-scroll-speed", "20");
 
+// The finishing spinner: a real element, not ::before (see LinkWindow.css).
+div("spinner", web);
+
 // The client's own browser page focuses the web view when the pointer enters
 // it, and it has to: measured 2026-12-09, without this the wheel reaches the
 // page but a CLICK does not, so Wargaming's CONFIRM did nothing at all and the
@@ -200,12 +203,12 @@ function say(text) {
 
 // Continue shares; the quiet line links without sharing. Both open the same
 // sign-in; entry_window records the sharing choice only on the first.
-cta.addEventListener("click", () => send("continue"));
-declineLink.addEventListener("click", () => send("continue_noshare"));
-back.addEventListener("click", () => send("cancel"));
+cta.addEventListener("click", () => { panel.classList.add("opening"); send("continue"); });
+declineLink.addEventListener("click", () => { panel.classList.add("opening"); send("continue_noshare"); });
+back.addEventListener("click", () => { panel.classList.remove("opening"); send("cancel"); });
 // The same item as the bar's: with no attempt open, `cancel` closes the
 // window, which is exactly what this says it does.
-leaveLink.addEventListener("click", () => send("cancel"));
+leaveLink.addEventListener("click", () => { panel.classList.remove("opening"); send("cancel"); });
 
 function render(state) {
     if (state.logo) {
@@ -255,19 +258,31 @@ function showDone(json) {
         panel.classList.remove("over");
         panel.classList.remove("refused");
         panel.classList.remove("linked");
+        panel.classList.remove("pending");
         return;
     }
-    let name = "";
-    let why = "error";
-    doneOk = true;
+    let parsed = null;
     try {
-        const state = JSON.parse(json);
-        name = state.name || "";
-        why = state.state || "error";
-        doneOk = state.ok !== false;
+        parsed = JSON.parse(json);
     } catch (error) {
         say("the ending would not parse");
     }
+    // The bridge home: the browser has started back and its /connect/done is
+    // covered, but the last screen names the account and that name is what the
+    // next ask is for. So a dark panel of ours sits over the web box, the same
+    // size, until finished/failed replaces it -- the site's raw ending page,
+    // under our header for the second the account takes to answer, is the jolt
+    // this removes.
+    if (parsed && parsed.pending) {
+        panel.classList.remove("linked");
+        panel.classList.remove("refused");
+        panel.classList.add("pending");
+        return;
+    }
+    panel.classList.remove("pending");
+    const name = (parsed && parsed.name) || "";
+    const why = (parsed && parsed.state) || "error";
+    doneOk = !parsed || parsed.ok !== false;
     const refusal = REFUSALS[why] || REFUSALS.error;
 
     doneTitle.innerHTML = "";
@@ -313,6 +328,7 @@ function showBrowser(id, state) {
     if (id !== drawn) {
         drawn = id;
         tries = 0;
+        panel.classList.remove("opening");  // the click is answered; the page or first screen takes over
         if (!id) {
             panel.classList.remove("reading");
             web.removeAttribute("data-browser-id");

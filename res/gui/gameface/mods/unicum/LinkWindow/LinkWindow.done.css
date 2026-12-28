@@ -20,6 +20,11 @@
 
 .panel.over .done { display: block; }
 
+/* Eased in rather than snapped on, so the hand-off from the finishing bridge
+   above reads as one smooth step. `unicum-rise` is defined in LinkWindow.css,
+   which this sheet is loaded right after, so the cascade shares it. */
+.panel.over .done { animation: unicum-rise 0.3s ease both; }
+
 .panel.over main { padding: 44px 59px; }
 
 /* The verified mark, in the blue the site paints it in. */

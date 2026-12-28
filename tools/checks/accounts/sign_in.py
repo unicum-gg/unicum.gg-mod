@@ -149,7 +149,11 @@ def check_no_sign_in_token_is_ever_opened():
     # The window itself: `load()` is handed the blank page and never the
     # address, and a refusal from above sends the player out rather than
     # leaving them in front of a blank window.
-    source = open(os.path.join(REPO, 'src/unicum/core/game_link/in_game.py')).read()
+    # `in_game` is a package now (hosting + window); read all of it, so the
+    # one place that calls `load` is covered wherever in the package it sits.
+    in_game_dir = os.path.join(REPO, 'src/unicum/core/game_link/in_game')
+    source = ''.join(open(os.path.join(in_game_dir, name)).read()
+                     for name in sorted(os.listdir(in_game_dir)) if name.endswith('.py'))
     check('the window is opened on the blank page, not on the real address',
           'controller.load(url=blank_first.BLANK,' in source
           and 'controller.load(url=url' not in source)

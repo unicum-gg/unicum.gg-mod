@@ -22,6 +22,15 @@ POLL_SECONDS = 3.0
 #: closed it, and the attempt stops asking rather than polling forever.
 GIVE_UP_SECONDS = 600.0
 
+#: Once the browser is back, the link is a moment from registering on the site,
+#: not three seconds. The ordinary POLL_SECONDS cadence left the player looking
+#: at the finishing bridge for the 3-4s it takes the next poll to come round,
+#: which reads as a hang. So a short burst of quick asks right after the
+#: browser comes home catches the link the instant it lands; they stop the
+#: moment it does (`_linked`), and the ordinary countdown is untouched.
+_QUICK_SECONDS = 0.4
+_QUICK_TRIES = 6
+
 
 class Attempt(object):
     """One linking: from opening the player's browser to the account answering."""
@@ -100,14 +109,29 @@ class Attempt(object):
             window.close()
 
     def _came_back(self):
-        """The browser is back from Wargaming, so ask the site now.
+        """The browser is back from Wargaming, so ask the site now, and keep
+        asking quickly until the link registers.
 
         Without this the window sits on the finished page for up to a poll,
         which is three seconds of the player looking at a window that has
         nothing left to say. It does not shorten the attempt's life: the
         countdown is in `_poll`, and this deliberately does not touch it.
+
+        The first ask often comes back empty -- the site has the browser's
+        callback but has not finished writing the link -- and the ordinary
+        cadence would then wait POLL_SECONDS for the next one, which is the
+        3-4s that reads as a hang. So a short burst of quick asks follows,
+        stopping the moment the link lands (`_linked`).
         """
-        if not self._over:
+        if self._over:
+            return
+        self._ask()
+        for n in range(1, _QUICK_TRIES + 1):
+            self._session.callback(n * _QUICK_SECONDS, self._ask_if_waiting)
+
+    def _ask_if_waiting(self):
+        """A quick retry after the browser came home, until the link registers."""
+        if not self._over and not self._linked:
             self._ask()
 
     def _poll(self):
