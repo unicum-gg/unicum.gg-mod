@@ -96,11 +96,17 @@ jobs:
       # with the X-Requested-With header, so this needs no secret and can run
       # on every push. Writing back needs a session that lasts hours, so that
       # half stays a local command (tools/hub_pages.py --send). CI can always
-      # tell the page has drifted; only a person can fix it. That is the most
-      # this hub allows, and it is the half that matters: the install guide was
-      # wrong for three client versions because nothing was watching.
-      - name: Check the hub pages still match their READMEs
-        run: python tools/hub_pages.py --check
+      # tell the page has drifted; only a person can fix it (the install guide
+      # was wrong for three client versions because nothing was watching).
+      #
+      # ADVISORY, not a gate. A page's live text is external state a moderator
+      # can edit, and CI cannot push a fix back, so drift must not turn the
+      # build red: a red build should mean the CODE is broken, not that someone
+      # edited a hub page -- which only misled everyone into ignoring red. The
+      # drift still prints in full and raises a warning; it just does not fail.
+      - name: Warn if the hub pages have drifted from their READMEs (advisory)
+        run: |
+          python tools/hub_pages.py --check || echo "::warning title=Hub page drift::A hub page no longer matches its README (see the log above). Sync it with: python tools/hub_pages.py --send. Advisory only -- it does not fail the build."
 
       - name: Keep it as an artifact, clearly not a release
         uses: actions/upload-artifact@v4
