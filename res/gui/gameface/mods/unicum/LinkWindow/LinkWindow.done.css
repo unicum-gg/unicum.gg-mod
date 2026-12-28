@@ -1,0 +1,92 @@
+/* --- the last screen ------------------------------------
+   A third state of the same panel, after the entry screen and the page. Same
+   column, same face, the site's own words.
+
+   Split out of LinkWindow.css (loaded by a second <link> right after it, so
+   the cascade is unchanged) to keep each file under the 400-line limit. */
+.done { display: none; width: 640px; }
+
+/* A sign-in that did not happen has no verified badge and no reason to offer
+   the links out: it is not a welcome. An empty paragraph still takes its
+   margin. */
+.panel.linked .done p { display: none; }
+
+.panel.refused .stamp,
+.panel.refused .out,
+.panel.refused .done .note { display: none; }
+
+.panel.over .column,
+.panel.over .web { display: none; }
+
+.panel.over .done { display: block; }
+
+.panel.over main { padding: 44px 59px; }
+
+/* The verified mark, in the blue the site paints it in. */
+.stamp {
+    display: flex;
+    align-items: center;
+    margin-bottom: 14px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #3b9eff;
+}
+
+.crest {
+    width: 18px;
+    height: 16px;
+    margin-right: 8px;
+    flex: none;
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+}
+
+/* The links out, as one card with a rule between each. */
+.out {
+    margin-top: 28px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 10px;
+    background-color: #1a1a1a;
+    overflow: hidden;
+}
+
+.out-row {
+    display: flex;
+    align-items: center;
+    padding: 16px 20px;
+    cursor: pointer;
+}
+
+.out-row + .out-row { border-top: 1px solid rgba(255, 255, 255, 0.06); }
+
+.out-row:hover { background-color: #202020; }
+
+.out-text { flex: 1; }
+
+.out-label {
+    font-size: 15px;
+    font-weight: 600;
+    color: #f5f5f5;
+}
+
+.out-note { font-size: 13px; }
+
+.out-arrow {
+    flex: none;
+    font-size: 15px;
+    color: #7f7f7f;
+}
+
+.out-row:hover .out-arrow { color: #f25322; }
+
+.panel.over .cta-row { margin-top: 28px; }
+
+.hatch {
+    height: 32px;
+    flex: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    background-image: repeating-linear-gradient(315deg,
+        rgba(255, 255, 255, 0.05) 0, rgba(255, 255, 255, 0.05) 1px,
+        rgba(255, 255, 255, 0) 0, rgba(255, 255, 255, 0) 50%);
+    background-size: 10px 10px;
+}

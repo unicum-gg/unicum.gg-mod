@@ -109,7 +109,11 @@ def check_borrowed_decor():
             return handle.read()
 
     card_js, card_css = read('core', 'account_card.js'), read('core', 'account_card.css')
-    panel_js, panel_css = read('twitch', 'twitch_panel.js'), read('twitch', 'twitch_panel.css')
+    panel_js = read('twitch', 'twitch_panel.js')
+    # The panel sheet is two files now (twitch_panel.css + its .list half,
+    # split for the 400-line limit); read them as the one sheet they compose
+    # into, so the client-class guard sees every rule.
+    panel_css = read('twitch', 'twitch_panel.css') + read('twitch', 'twitch_panel.list.css')
 
     # A hashed class name, as opposed to the documenting comments, which spell
     # the hash `<h>`, and to the stable halves the code looks the classes up by.

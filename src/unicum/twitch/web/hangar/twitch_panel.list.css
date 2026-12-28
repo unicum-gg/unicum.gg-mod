@@ -1,0 +1,179 @@
+/* The lower half of the Twitch panel sheet: the header controls, the chat
+   list and its rows, the footer and the input. Split out of twitch_panel.css
+   to keep each file under the 400-line limit; the hangar reads both and
+   concatenates them in order (tank_button.follow_assets), so the cascade is
+   unchanged. */
+/* The header's buttons: icons of one set, one size, in the hangar's off-white,
+   at the 0.9 its text and icons are drawn with, full on hover. */
+.UnicumTwitchPanel_reset,
+.UnicumTwitchPanel_toggle,
+.UnicumTwitchPanel_close {
+    opacity: 0.9;
+    flex-shrink: 0;
+    width: 14rem;
+    height: 14rem;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    cursor: pointer;
+}
+
+.UnicumTwitchPanel_reset,
+.UnicumTwitchPanel_toggle {
+    margin-right: 12rem;
+}
+
+/* A height of its own rather than the rest of the panel: Gameface sizes a flex
+   item by its content whatever min-height says, so messages that outgrew the
+   list pushed the field out of the panel. 144 = 220 - the header's 34 - the
+   footer's 40 - the panel's two 1rem borders. */
+.UnicumTwitchPanel_list {
+    flex-shrink: 0;
+    height: 144rem;
+    overflow: hidden;
+    padding: 6rem 10rem;
+}
+
+/* The corner that resizes the panel: two short rules, as the game's own
+   resizable windows draw theirs. Hidden folded or without a chat, where the
+   panel has no size of its own to speak of. */
+.UnicumTwitchPanel_grip {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 14rem;
+    height: 14rem;
+    /* The client draws the cursor itself and knows nothing of the resize ones:
+       its whole interface uses only pointer, default, auto, initial, grab,
+       grabbing, text, all-scroll, move, inherit and none. move is the closest
+       to "drag this corner"; anything else falls back to the plain arrow. */
+    cursor: move;
+    /* Stops written one by one: the two-position shorthand is newer than what
+       Gameface parses. */
+    background-image: linear-gradient(135deg,
+        rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, 0.3) 55%, rgba(255, 255, 255, 0.3) 66%,
+        rgba(255, 255, 255, 0) 66%, rgba(255, 255, 255, 0) 77%, rgba(255, 255, 255, 0.3) 77%,
+        rgba(255, 255, 255, 0.3) 88%, rgba(255, 255, 255, 0) 88%);
+}
+
+.UnicumTwitchPanel__collapsed .UnicumTwitchPanel_grip,
+.UnicumTwitchPanel__compact .UnicumTwitchPanel_grip {
+    display: none;
+}
+
+/* The empty chat, centred in the list: the list's 144 less its padding. */
+.UnicumTwitchPanel_empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 132rem;
+    padding: 0 12rem;
+    text-align: center;
+}
+
+.UnicumTwitchPanel_emptyTitle {
+    font-size: 14rem;
+    line-height: 18rem;
+    color: #b8b4aa;
+}
+
+.UnicumTwitchPanel_emptyText {
+    margin-top: 4rem;
+    font-size: 12rem;
+    line-height: 16rem;
+    color: #85817a;
+    white-space: normal;
+}
+
+/* Badges, the name, then one item per word, and the row wraps: the header
+   above says why that is the shape. `align-content` so the lines stack from
+   the top rather than share out a height the row does not have. */
+.UnicumTwitchPanel_line {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    align-content: flex-start;
+    padding: 3rem 0;
+    line-height: calc(var(--chat-text) + 4rem);
+}
+
+.UnicumTwitchPanel_badge {
+    flex-shrink: 0;
+    width: calc(var(--chat-text) + 2rem);
+    height: calc(var(--chat-text) + 2rem);
+    margin: 1rem 3rem 0 0;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+/* The name, in the colour its viewer picked on Twitch when they picked one
+   (twitch_panel.js sets it on the node). The fallback is the battle chat's
+   own for a viewer who never picked, so the two surfaces say the same thing
+   about the same person (protocol.py, _DEFAULT_NAME_COLOR). */
+.UnicumTwitchPanel_name {
+    font-size: var(--chat-text);
+    color: #c8c8c8;
+}
+
+/* One word. NO `flex` of its own: a basis of 0 and a grow of 1, which this
+   rule carried while it held the whole message, would hand every word an
+   equal share of the line and space them out like a justified paragraph.
+   They take their natural width and the line wraps when the next one does
+   not fit.
+
+   `min-width: 0` and `overflow-wrap` are what keep a pasted link inside the
+   panel, and that was this block's first defect: a URL is one word with
+   nowhere to break, so it ran past the right edge. Wrapping puts an
+   over-wide word alone on its own line, where it is the only item and the
+   deficit shrinks it to the panel's width; without `min-width: 0` a flex
+   item never shrinks below its longest word, and the text was clipped at the
+   edge instead. Measured on dakillzor's chat on 2026-12-15. The window over
+   the battle reads this same file (window/__init__.py), so it had the defect
+   too and is fixed by the same two lines. */
+.UnicumTwitchPanel_text {
+    min-width: 0;
+    font-size: var(--chat-text);
+    color: #e6e2d8;
+    white-space: normal;
+    overflow-wrap: break-word;
+}
+
+.UnicumTwitchPanel_footer {
+    flex-shrink: 0;
+    height: 40rem;
+    padding: 6rem 10rem;
+}
+
+/* Gameface draws an input's text at the top of its box. A line as tall as
+   the box centres it, but the caret is as tall as the line, so the line stays
+   a line and padding centres it. The height counts padding and borders:
+   28 = 18 + 4 + 4 + two 1rem borders. */
+.UnicumTwitchPanel_input {
+    width: 100%;
+    height: 28rem;
+    line-height: 18rem;
+    padding: 4rem 8rem;
+    background-color: rgba(0, 0, 0, 0.45);
+    border: 1rem solid rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    font-size: 14rem;
+}
+
+.UnicumTwitchPanel_connect {
+    height: 28rem;
+    line-height: 28rem;
+    text-align: center;
+    border-radius: 8rem;
+    background-color: rgba(145, 70, 255, 0.55);
+    color: #ffffff;
+    cursor: pointer;
+}
+
+.UnicumTwitchPanel_reset:hover,
+.UnicumTwitchPanel_toggle:hover,
+.UnicumTwitchPanel_close:hover {
+    opacity: 1;
+}
