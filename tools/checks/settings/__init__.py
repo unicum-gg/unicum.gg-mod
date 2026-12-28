@@ -22,7 +22,8 @@ from checks.settings.store import (
     check_res_mods_version,
     check_section_registration_keeps_saved_values,
     check_settings)
-from checks.settings.window import check_settings_window
+from checks.settings.window import (check_settings_window,
+                                    check_the_dev_unlink_button_is_stripped_from_a_release)
 
 __all__ = [
     'check_settings',
@@ -32,6 +33,7 @@ __all__ = [
     'check_live_settings',
     'check_settings_preview',
     'check_settings_window',
+    'check_the_dev_unlink_button_is_stripped_from_a_release',
     'check_settings_registration',
     'check_api_page_follows_products',
     'check_announcing_starts_on_only_when_the_mod_is_alone',

@@ -252,6 +252,72 @@ def check_settings_window():
           and from_window(raw, sections=S) == {'maxFlags': 3, 'metric': 'wn8', 'tankButton': False})
 
 
+def check_the_dev_unlink_button_is_stripped_from_a_release():
+    """The developer-only Unlink button draws in a checkout and never ships.
+
+    It runs the sign-in flow again without leaving the garage, so it acts on
+    the account link -- which is exactly why it must not reach a player. The
+    build rewrites VERSION (tools/build_mods_lib.py), so the gate is
+    `config.is_dev()`; this stands a release VERSION in to drive both states,
+    and checks the live settings tab draws the button in a dev checkout, not in
+    a release, and only when an account is linked (there is otherwise nothing
+    to unlink). The click is routed by `handle_button`, which acts on the link
+    and tolerates a client that has none.
+    """
+    import unicum
+    from unicum.core import config
+    from unicum.core.settings import DEFAULTS, validate
+    from unicum.core.settings_window.labels import UNLINK_VAR
+    from unicum.core.settings_window.native import native_page
+    from unicum.core.settings_window.window import handle_button
+    from unicum.statistics.settings import SECTION as statistics_section
+    S = (statistics_section,)
+    values = validate(dict(DEFAULTS), S)
+
+    def has_unlink(page):
+        return any(line.split(u'\t')[:2] == [u'button', UNLINK_VAR]
+                   for line in page.split(u'\n'))
+
+    # battles_hidden carries whether an account is linked: a bool when it is,
+    # None when it is not (settings_tab passes it that way). The fourth
+    # positional is battles_hidden.
+    linked = lambda: native_page(values, True, False, False, False, sections=S)
+    unlinked = lambda: native_page(values, sections=S)
+
+    held = unicum.VERSION
+    try:
+        unicum.VERSION = '0.1.0-dev'
+        check('the dev checkout draws the Unlink button when an account is linked',
+              config.is_dev() and has_unlink(linked()))
+        check('and not when no account is linked, since there is nothing to unlink',
+              not has_unlink(unlinked()))
+        unicum.VERSION = '0.21.4'
+        check('a released build strips the Unlink button even with an account linked',
+              not config.is_dev() and not has_unlink(linked()))
+    finally:
+        unicum.VERSION = held
+
+    class _Store(object):
+        """handle_button reaches the link before it reads sections, so a store
+        that answers none is all this needs."""
+
+        def sections(self):
+            return ()
+
+    class _Link(object):
+        def __init__(self):
+            self.unlinked = False
+
+        def unlink(self):
+            self.unlinked = True
+
+    link = _Link()
+    check('clicking Unlink unlinks the account',
+          handle_button(UNLINK_VAR, _Store(), 'settings-tab', link) is True and link.unlinked)
+    check('and with no account linked it is a handled no-op, not a crash',
+          handle_button(UNLINK_VAR, _Store(), 'settings-tab', None) is True)
+
+
 class _AccountIs(object):
     """A Settings whose signed-in account is fixed, for the per-account reads.
 

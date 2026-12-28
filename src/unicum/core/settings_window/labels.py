@@ -167,6 +167,17 @@ _RESET_TOOLTIP = ('{HEADER}Reset{/HEADER}{BODY}Puts every setting of this mod ba
                   'was installed, at once, in this window and in the mods list alike. Nothing else is '
                   'touched: the account this game is linked to stays linked.{/BODY}')
 
+# Development only: a button that unlinks this account, so the sign-in flow can
+# be run again from scratch. Both renderers draw it only in a dev checkout
+# (config.is_dev()) and only when an account is linked; the build strips the
+# dev VERSION, so it is never in a released archive. Not a setting: the click
+# acts, nothing is stored.
+UNLINK_VAR = 'devUnlink'
+
+UNLINK_LABEL = 'Unlink this account (developer only)'
+
+UNLINK_BUTTON = 'Unlink'
+
 # The account card's checkbox. Not a settings.json value: the card's own cross
 # hides it for the Wargaming account logged in, in account.json, and this box
 # is the way back, which the cross alone never offered.

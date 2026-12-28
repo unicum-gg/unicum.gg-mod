@@ -90,6 +90,19 @@ PREVIEW_SIGNED_OUT = bool(getattr(local_settings, 'PREVIEW_SIGNED_OUT', False))
 # `installed()` is read at render time, so a disabled mod simply has no
 # sub-tab in the settings window, the same as one whose archive is absent.
 DISABLED_MODS = frozenset(getattr(local_settings, 'DISABLED_MODS', None) or ())
+
+
+def is_dev():
+    """True in a developer checkout, False in every built archive.
+
+    The build rewrites VERSION to the release number
+    (tools/build_mods_lib.py), so the `-dev` suffix exists only in a checkout:
+    a control gated on this is not in the package a player downloads and cannot
+    reach them. Read lazily, because config is imported before
+    `unicum.__init__` has finished defining VERSION.
+    """
+    import unicum
+    return unicum.VERSION.endswith('-dev')
 # Resolving a battle's players can take the site longer than the rest, and a
 # timeout leaves the whole batch without ratings until it is asked again.
 RESOLVE_TIMEOUT = 30.0
