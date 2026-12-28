@@ -299,11 +299,10 @@ class GameLink(object):
         if not isPlayerAccount() or not self._account:
             _logger.warning('linking needs the garage')
             return
-        if self.linking:
-            # Clicking again starts over cleanly: cancel the trip in flight,
-            # a sign-in token still being fetched included, so it cannot land
-            # and change the choice of, or run beside, the new one.
-            self.cancel_connect()
+        if self._requesting:
+            return  # repeat click mid token-fetch: ignore, keep the 1st request
+        if self._attempt is not None:
+            self.cancel_connect()  # token in, attempt live: restart cleanly
         account = self._account
 
         # Two browsers, one chain. The GAME's own window (the garage card's
