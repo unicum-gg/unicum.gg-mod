@@ -64,6 +64,9 @@ def check_no_wargaming_credential_in_our_addresses(workdir):
         def repeat(self, interval, callback):
             pass
 
+        def callback(self, delay, fn):
+            pass
+
         def fetch(self, url, callback=None, **kwargs):
             asked['url'] = url
             if callback is not None:

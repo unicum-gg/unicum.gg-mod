@@ -60,7 +60,11 @@ def check_no_upload_carries_a_wargaming_token():
     #
     # What belongs here is the division, read off the signatures: exactly one
     # address builder can be handed a token, and it is Wargaming's own.
-    link = open(os.path.join(REPO, 'src/unicum/core/game_link/link.py')).read()
+    # `link` is a package now (split for the line limit): read every module of
+    # it, so the division below is read across the whole class.
+    link_dir = os.path.join(REPO, 'src', 'unicum', 'core', 'game_link', 'link')
+    link = ''.join(open(os.path.join(link_dir, f)).read()
+                   for f in sorted(os.listdir(link_dir)) if f.endswith('.py'))
     signing = open(os.path.join(REPO, 'src/unicum/core/game_link/sign_in.py')).read()
     check('the token the link mints goes to one builder, and it is theirs',
           re.search(r'signed_in_url\(\s*config\.REGION,\s*account_id,\s*token',

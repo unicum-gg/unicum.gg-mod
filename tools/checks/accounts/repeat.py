@@ -33,12 +33,16 @@ def check_a_repeat_continue_while_signing_in_is_ignored(workdir):
     SIGN_IN = ('https://eu.wargaming.net/id/openid/?openid.mode=checkid_setup'
                '&openid.return_to=https%3A%2F%2Funicum.gg%2Fapi%2Fid%2Fcomplete')
     opened = []
+    #: The deadlines connect() arms, captured so the dropped-callback case can
+    #: fire one by hand (the shared WGNI slot could leave `received` uncalled).
+    scheduled = []
 
     class FakeAttempt(object):
         """Stands in for `Attempt`: records the sharing choice it was made with
         and whether it was cancelled, and never opens a browser."""
 
         def __init__(self, link, secret, done, twitch, account, share=True):
+            self._link = link
             self.share = share
             self.cancelled = False
 
@@ -46,7 +50,10 @@ def check_a_repeat_continue_while_signing_in_is_ignored(workdir):
             opened.append(self)
 
         def cancel(self):
+            # The real Attempt ends itself on cancel, which nulls link._attempt
+            # (attempt.py); the fake must too, or `linking` never clears.
             self.cancelled = True
+            self._link._ended()
 
     class Answered(object):
         def __init__(self):
@@ -56,6 +63,9 @@ def check_a_repeat_continue_while_signing_in_is_ignored(workdir):
     class Session(object):
         def repeat(self, interval, callback):
             pass
+
+        def callback(self, delay, fn):
+            scheduled.append(fn)
 
         def fetch(self, url, callback=None, **kwargs):
             # The site resolves the sign-in address synchronously; that is not
@@ -158,6 +168,33 @@ def check_a_repeat_continue_while_signing_in_is_ignored(workdir):
         requester.deliver()
         check('Back mid-fetch cancels: a token landing after it opens nothing',
               opened == [])
+
+        # A DROPPED token callback must not lock the link out. The WGNI slot is
+        # shared (battles/sending.py): another caller can take `received` over,
+        # so it never fires and never clears `_requesting`. The deadline is the
+        # only release then -- without it every later Continue was a silent
+        # no-op until the player pressed Back. So: start a fetch, never deliver
+        # its token, fire the deadline, and the link must free itself.
+        del opened[:]
+        scheduled[:] = []
+        link.connect(twitch=False, share=True)
+        asked_then = requester.asked
+        check('a fresh Continue arms a token fetch with a deadline',
+              requester.isInProcess() and len(scheduled) == 1)
+        scheduled[0]()
+        check('the deadline frees the link when the token callback never comes',
+              link.linking is False)
+        # The shared slot is free again (its other user finished), so the next
+        # Continue -- sharing OFF this time -- can retry rather than being stuck.
+        requester._in = False
+        link.connect(twitch=False, share=False)
+        check('a retry after the deadline asks for a new token',
+              requester.asked == asked_then + 1)
+        # When both the abandoned and the retry tokens land, only the retry
+        # opens a sign-in, with the retry's OWN sharing choice (off).
+        requester.deliver()
+        check('the deadlined request opens nothing; only the retry does, with its own choice',
+              len(opened) == 1 and opened[0].share is False)
     finally:
         link_module.Attempt = held_attempt
         for name, module in held.items():
