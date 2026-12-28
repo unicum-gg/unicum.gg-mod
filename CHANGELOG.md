@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.21.5
+
+### Improved
+
+- [Core] The account-link flow with a cover, a spinner and instant feedback
+
+### Fixed
+
+- [Core] A stuck spinner, a redundant poll and a watcher leak in the link flow
+
+<!-- 1 commit(s) not shown, being invisible to a player:
+     the dev workflow with an in-settings unlink button
+-->
+
 ## 0.21.4
 
 ### Fixed
