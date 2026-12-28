@@ -25,6 +25,7 @@ from checks.accounts import (check_account_capture, check_account_default,
                             check_account_wgc, check_accounts_without_crypt,
                             check_no_sign_in_token_is_ever_opened, check_link_opens_itself,
                             check_a_repeat_continue_while_signing_in_is_ignored,
+                            check_a_stale_sign_in_timer_does_not_cancel_a_retry,
                             check_no_wargaming_credential_in_our_addresses,
                             check_link_window_door,
                             check_link_window_fits,
@@ -149,6 +150,7 @@ def run_checks(workdir, bigworld):
     check_no_sign_in_token_is_ever_opened()
     check_no_wargaming_credential_in_our_addresses(workdir)
     check_a_repeat_continue_while_signing_in_is_ignored(workdir)
+    check_a_stale_sign_in_timer_does_not_cancel_a_retry(workdir)
     check_link_window_fits()
     check_link_window_way_out()
     check_link_window_door()
