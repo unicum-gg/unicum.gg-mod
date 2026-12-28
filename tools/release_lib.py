@@ -213,6 +213,17 @@ def next_version(tag, commits, forced):
     return '%d.%d.%d' % (major, minor, patch + 1), level
 
 
+def _tag(keys):
+    """The bracket a changelog line carries: the mods it is about, named as the
+    hub names them. Every shipped mod at once collapses to `All`, and a line
+    that reaches a player but names no one mod is the pack's, so it reads
+    `Core`.
+    """
+    if keys and set(keys) >= set(mods.shipped()):
+        return 'All'
+    return ', '.join(mods.label(key) for key in keys) or 'Core'
+
+
 def changelog(version, commits):
     """The release notes, grouped, in the mod's own language.
 
@@ -227,10 +238,7 @@ def changelog(version, commits):
         lines.append('### %s' % heading)
         lines.append('')
         for text, keys in said:
-            # The mods the line is about, named as the hub names them; a line
-            # that reaches a player but names no one mod is the pack's (Core).
-            tag = ', '.join(mods.label(key) for key in keys) or 'Core'
-            lines.append('- [%s] %s%s' % (tag, text[0].upper(), text[1:]))
+            lines.append('- [%s] %s%s' % (_tag(keys), text[0].upper(), text[1:]))
         lines.append('')
     # Two reasons to say nothing, kept apart because they are not the same news
     # and the comment is the only place either is written down. The first is

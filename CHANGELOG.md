@@ -4,50 +4,50 @@
 
 ### Fixed
 
-- Say signing in at the login screen, not loading into battle
+- [Core, Discord Presence] Say signing in at the login screen, not loading into battle
 
 ## 0.21.2
 
 ### Fixed
 
-- Hold a link's sign-in token to the request that asked for it
+- [Core] Hold a link's sign-in token to the request that asked for it
 
 ## 0.21.1
 
 ### Fixed
 
-- Point the profile link at the linked account, not the live nickname
+- [Core] Point the profile link at the linked account, not the live nickname
 
 ## 0.21.0
 
 ### Added
 
-- A link-without-sharing choice and site links to the account link screen
+- [Core] A link-without-sharing choice and site links to the account link screen
 
 ### Fixed
 
-- The account link title losing the space before the nickname
-- The account's sharing choice not being honored on link
+- [Core] The account link title losing the space before the nickname
+- [Core] The account's sharing choice not being honored on link
 
 ## 0.20.0
 
 ### Added
 
-- The russian statistics listing
+- [Statistics] The russian statistics listing
 
 ### Improved
 
-- The hub listings to opt-in, sharing off until the player turns it on
-- The listings to say the replays ride with the battles
-- The account-link screen into a one-click session flow
-- The opt-in comments to the session link flow
-- The listings to the one-click session flow
+- [All] The hub listings to opt-in, sharing off until the player turns it on
+- [All] The listings to say the replays ride with the battles
+- [Core] The account-link screen into a one-click session flow
+- [Core] The opt-in comments to the session link flow
+- [All] The listings to the one-click session flow
 
 ### Fixed
 
-- The hub-page write being refused without a Referer
-- The completion screen note that still said two links
-- Record the opt-in for the linked account, not the one signed in now
+- [Core] The hub-page write being refused without a Referer
+- [Core] The completion screen note that still said two links
+- [Core] Record the opt-in for the linked account, not the one signed in now
 
 <!-- 2 commit(s) not shown, being invisible to a player:
      split the link window's scaling into its own module
@@ -58,28 +58,28 @@
 
 ### Added
 
-- The sharing opt-in so nothing uploads until the player turns it on
+- [Core] The sharing opt-in so nothing uploads until the player turns it on
 
 ### Fixed
 
-- The sharing-off drop so it spares another account's unsent battles
+- [Core] The sharing-off drop so it spares another account's unsent battles
 
 ## 0.18.0
 
 ### Added
 
-- A release runbook for shipping and publishing a mod
-- The discord russian hub listing
-- The discord mod's hub page id
-- Discord to the hub-links blurb
-- A replay-chat disclosure to the account link screen
+- [Core] A release runbook for shipping and publishing a mod
+- [Discord Presence] The discord russian hub listing
+- [Discord Presence] The discord mod's hub page id
+- [Core] Discord to the hub-links blurb
+- [Core] A replay-chat disclosure to the account link screen
 
 ### Fixed
 
-- Make the russian-listing reminder not read as an exhaustive list
-- Make the build mod order deterministic and read manifests as utf-8
-- Read the manifest with io.open so Python 2.7 imports mods too
-- Hold the account selector in development and release discord presence
+- [Core] Make the russian-listing reminder not read as an exhaustive list
+- [Core] Make the build mod order deterministic and read manifests as utf-8
+- [Core] Read the manifest with io.open so Python 2.7 imports mods too
+- [Discord Presence] Hold the account selector in development and release discord presence
 
 <!-- 3 commit(s) not shown, being invisible to a player:
      a selftest reminder for shipped mods missing a russian listing
@@ -97,22 +97,22 @@
 
 ### Added
 
-- A discord rich presence mod
-- Queue, platoon, loading and a richer battle to the presence
+- [Core] A discord rich presence mod
+- [Core] Queue, platoon, loading and a richer battle to the presence
 
 ### Improved
 
-- Pace the discord presence under the update rate limit
+- [Core] Pace the discord presence under the update rate limit
 
 ### Fixed
 
-- Answer discord's keepalive and let stop break a blocked read
-- Keep a mod's saved settings across its section registration
-- Hold the discord pipe fd and clock steady under teardown and display
-- Gate the discord presence on the pack-wide master switch
-- Stop the preserve pass from reviving a rejected uploads answer
-- Name an out-of-date mod archive instead of dropping it in silence
-- Keep the failed-install log honest and its check off the live session
+- [Core] Answer discord's keepalive and let stop break a blocked read
+- [Core] Keep a mod's saved settings across its section registration
+- [Discord Presence] Hold the discord pipe fd and clock steady under teardown and display
+- [Discord Presence] Gate the discord presence on the pack-wide master switch
+- [Core] Stop the preserve pass from reviving a rejected uploads answer
+- [Core] Name an out-of-date mod archive instead of dropping it in silence
+- [Core] Keep the failed-install log honest and its check off the live session
 
 <!-- 10 commit(s) not shown, being invisible to a player:
      the discord mod from presence to discord
@@ -136,19 +136,19 @@
 
 ### Fixed
 
-- Keep the context-menu hook working after a reload purges its module
-- Scope the closed-archive replay cleanup and its pause to the owning account
-- Keep the replay opt-out and backoff per account on every path
+- [Core] Keep the context-menu hook working after a reload purges its module
+- [Core] Scope the closed-archive replay cleanup and its pause to the owning account
+- [Core] Keep the replay opt-out and backoff per account on every path
 
 ## 0.16.3
 
 ### Improved
 
-- Spell out that sharing your vehicles includes the garage roster and marks of excellence
+- [Core] Spell out that sharing your vehicles includes the garage roster and marks of excellence
 
 ### Fixed
 
-- Turning off replay sharing no longer drops another account's replays on a shared computer
+- [Core] Turning off replay sharing no longer drops another account's replays on a shared computer
 
 <!-- 1 commit(s) not shown, being invisible to a player:
      the tool that reads the moderation's comments now posts on the field the hub expects
@@ -158,23 +158,23 @@
 
 ### Improved
 
-- Scrub credentials from our own logs, not only the browser's
-- The reload listing to say standalone starts on Every gun
-- The Twitch panel says it is off on an unsupported realm, not a dead Connect
-- The skirmish listing: the sort works without linking
-- Bring the Russian reload listing in line with the English
+- [Core] Scrub credentials from our own logs, not only the browser's
+- [Reload Announcer] The reload listing to say standalone starts on Every gun
+- [Twitch] The Twitch panel says it is off on an unsupported realm, not a dead Connect
+- [Detachment Sort] The skirmish listing: the sort works without linking
+- [Reload Announcer] Bring the Russian reload listing in line with the English
 
 ### Fixed
 
-- Stop the battle Twitch window covering the players panel's top rows
-- Never offer the account link or request a token off EU/NA/ASIA
-- Drop only the unreadable replay, not the queue's head
+- [Twitch] Stop the battle Twitch window covering the players panel's top rows
+- [Core] Never offer the account link or request a token off EU/NA/ASIA
+- [Core] Drop only the unreadable replay, not the queue's head
 
 ## 0.16.1
 
 ### Fixed
 
-- Keep the sign-in token out of game.log on every path
+- [Core] Keep the sign-in token out of game.log on every path
 
 <!-- 1 commit(s) not shown, being invisible to a player:
      a way to read the moderation's comments, and say what the panel shows now
@@ -184,18 +184,18 @@
 
 ### Added
 
-- What every battle screen says, and the frame rate back
+- [Core, Statistics] What every battle screen says, and the frame rate back
 
 ### Fixed
 
-- Stop opening the Discord on every click after linking
-- Keep the build a vehicle was last used with when its slots empty
+- [Core] Stop opening the Discord on every click after linking
+- [Core] Keep the build a vehicle was last used with when its slots empty
 
 ## 0.15.3
 
 ### Improved
 
-- Build for the game client 2.4.2.2
+- [Core] Build for the game client 2.4.2.2
 
 <!-- 1 commit(s) not shown, being invisible to a player:
      releasing a new game client with no pull request to merge
@@ -205,17 +205,17 @@
 
 ### Improved
 
-- Align the shared paragraphs across every mod readme
-- Give the accounts readme the section the six others have
-- Give the Twitch panel one line of its own in the settings
+- [Statistics, Twitch, Reload Announcer, Detachment Sort, Player names on Minimap] Align the shared paragraphs across every mod readme
+- [Core] Give the accounts readme the section the six others have
+- [Core, Twitch] Give the Twitch panel one line of its own in the settings
 
 ### Fixed
 
-- Keep a pasted link inside the Twitch panel
-- Give a Twitch name its colour back in the garage panel
-- Write resource files where the client reads them
-- Reopen a Twitch chat connection that has gone silent
-- Drop the invisible characters a Twitch bot pads its messages with
+- [Twitch] Keep a pasted link inside the Twitch panel
+- [Twitch] Give a Twitch name its colour back in the garage panel
+- [Core] Write resource files where the client reads them
+- [Twitch] Reopen a Twitch chat connection that has gone silent
+- [Twitch] Drop the invisible characters a Twitch bot pads its messages with
 
 <!-- 6 commit(s) held back, touching only a mod this release does not
      ship (in development: restyle):
@@ -231,11 +231,11 @@
 
 ### Improved
 
-- The detachment readmes with the text the page already serves
+- [Detachment Sort] The detachment readmes with the text the page already serves
 
 ### Fixed
 
-- The hub notes carrying a commit a player never sees
+- [Core] The hub notes carrying a commit a player never sees
 
 <!-- 1 commit(s) not shown, being invisible to a player:
      the per-page zips to the release
@@ -250,23 +250,23 @@
 
 ### Added
 
-- Make the hub steps that lived in my memory part of the tools
-- Say in the journal whether a battle is announcing, once each way
-- Start announcing on when the mod came alone, off when it came in the pack
-- Say why a reload was not announced, once per reason per battle
-- A setting for the shortest reload announced, which was a constant
-- Announce the gun overheating, which arrives nowhere near a reload
-- The realm the game's own window cannot serve
+- [Core] Make the hub steps that lived in my memory part of the tools
+- [Reload Announcer] Say in the journal whether a battle is announcing, once each way
+- [Core, Reload Announcer] Start announcing on when the mod came alone, off when it came in the pack
+- [Reload Announcer] Say why a reload was not announced, once per reason per battle
+- [Core, Reload Announcer] A setting for the shortest reload announced, which was a constant
+- [Reload Announcer] Announce the gun overheating, which arrives nowhere near a reload
+- [Core] The realm the game's own window cannot serve
 
 ### Improved
 
-- Build for the game client 2.4.2.1
+- [Core] Build for the game client 2.4.2.1
 
 ### Fixed
 
-- Find the release's own files, wherever the release is run from
-- Say which reload actually changes the chat line
-- The in-game link refusing every player but ours
+- [Core] Find the release's own files, wherever the release is run from
+- [Reload Announcer] Say which reload actually changes the chat line
+- [Core] The in-game link refusing every player but ours
 
 <!-- 1 commit(s) not shown, being invisible to a player:
      Revert "📝 fix say which reload actually changes the chat line"
@@ -276,29 +276,29 @@
 
 ### Improved
 
-- Link the account from inside the game, with no sign-in token written to game.log
+- [Core] Link the account from inside the game, with no sign-in token written to game.log
 
 ### Fixed
 
-- Say on the link screen that uploads start at once, and that skipping costs nothing
-- Keep every spelling of a token out of the lines the mod writes to the log
+- [Core] Say on the link screen that uploads start at once, and that skipping costs nothing
+- [Core] Keep every spelling of a token out of the lines the mod writes to the log
 
 ## 0.14.6
 
 ### Fixed
 
-- Stop an upload at the door of a battle, not only before it starts
-- Stop a transfer when the account changes under it, rather than re-signing it
+- [Core] Stop an upload at the door of a battle, not only before it starts
+- [Core] Stop a transfer when the account changes under it, rather than re-signing it
 
 ## 0.14.5
 
 ### Fixed
 
-- Read the account and its link in one breath, so they cannot disagree
-- Send a battle only to the account that played it
-- Keep a replay with the account that played the battle it belongs to
-- Hold a loadout withdrawal to its account at the moment it is sent
-- Guess at nobody for a withdrawal that names no account
+- [Core] Read the account and its link in one breath, so they cannot disagree
+- [Core] Send a battle only to the account that played it
+- [Core] Keep a replay with the account that played the battle it belongs to
+- [Core] Hold a loadout withdrawal to its account at the moment it is sent
+- [Core] Guess at nobody for a withdrawal that names no account
 
 <!-- 1 commit(s) held back, touching only a mod this release does not
      ship (in development: restyle):
@@ -309,25 +309,25 @@
 
 ### Fixed
 
-- Owe a loadout withdrawal to the account that asked for it, and to no other
+- [Core] Owe a loadout withdrawal to the account that asked for it, and to no other
 
 ## 0.14.3
 
 ### Fixed
 
-- Stop an upload the moment the player withdraws it, not after it
-- Carry an older choice to stop an upload forward, instead of dropping it
-- Say which box stops an upload, in the two tooltips that denied there was one
+- [Core] Stop an upload the moment the player withdraws it, not after it
+- [Core] Carry an older choice to stop an upload forward, instead of dropping it
+- [Core] Say which box stops an upload, in the two tooltips that denied there was one
 
 ## 0.14.2
 
 ### Fixed
 
-- Take the wargaming token out of every address of ours
+- [Core] Take the wargaming token out of every address of ours
 
 ### Removed
 
-- The leftovers of the proof the moderator refused
+- [Core] The leftovers of the proof the moderator refused
 
 <!-- 3 commit(s) held back, touching only a mod this release does not
      ship (in development: restyle):
@@ -340,83 +340,83 @@
 
 ### Improved
 
-- Say the way out in a line of its own, naming no other mod
-- Take the replays with the battles when they are turned off
-- Drop the battles still waiting when the box is unticked
-- Untick the replay box with the battle box, on screen and on disk
-- Tick the battle results back when the replays are asked for
+- [Core] Say the way out in a line of its own, naming no other mod
+- [Core] Take the replays with the battles when they are turned off
+- [Core] Drop the battles still waiting when the box is unticked
+- [Core] Untick the replay box with the battle box, on screen and on disk
+- [Core] Tick the battle results back when the replays are asked for
 
 ### Fixed
 
-- Draw the way out on the link window's first screen
-- Draw the last screen whoever opened the link window
-- Leave the loadout-hiding box out when no account is linked
+- [Core] Draw the way out on the link window's first screen
+- [Core] Draw the last screen whoever opened the link window
+- [Core] Leave the loadout-hiding box out when no account is linked
 
 ## 0.14.0
 
 ### Added
 
-- A box that stops each upload, kept per account
+- [Core] A box that stops each upload, kept per account
 
 ### Improved
 
-- Say what the mod sends and when, on the link screen and in every listing
-- Offer the account link once per sign-in, instead of every other minute, and
+- [Core, Statistics, Twitch, Reload Announcer, Detachment Sort, Player names on Minimap] Say what the mod sends and when, on the link screen and in every listing
+- [Core] Offer the account link once per sign-in, instead of every other minute, and
   open nothing at all without showing that screen first
 
 ## 0.13.0
 
 ### Added
 
-- The restyle as a mod of the pack
-- A real backdrop filter behind the settings window
-- A local override to leave a mod uninstalled
-- The login-screen account selector with Game Center sign-in
-- The account settings to the settings window
-- The five minimap shots and the cover cut from them
-- The minimap hub page and its cross-links
-- The cross-links between every hub page, as names only
-- The russian page of the minimap mod
-- A setting for the order a detachment list opens in
-- The russian pages of the reload announcer and the detachment sort
-- The images actually sent to the minimap page
-- Linking your account from inside the game: one screen says what the account is for and what is read, Wargaming’s own page opens in that same window, and the answer is shown there too
-- The link offering itself when the garage has no account behind it
+- [Core] The restyle as a mod of the pack
+- [Core] A real backdrop filter behind the settings window
+- [Core] A local override to leave a mod uninstalled
+- [Core] The login-screen account selector with Game Center sign-in
+- [Core] The account settings to the settings window
+- [Core] The five minimap shots and the cover cut from them
+- [Statistics, Twitch, Reload Announcer, Detachment Sort, Player names on Minimap] The minimap hub page and its cross-links
+- [Core, Statistics, Twitch, Reload Announcer, Detachment Sort, Player names on Minimap] The cross-links between every hub page, as names only
+- [Player names on Minimap] The russian page of the minimap mod
+- [Core, Detachment Sort] A setting for the order a detachment list opens in
+- [Reload Announcer, Detachment Sort] The russian pages of the reload announcer and the detachment sort
+- [Core] The images actually sent to the minimap page
+- [Core] Linking your account from inside the game: one screen says what the account is for and what is read, Wargaming’s own page opens in that same window, and the answer is shown there too
+- [Core] The link offering itself when the garage has no account behind it
 
 ### Improved
 
-- The backdrop into glass instead of a plain blur
-- The pack to install one archive per mod
-- Name the mod and its version in every request it makes
-- The minimap labels to start on the player name, behind Alt
-- The pack description to fit the hub's ceiling
-- The pack page to say what the mod really sends, in both languages
-- The detachment page for the fixes and the hub's ceiling
-- The link window drawn in the site’s own typeface and icons, centred and sized to the screen
-- Show the loadouts switch to everyone and say what it needs
-- Answer the loadouts switch with a dialog, not a garage notice
+- [Core] The backdrop into glass instead of a plain blur
+- [Core] The pack to install one archive per mod
+- [Core] Name the mod and its version in every request it makes
+- [Core, Player names on Minimap] The minimap labels to start on the player name, behind Alt
+- [Core] The pack description to fit the hub's ceiling
+- [Core] The pack page to say what the mod really sends, in both languages
+- [Detachment Sort] The detachment page for the fixes and the hub's ceiling
+- [Core] The link window drawn in the site’s own typeface and icons, centred and sized to the screen
+- [Core] Show the loadouts switch to everyone and say what it needs
+- [Core] Answer the loadouts switch with a dialog, not a garage notice
 
 ### Fixed
 
-- The statistics archive shipping without its flags or its markers
-- The room flags never reaching the view
-- The minimap settings hiding with the ratings archive
-- Every tank menu entry doing nothing when clicked
-- The description leaving out the battles and the replays it sends
-- The sort dropdown drawing without the mod that names its orders
-- The settings window naming the detachment orders its own way
-- The rating order being offered without the archive that fills it
-- The settings window offering an order the room does not
-- The in-game link landing on wargaming.net's home page
-- The in-game link asking for a second confirmation
-- The login screen losing its e-mail box when nothing is remembered
+- [Statistics, Twitch, Reload Announcer, Detachment Sort] The statistics archive shipping without its flags or its markers
+- [Core] The room flags never reaching the view
+- [Core, Player names on Minimap] The minimap settings hiding with the ratings archive
+- [Core] Every tank menu entry doing nothing when clicked
+- [Core] The description leaving out the battles and the replays it sends
+- [Core] The sort dropdown drawing without the mod that names its orders
+- [Core, Detachment Sort] The settings window naming the detachment orders its own way
+- [Core, Detachment Sort] The rating order being offered without the archive that fills it
+- [Core] The settings window offering an order the room does not
+- [Core] The in-game link landing on wargaming.net's home page
+- [Core] The in-game link asking for a second confirmation
+- [Core] The login screen losing its e-mail box when nothing is remembered
 
 ### Removed
 
-- The minimap labels from the ratings page
-- The wargaming token from every upload
-- The full-screen screen drawn over the garage
-- The Manoeuvres probe, which had outlived its question
+- [Statistics] The minimap labels from the ratings page
+- [Core] The wargaming token from every upload
+- [Core] The full-screen screen drawn over the garage
+- [Core] The Manoeuvres probe, which had outlived its question
 
 <!-- 31 commit(s) not shown, being invisible to a player:
      the ratings product's name to statistics
@@ -517,28 +517,28 @@
 
 ### Added
 
-- Building one archive per product, and the contract their entries keep
-- The settings showing only the products that are installed
-- The product descriptions to the ignore list, except the core's
-- One settings entry per product, named for the sidebar that lists them
+- [Core] Building one archive per product, and the contract their entries keep
+- [Core] The settings showing only the products that are installed
+- [Core] The product descriptions to the ignore list, except the core's
+- [Core] One settings entry per product, named for the sidebar that lists them
 
 ### Improved
 
-- The log to name the settings entries where they are registered
-- The third-party settings page with the sections the game's tab has
-- The core's settings sections: General rather than Garage
-- Build for the game client 2.4.2.1
+- [Core] The log to name the settings entries where they are registered
+- [Core] The third-party settings page with the sections the game's tab has
+- [Core] The core's settings sections: General rather than Garage
+- [Core] Build for the game client 2.4.2.1
 
 ### Fixed
 
-- A product's entry starting the whole mod, and its page never appearing
-- Applying settings from another tab jumping to the unicum.gg one
-- The account card belonging to the Twitch product
-- The account card drawing empty, its state published to nobody
+- [Core] A product's entry starting the whole mod, and its page never appearing
+- [Core] Applying settings from another tab jumping to the unicum.gg one
+- [Core, Twitch] The account card belonging to the Twitch product
+- [Core] The account card drawing empty, its state published to nobody
 
 ### Removed
 
-- The two boxes that could stop an upload
+- [Core] The two boxes that could stop an upload
 
 <!-- 10 commit(s) not shown, being invisible to a player:
      the convention with which commits stay out of the player notes
@@ -566,90 +566,90 @@
 
 ### Added
 
-- A client keeping the secret the site mints for it
-- The proof of an account saying what it did
+- [Core] A client keeping the secret the site mints for it
+- [Core] The proof of an account saying what it did
 
 ### Fixed
 
-- The uploads proving the account with half a browser sign-in
-- An upload burning its token request inside the mint cooldown
-- An upload giving up on a token the other two had just taken
+- [Core] The uploads proving the account with half a browser sign-in
+- [Core] An upload burning its token request inside the mint cooldown
+- [Core] An upload giving up on a token the other two had just taken
 
 ## 0.10.1
 
 ### Improved
 
-- Build for the game client 2.4.2.0
+- [Core] Build for the game client 2.4.2.0
 
 ## 0.10.0
 
 ### Added
 
-- The body of a refusal to the loadout sweep's log
-- What a player does on this tank, in this mode, to the battle Tab
-- Holding Alt to put a battle row on the tank that player brought
-- Choosing whether a battle row rests on the tank or on the career
-- Drawing the tank's whole record where the mode has none
-- A dropdown choosing which figures a battle row shows
-- The Tab screen honouring the figures choice, and a win rate where there is no rating
-- The average win rate beside a team's average rating
-- The results screen honouring the figures choice
-- A preview of the battle row in the settings
-- The same preview to the Garage tab, and correct what it said about counts
-- The preview naming each figure it draws
-- The preview drawing captioned badges
-- The preview following a choice before it is applied
-- The period to the corner chip
-- Every screen previewing its own row
-- The sample row carrying the name its badges hang off
-- The mod's rating taking over the stronghold table's Rating column
-- A one-shot probe for the stronghold page's class names
-- The stronghold preview panel carrying the mod's ratings
-- The detachment list carrying each line-up's average
-- A chip the mod can draw on its own, and one naming behind it
-- The skirmish room's own Rating column carrying the mod's figure
-- The detachment list's flags as a column of their own
-- The battle screens naming the columns above a team's average
-- Real columns: every badge in one drawn to the same width
-- A battle row holding a column's place where it has no figure
-- The Tab screen drawing its figures as columns
-- The Tab screen naming its columns on the heading line
+- [Core] The body of a refusal to the loadout sweep's log
+- [Core] What a player does on this tank, in this mode, to the battle Tab
+- [Core] Holding Alt to put a battle row on the tank that player brought
+- [Core] Choosing whether a battle row rests on the tank or on the career
+- [Core] Drawing the tank's whole record where the mode has none
+- [Core] A dropdown choosing which figures a battle row shows
+- [Core] The Tab screen honouring the figures choice, and a win rate where there is no rating
+- [Core] The average win rate beside a team's average rating
+- [Core] The results screen honouring the figures choice
+- [Core] A preview of the battle row in the settings
+- [Core] The same preview to the Garage tab, and correct what it said about counts
+- [Core] The preview naming each figure it draws
+- [Core] The preview drawing captioned badges
+- [Core] The preview following a choice before it is applied
+- [Core] The period to the corner chip
+- [Core] Every screen previewing its own row
+- [Core] The sample row carrying the name its badges hang off
+- [Core] The mod's rating taking over the stronghold table's Rating column
+- [Core] A one-shot probe for the stronghold page's class names
+- [Core] The stronghold preview panel carrying the mod's ratings
+- [Core] The detachment list carrying each line-up's average
+- [Core] A chip the mod can draw on its own, and one naming behind it
+- [Core] The skirmish room's own Rating column carrying the mod's figure
+- [Core] The detachment list's flags as a column of their own
+- [Core] The battle screens naming the columns above a team's average
+- [Core] Real columns: every badge in one drawn to the same width
+- [Core] A battle row holding a column's place where it has no figure
+- [Core] The Tab screen drawing its figures as columns
+- [Core] The Tab screen naming its columns on the heading line
 
 ### Improved
 
-- The battle Tab asking for the pairs apart from the roster
-- A battle asking for its tanks once instead of once a row
-- The preview tagging a badge in its corner, at its usual size
-- The corner chip being large enough to read
-- The probe off, with what it found written down
-- The preview panel's badge matching the list's size
-- The panel reusing the list's own badge element
-- The stronghold page drawing the mod's own badge
-- The detachment list's flags to the end of the clan column
-- The view log to say which build it just loaded
-- The skirmish room to drop the win rate and the battle count
-- A column's name to be drawn as wide as the column
+- [Core] The battle Tab asking for the pairs apart from the roster
+- [Core] A battle asking for its tanks once instead of once a row
+- [Core] The preview tagging a badge in its corner, at its usual size
+- [Core] The corner chip being large enough to read
+- [Core] The probe off, with what it found written down
+- [Core] The preview panel's badge matching the list's size
+- [Core] The panel reusing the list's own badge element
+- [Core] The stronghold page drawing the mod's own badge
+- [Core] The detachment list's flags to the end of the clan column
+- [Core] The view log to say which build it just loaded
+- [Core] The skirmish room to drop the win rate and the battle count
+- [Core] A column's name to be drawn as wide as the column
 
 ### Fixed
 
-- Holding Alt emptying a battle row instead of putting it on the tank
-- The Alt swap guarding on a surface that does not exist
-- A skirmish row showing a bare battle count and nothing else
-- A team's average being drawn in a box one badge wide
-- The tagged badges tilting the row, and enlarge their chip
-- A team's average answering a different question from its rows
-- A team's average staying empty when its figures are the tank's
-- The average staying empty where the rows fall back to careers
-- The column's name being written into the site's header icon
-- The preview panel keeping Wargaming's numbers under our column name
-- The extended info key throwing the stronghold page's work away
-- The stronghold window going black on the site's next render
-- A caller being told its answer had landed while it was in the air
-- The site's own figure flashing in the column the mod took over
-- The room column's name sitting beside the figures it names
-- A battle header's column names running into each other
-- The detachment list's figures sitting off the centre of their column
-- A column's name being square where every badge is rounded
+- [Core] Holding Alt emptying a battle row instead of putting it on the tank
+- [Core] The Alt swap guarding on a surface that does not exist
+- [Core] A skirmish row showing a bare battle count and nothing else
+- [Core] A team's average being drawn in a box one badge wide
+- [Core] The tagged badges tilting the row, and enlarge their chip
+- [Core] A team's average answering a different question from its rows
+- [Core] A team's average staying empty when its figures are the tank's
+- [Core] The average staying empty where the rows fall back to careers
+- [Core] The column's name being written into the site's header icon
+- [Core] The preview panel keeping Wargaming's numbers under our column name
+- [Core] The extended info key throwing the stronghold page's work away
+- [Core] The stronghold window going black on the site's next render
+- [Core] A caller being told its answer had landed while it was in the air
+- [Core] The site's own figure flashing in the column the mod took over
+- [Core] The room column's name sitting beside the figures it names
+- [Core] A battle header's column names running into each other
+- [Core] The detachment list's figures sitting off the centre of their column
+- [Core] A column's name being square where every badge is rounded
 
 <!-- 3 commit(s) not shown, being invisible to a player:
      a failed wgmods hand-off having no way to be retried
@@ -661,12 +661,12 @@
 
 ### Added
 
-- Offering a replay whose battle the table cannot hold
-- Personal rating and wtr to the ratings a player can read
+- [Core] Offering a replay whose battle the table cannot hold
+- [Core] Personal rating and wtr to the ratings a player can read
 
 ### Fixed
 
-- Ask the server which months it holds instead of mirroring the rule
+- [Core] Ask the server which months it holds instead of mirroring the rule
 
 <!-- 3 commit(s) not shown, being invisible to a player:
      Merge remote-tracking branch 'origin/main'
@@ -678,39 +678,39 @@
 
 ### Added
 
-- State the garage as a list, not only as loadouts
-- Open the player's own page from the account card
-- Choose where the Twitch chat shows in battle
-- Replace the battle-sharing box with one that hides the battle list
-- The platoons the client numbers to each battle sent
-- A size for the chat text, in the panel and in the battle chat
+- [Core] State the garage as a list, not only as loadouts
+- [Core] Open the player's own page from the account card
+- [Twitch] Choose where the Twitch chat shows in battle
+- [Core] Replace the battle-sharing box with one that hides the battle list
+- [Core] The platoons the client numbers to each battle sent
+- [Twitch] A size for the chat text, in the panel and in the battle chat
 
 ### Improved
 
-- Drop the fill the hangar's own cards do not have
-- Wear the hangar's own card decor instead of copying it
-- Draw the panel and the card as the hangar draws its own
-- Soften the panel's borrowed noise to the hangar's own read strength
-- Give the chat window the garage's own edge
-- Build for the game client 2.4.1.1
+- [Core] Drop the fill the hangar's own cards do not have
+- [Core] Wear the hangar's own card decor instead of copying it
+- [Core] Draw the panel and the card as the hangar draws its own
+- [Core] Soften the panel's borrowed noise to the hangar's own read strength
+- [Core] Give the chat window the garage's own edge
+- [Core] Build for the game client 2.4.1.1
 
 ### Fixed
 
-- Announce the reload the C key starts
-- Point the deferred imports the package split left behind
-- Stop one refused battle from holding up every battle behind it
-- Match the hangar's own hover on the account card
-- The hover layer was three times too strong
-- Give the panel's borrowed noise a widget's strength
-- Let the panel's border take the card's own strength
-- Give the chat panel an edge that survives a render and a battle
-- Keep the window's place over a battle the client started in
-- Read the account from the arena in a battle with no lobby behind it
-- The master switch stopping the battle uploads (#10)
-- Frontline battles naming only the first tank and earning for only one
-- Frontline replays never being sent because their results ran past the header window
-- The settings window taking the mod down at every start
-- Reading an order into the lives of a vehicle that respawned
+- [Core] Announce the reload the C key starts
+- [Core] Point the deferred imports the package split left behind
+- [Core] Stop one refused battle from holding up every battle behind it
+- [Core] Match the hangar's own hover on the account card
+- [Core] The hover layer was three times too strong
+- [Core] Give the panel's borrowed noise a widget's strength
+- [Core] Let the panel's border take the card's own strength
+- [Core] Give the chat panel an edge that survives a render and a battle
+- [Core] Keep the window's place over a battle the client started in
+- [Core] Read the account from the arena in a battle with no lobby behind it
+- [Core] The master switch stopping the battle uploads (#10)
+- [Core] Frontline battles naming only the first tank and earning for only one
+- [Core] Frontline replays never being sent because their results ran past the header window
+- [Core] The settings window taking the mod down at every start
+- [Core] Reading an order into the lives of a vehicle that respawned
 
 <!-- 16 commit(s) not shown, being invisible to a player:
      hold the file size convention with a ratchet
@@ -735,57 +735,57 @@
 
 ### Fixed
 
-- Read the client's battle result types, not our own module
-- Stop a recovered battle closing the player's results screen
+- [Core] Read the client's battle result types, not our own module
+- [Core] Stop a recovered battle closing the player's results screen
 
 ## 0.7.0
 
 ### Added
 
-- Sending a replay in pieces when it is too long for one request
-- Ask for a battle's results as soon as it is announced
+- [Core] Sending a replay in pieces when it is too long for one request
+- [Core] Ask for a battle's results as soon as it is announced
 
 ### Improved
 
-- Set the sort dropdown as far from its edge as the title is from its
-- Ask the disk once whether a badge is drawn, not once per draw
-- Pick the newest replays by name instead of statting the folder
-- Let the battle tab screen rest while it is not on screen
-- Announce a reload as its report lands, not half a second later
+- [Core] Set the sort dropdown as far from its edge as the title is from its
+- [Core] Ask the disk once whether a badge is drawn, not once per draw
+- [Core] Pick the newest replays by name instead of statting the folder
+- [Core] Let the battle tab screen rest while it is not on screen
+- [Core] Announce a reload as its report lands, not half a second later
 
 ### Fixed
 
-- Keep the wanted replays through a rate limit
-- Let the queue past a replay the server keeps refusing
-- Stop offering replays the game will never put on the wire
-- Stop freezing the game thread for a second to save the lookup cache
-- Announce the reload a change of shell starts
+- [Core] Keep the wanted replays through a rate limit
+- [Core] Let the queue past a replay the server keeps refusing
+- [Core] Stop offering replays the game will never put on the wire
+- [Core] Stop freezing the game thread for a second to save the lookup cache
+- [Core] Announce the reload a change of shell starts
 
 ### Removed
 
-- The stack sampler, which broke the game it was measuring
+- [Core] The stack sampler, which broke the game it was measuring
 
 ## 0.6.0
 
 ### Added
 
-- The ratings to the battle Tab screen, drawn in its page
+- [Core] The ratings to the battle Tab screen, drawn in its page
 
 ### Fixed
 
-- Send the ammunition and supplies cost the client reports as tuples
-- Stop asking for battle results from inside a battle, and keep the try
-- Sample a battle with one timer instead of one per battle
-- Count a claim before it is sent, so a synchronous answer cannot break it
-- Rebuild the whole receiver list, so the chat keeps its caret
-- Take back the panel marker written before the view drew
-- Answer whether the battle view draws, instead of always no
+- [Core] Send the ammunition and supplies cost the client reports as tuples
+- [Core] Stop asking for battle results from inside a battle, and keep the try
+- [Core] Sample a battle with one timer instead of one per battle
+- [Core] Count a claim before it is sent, so a synchronous answer cannot break it
+- [Core] Rebuild the whole receiver list, so the chat keeps its caret
+- [Core] Take back the panel marker written before the view drew
+- [Core] Answer whether the battle view draws, instead of always no
 
 ## 0.5.2
 
 ### Fixed
 
-- The tank page button, the Twitch window and the ratings on the battle
+- [Core] The tank page button, the Twitch window and the ratings on the battle
   results screen, none of which appeared on game client 2.4.1.0. That client
   registers a mod's own views itself, and answers the older request with "not
   registered", which reads exactly like a missing file. The mod now declares
@@ -796,7 +796,7 @@
 
 ### Fixed
 
-- The mod not loading at all on game client 2.4.1.0. The client moved the
+- [Core] The mod not loading at all on game client 2.4.1.0. The client moved the
   registry a Scaleform view declares itself in, and the mod read it by name at
   import time, so that one name took everything down with it: no ratings, no
   flags, no panel, nothing. It is now read through the GUI loader, and a
@@ -809,31 +809,31 @@ For game client 2.4.1.0.
 
 ### Added
 
-- Report the battles this client played, with everything the game's own
+- [Core] Report the battles this client played, with everything the game's own
   detailed report shows.
-- Sampling where everybody was, while the battle runs, so a battle can be
+- [Core] Sampling where everybody was, while the battle runs, so a battle can be
   watched back on its map at unicum.gg.
-- Sending the battle's own replay file, when the client kept one, under a
+- [Core] Sending the battle's own replay file, when the client kept one, under a
   setting of its own.
-- Report the mark of excellence a battle left the gun at, and send the whole
+- [Core] Report the mark of excellence a battle left the gun at, and send the whole
   fleet's mark progress from the garage, for every tank ever played rather
   than only those still owned.
-- A minimap label choice: the vehicle, the player, or both, which can wait for
+- [Player names on Minimap] A minimap label choice: the vehicle, the player, or both, which can wait for
   Alt like the other battle readings and takes effect without leaving battle.
-- A replay tab on the battle results screen.
+- [Core] A replay tab on the battle results screen.
 
 ### Improved
 
-- openwg_gameface 1.2.2, the build this client runs.
-- Share battles by default.
-- Ask whether the garage is loaded instead of waiting it out.
-- Name the Alt row after its screen, not after the other setting.
+- [Core] openwg_gameface 1.2.2, the build this client runs.
+- [Core] Share battles by default.
+- [Core] Ask whether the garage is loaded instead of waiting it out.
+- [Statistics] Name the Alt row after its screen, not after the other setting.
 
 ### Fixed
 
-- Resend only the arena description, so another mod's own labels on the
+- [Core] Resend only the arena description, so another mod's own labels on the
   players panel survive a rating landing.
-- The hangar card offering Connect for a Twitch already linked.
+- [Twitch] The hangar card offering Connect for a Twitch already linked.
 
 <!-- Not shown, being invisible to a player: thirteen fixes to the battle
      reporting, the replay collection, the mark reading, the minimap labels
@@ -846,79 +846,79 @@ For game client 2.4.1.0.
 
 ### Fixed
 
-- In the battle players list, the language flags no longer sit a couple of pixels above the badges beside them.
-- On the loading screen, an image tag no longer shows for a moment next to the team names while the ratings are waiting for Alt.
+- [Statistics] In the battle players list, the language flags no longer sit a couple of pixels above the badges beside them.
+- [Statistics] On the loading screen, an image tag no longer shows for a moment next to the team names while the ratings are waiting for Alt.
 
 ## 0.4.0
 
 ### Added
 
-- Your tank setups on your own unicum.gg page: equipment, directives, crew skills, field modifications, ammunition and consumables, for every vehicle in your garage. Sent when they change and when you take a tank into battle. On by default; untick Share my loadouts in the settings to stop, and everything already sent is deleted. Supporters can keep theirs off their public page while still contributing to the figures.
-- Every rating now carries the player's win rate and battle count beside it, as badges in the same style. Each has its own switch and its own period, and the win rate can be shown to a tenth of a point.
-- The Twitch chat a battle opens on carries what was said before it started, instead of opening empty.
-- A Measure what this mod costs switch: it times what the mod does on the game's own thread, and samples which mod that thread is actually in, writing a table to python.log every ten seconds. For answering a frame rate question with a number instead of a guess.
+- [Core] Your tank setups on your own unicum.gg page: equipment, directives, crew skills, field modifications, ammunition and consumables, for every vehicle in your garage. Sent when they change and when you take a tank into battle. On by default; untick Share my loadouts in the settings to stop, and everything already sent is deleted. Supporters can keep theirs off their public page while still contributing to the figures.
+- [Statistics] Every rating now carries the player's win rate and battle count beside it, as badges in the same style. Each has its own switch and its own period, and the win rate can be shown to a tenth of a point.
+- [Twitch] The Twitch chat a battle opens on carries what was said before it started, instead of opening empty.
+- [Core] A Measure what this mod costs switch: it times what the mod does on the game's own thread, and samples which mod that thread is actually in, writing a table to python.log every ten seconds. For answering a frame rate question with a number instead of a guess.
 
 ### Improved
 
-- The mod no longer lists a folder nine times a second in battle. That one call was 3.5% of all the Python the game's own thread ran.
+- [Core] The mod no longer lists a folder nine times a second in battle. That one call was 3.5% of all the Python the game's own thread ran.
 
 ### Fixed
 
-- The contacts list no longer draws flags and badges over the player's name while its images are still loading.
+- [Statistics] The contacts list no longer draws flags and badges over the player's name while its images are still loading.
 
 ## 0.3.0
 
 ### Added
 
-- Right-click a player, anywhere in the game, and open their unicum.gg page or hand it to ChatGPT, Claude or Scira. In battle, in the battle results, in your contacts and in a skirmish room.
-- The same on any tank: the carousel, the tech tree, the shop and the comparison.
-- Two switches in the settings turn each of them off.
+- [Core] Right-click a player, anywhere in the game, and open their unicum.gg page or hand it to ChatGPT, Claude or Scira. In battle, in the battle results, in your contacts and in a skirmish room.
+- [Core] The same on any tank: the carousel, the tech tree, the shop and the comparison.
+- [Core] Two switches in the settings turn each of them off.
 
 ### Changed
 
-- Installing is only the two files in the archive now. The mod makes what it needs on its first run and restarts the game once, so ratings are coloured badges from your very first battle instead of bare numbers.
+- [Core] Installing is only the two files in the archive now. The mod makes what it needs on its first run and restarts the game once, so ratings are coloured badges from your very first battle instead of bare numbers.
 
 ## 0.2.0
 
 ### Added
 
-- A settings box that brings back the unicum.gg account card once closed
-- A notice saying where the account card went when it is closed
-- The garage twitch panel to the battle queue screen, in a window of its own
-- The twitch panel to the battle loading screen
-- A unicum.gg tab to the game's own settings window
-- A support button to both settings pages
-- Discord and github links beside the support button
-- The alt only choice to the skirmish room
-- The stronghold alt choice, a reset button and a scrolling page
-- Announcing reloads for autoloaders only
-- One command that cuts a release from the commits
+- [Core] A settings box that brings back the unicum.gg account card once closed
+- [Core] A notice saying where the account card went when it is closed
+- [Core, Twitch] The garage twitch panel to the battle queue screen, in a window of its own
+- [Core] The twitch panel to the battle loading screen
+- [Core] A unicum.gg tab to the game's own settings window
+- [Core] A support button to both settings pages
+- [Core] Discord and github links beside the support button
+- [Core] The alt only choice to the skirmish room
+- [Core] The stronghold alt choice, a reset button and a scrolling page
+- [Core] Announcing reloads for autoloaders only
+- [Core] One command that cuts a release from the commits
 
 ### Improved
 
-- The hot reload note to say a changed AS3 class waits for its app to be rebuilt
-- The settings page into a garage and a battle column, one dropdown per screen, mode and alt choice
-- The tank menu button icon to the hangar's own brushed silver
-- The battle markers to place themselves only when something moved
-- The vehicle markers to draw their shadow without a filter
-- The ai entries to name the build instead of encoding it
-- The written build to read as a list
-- The chatgpt entry to open the page carrying the build
+- [Core] The hot reload note to say a changed AS3 class waits for its app to be rebuilt
+- [Core] The settings page into a garage and a battle column, one dropdown per screen, mode and alt choice
+- [Core] The tank menu button icon to the hangar's own brushed silver
+- [Core] The battle markers to place themselves only when something moved
+- [Core] The vehicle markers to draw their shadow without a filter
+- [Core] The ai entries to name the build instead of encoding it
+- [Core] The written build to read as a list
+- [Core] The chatgpt entry to open the page carrying the build
 
 ### Fixed
 
-- The twitch panel notice naming a settings box that does not exist
-- The team average showing its image markup as text while the battle view is still loading
-- The skirmish room's member list jumping as it refreshes
-- The settings tab's ground to start under its sub-tabs, with no frame
-- The settings tab's buttons never reaching python
-- The settings tab reaching python, and its dropdowns' row count
-- The skirmish sort order not coming back from the view
-- A team losing its average on the tab screen
-- The skirmish sort menu showing five rows whatever it holds
-- The markers covering what appears beside a row
-- The claude and chatgpt entries handing a link they refuse to open
-- The scroll bar running to the very bottom of the page
-- The page missing the fade at its edges and its scroll bar sitting too far right
-- Settings tab fade and scroll bar to match the General tab
-- The release finding the client's python, not a name no PATH holds
+- [Core] The twitch panel notice naming a settings box that does not exist
+- [Core] The team average showing its image markup as text while the battle view is still loading
+- [Core] The skirmish room's member list jumping as it refreshes
+- [Core] The settings tab's ground to start under its sub-tabs, with no frame
+- [Core] The settings tab's buttons never reaching python
+- [Core] The settings tab reaching python, and its dropdowns' row count
+- [Core] The skirmish sort order not coming back from the view
+- [Core] A team losing its average on the tab screen
+- [Core] The skirmish sort menu showing five rows whatever it holds
+- [Core] The markers covering what appears beside a row
+- [Core] The claude and chatgpt entries handing a link they refuse to open
+- [Core] The scroll bar running to the very bottom of the page
+- [Core] The page missing the fade at its edges and its scroll bar sitting too far right
+- [Core] Settings tab fade and scroll bar to match the General tab
+- [Core] The release finding the client's python, not a name no PATH holds

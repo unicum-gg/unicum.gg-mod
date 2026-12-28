@@ -93,7 +93,9 @@ def for_mod(section: str, label: str) -> str:
         elif stripped.startswith('- '):
             found = _TAGGED.match(stripped)
             tags = [t.strip() for t in found.group(1).split(',')] if found else None
-            if tags is None or label in tags or 'Core' in tags:
+            # Untagged (older entries) stay; `Core` and `All` ship inside every
+            # download, so they show on every mod's page.
+            if tags is None or label in tags or 'Core' in tags or 'All' in tags:
                 entries.append(line)
     flush()
     return '\n'.join(kept).strip('\n')
