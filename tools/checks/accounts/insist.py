@@ -142,6 +142,9 @@ def check_the_link_is_off_on_an_unsupported_realm():
         def repeat(self, seconds, call):
             self.touched.append(('repeat', seconds))
 
+        def callback(self, delay, fn):
+            pass
+
         def on_close(self, func):
             self.touched.append(('on_close',))
 
