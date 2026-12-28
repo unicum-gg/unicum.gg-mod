@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.21.4
+
+### Fixed
+
+- [Core] Ignore repeat continue while a sign-in token is being fetched
+- [Core] Free the link when a dropped token callback leaves Continue stuck
+
+<!-- 12 commit(s) not shown, being invisible to a player:
+     make the hub-page drift check advisory, not a build gate
+     split the absence checks into a package under 400 lines
+     split four check modules into packages under 400 lines
+     split seven large check modules into packages under 400 lines
+     lift the selftest check sequence into suite.py under 400 lines
+     split the release tooling and board visuals under 400 lines
+     scan tools for the 400-line limit too
+     split the two oversized stylesheets under 400 lines
+     scan our css for the 400-line limit too
+     name each changelog line's mod and filter each hub page to it
+     collapse an all-mods changelog tag to All and label the history
+     read each mod's settings identity from its manifest
+-->
+
+<!-- 2 commit(s) held back, touching only a mod this release does not
+     ship (in development: accounts, restyle):
+     drop the Python problem matcher so expected test tracebacks stop annotating green builds
+     the GitHub actions off the deprecated node20 runtime
+-->
+
 ## 0.21.3
 
 ### Fixed
