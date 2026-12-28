@@ -44,24 +44,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "20"
 
       # Royale's mxmlc is a jar; build_as3.py downloads Royale itself.
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Cache Apache Royale
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: build/as3/royale
           key: royale-0.9.12
@@ -117,7 +117,7 @@ jobs:
           python tools/hub_pages.py --check || echo "::warning title=Hub page drift::A hub page no longer matches its README (see the log above). Sync it with: python tools/hub_pages.py --send. Advisory only -- it does not fail the build."
 
       - name: Keep it as an artifact, clearly not a release
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: not-for-release-built-from-the-mirror
           path: dist/
