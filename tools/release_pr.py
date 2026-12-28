@@ -100,8 +100,8 @@ def main():
     # 38 note lines, which is alarming until the log says that 13 of them were
     # an unfinished mod. The notes carry the same count, in a comment nobody
     # reads before the run that wrote it.
-    held = sum(1 for kind, _ in commits if kind == DEVELOPMENT)
-    told = sum(1 for kind, _ in commits if kind in TOLD)
+    held = sum(1 for kind, _text, _keys in commits if kind == DEVELOPMENT)
+    told = sum(1 for kind, _text, _keys in commits if kind in TOLD)
 
     due = told > 0 or moved
     version = None
@@ -110,7 +110,9 @@ def main():
         # package has to be rebuilt on the new files, which is a patch.
         version, level = next_version(tag, commits, None)
         if moved:
-            commits = commits + [('improve', 'build for the game client %s' % live['mods'])]
+            # No mod keys: a client bump rebuilds the whole pack, so this line
+            # is the pack's -- `changelog()` tags an empty key list as Core.
+            commits = commits + [('improve', 'build for the game client %s' % live['mods'], [])]
         write_changelog(changelog(version, commits))
         print('release %s (%s): %d commits since %s%s%s' % (
             version, level, len(commits) - (1 if moved else 0), tag or 'the beginning',

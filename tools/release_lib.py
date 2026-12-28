@@ -123,8 +123,39 @@ def reaches_no_player(paths):
     return True
 
 
+def mods_touched(paths):
+    """The shipped mods a commit's paths reach, as keys in manifest order.
+
+    The same reading as `reaches_no_player` just above, kept beside it: a path
+    under src/ is placed by `mods.owner`, one outside it by `mods.shipper`, and
+    the development-only and workbench paths add nothing. A path nobody claims
+    adds no mod, so a player-reaching commit that names no one mod comes back
+    empty -- the pack's, by the convention `changelog()` applies (Core).
+    """
+    inside = mods.SRC + '/'
+    keys = set()
+    for path in paths:
+        path = path.replace(os.sep, '/')
+        if path.startswith(inside):
+            rest = path[len(inside):]
+            if mods.unshipped(rest):
+                continue
+            key = mods.owner(rest)
+        else:
+            if mods.bench(path):
+                continue
+            key = mods.shipper(path)
+        if key is not None and mods.ships(key):
+            keys.add(key)
+    return [key for key in mods.MODS if key in keys]
+
+
 def commits_since(tag):
-    """(type, description) for each commit since `tag`, newest last.
+    """(type, description, mod_keys) for each commit since `tag`, newest last.
+
+    `mod_keys` is the shipped mods the commit's paths reach (`mods.touched`),
+    so `changelog()` can say which mod each line is about -- the one thing a
+    reader of a pack's notes could never tell before.
 
     A subject that does not parse is kept as an unknown type rather than
     dropped: it still counts as work done, and a release that silently ignores
@@ -160,19 +191,21 @@ def commits_since(tag):
         subject = lines[0].strip()
         paths = [line.strip() for line in lines[1:] if line.strip()]
         found = SUBJECT.match(subject)
+        keys = mods_touched(paths)
         if reaches_no_player(paths):
-            read.append((DEVELOPMENT, found.group(2) if found else subject))
+            read.append((DEVELOPMENT, found.group(2) if found else subject, keys))
         elif found and subject.split()[0] in TOOLING:
-            read.append(('tooling', found.group(2)))
+            read.append(('tooling', found.group(2), keys))
         else:
-            read.append(found.groups() if found else (None, subject))
+            kind, text = found.groups() if found else (None, subject)
+            read.append((kind, text, keys))
     return read
 
 
 def next_version(tag, commits, forced):
     """The version these commits earn, or the one that was asked for."""
     major, minor, patch = (int(part) for part in (tag or 'v0.0.0')[1:].split('.'))
-    level = forced or ('minor' if any(kind in MINOR for kind, _ in commits) else 'patch')
+    level = forced or ('minor' if any(kind in MINOR for kind, _text, _keys in commits) else 'patch')
     if level == 'major':
         return '%d.0.0' % (major + 1), level
     if level == 'minor':
@@ -188,12 +221,16 @@ def changelog(version, commits):
     """
     lines = ['## %s' % version, '']
     for heading, kinds in SECTIONS:
-        said = [text for kind, text in commits if kind in kinds]
+        said = [(text, keys) for kind, text, keys in commits if kind in kinds]
         if not said:
             continue
         lines.append('### %s' % heading)
         lines.append('')
-        lines.extend('- %s%s' % (text[0].upper(), text[1:]) for text in said)
+        for text, keys in said:
+            # The mods the line is about, named as the hub names them; a line
+            # that reaches a player but names no one mod is the pack's (Core).
+            tag = ', '.join(mods.label(key) for key in keys) or 'Core'
+            lines.append('- [%s] %s%s' % (tag, text[0].upper(), text[1:]))
         lines.append('')
     # Two reasons to say nothing, kept apart because they are not the same news
     # and the comment is the only place either is written down. The first is
@@ -201,8 +238,8 @@ def changelog(version, commits):
     # second is work that never left the building, which the day the mod ships
     # will be announced in full by the release that ships it. A reader asking
     # why 0.13.0's 78 commits came to 38 lines has to be able to tell which.
-    quiet = [text for kind, text in commits if kind not in TOLD and kind != DEVELOPMENT]
-    held = [text for kind, text in commits if kind == DEVELOPMENT]
+    quiet = [text for kind, text, _keys in commits if kind not in TOLD and kind != DEVELOPMENT]
+    held = [text for kind, text, _keys in commits if kind == DEVELOPMENT]
     if quiet:
         lines.append('<!-- %d commit(s) not shown, being invisible to a player:' % len(quiet))
         lines.extend('     %s' % text for text in quiet)

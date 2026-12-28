@@ -34,6 +34,8 @@ BUILD = os.path.join(REPO, 'tools', 'build_release.py')
 RELEASE = os.path.join(REPO, '.github', 'workflows', 'release.yml')
 PROPOSE = os.path.join(REPO, '.github', 'workflows', 'release-pr.yml')
 DECIDE = os.path.join(REPO, 'tools', 'release_pr.py')
+# The release engine, where the changelog is composed (release.py re-exports it).
+RELEASE_LIB = os.path.join(REPO, 'tools', 'release_lib.py')
 
 
 def _read(path):
@@ -51,7 +53,7 @@ def check_a_version_cannot_reach_the_hub_without_notes():
     """
     source = _read(PUBLISH)
 
-    notes = re.search(r'notes = changelog_of\(args\.version\)(.{0,900})', source, re.S)
+    notes = re.search(r'notes = changelog_of\(args\.version\)(.{0,1500})', source, re.S)
     check('the publisher reads the notes out of CHANGELOG.md', notes is not None)
     after = notes.group(1) if notes else ''
     check('and raises rather than continuing when there are none',
@@ -90,6 +92,33 @@ def check_the_page_changelog_is_written_and_read_back():
 
     check('the body sent is prose, not the markdown of CHANGELOG.md',
           'def as_prose(' in whole and 'prose = as_prose(notes)' in source)
+
+
+def check_the_changelog_names_the_mod_each_line_is_about():
+    """Every changelog line says which mod it is about, and a mod's page shows
+    only its own lines (plus the pack's).
+
+    A pack's notes used to name no mod, so a reader could not tell a Reload fix
+    from a Discord one; worse, publish_hub pasted the whole release onto every
+    mod's page, so Reload's page listed a Discord fix. Now release_lib tags each
+    line with the mod(s) the commit touched, and publish_hub keeps only this
+    mod's lines (plus the pack's, tagged Core) on its page. Read off the source,
+    like the rest of this file: the tools are Python 3.
+    """
+    engine = _read(RELEASE_LIB)
+    check('the changelog reads which mods each commit touched',
+          'mods_touched(' in engine)
+    check('and tags each line with their names, the pack (Core) when none',
+          'mods.label(key) for key in keys' in engine
+          and '- [%s]' in engine and "or 'Core'" in engine)
+
+    check('the publisher can filter a section down to one mod',
+          'def for_mod(' in _read(PUBLISH_LIB))
+
+    publish = _read(PUBLISH)
+    check("a mod's page keeps only its own notes; the core's page is the pack",
+          "mod.key != 'core'" in publish
+          and 'for_mod(notes, mods.label(mod.key))' in publish)
 
 
 def check_every_page_gets_its_own_download():

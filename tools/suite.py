@@ -82,6 +82,7 @@ from checks.battles import (check_no_upload_carries_a_wargaming_token,
                             check_battle_setting, check_battles)
 from checks.releasing import (check_a_client_release_goes_out_on_its_own,
                              check_a_version_cannot_reach_the_hub_without_notes,
+                             check_the_changelog_names_the_mod_each_line_is_about,
                              check_every_page_gets_its_own_download,
                              check_the_page_changelog_is_written_and_read_back,
                              check_the_publisher_and_the_release_agree_on_where_zips_live,
@@ -256,6 +257,7 @@ def run_checks(workdir, bigworld):
     check_announcing_starts_on_only_when_the_mod_is_alone()
     check_a_version_cannot_reach_the_hub_without_notes()
     check_the_page_changelog_is_written_and_read_back()
+    check_the_changelog_names_the_mod_each_line_is_about()
     check_every_page_gets_its_own_download()
     check_the_publisher_and_the_release_agree_on_where_zips_live()
     check_the_release_attaches_the_page_zips()
