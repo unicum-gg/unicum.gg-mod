@@ -203,8 +203,8 @@ function say(text) {
 
 // Continue shares; the quiet line links without sharing. Both open the same
 // sign-in; entry_window records the sharing choice only on the first.
-cta.addEventListener("click", () => { panel.classList.add("opening"); send("continue"); });
-declineLink.addEventListener("click", () => { panel.classList.add("opening"); send("continue_noshare"); });
+cta.addEventListener("click", () => { panel.classList.add("opening"); setTimeout(() => panel.classList.remove("opening"), 8000); send("continue"); });
+declineLink.addEventListener("click", () => { panel.classList.add("opening"); setTimeout(() => panel.classList.remove("opening"), 8000); send("continue_noshare"); });
 back.addEventListener("click", () => { panel.classList.remove("opening"); send("cancel"); });
 // The same item as the bar's: with no attempt open, `cancel` closes the
 // window, which is exactly what this says it does.

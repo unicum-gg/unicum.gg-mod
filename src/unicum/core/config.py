@@ -103,6 +103,8 @@ def is_dev():
     """
     import unicum
     return unicum.VERSION.endswith('-dev')
+
+
 # Resolving a battle's players can take the site longer than the rest, and a
 # timeout leaves the whole batch without ratings until it is asked again.
 RESOLVE_TIMEOUT = 30.0
