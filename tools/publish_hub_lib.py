@@ -60,6 +60,45 @@ def as_prose(notes: str) -> str:
     return '\n\n'.join(out)
 
 
+#: A changelog entry tagged with the mod(s) it is about: `- [Core] ...` or
+#: `- [Core, Statistics] ...`. release.py writes these; see tools/release_lib.
+_TAGGED = re.compile(r'^-\s*\[([^\]]*)\]\s*(.*)$')
+
+
+def for_mod(section: str, label: str) -> str:
+    """`section` keeping only the entries a mod's own page should show.
+
+    A mod's page used to carry the whole pack's notes, so Reload's page listed
+    a Discord fix. Now each entry names its mod (`- [Reload Announcer] ...`),
+    and a mod's page keeps only the entries tagged with its `label` -- plus any
+    tagged `Core`, the pack that ships inside every download, and any with no
+    tag at all (older entries, or ones that name no single mod). A heading left
+    empty is dropped, and the pack-level comment blocks with it; the core's own
+    page is the pack and is published unfiltered, so it never comes through here.
+    """
+    kept, heading, entries = [], None, []
+
+    def flush():
+        if entries:
+            if heading:
+                kept.extend((heading, ''))
+            kept.extend(entries)
+            kept.append('')
+
+    for line in section.splitlines():
+        stripped = line.strip()
+        if stripped.startswith('###'):
+            flush()
+            heading, entries = line, []
+        elif stripped.startswith('- '):
+            found = _TAGGED.match(stripped)
+            tags = [t.strip() for t in found.group(1).split(',')] if found else None
+            if tags is None or label in tags or 'Core' in tags:
+                entries.append(line)
+    flush()
+    return '\n'.join(kept).strip('\n')
+
+
 def page_changelog(mod: dict) -> list:
     """The entries on the mod's PAGE, which are not the versions' own notes.
 

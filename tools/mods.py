@@ -367,6 +367,19 @@ def shipped():
     return [key for key in MODS if ships(key)]
 
 
+def label(key):
+    """A mod's short name for a changelog: its hub title without the brand.
+
+    The player sees exactly this on the hub (the page title is `unicum.gg
+    <label>`), so a changelog that says `[<label>]` names the mod in the words
+    they already know it by. The core's title is the brand alone, so it reads
+    as `Core` -- the pack every download carries.
+    """
+    title = MODS[key].title
+    short = title[len('unicum.gg'):].strip() if title.startswith('unicum.gg') else title
+    return short or 'Core'
+
+
 def shipper(path):
     """The mod that ships a repo-relative path, or None when none does."""
     path = path.replace(os.sep, '/')

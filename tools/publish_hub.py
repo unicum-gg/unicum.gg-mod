@@ -88,6 +88,7 @@ import mods
 from publish_hub_lib import (
     as_prose,
     client_of,
+    for_mod,
     multipart,
     page_changelog,
     with_entry,
@@ -277,6 +278,11 @@ def main() -> None:
 
     client_id = game_version_id(session, csrf, client, mod_id)
     notes = changelog_of(args.version)
+    # A mod's page shows only its own notes (plus the pack's, tagged Core),
+    # not the whole release's -- Reload's page listing a Discord fix was the
+    # confusion this fixes. The core IS the pack, so its page keeps everything.
+    if mod.key != 'core':
+        notes = for_mod(notes, mods.label(mod.key))
     # NO NOTES, NO PUBLICATION. It used to print "(none)" and carry on, and
     # that is how versions reached the hub with nothing a player or a
     # moderator could read. A release whose section is missing from

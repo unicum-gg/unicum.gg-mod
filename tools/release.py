@@ -207,7 +207,7 @@ def main():
         raise SystemExit('nothing since %s' % (tag or 'the first commit'))
     version, level = next_version(tag, commits, args.level)
     counted = {}
-    for kind, _ in commits:
+    for kind, _text, _keys in commits:
         counted[kind or 'unreadable'] = counted.get(kind or 'unreadable', 0) + 1
 
     print('\n  since %s: %d commits' % (tag or 'the beginning', len(commits)))
