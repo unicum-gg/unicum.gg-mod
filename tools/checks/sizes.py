@@ -40,16 +40,21 @@ ALLOWED = {'restyle/blur.py': 762}
 def _modules():
     """(label, line count) for every source module in the mod.
 
-    The Python under src/unicum, keyed by its path there, and the mod's own
-    Gameface JavaScript under res/, keyed from the repo root. The JS is held to
+    The Python under src/unicum, keyed by its path there; the mod's own
+    Gameface JavaScript under res/, keyed from the repo root (the JS is held to
     the same limit: LinkWindow.js grew past it unwatched because this check
-    only ever looked at Python (2026-12-27).
+    only ever looked at Python, 2026-12-27); and the Python under tools/, the
+    test suite and the build and release scripts, keyed from the repo root. The
+    rule is for all of it: the checks and tooling grew past the limit while this
+    only watched src/unicum, until the suite modules were split into packages
+    and the scripts behind thin entries (2026-12-28).
     """
     roots = [
         (os.path.join(REPO, 'src', 'unicum'), '.py',
          os.path.join(REPO, 'src', 'unicum')),
         (os.path.join(REPO, 'res', 'gui', 'gameface', 'mods', 'unicum'), '.js',
          REPO),
+        (os.path.join(REPO, 'tools'), '.py', REPO),
     ]
     for root, ext, base in roots:
         for folder, _, names in os.walk(root):
