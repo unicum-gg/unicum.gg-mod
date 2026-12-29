@@ -105,6 +105,32 @@ def open_link(var, content):
     return True
 
 
+#: The windows in this load, for `repaint`. A list for the reason
+#: settings_tab keeps one: a hot reload empties a dead module's globals, so a
+#: name bound at import time would point at the old load for good.
+_LIVE = []
+
+
+def repaint():
+    """Push the site-held values back after a change the site refused.
+
+    The modsSettingsApi window keeps its own copy of every value and draws
+    the box from it, so a box the player ticked that the site then refused
+    stays ticked until the truth is pushed again. `_check_state` does not
+    catch it: nothing the window watches has moved, because the site holds
+    the box where it already held it. So the values go out again here, the
+    way a hand edit of settings.json sends them (`_on_settings`), and the
+    box is drawn back at its truth. The settings_tab has its own `repaint`
+    for the game's own tab, which draws from text and dedupes differently;
+    `codec.to_settings` calls both.
+    """
+    for window in _LIVE:
+        try:
+            window._on_settings()
+        except Exception:
+            _logger.exception('the settings window would not be redrawn')
+
+
 class SettingsWindow(object):
 
 
@@ -149,6 +175,9 @@ class SettingsWindow(object):
         self._session.repeat(2.0, self._check_state)
         self._session.on_close(self._remove)
         self._settings.on_change(self._on_settings)
+        del _LIVE[:]
+        _LIVE.append(self)
+        self._session.on_close(lambda: _LIVE.remove(self) if self in _LIVE else None)
 
     def _check_state(self):
         state = (self._card_shown(), self._supporter(), self._hidden(),
