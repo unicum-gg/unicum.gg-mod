@@ -60,7 +60,7 @@ from unicum.core.tank_button.button import (asset_code, asset_sources, follow_as
 from unicum.core.tank_button.sharing import compose, on_item, open_url
 from unicum.core.tank_button.urls import (SITE_BASE, TABS, item_url,
                                      markdown_url, player_ai_url, player_url,
-                                     support_url, tank_ai_url, tank_url)
+                                     tank_ai_url, tank_url)
 
 
 def install(session, settings):

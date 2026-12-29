@@ -16,7 +16,7 @@ from gui.impl.lobby.hangar.presenters.vehicle_menu_presenter import VehicleMenuP
 from unicum.core import build
 from unicum.core.tank_button.urls import (item_url, markdown_url, player_ai_url,
                                      player_markdown_url, player_url,
-                                     support_url, tank_ai_url, tank_url)
+                                     tank_ai_url, tank_url)
 
 _logger = logging.getLogger('unicum.core.tank_button.sharing')
 

@@ -107,11 +107,6 @@ def player_ai_url(item, nickname):
     prompt = _PROMPT % player_markdown_url(nickname)
     return '%s?%s' % (base, urllib.urlencode(query(prompt)))
 
-def support_url(content):
-    """The unicum.gg support page, opened from `content` (which window asked)."""
-    return '%s/support?%sutm_source=wot-mod&utm_medium=settings&utm_campaign=support&utm_content=%s' % (
-        SITE_BASE, _client(), content)
-
 def item_url(item, vehicle):
     """The link a menu entry opens for this gui Vehicle, or None for an unknown entry."""
     if item in TABS:

@@ -232,17 +232,14 @@ def check_settings_window():
     flags = [line for line in lines if line[0] == u'dropdown' and line[1] == u'maxFlags'][0]
     check('a dropdown carries its index, its offset and its options',
           flags[3:] == [u'1', u'1', u'1|2|3'] and len([l for l in lines if l[0] == u'dropdown']) == 27)
-    from unicum.core.settings_window.labels import (DISCORD_VAR, LINKS, SOURCE_VAR,
-                                               SUPPORT_VAR)
+    from unicum.core.settings_window.labels import DISCORD_VAR, LINKS, SOURCE_VAR
     from unicum.core.settings_window.window import link_url
     unlinked = [line.split(u'\t') for line in native_page(values, sections=S).split(u'\n')]
     check('the settings tab has the link buttons, whatever the Twitch state',
           all([u'button', var, text, word] in lines and [u'button', var, text, word] in unlinked
               for var, text, word in LINKS))
-    check('each one opens its own page, the support one tagged with what opened it',
-          link_url(SUPPORT_VAR, 'settings-tab').startswith('https://unicum.gg/support?')
-          and 'utm_content=settings-tab' in link_url(SUPPORT_VAR, 'settings-tab')
-          and link_url(DISCORD_VAR, 'x').startswith('https://discord.gg/')
+    check('each one opens its own page',
+          link_url(DISCORD_VAR, 'x').startswith('https://discord.gg/')
           and link_url(SOURCE_VAR, 'x') == 'https://github.com/unicum-gg/unicum.gg-mod'
           and link_url('maxFlags', 'x') is None)
     from unicum.twitch.settings import CONNECT_VAR

@@ -112,8 +112,7 @@ def template(values, card_shown=True,
         # asks before they would ever find the answer. So it is here, and
         # the tooltip says what it needs.
         _needs_support = ('' if supporter else
-                          ' Changing it needs an active supporter subscription; '
-                          'Support, on the right of this page, is where that is.')
+                          ' Changing it needs an active supporter subscription.')
         core_account.append(checkbox(
             HIDE_LABEL, HIDE_VAR,
             tooltip='{HEADER}' + HIDE_LABEL + '{/HEADER}{BODY}Keeps sending your loadouts, so they still count '
