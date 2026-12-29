@@ -51,6 +51,10 @@ class SettingsTab(object):
         # choice by its position in that section's list, so it has to be read
         # against the same one: see `_take`.
         self._page_section_data = None
+        # Bumped by `repaint` to force the AS3 side to redraw a page it would
+        # otherwise take for identical. It rides at the head of the page text
+        # as a line the tab's parser skips; see `_page`.
+        self._rev = 0
 
     def install(self):
         self._session.repeat(_TICK_SECONDS, self._tick)
@@ -145,7 +149,7 @@ class SettingsTab(object):
         link = self._link
         linked = bool(link is not None and link.secret)
         card_shown = not (link is not None and link.card_hidden)
-        return native.native_page(
+        page = native.native_page(
             self._settings.values(), card_shown,
             supporter=bool(link is not None and link.supporter),
             loadouts_hidden=bool(link is not None and link.loadouts_hidden),
@@ -153,6 +157,16 @@ class SettingsTab(object):
             uploads=self._settings.uploads() if linked else None,
             installed=self._installed(),
             sections=self._settings.sections(), section_data=self._page_section_data)
+        # A revision line at the head, which the tab's AS3 parser skips: it
+        # sits before the first `tab`, so `SettingsTabView.build` files it
+        # under no sub-tab. Its one job is to make the text DIFFER after a
+        # refused change. `SettingsTab.page` (AS3) ignores a text equal to the
+        # last it was handed -- right for the twice-a-second tick, wrong for
+        # the one case `repaint` exists for: a box the player ticked and the
+        # site refused, where nothing moved, so the page would read identical
+        # and the tick would stay on screen. `repaint` bumps `_rev`, the text
+        # differs, the view rebuilds, and the box is drawn back at its truth.
+        return u'rev\t%d\n%s' % (self._rev, page)
 
     def _tick(self):
         showing = (('lobby', views.lobby_view()), ('battle', views.battle_view()))
@@ -247,9 +261,20 @@ def repaint():
     which is right nearly always and wrong in exactly one case: a switch the
     player moved and the site refused. Nothing changed, so nothing is
     pushed, and the box stays ticked while the site says otherwise.
+
+    Two layers dedupe an identical page -- this module's `_published`, and
+    `SettingsTab.page` on the AS3 side -- and clearing the first is not
+    enough, because the page the site holds is the one it always held, so
+    the text is byte-for-byte what AS3 last saw and it rebuilds nothing. So
+    the revision is bumped too: the page text then differs by that line
+    alone, AS3 stops taking it for identical, the view rebuilds, and the box
+    is drawn back at its truth. The cache is dropped so the next tick draws
+    the page with the new revision in it.
     """
     for tab in _LIVE:
         try:
+            tab._rev += 1
+            tab._page_cache = None
             tab._published.clear()
         except Exception:
             _logger.exception('the settings tab would not be redrawn')

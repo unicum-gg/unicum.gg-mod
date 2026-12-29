@@ -116,10 +116,14 @@ def apply_window(raw, settings, link, section_data=None):
             from unicum.core.settings_window.labels import supporter_dialog
             supporter_dialog()
             # And put the box back where the site has it: nothing changed,
-            # so the tab would not redraw itself and the tick would leave it
-            # ticked on a setting that was refused.
+            # so neither surface would redraw itself and the tick would leave
+            # it ticked on a setting that was refused. Both are told, because
+            # the box lives in both and the player ticked it in one: the
+            # game's own tab (settings_tab) and the modsSettingsApi window.
             from unicum.core import settings_tab
             settings_tab.repaint()
+            from unicum.core.settings_window import window
+            window.repaint()
         else:
             link.hide_loadouts(hidden)
     battles_hidden = raw.get(HIDE_BATTLES_VAR)
