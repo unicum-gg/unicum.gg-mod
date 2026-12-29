@@ -133,6 +133,14 @@ DISCORD_URL = 'https://discord.gg/Hqbfb8YPbU'
 
 SOURCE_URL = 'https://github.com/unicum-gg/unicum.gg-mod'
 
+# The supporter subscription page. The loadouts box is gated on an active
+# supporter subscription (link.supporter), and this is the one place in the
+# game the mod opens for it: the dialog that says the box did not take offers
+# a button that opens this, and only that button does (SimpleDialog hands the
+# callback True for SUBMIT alone). It unlocks a paid FEATURE, it is not a
+# donation: the only page the mod opens for money, and it opens it on a click.
+SUPPORT_URL = 'https://unicum.gg/support'
+
 # Each line of the unicum.gg section: the variable, what it says, and the
 # button's own word. Order matters, it is the order they are drawn in.
 LINKS = (
@@ -269,22 +277,34 @@ _TAB_TOOLTIP = ('{HEADER}Tab screen{/HEADER}{BODY}Press Tab first, then Alt: Alt
 
 SUPPORTER_TITLE = 'Hide my loadouts'
 
+# The button that unlocks the feature, on the dialog below. It opens
+# SUPPORT_URL, and it is the only button there that opens anything.
+SUPPORTER_BUTTON = 'Get supporter'
+
 SUPPORTER_MESSAGE = (
     'Hiding your loadouts from your page needs an active supporter '
     'subscription. Everything else the mod does stays free: the ratings, '
     'the flags, the markers, and sending your own battles and loadouts to '
     'your page. This switch only decides whether the page that names you '
-    'shows your builds.')
+    'shows your builds. The button below opens unicum.gg, where you can '
+    'get one.')
 
 
 def supporter_dialog():
-    """Say why the loadouts box did not take, in front of the player.
+    """Say why the loadouts box did not take, and offer the way to unlock it.
 
     A dialog rather than a garage notification, and the difference is the
     whole point: the box is ticked INSIDE the settings window, where a
     message pushed behind it is read minutes later, by which time nobody
-    knows what it is answering. It only tells the player what the box needs:
-    there is nothing to open and nothing to buy from here.
+    knows what it is answering.
+
+    Two buttons: one opens the supporter page (SUPPORT_URL) in the player's
+    browser, the other closes and opens nothing. The game's own
+    ConfirmDialogButtons gives BOTH buttons the SUBMIT id, so a Close built
+    on it fires the open as well -- the bug that opened the page even on
+    Close. So the labels are built here with the right ids: SUBMIT for the
+    one that opens, CLOSE for the one that does not, and SimpleDialog hands
+    the callback True for SUBMIT alone (SimpleDialog._callHandler).
 
     Falls back to the notification if the client will not give us a dialog:
     this is an explanation, and an explanation that raises is worse than a
@@ -292,19 +312,55 @@ def supporter_dialog():
     """
     try:
         from gui import DialogsInterface
-        from gui.Scaleform.daapi.view.dialogs import (InfoDialogButtons,
+        from gui.Scaleform.daapi.view.dialogs import (DIALOG_BUTTON_ID,
+                                                      InfoDialogButtons,
                                                       SimpleDialogMeta)
     except ImportError:
         return _supporter_message()
 
+    class _UnlockButtons(InfoDialogButtons):
+        """Two buttons with the right ids, where the game's own class is buggy.
+
+        InfoDialogButtons is the single-CLOSE-button class; this adds the
+        SUBMIT one beside it and spells both ids itself, so Close keeps the
+        CLOSE id the parent gave it and only Get supporter carries SUBMIT.
+        """
+
+        def __init__(self):
+            super(_UnlockButtons, self).__init__('Close')
+            self._submit = SUPPORTER_BUTTON
+
+        def getLabels(self):
+            return [{'id': DIALOG_BUTTON_ID.SUBMIT, 'label': self._submit, 'focused': True},
+                    {'id': DIALOG_BUTTON_ID.CLOSE, 'label': self._close, 'focused': False}]
+
     try:
         DialogsInterface.showDialog(
-            SimpleDialogMeta(SUPPORTER_TITLE, SUPPORTER_MESSAGE,
-                             InfoDialogButtons('Close')),
-            lambda *_args: None)
+            SimpleDialogMeta(SUPPORTER_TITLE, SUPPORTER_MESSAGE, _UnlockButtons()),
+            _supporter_answered)
     except Exception:
         _logger.exception('the supporter dialog would not open')
         _supporter_message()
+
+
+def _supporter_answered(confirmed):
+    """Open the supporter page, but only for the button that offers it.
+
+    `confirmed` is True only when Get supporter (the SUBMIT id) was clicked;
+    Close, the window's cross and Escape all come back False, so none of
+    them opens anything.
+    """
+    if confirmed:
+        _open_support()
+
+
+def _open_support():
+    """The supporter page in the player's own browser."""
+    try:
+        from unicum.core import tank_button
+        tank_button.open_url(SUPPORT_URL)
+    except Exception:
+        _logger.exception('could not open the supporter page')
 
 
 def _supporter_message():
@@ -313,7 +369,8 @@ def _supporter_message():
         from gui import SystemMessages
         SystemMessages.pushMessage(
             'unicum.gg: hiding your loadouts from your page needs an active '
-            'supporter subscription. Everything else the mod does stays free.',
+            'supporter subscription, at unicum.gg/support. Everything else '
+            'the mod does stays free.',
             type=SystemMessages.SM_TYPE.Warning)
     except Exception:
         _logger.exception('the supporter notice would not show')

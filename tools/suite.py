@@ -59,14 +59,16 @@ from checks.discord import (check_discord_clock_stays_put_when_fields_are_hidden
                             check_discord_login_screen_says_signing_in,
                             check_discord_master_switch_also_silences_the_card,
                             check_discord_pipe_closes_once_and_refuses_use_after)
-from checks.settings import (check_a_rejected_upload_entry_stays_rejected,
+from checks.settings import (check_a_non_supporter_who_ticks_hide_loadouts_is_offered_the_unlock,
+                             check_a_rejected_upload_entry_stays_rejected,
                              check_announcing_starts_on_only_when_the_mod_is_alone,
                              check_api_page_follows_products, check_live_settings,
                              check_res_mods_version, check_section_registration_keeps_saved_values,
                              check_settings,
                              check_settings_preview, check_settings_registration,
                              check_settings_window,
-                             check_the_dev_unlink_button_is_stripped_from_a_release)
+                             check_the_dev_unlink_button_is_stripped_from_a_release,
+                             check_the_settings_tab_forces_a_redraw_after_a_refusal)
 from checks.manifest import check_settings_identity_comes_from_the_manifest
 from checks.loadouts import (check_withdrawal_survives_a_switch_mid_delay,
                              check_withdrawal_is_cancelled_by_ticking_back,
@@ -168,6 +170,8 @@ def run_checks(workdir, bigworld):
     check_a_rejected_upload_entry_stays_rejected(workdir)
     check_settings_window()
     check_the_dev_unlink_button_is_stripped_from_a_release()
+    check_a_non_supporter_who_ticks_hide_loadouts_is_offered_the_unlock(workdir)
+    check_the_settings_tab_forces_a_redraw_after_a_refusal(workdir)
     check_api_page_follows_products()
     check_settings_registration(workdir)
     check_settings_identity_comes_from_the_manifest()
