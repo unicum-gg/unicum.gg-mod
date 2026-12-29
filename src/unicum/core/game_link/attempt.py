@@ -163,6 +163,16 @@ class Attempt(object):
             return
         name, twitch, twitch_login = me
         if not self._linked:
+            if self._account != self._link.signed_in:
+                # The account logged in changed while the browser was open.
+                # Saving now would write the link and the sharing choice under
+                # the account that started the trip while a different one is
+                # signed in, so the attempt ends without saving anything -- the
+                # same non-link ending as giving up.
+                _logger.warning('linking: the signed-in account changed during '
+                                'the trip; nothing is saved')
+                self._finish(None, None)
+                return
             self._linked = True
             self._link._linked(self._account, self._secret, name, twitch, twitch_login)
             if not self._twitch:

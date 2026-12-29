@@ -208,7 +208,11 @@ class GameLink(_SitePrivacy, object):
             return  # repeat click mid token-fetch: ignore, keep the 1st request
         if self._attempt is not None:
             self.cancel_connect()  # token in, attempt live: restart cleanly
-        account = self._account
+        # The account the client is signed in with right now, not the value the
+        # two-second poll last saw: the sign-in starts from the live account, so
+        # a switch between the last poll and this click cannot begin a trip for
+        # the account that has just left.
+        account = self.signed_in or self._account
 
         # Two browsers, one chain. The GAME's own window (the garage card's
         # path, `sign_in`): opens Wargaming's address, the web token a
@@ -271,6 +275,16 @@ class GameLink(_SitePrivacy, object):
             self._requesting = False
             if not (response and response.isValid()):
                 _logger.warning('Wargaming did not hand out a web token')
+                if done:
+                    done(None, None)
+                return
+            if str(response.getDatabaseID()) != account:
+                # The account logged in changed while the token was being
+                # fetched, so this token names a different account than the one
+                # the sign-in started for. Opening a sign-in on it would link
+                # under the wrong account, so it is dropped like a refused one.
+                _logger.warning('linking: the signed-in account changed during '
+                                'the token fetch; its token is not used')
                 if done:
                     done(None, None)
                 return
