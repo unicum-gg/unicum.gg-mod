@@ -122,7 +122,7 @@ def repaint():
     way a hand edit of settings.json sends them (`_on_settings`), and the
     box is drawn back at its truth. The settings_tab has its own `repaint`
     for the game's own tab, which draws from text and dedupes differently;
-    `codec.to_settings` calls both.
+    `codec.apply_window` calls both.
     """
     for window in _LIVE:
         try:

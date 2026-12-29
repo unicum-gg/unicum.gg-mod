@@ -128,10 +128,16 @@ def check_a_non_supporter_who_ticks_hide_loadouts_is_offered_the_unlock(workdir)
     gui.modsSettingsApi = api_module
     window_module.template = fake_template
     tank_button.open_url = lambda url: opened.append(url)
+    # Kept in variables so the finally can close them: a Settings schedules a
+    # repeating check on its session (settings/store.py), and a window its own
+    # on its session, so a session left open leaves a callback queued on the
+    # shared fake engine for every later check to trip over.
+    settings_session = Session(generation=0)
+    window_session = Session(generation=0)
     try:
         link = FakeLink()
-        settings = Settings(Session(generation=0), store=os.path.join(workdir, 'refusal.json'))
-        win = window_module.SettingsWindow(Session(generation=0), settings, link)
+        settings = Settings(settings_session, store=os.path.join(workdir, 'refusal.json'))
+        win = window_module.SettingsWindow(window_session, settings, link)
         win.install()
         before = len(api.pushed)
 
@@ -161,6 +167,11 @@ def check_a_non_supporter_who_ticks_hide_loadouts_is_offered_the_unlock(workdir)
         check('and the box is pushed back unticked on the window',
               len(api.pushed) > before and api.pushed[-1][HIDE_VAR] is False)
     finally:
+        try:
+            window_session.close()
+            settings_session.close()
+        except Exception:
+            pass
         window_module.template = held['template']
         tank_button.open_url = held['open_url']
         del window_module._LIVE[:]
@@ -216,8 +227,12 @@ def check_the_settings_tab_forces_a_redraw_after_a_refusal(workdir):
         loadouts_hidden = False
         battles_hidden = False
 
-    settings = Settings(Session(generation=0), store=os.path.join(workdir, 'revision.json'))
-    tab = settings_tab.SettingsTab(Session(generation=0), settings, FakeLink())
+    # Kept in variables so the finally can close them: a Settings schedules a
+    # repeating check on its session, which would otherwise outlive the check.
+    settings_session = Session(generation=0)
+    tab_session = Session(generation=0)
+    settings = Settings(settings_session, store=os.path.join(workdir, 'revision.json'))
+    tab = settings_tab.SettingsTab(tab_session, settings, FakeLink())
 
     held_native = settings_tab.native.native_page
     held_live = list(settings_tab._LIVE)
@@ -241,3 +256,8 @@ def check_the_settings_tab_forces_a_redraw_after_a_refusal(workdir):
         settings_tab.native.native_page = held_native
         del settings_tab._LIVE[:]
         settings_tab._LIVE.extend(held_live)
+        try:
+            tab_session.close()
+            settings_session.close()
+        except Exception:
+            pass
