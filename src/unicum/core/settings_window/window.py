@@ -12,7 +12,7 @@ import logging
 from unicum.core.settings_window.codec import apply_window, render_data, to_window
 from unicum.core.settings_window.labels import (DISCORD_URL, DISCORD_VAR, LINKAGE,
                                            RESET_VAR, SOURCE_URL,
-                                           SOURCE_VAR, SUPPORT_VAR, UNLINK_VAR)
+                                           SOURCE_VAR, UNLINK_VAR)
 from unicum.core.settings_window.page import template
 
 _logger = logging.getLogger('unicum.core.settings_window.window')
@@ -87,10 +87,12 @@ def handle_button(var, settings, content, link=None):
     return open_link(var, content)
 
 def link_url(var, content):
-    """Where a link button goes, or None for a variable that is not one."""
-    from unicum.core import tank_button
-    if var == SUPPORT_VAR:
-        return tank_button.support_url(content)
+    """Where a link button goes, or None for a variable that is not one.
+
+    `content` is still taken because a button click reports which window
+    asked, and both renderers pass it the same way for every link; the two
+    links left have one address each and do not vary by it.
+    """
     return {DISCORD_VAR: DISCORD_URL, SOURCE_VAR: SOURCE_URL}.get(var)
 
 def open_link(var, content):

@@ -125,10 +125,6 @@ _MENU_KEYS = ('players', 'vehicles')
 # characters are missing from the window's font and drew nothing.
 _RULE = u'\u2014' * 16
 
-# The button opening the site's support page in the player's browser. Not a
-# setting: nothing is stored, the click only opens the page.
-SUPPORT_VAR = 'support'
-
 DISCORD_VAR = 'discord'
 
 SOURCE_VAR = 'source'
@@ -140,15 +136,11 @@ SOURCE_URL = 'https://github.com/unicum-gg/unicum.gg-mod'
 # Each line of the unicum.gg section: the variable, what it says, and the
 # button's own word. Order matters, it is the order they are drawn in.
 LINKS = (
-    (SUPPORT_VAR, 'unicum.gg is free and has no ads', 'Support'),
     (DISCORD_VAR, 'Questions, ideas and bug reports', 'Discord'),
     (SOURCE_VAR, "The mod's source and its issues", 'GitHub'),
 )
 
 _LINK_TOOLTIPS = {
-    SUPPORT_VAR: ('{HEADER}Support unicum.gg{/HEADER}{BODY}The site and this mod are free, with no ads and '
-                  'nothing held back for payers. Opens the support page in your browser, where you choose '
-                  'what you give, if anything.{/BODY}'),
     DISCORD_VAR: ('{HEADER}Discord{/HEADER}{BODY}The unicum.gg server, where the mod is talked about: ask a '
                   'question, say what is missing, or report what went wrong. Opens in your browser.{/BODY}'),
     SOURCE_VAR: ('{HEADER}GitHub{/HEADER}{BODY}Everything this mod does is written down and open to read. '
@@ -278,11 +270,11 @@ _TAB_TOOLTIP = ('{HEADER}Tab screen{/HEADER}{BODY}Press Tab first, then Alt: Alt
 SUPPORTER_TITLE = 'Hide my loadouts'
 
 SUPPORTER_MESSAGE = (
-    'Taking your loadouts off your page is part of supporting unicum.gg. '
-    'Everything the mod does stays free either way: the ratings, the flags, '
-    'the markers, and sending your own battles and loadouts to your page. '
-    'This switch only decides whether the page that names you shows the '
-    'builds.')
+    'Hiding your loadouts from your page needs an active supporter '
+    'subscription. Everything else the mod does stays free: the ratings, '
+    'the flags, the markers, and sending your own battles and loadouts to '
+    'your page. This switch only decides whether the page that names you '
+    'shows your builds.')
 
 
 def supporter_dialog():
@@ -291,7 +283,8 @@ def supporter_dialog():
     A dialog rather than a garage notification, and the difference is the
     whole point: the box is ticked INSIDE the settings window, where a
     message pushed behind it is read minutes later, by which time nobody
-    knows what it is answering.
+    knows what it is answering. It only tells the player what the box needs:
+    there is nothing to open and nothing to buy from here.
 
     Falls back to the notification if the client will not give us a dialog:
     this is an explanation, and an explanation that raises is worse than a
@@ -299,25 +292,16 @@ def supporter_dialog():
     """
     try:
         from gui import DialogsInterface
-        from gui.Scaleform.daapi.view.dialogs import (ConfirmDialogButtons,
+        from gui.Scaleform.daapi.view.dialogs import (InfoDialogButtons,
                                                       SimpleDialogMeta)
     except ImportError:
         return _supporter_message()
 
-    def answered(confirmed):
-        if not confirmed:
-            return
-        try:
-            from unicum.core import tank_button
-            tank_button.open_url(tank_button.support_url('settings-loadouts'))
-        except Exception:
-            _logger.exception('the support page would not open')
-
     try:
         DialogsInterface.showDialog(
             SimpleDialogMeta(SUPPORTER_TITLE, SUPPORTER_MESSAGE,
-                             ConfirmDialogButtons('Support unicum.gg', 'Close')),
-            answered)
+                             InfoDialogButtons('Close')),
+            lambda *_args: None)
     except Exception:
         _logger.exception('the supporter dialog would not open')
         _supporter_message()
@@ -328,9 +312,9 @@ def _supporter_message():
     try:
         from gui import SystemMessages
         SystemMessages.pushMessage(
-            'unicum.gg: taking your loadouts off your page is part of '
-            'supporting the project. Everything the mod does stays free '
-            'either way.', type=SystemMessages.SM_TYPE.Warning)
+            'unicum.gg: hiding your loadouts from your page needs an active '
+            'supporter subscription. Everything else the mod does stays free.',
+            type=SystemMessages.SM_TYPE.Warning)
     except Exception:
         _logger.exception('the supporter notice would not show')
 
