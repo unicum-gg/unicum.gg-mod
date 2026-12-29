@@ -24,6 +24,7 @@ Split by subject so no one file runs long:
   - `credential`  -- no Wargaming credential in any address of ours.
   - `repeat`      -- a repeat Continue mid-sign-in is ignored.
   - `retry`       -- a timed-out sign-in's deadline does not cancel the retry.
+  - `switch`      -- a switch mid-sign-in saves nothing under the wrong account.
   - `window`      -- the in-game link window fits, has a way out, and a door.
   - `insist`      -- the window opens itself, and stays off an unsupported realm.
 Shared fakes and constants live in `_helpers`.
@@ -51,6 +52,9 @@ from checks.accounts.settings import check_account_settings
 from checks.accounts.sign_in import check_no_sign_in_token_is_ever_opened
 from checks.accounts.store import (check_account_store,
                                    check_accounts_without_crypt)
+from checks.accounts.switch import (
+    check_a_switch_before_the_link_saves_writes_nothing,
+    check_a_switch_during_the_token_fetch_opens_no_sign_in)
 from checks.accounts.window import (check_link_window_door,
                                     check_link_window_fits,
                                     check_link_window_way_out)
@@ -71,6 +75,8 @@ __all__ = [
     'check_no_wargaming_credential_in_our_addresses',
     'check_a_repeat_continue_while_signing_in_is_ignored',
     'check_a_stale_sign_in_timer_does_not_cancel_a_retry',
+    'check_a_switch_during_the_token_fetch_opens_no_sign_in',
+    'check_a_switch_before_the_link_saves_writes_nothing',
     'check_link_window_fits',
     'check_link_window_way_out',
     'check_link_window_door',
