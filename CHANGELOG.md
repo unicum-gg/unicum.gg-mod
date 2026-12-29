@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.21.7
+
+### Fixed
+
+- [Core] The loadouts box staying ticked when the site refuses it
+- [Core] The loadouts dialog opening the support page on Close
+- [Core] An account switch mid-sign-in saving under the wrong account
+
+### Removed
+
+- [Core] The standalone Support button from the settings
+
+<!-- 1 commit(s) not shown, being invisible to a player:
+     close the sessions the supporter checks leak
+-->
+
 ## 0.21.6
 
 ### Fixed
