@@ -187,6 +187,7 @@ CARD_VAR = 'accountCard'
 # window cannot name the same box differently. The Twitch panel's notice once
 # pointed at "Twitch chat in the garage", a box that never existed.
 CARD_LABEL = 'unicum.gg account card'
+REVIEW_PROMPT_LABEL = 'Ask me what I think of a tank'
 
 # Not a settings.json value either: the site owns this row, and the box is
 # only drawn for the accounts allowed to move it.

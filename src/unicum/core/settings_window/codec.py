@@ -218,7 +218,8 @@ def to_window(values, card_shown=True, loadouts_hidden=False, battles_hidden=Fal
     window = {CARD_VAR: card_shown, HIDE_VAR: loadouts_hidden,
               HIDE_BATTLES_VAR: bool(battles_hidden),
               'enabled': values['enabled'], 'tankButton': values['tankButton'],
-              'measurePerformance': values['measurePerformance']}
+              'measurePerformance': values['measurePerformance'],
+              'reviewPrompt': values['reviews']['prompt']}
     if uploads is not None:
         for kind, var in SEND_VARS.items():
             window[var] = bool(uploads[kind]) and _still_sent(kind, uploads)
@@ -247,6 +248,8 @@ def from_window(raw, sections=(), section_data=None):
                         if isinstance(raw.get(_menu_key(key)), bool))
     if context_menu:
         changes['contextMenu'] = context_menu
+    if isinstance(raw.get('reviewPrompt'), bool):
+        changes['reviews'] = {'prompt': raw['reviewPrompt']}
     # metric, window, winrate, battles, winrateDecimal, maxFlags, the surface
     # shows, the figures, the modes and the alt keys all read back through the
     # Statistics section's own `from_window`. Here only the core's switches.

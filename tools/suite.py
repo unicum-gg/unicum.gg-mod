@@ -117,6 +117,15 @@ from checks.extras import (check_a_side_average_keeps_its_columns,
                            check_plain_rating,
                            check_vehicle_badges, check_winrate_label)
 from checks.perf import check_perf_meter, check_perf_naming, check_perf_setting
+from checks.reviews import (check_review_battles, check_review_connect,
+                            check_review_editor,
+                            check_review_identity, check_review_length,
+                            check_review_named, check_review_offer,
+                            check_review_openings, check_review_recovery,
+                            check_review_refusals, check_review_relink,
+                            check_review_results, check_review_sending,
+                            check_review_tanks, check_review_vote,
+                            check_review_wording)
 from checks.tank_menu import (check_account_card_is_the_core_s,
                               check_account_card_link, check_menu_click_reaches_the_link,
                               check_state_reaches_a_later_model, check_tank_menu)
@@ -218,6 +227,22 @@ def run_checks(workdir, bigworld):
     check_account_card_link()
     check_account_card_is_the_core_s()
     check_state_reaches_a_later_model()
+    check_review_vote()
+    check_review_wording()
+    check_review_offer()
+    check_review_connect()
+    check_review_editor()
+    check_review_length()
+    check_review_named()
+    check_review_relink()
+    check_review_refusals()
+    check_review_battles()
+    check_review_tanks()
+    check_review_openings()
+    check_review_results()
+    check_review_recovery()
+    check_review_identity()
+    check_review_sending()
     check_loadouts()
     check_demounting()
     check_a_stripped_vehicle_keeps_the_build_it_was_played_with()

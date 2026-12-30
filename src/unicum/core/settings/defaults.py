@@ -161,6 +161,16 @@ DEFAULTS = {
     # time, so a client that has neither archive carries neither key, and the
     # core's one reader of it (`settings.alt_only`) answers "does not wait"
     # when none is there.
+    # Whether the garage OFFERS to collect an opinion on the tank selected:
+    # the card that says "you have 168 battles in this and have never rated
+    # it". The editor itself is not a setting, because it is only ever opened
+    # on purpose, from the tank menu; this is the one half that speaks first,
+    # and anything that speaks first needs a way to be told not to.
+    #
+    # A CORE setting, like the account card and the uploads, because the form
+    # rests on the account link and draws on the hangar canvas: both are the
+    # core's, and a player with no archive installed is still asked.
+    'reviews': {'prompt': True},
 }
 
 

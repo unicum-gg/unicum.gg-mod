@@ -1,0 +1,312 @@
+/* The rating form over the garage (review_editor.js).
+
+   A form, not a card: it is the one place in this mod where a player types
+   something that other people will read, so it is given room and quiet rather
+   than squeezed into the mission column. It is drawn in the hangar's own
+   material -- PFDINMax, the off-white #e6e2d8 on near-black, the site's orange
+   for the one button that sends -- but it borrows no client class: the
+   client's own dialogs are Gameface components this mod cannot instantiate,
+   and a modal built out of mission-card decor would look like a mission.
+
+   1rem is one hangar pixel, as everywhere in this folder. */
+
+.UnicumReviewEditor_veil {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(0, 0, 0, 0.55);
+    pointer-events: auto;
+}
+
+.UnicumReviewEditor {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 560rem;
+    margin-left: -280rem;
+    /* Tall enough for the stars, the box and the foot; the axes make it taller
+       and the page does not scroll, which is why there are seven of them and
+       not twenty. */
+    margin-top: -260rem;
+    display: flex;
+    flex-direction: column;
+    padding: 18rem 20rem;
+    font-family: PFDINMax, sans-serif;
+    color: #e6e2d8;
+    background-color: rgba(16, 16, 16, 0.96);
+    border: 1rem solid rgba(255, 255, 255, 0.14);
+    pointer-events: auto;
+}
+
+.UnicumReviewEditor_head {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    padding-bottom: 12rem;
+    border-bottom: 1rem solid rgba(255, 255, 255, 0.08);
+}
+
+.UnicumReviewEditor_headText {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.UnicumReviewEditor_title {
+    font-size: 18rem;
+    line-height: 22rem;
+}
+
+.UnicumReviewEditor_tank {
+    font-size: 14rem;
+    line-height: 18rem;
+    color: #9a968c;
+}
+
+.UnicumReviewEditor_close {
+    opacity: 0.9;
+    flex-shrink: 0;
+    width: 14rem;
+    height: 14rem;
+    margin-left: 12rem;
+    cursor: pointer;
+}
+
+.UnicumReviewEditor_close:hover {
+    opacity: 1;
+}
+
+.UnicumReviewEditor_body {
+    padding-top: 12rem;
+}
+
+/* Why this account cannot rate this tank yet, or that the site is being asked.
+   Python writes the sentence; this only sets it. */
+.UnicumReviewEditor_notice {
+    font-size: 14rem;
+    line-height: 20rem;
+    color: #c9c4b8;
+    white-space: normal;
+}
+
+/* A vote on the wire: the draft is shut until the site has answered for it,
+   so the answer cannot land beside a star changed after it was sent. */
+.UnicumReviewEditor_form__saving {
+    pointer-events: none;
+    opacity: 0.55;
+}
+
+.UnicumReviewEditor_row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    height: 28rem;
+}
+
+.UnicumReviewEditor_label {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 14rem;
+    color: #c9c4b8;
+}
+
+.UnicumReviewEditor_stars {
+    display: flex;
+    flex-direction: row;
+    flex-shrink: 0;
+}
+
+/* A mark is a square turned on its corner: a star glyph is not in the game's
+   font and an image would be one more file to ship. The outer div keeps the
+   click area square and upright, the inner one is what turns. */
+.UnicumReviewEditor_star {
+    width: 22rem;
+    height: 22rem;
+    margin-left: 4rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.UnicumReviewEditor_starInner {
+    width: 12rem;
+    height: 12rem;
+    transform: rotate(45deg);
+    background-color: rgba(255, 255, 255, 0.14);
+    border: 1rem solid rgba(255, 255, 255, 0.28);
+    transition: background-color 0.12s ease-out;
+}
+
+.UnicumReviewEditor_star:hover .UnicumReviewEditor_starInner {
+    background-color: rgba(255, 255, 255, 0.3);
+}
+
+.UnicumReviewEditor_star__on .UnicumReviewEditor_starInner {
+    background-color: #f25322;
+    border-color: #f25322;
+}
+
+.UnicumReviewEditor_more {
+    margin: 8rem 0;
+    font-size: 13rem;
+    color: #9a968c;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.UnicumReviewEditor_more:hover {
+    color: #e6e2d8;
+}
+
+.UnicumReviewEditor_axes {
+    padding-bottom: 8rem;
+}
+
+.UnicumReviewEditor_writtenHead {
+    display: flex;
+    flex-direction: row;
+    align-items: baseline;
+    padding-top: 4rem;
+}
+
+.UnicumReviewEditor_counter {
+    font-size: 12rem;
+    color: #7d7a72;
+}
+
+.UnicumReviewEditor_counter__short {
+    color: #d9a23b;
+}
+
+/* The box itself. `rows` does the sizing in a <textarea>; the height is set
+   here as well so the contenteditable fallback is the same size. */
+.UnicumReviewEditor_text {
+    width: 100%;
+    height: 110rem;
+    margin-top: 6rem;
+    padding: 8rem;
+    font-family: PFDINMax, sans-serif;
+    font-size: 14rem;
+    line-height: 19rem;
+    color: #e6e2d8;
+    background-color: rgba(255, 255, 255, 0.06);
+    border: 1rem solid rgba(255, 255, 255, 0.14);
+    resize: none;
+}
+
+.UnicumReviewEditor_text__div {
+    overflow: hidden;
+    white-space: pre-wrap;
+    text-align: left;
+}
+
+.UnicumReviewEditor_anonymous {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    margin-top: 10rem;
+    cursor: pointer;
+}
+
+.UnicumReviewEditor_check {
+    flex-shrink: 0;
+    width: 14rem;
+    height: 14rem;
+    margin-right: 8rem;
+    background-color: rgba(255, 255, 255, 0.06);
+    border: 1rem solid rgba(255, 255, 255, 0.28);
+}
+
+.UnicumReviewEditor_check__on {
+    background-color: #f25322;
+    border-color: #f25322;
+}
+
+.UnicumReviewEditor_checkLabel {
+    font-size: 13rem;
+    color: #c9c4b8;
+}
+
+/* What the vote carries with it. Shown because it is published with the
+   review, and a player should see what they are signing before they sign. */
+.UnicumReviewEditor_record {
+    margin-top: 10rem;
+    font-size: 12rem;
+    line-height: 16rem;
+    color: #7d7a72;
+    white-space: normal;
+}
+
+.UnicumReviewEditor_connect {
+    height: 28rem;
+    line-height: 28rem;
+    margin-top: 6rem;
+    text-align: center;
+    border-radius: 8rem;
+    background-color: rgba(242, 83, 34, 0.85);
+    color: #ffffff;
+    font-size: 13rem;
+    cursor: pointer;
+}
+
+.UnicumReviewEditor_foot {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    margin-top: 14rem;
+    padding-top: 12rem;
+    border-top: 1rem solid rgba(255, 255, 255, 0.08);
+}
+
+.UnicumReviewEditor_message {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 13rem;
+    line-height: 17rem;
+    color: #9a968c;
+    white-space: normal;
+}
+
+.UnicumReviewEditor_message__bad {
+    color: #d9a23b;
+}
+
+.UnicumReviewEditor_others {
+    flex-shrink: 0;
+    margin-right: 14rem;
+    font-size: 13rem;
+    color: #9a968c;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.UnicumReviewEditor_others:hover {
+    color: #e6e2d8;
+}
+
+.UnicumReviewEditor_save {
+    flex-shrink: 0;
+    min-width: 96rem;
+    height: 28rem;
+    line-height: 28rem;
+    padding: 0 16rem;
+    text-align: center;
+    border-radius: 8rem;
+    background-color: rgba(242, 83, 34, 0.9);
+    color: #ffffff;
+    font-size: 14rem;
+    cursor: pointer;
+}
+
+.UnicumReviewEditor_save:hover {
+    background-color: #f25322;
+}
+
+/* Nothing to send yet: both stars are needed, and a review has a minimum. */
+.UnicumReviewEditor_save__off {
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #7d7a72;
+    cursor: default;
+}
